@@ -1,6 +1,12 @@
 # 개발용 작은 서버: python 내장 http.server에 "저장하지 말고 항상 새로 받기" 머리글만 더했다.
-# 쓰는 법: python app/core/serve.py 포트 [lan]   (lan을 붙이면 같은 와이파이의 폰에서도 열림)   (프로젝트 맨 위에서 실행)
+# 쓰는 법: python app/core/serve.py 포트 [lan] [open]   (프로젝트 맨 위에서 실행)
+#   lan  : 같은 와이파이의 폰에서도 열림
+#   open : 서버가 뜬 뒤 브라우저로 앱 주소를 연다
+# 포트가 이미 쓰이고 있으면(다른 서버가 남아 있을 때) 다음 번호를 차례로 시도한다(최대 20개).
+import os
+import socket
 import sys
+import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 
@@ -13,6 +19,36 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         pass
 
 
+class StrictServer(ThreadingHTTPServer):
+    # 윈도에서는 기본값이 다른 프로그램이 쓰는 포트에도 겹쳐 붙을 수 있어서 끈다
+    allow_reuse_address = False
+
+
+def answering(port):
+    # 이미 이 PC에서 그 포트로 응답하는 서버가 있는가(윈도는 0.0.0.0과 127.0.0.1에 겹쳐 붙는 것을 막지 않는다)
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(0.3)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+def bind(host, first_port, tries=20):
+    for port in range(first_port, first_port + tries):
+        if answering(port):
+            continue
+        try:
+            return StrictServer((host, port), NoCacheHandler), port
+        except OSError:
+            continue
+    raise OSError(f"{first_port}~{first_port + tries - 1} 포트를 모두 다른 프로그램이 쓰고 있어요.")
+
+
 if __name__ == "__main__":
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8780
-    ThreadingHTTPServer(("0.0.0.0" if "lan" in sys.argv[2:] else "127.0.0.1", port), NoCacheHandler).serve_forever()
+    args = sys.argv[1:]
+    port = int(args[0]) if args and args[0].isdigit() else 8780
+    host = "0.0.0.0" if "lan" in args else "127.0.0.1"
+    server, port = bind(host, port)
+    url = f"http://localhost:{port}/app/"
+    print(f" 주소: {url}", flush=True)
+    if "open" in args and not os.environ.get("RUNEE_NO_BROWSER"):
+        webbrowser.open(url)
+    server.serve_forever()

@@ -1,0 +1,3 @@
+저장 경로: 지정 경로에 기존 파일이 있어 저장하지 못했습니다. 생성 원본: `C:\Users\user\.codex\generated_images\01a1f31b-1bfb-7410-af6a-af1b1d9a2535\exec-bc25802d-af34-461d-a42e-b0511e5b1019.png`  
+다시 그린 횟수: 0회  
+눈에 띄는 문제: 로고·글자·숫자는 보이지 않습니다.

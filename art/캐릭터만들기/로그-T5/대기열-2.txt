@@ -1,0 +1,85 @@
+남은 작업 49개
+== 16:05 preset:p01-stand preset:p01-run preset:p01-portrait
+걸린 시간 82초
+저장됨 preset:p01-stand
+저장됨 preset:p01-run
+저장됨 preset:p01-portrait
+== 16:07 preset:p02-stand preset:p02-run preset:p02-portrait
+걸린 시간 88초
+저장됨 preset:p02-stand
+저장됨 preset:p02-run
+저장됨 preset:p02-portrait
+== 16:08 preset:p03-stand preset:p03-run preset:p03-portrait
+걸린 시간 82초
+저장됨 preset:p03-stand
+저장됨 preset:p03-run
+저장됨 preset:p03-portrait
+== 16:10 preset:p04-stand preset:p04-run preset:p04-portrait
+걸린 시간 99초
+저장됨 preset:p04-stand
+저장됨 preset:p04-run
+저장됨 preset:p04-portrait
+== 16:11 preset:p05-stand preset:p05-run preset:p05-portrait
+걸린 시간 98초
+저장됨 preset:p05-stand
+저장됨 preset:p05-run
+저장됨 preset:p05-portrait
+== 16:13 preset:p06-stand preset:p06-run preset:p06-portrait
+걸린 시간 113초
+저장됨 preset:p06-stand
+저장됨 preset:p06-run
+저장됨 preset:p06-portrait
+== 16:15 item:shoes-1 item:shoes-2 item:shoes-3
+걸린 시간 107초
+저장됨 item:shoes-1
+저장됨 item:shoes-2
+저장됨 item:shoes-3
+== 16:17 item:shoes-4 item:shoes-5 item:top-1
+걸린 시간 107초
+저장됨 item:shoes-4
+저장됨 item:shoes-5
+저장됨 item:top-1
+== 16:18 item:top-2 item:top-3 item:top-4
+걸린 시간 92초
+저장됨 item:top-2
+저장됨 item:top-3
+저장됨 item:top-4
+== 16:20 item:top-5 item:acc-belt item:acc-cap
+걸린 시간 95초
+저장됨 item:top-5
+저장됨 item:acc-belt
+저장됨 item:acc-cap
+== 16:22 item:acc-sunglasses item:acc-watch item:acc-headband
+걸린 시간 83초
+저장됨 item:acc-sunglasses
+저장됨 item:acc-watch
+저장됨 item:acc-headband
+== 16:23 item:medal-5k item:medal-10k item:medal-half
+걸린 시간 95초
+저장됨 item:medal-5k
+저장됨 item:medal-10k
+저장됨 item:medal-half
+== 16:25 item:medal-full item:medal-100days item:medal-win
+걸린 시간 99초
+저장됨 item:medal-full
+저장됨 item:medal-100days
+저장됨 item:medal-win
+== 16:26 item:tattoo-wing item:tattoo-wave item:tattoo-bolt
+걸린 시간 80초
+저장됨 item:tattoo-wing
+저장됨 item:tattoo-wave
+저장됨 item:tattoo-bolt
+== 16:28 item:tattoo-mountain item:pet-dog item:pet-cat
+걸린 시간 93초
+저장됨 item:tattoo-mountain
+저장됨 item:pet-dog
+저장됨 item:pet-cat
+== 16:29 item:pet-rabbit item:pet-bird item:pet-turtle
+걸린 시간 96초
+저장됨 item:pet-rabbit
+저장됨 item:pet-bird
+저장됨 item:pet-turtle
+== 16:31 item:pet-creature
+걸린 시간 87초
+저장됨 item:pet-creature
+끝 16:32

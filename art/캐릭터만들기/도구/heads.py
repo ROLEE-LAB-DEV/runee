@@ -116,7 +116,15 @@ def process_patch(path, hid, kind, info, base, box, out_dir):
             teeth = (x[..., :3].min(2) > 185) & (x[..., :3].max(2) - x[..., :3].min(2) < 40)
             inner = x[..., :3].mean(2) < 70
             return ~(lips | teeth | inner)
-        nm = cv2.erode((not_mouth(base) & not_mouth(a)).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+        # T5(2026-11-19): 수염 자체가 어두워 '입 안(어두운 곳)'으로 잘못 빠졌다 → 입 위치는 기본 머리에서만 찾고, 고친 그림에서는 입술·이만 뺀다
+        # 또 T5 피부는 붉은 기가 강해 '입술(r-g>70)' 규칙이 피부 70%를 입술로 잡았다 → 입은 기본 머리의 이·입 안 덩어리를 넓혀서 정한다
+        rows = np.arange(h)[:, None] >= y0
+        teeth_b = (base[..., :3].min(2) > 185) & (base[..., :3].max(2) - base[..., :3].min(2) < 40)
+        inner_b = (base[..., :3].mean(2) < 90) & ~an0['hair']
+        mouth = B.largest((teeth_b | inner_b) & rows & ba, 0.2)
+        mouth = cv2.dilate(mouth.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25))) > 0
+        teeth_a = (a[..., :3].min(2) > 185) & (a[..., :3].max(2) - a[..., :3].min(2) < 40)
+        nm = ~mouth & ~(cv2.dilate(teeth_a.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0)
         m = va & ba & (lv < lb - 6) & an0['skin'] & nm & (np.arange(h)[:, None] >= y0)
         m = cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8)) > 0
         m &= nm
@@ -129,8 +137,9 @@ def process_patch(path, hid, kind, info, base, box, out_dir):
     m[neck_y + 1:] &= ba[neck_y + 1:]
     out = a.copy()
     if kind == 'stubble':   # 수염 그늘을 조금 더 진하게
-        out[..., :3] = np.clip(base[..., :3] + (a[..., :3] - base[..., :3]) * 1.8, 0, 255).astype(np.int32)
-    out[..., 3] = (B.soft(m, 1.0) * a[..., 3]).astype(np.int32)
+        pass   # T5: 수염을 또렷하게 다시 그려서 진하게 키우지 않는다(옛 E결은 1.8배). 대신 아래에서 투명도를 낮춰 짧고 옅은 면으로
+    STUB_ALPHA = 0.7 if kind == 'stubble' else 1.0
+    out[..., 3] = (B.soft(m, 2.0 if kind == 'stubble' else 1.0) * a[..., 3] * STUB_ALPHA).astype(np.int32)
     Image.fromarray(out.astype(np.uint8), 'RGBA').save(out_dir / f'{hid}.{kind}.png', optimize=True)
     an = analyze_head(a)
     hair = an['hair'] & m
@@ -141,7 +150,7 @@ def process_patch(path, hid, kind, info, base, box, out_dir):
 
 def build_heads(art_dir, out_dir):
     shutil.rmtree(out_dir, ignore_errors=True)
-    out_dir.mkdir(parents=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
     heads = {}
     for p in sorted(art_dir.glob('*.png')):
         stem = p.stem

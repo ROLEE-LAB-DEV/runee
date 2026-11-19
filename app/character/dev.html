@@ -41,7 +41,7 @@
   <div id="controls"></div>
   <div class="row"><b>단계 <span id="stageLabel"></span></b><input type="range" id="stageRange" min="1" max="5" step="1" value="1"></div>
   <div class="row"><b>지도·대결 크기 (120px)</b><div class="small" id="small"></div></div>
-  <div class="row"><b>달리기 컷 (runFrames)</b><div class="frames" id="frames"></div></div>
+  <div class="row"><b>달리기 컷 (runFrames)</b><label><input type="checkbox" id="outline"> 밝은 윤곽선 (setOutline, 높이 200 이하)</label><div class="frames" id="frames" style="background:#9fb59a"></div></div>
   <div class="row"><b>펫</b><div class="items" id="pets"></div></div>
   <div class="row"><b>장비 (신발·상의는 색으로, 훈장은 가슴에, 모자·헤어밴드·선글라스는 머리에. 시계·문신은 아이콘만)</b><div class="items" id="gear"></div></div>
   <div class="row"><b>store 'character' 자료</b><pre id="json"></pre></div>
@@ -87,7 +87,7 @@ function picChips(title, list, preview, get, set, head) {
 // 그림 묶음(그림체) 바꾸기: 앱에서는 settings.artPack, 여기서는 setArtPack
 let pack = localStorage.getItem('rn-char-dev-pack') || 'default';
 character.setArtPack(pack === 'default' ? null : pack);
-chips('그림 묶음 (미리보기)', character.artPacks, () => pack, id => { pack = id; localStorage.setItem('rn-char-dev-pack', id); location.reload(); });
+chips('그림 묶음 (개발 확인용, 앱 설정에는 기본만)', [{ id: 'default', name: '기본(T5)' }, { id: 's4', name: '옛 미리보기 S4' }, { id: 's25', name: '옛 미리보기 S25' }], () => pack, id => { pack = id; localStorage.setItem('rn-char-dev-pack', id); location.reload(); });
 const L = k => ({ get: () => ch.look[k], set: v => { ch.look[k] = v; delete ch._preset; } });
 chips('완성 캐릭터에서 시작', O.presets, () => ch._preset, id => { const p = O.presets.find(x => x.id === id); ch.look = { ...p.look }; ch.bodyType = p.bodyType; ch._preset = id; });
 chips('헤어스타일', O.hair, L('hair').get, L('hair').set);
@@ -123,6 +123,10 @@ for (const [boxId, ids, slot] of [['pets', ['pet-dog','pet-cat','pet-rabbit','pe
   }
 }
 
+const outlineBox = document.getElementById('outline');
+outlineBox.checked = localStorage.getItem('rn-char-dev-outline') !== '0';   // 기본 켬
+character.setOutline(outlineBox.checked);
+outlineBox.onchange = () => { localStorage.setItem('rn-char-dev-outline', outlineBox.checked ? '1' : '0'); character.setOutline(outlineBox.checked); refresh(); };
 const small = document.getElementById('small');
 const smallViews = ['stand', 'run', 'portrait'].map(p => character.render(small, ch, { pose: p, size: 120 }));
 

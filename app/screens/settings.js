@@ -227,8 +227,9 @@ export function mount(container, ctx) {
       settingSwitch('bodyChangeVisible', '몸 변화 표현 보이기', true, bodyExplanation)),
     section('캐릭터',
       button('캐릭터 다시 만들기', () => navigate('onboarding', { redo: '1' }), 'block')),
-    section('그림체 미리보기', artPackPicker(),
-      sub('고르는 중인 그림체를 미리 보는 기능이에요. 일부 그림은 지금 그림체로 보일 수 있어요.')),
+    // 그림체는 T5로 확정(2026-11-19 본기지). 고를 묶음이 둘 이상일 때만 이 칸을 보인다.
+    (ctx.character?.artPacks?.length > 1) ? section('그림체 미리보기', artPackPicker(),
+      sub('고르는 중인 그림체를 미리 보는 기능이에요. 일부 그림은 지금 그림체로 보일 수 있어요.')) : null,
     section('견본 자료(시연용)', sampleStatus, sampleButton('empty'), sampleButton('active')),
     section('내 기록 내려받기',
       h('label', { class: 'rn-settings__export-option' }, includeRoute, '경로 좌표도 포함'),

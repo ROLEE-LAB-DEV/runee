@@ -221,6 +221,9 @@ ctx.runnerTypes                // 9종 목록 [{ id, name, pair }]
 
 ## 9. 캐릭터 그림 묶음(그림체 미리보기) (캐릭터 방, 2026-11-19)
 
+> **[2026-11-19 오후 갱신, 본기지]** 그림체는 T5 "우리 동네 러너"로 확정됐고, 기본 그림(`default`)이 T5 그림이다(`art/캐릭터만들기/T5-교체-점검.md`). `character.artPacks`는 `[{ id: 'default', name: '기본' }]` 하나뿐이라 설정 화면의 그림체 칸은 숨겨진다(선택지가 둘 이상일 때만 보임). 아래 S4·S25 묶음 파일은 남아 있지만 개발 확인용(`character.setArtPack('s4')`)이다. 예전에 저장된 `settings.artPack: 's4'|'s25'`는 읽지 않는다.
+> **작은 크기 윤곽선:** `character.image(ch, pose, { size, outline })`, `runFrames(ch, { size, count, outline })`, 기본값 `character.setOutline(on)`. 높이 200 이하에서만 밝은 테두리를 두른다. 기본값은 켬(지도·인증·대결에서 또렷하게)으로 정했다.
+
 - 저장 값 `settings.artPack`으로 캐릭터 그림체를 바꾼다. 없거나 `'default'`이면 지금 그림체(기본), `'s4'`이면 미리보기 묶음 "한국 이모티콘풍(성인 변형)", `'s25'`이면 "스티커 캐릭터". 기본은 꺼짐이다. 사용자가 그림체를 고르기 전까지 미리보기는 켠 사람에게만 보인다.
 - 다른 방의 코드는 바꿀 것이 없다. `character.render`, `image`, `runFrames`, `headImage`, `toPngBlob` 등이 그리는 순간 `settings.artPack`을 읽는다. 값을 바꾼 뒤 이미 그려 둔 캐릭터는 `update()`를 한 번 불러 다시 그린다.
 - 설정 화면의 켬·끔 단추(서비스 화면 방): 선택지는 `character.artPacks`(`[{ id: 'default', name: '기본' }, { id: 's4', name: '미리보기: 한국 이모티콘풍' }, { id: 's25', name: '미리보기: 스티커 캐릭터' }]`). 고르면 `store.set('settings', { ...settings, artPack: id })`.

@@ -1,0 +1,21 @@
+== 17:16 head:long-straight-glasses face:long-straight-f2 face:long-straight-f3
+걸린 시간 182초
+복사 head:long-straight-glasses (원본 1장 중 마지막)
+저장됨 face:long-straight-f2
+복사 face:long-straight-f3 (원본 1장 중 마지막)
+== 17:19 acc:long-straight-cap acc:long-straight-headband acc:long-straight-sunglasses
+걸린 시간 179초
+복사 acc:long-straight-cap (원본 1장 중 마지막)
+복사 acc:long-straight-headband (원본 1장 중 마지막)
+저장됨 acc:long-straight-sunglasses
+== 17:23 body2:f-slim-4-stand body2:f-slim-4-run body2:f-slim-4-rest
+걸린 시간 145초
+저장됨 body2:f-slim-4-stand
+복사 body2:f-slim-4-run (원본 1장 중 마지막)
+저장됨 body2:f-slim-4-rest
+== 17:25 body2:slim-4-stand body2:slim-4-run body2:slim-4-rest
+걸린 시간 199초
+저장됨 body2:slim-4-stand
+저장됨 body2:slim-4-run
+저장됨 body2:slim-4-rest
+끝 17:28

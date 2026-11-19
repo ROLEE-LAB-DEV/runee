@@ -1,0 +1,5 @@
+저장 경로: 기존 파일이 있어 덮어쓰지 못했습니다. 생성 원본은 [여기](</C:/Users/user/.codex/generated_images/01a1f2ba-dc35-7fe0-b96b-0bdcb04e00e6/exec-cc13508b-c9bc-4eaa-b941-8e514421c240.png>)에 있습니다.
+
+다시 그린 횟수: 0회
+
+눈에 띄는 문제: 로고·글자·숫자는 보이지 않습니다.

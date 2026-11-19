@@ -1,0 +1,31 @@
+== 16:57 f-slim-5
+걸린 시간 150초
+저장됨 body2:f-slim-5-stand
+저장됨 body2:f-slim-5-run
+저장됨 body2:f-slim-5-rest
+== 17:00 slim-5
+걸린 시간 194초
+복사 body2:slim-5-stand (원본 1장 중 마지막)
+복사 body2:slim-5-run (원본 1장 중 마지막)
+복사 body2:slim-5-rest (원본 1장 중 마지막)
+== 17:03 f-round-5
+걸린 시간 159초
+복사 body2:f-round-5-stand (원본 1장 중 마지막)
+저장됨 body2:f-round-5-run
+저장됨 body2:f-round-5-rest
+== 17:06 f-round-4
+걸린 시간 166초
+저장됨 body2:f-round-4-stand
+복사 body2:f-round-4-run (원본 1장 중 마지막)
+저장됨 body2:f-round-4-rest
+== 17:08 round-4
+걸린 시간 156초
+복사 body2:round-4-stand (원본 1장 중 마지막)
+저장됨 body2:round-4-run
+복사 body2:round-4-rest (원본 1장 중 마지막)
+== 17:11 round-5
+걸린 시간 148초
+복사 body2:round-5-stand (원본 1장 중 마지막)
+저장됨 body2:round-5-run
+복사 body2:round-5-rest (원본 1장 중 마지막)
+끝 17:13

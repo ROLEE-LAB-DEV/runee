@@ -1,15 +1,28 @@
 {
- "version": "0.0.1",
- "configurations": [
-  {
-   "name": "char-8805",
-   "runtimeExecutable": "python",
-   "runtimeArgs": [
-    "-m",
-    "http.server",
-    "8805"
-   ],
-   "port": 8805
-  }
- ]
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "runee-app",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8780"
+      ],
+      "port": 8780
+    },
+    {
+      "name": "runee-char",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8805",
+        "--bind",
+        "127.0.0.1"
+      ],
+      "port": 8805,
+      "autoPort": false
+    }
+  ]
 }

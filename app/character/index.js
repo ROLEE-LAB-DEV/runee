@@ -11,8 +11,13 @@ import { manifest } from './manifest.js';
 import { parts } from './parts.js';
 import { assemble, partsFor, ACCESSORY_PATCH, headCanvas, PACKS, setArtPack, artPackOf } from './assemble.js';
 export { setArtPack, artPackOf };
-// 고를 수 있는 그림 묶음 (설정 화면용). 'default'는 지금 그림체
-export const artPacks = [{ id: 'default', name: '기본' }, ...Object.entries(PACKS).map(([id, k]) => ({ id, name: k.name }))];
+// 고를 수 있는 그림 묶음 (설정 화면용). 'default'는 지금 그림체(T5 "우리 동네 러너", 2026-11-19 확정).
+// S4·S25 미리보기는 그림체가 정해져 설정 화면에서 뺐다(묶음 파일과 setArtPack('s4'|'s25')은 개발 확인용으로 남김).
+export const artPacks = [{ id: 'default', name: '기본' }];
+// 작은 크기(높이 200 이하) 지도·인증용 밝은 윤곽선. image(ch, pose, { outline: true|false })로 한 번씩, setOutline()으로 기본값을 바꾼다(기본 켬).
+let outlineDefault = true;   // 2026-11-19 본기지 결정: 작은 크기(높이 200 이하)에서 기본으로 켬
+export function setOutline(on) { outlineDefault = !!on; }
+export function outlineOf() { return outlineDefault; }
 export { ACCESSORY_PATCH };
 
 export const options = opts;
@@ -106,11 +111,11 @@ async function compose(r, size) {
 }
 
 // 흰 테두리(스티커처럼). 그림을 여러 방향으로 흰색으로 찍어 바깥 테두리를 만든다
-function whiteEdge(src, r) {
+function whiteEdge(src, r, color = '#fff') {
   const p = Math.ceil(r) + 1;
   const c = document.createElement('canvas'); c.width = src.width + p * 2; c.height = src.height;
   const w = document.createElement('canvas'); w.width = src.width; w.height = src.height;
-  const wg = w.getContext('2d'); wg.drawImage(src, 0, 0); wg.globalCompositeOperation = 'source-in'; wg.fillStyle = '#fff'; wg.fillRect(0, 0, w.width, w.height);
+  const wg = w.getContext('2d'); wg.drawImage(src, 0, 0); wg.globalCompositeOperation = 'source-in'; wg.fillStyle = color; wg.fillRect(0, 0, w.width, w.height);
   const g = c.getContext('2d');
   for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; g.drawImage(w, p + Math.cos(a) * r, Math.sin(a) * r); }
   g.drawImage(src, p, 0);
@@ -140,7 +145,8 @@ export async function image(ch, pose = 'stand', o = {}) {
       src = mid; sx = 0; sy = 0; sw = mid.width; sh = mid.height;
     }
     g.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
-    if (A.edge && size <= 200) c = whiteEdge(c, Math.max(1.5, size / 60));   // 지도·대결 크기에서 배경과 떨어져 보이게
+    const outline = o.outline ?? (A.edge || outlineDefault);
+    if (outline && size <= 200) c = whiteEdge(c, Math.max(1.5, size / 60), o.outlineColor);   // 지도·대결 크기에서 배경과 떨어져 보이게
   } else {
     c = await compose(r, size);
   }
@@ -151,7 +157,7 @@ export async function image(ch, pose = 'stand', o = {}) {
 // 달리는 움직임 컷. 그림 컷이 있으면 그것을, 없으면 위아래로 튀는 효과로 만든다.
 export async function runFrames(ch, o = {}) {
   const size = o.size || 160, count = o.count || 8;
-  const base = await image(ch, 'run', { size });
+  const base = await image(ch, 'run', { size, outline: o.outline, outlineColor: o.outlineColor });
   const pad = Math.round(size * 0.08);
   const out = [];
   for (let i = 0; i < count; i++) {

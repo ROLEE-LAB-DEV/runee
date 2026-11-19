@@ -7,7 +7,7 @@ import { parts as s4parts } from './packs/s4.js';
 import { parts as s25parts } from './packs/s25.js';
 
 // ---- 그림 묶음(그림체) 갈아 끼우기 ----
-// settings.artPack: 없거나 'default' = 지금 그림체, 's4' = 미리보기(한국 이모티콘풍). 묶음에 없는 그림은 지금 그림체로 물러선다.
+// setArtPack()·ch.artPack: 없거나 'default' = 지금 그림체(T5), 's4'·'s25' = 옛 미리보기(개발 확인용). 묶음에 없는 그림은 지금 그림체로 물러선다.
 // 묶음의 머리는 덧그림이 아니라 통째로 바꾸는 그림이다(안경·수염 포함 그림을 따로 그렸다).
 export const PACKS = {
   s4: { name: '미리보기: 한국 이모티콘풍', parts: s4parts, base: new URL('../assets/character/s4/', import.meta.url), sink: 0.014, padTop: 0.18, edge: true },
@@ -16,8 +16,9 @@ export const PACKS = {
 let packOverride = null;
 export function setArtPack(name) { packOverride = name || null; fullCache.clear(); }
 export function artPackOf(ch) {
-  let p = packOverride || (ch && ch.artPack);
-  if (!p) { try { p = (JSON.parse(localStorage.getItem('runee.v1.settings') || 'null') || {}).artPack; } catch (e) { p = null; } }
+  // 2026-11-19 그림체를 T5로 확정해 설정 화면에서 S4·S25를 뺐다. 예전에 저장된 settings.artPack('s4' 등)은 읽지 않는다
+  // (고를 칸이 없어 되돌릴 수 없게 되므로). 개발 확인은 setArtPack('s4'|'s25') 또는 ch.artPack으로 한다.
+  const p = packOverride || (ch && ch.artPack);
   return PACKS[p] ? p : 'default';
 }
 

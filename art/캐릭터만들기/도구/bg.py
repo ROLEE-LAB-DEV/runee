@@ -94,8 +94,9 @@ def remove_bg(path, tol=20):
     return out
 
 
-def remove_bg_edge(path, tol=16, crop=True):
-    """가장자리에서 이어진 배경(과 같은 색조의 바닥 그림자)만 지운다. 안쪽의 흰 부분은 남긴다(아이템용)."""
+def remove_bg_edge(path, tol=16, crop=True, fill=0):
+    """가장자리에서 이어진 배경(과 같은 색조의 바닥 그림자)만 지운다. 안쪽의 흰 부분은 남긴다(아이템용).
+    fill>0: 물건 모양을 fill 픽셀로 닫고 안쪽 구멍을 메운다(흰·크림색 물건이 배경으로 지워지는 것 막기, T5 아이템)."""
     import cv2
     im = Image.open(path).convert("RGB")
     a = np.asarray(im, dtype=np.float32)
@@ -108,6 +109,14 @@ def remove_bg_edge(path, tol=16, crop=True):
     n, lab = cv2.connectedComponents(cand, connectivity=4)
     border = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
     bgm = np.isin(lab, list(border)) & (cand > 0)
+    if fill:
+        obj = (~bgm).astype(np.uint8)
+        cl = cv2.morphologyEx(obj, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (fill, fill)))
+        ff = cl.copy(); m = np.zeros((cl.shape[0] + 2, cl.shape[1] + 2), np.uint8)
+        cv2.floodFill(ff, m, (0, 0), 2)
+        holes = ff == 0
+        sure = diff > tol   # 배경색과 뚜렷이 다른 곳만 메운다
+        bgm = bgm & ~((cl > 0) & (sure | holes))
     alpha = Image.fromarray(((~bgm) * 255).astype(np.uint8))
     alpha = alpha.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
     # 떨어진 작은 조각 지우기
@@ -175,3 +184,28 @@ def remove_bg_body(path, tol=16):
     out = im.convert("RGBA"); out.putalpha(alpha)
     bb = alpha.point(lambda v: 255 if v > 20 else 0).getbbox()
     return out.crop(bb) if bb else out
+
+
+def remove_bg_gc(path, crop=True):
+    """그랩컷(OpenCV)으로 물건만 남긴다(T5 아이템, 2026-11-19). 가장자리에서 이어진 배경색은 확실한 배경,
+    배경과 크게 다른 곳은 물건일 가능성으로 두고 나머지는 그랩컷이 가른다. 가장 큰 덩어리만 남기고 안쪽 구멍은 메운다."""
+    import cv2
+    im = np.asarray(Image.open(path).convert("RGB"))
+    a = im.astype(np.float32); bg = bg_estimate(a); diff = np.abs(a - bg).max(2)
+    mask = np.full(diff.shape, cv2.GC_PR_BGD, np.uint8)
+    mask[diff > 40] = cv2.GC_PR_FGD
+    cand = (diff <= 10).astype(np.uint8); n, lab = cv2.connectedComponents(cand, connectivity=4)
+    border = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+    mask[np.isin(lab, list(border)) & (cand > 0)] = cv2.GC_BGD
+    bgd = np.zeros((1, 65), np.float64); fgd = np.zeros((1, 65), np.float64)
+    cv2.grabCut(cv2.cvtColor(im, cv2.COLOR_RGB2BGR), mask, None, bgd, fgd, 4, cv2.GC_INIT_WITH_MASK)
+    fg = ((mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD)).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(fg, 8)
+    if n > 1:
+        big = st[1:, cv2.CC_STAT_AREA].max()
+        fg = np.isin(lab, [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] >= big * 0.03]).astype(np.uint8)
+    ff = fg.copy(); m = np.zeros((fg.shape[0] + 2, fg.shape[1] + 2), np.uint8); cv2.floodFill(ff, m, (0, 0), 2); fg[ff == 0] = 1
+    al = Image.fromarray(fg * 255).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
+    out = Image.fromarray(im).convert("RGBA"); out.putalpha(al)
+    bb = al.point(lambda v: 255 if v > 20 else 0).getbbox()
+    return out.crop(bb) if (bb and crop) else out

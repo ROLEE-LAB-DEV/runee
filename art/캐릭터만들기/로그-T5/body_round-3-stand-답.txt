@@ -1,0 +1,3 @@
+저장 경로: [round-3-stand.png](C:/Users/user/Documents/runee/art/캐릭터만들기/몸/round-3-stand.png)  
+다시 그린 횟수: 0회  
+눈에 띄는 문제: 로고·글자·숫자는 보이지 않습니다.

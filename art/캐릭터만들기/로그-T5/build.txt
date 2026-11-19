@@ -1,0 +1,68 @@
+个 f-round-1-rest [202.3, 232] 132
+个 f-round-1-run [354.4, 252] 135
+个 f-round-1-stand [204.4, 228] 141
+个 f-round-2-rest [205.4, 238] 144
+个 f-round-2-run [357.5, 253] 147
+个 f-round-2-stand [189.5, 239] 137
+个 f-round-3-rest [174.0, 236] 144
+个 f-round-3-run [352.1, 262] 156
+个 f-round-3-stand [182.6, 236] 143
+个 f-round-4-rest [166.3, 216] 123
+个 f-round-4-run [343.3, 238] 132
+个 f-round-4-stand [177.2, 215] 119
+个 f-round-5-rest [196.2, 220] 130
+个 f-round-5-run [351.8, 239] 134
+个 f-round-5-stand [170.7, 222] 136
+个 f-slim-1-rest [145.6, 237] 134
+个 f-slim-1-run [322.2, 253] 137
+个 f-slim-1-stand [152.9, 237] 140
+个 f-slim-2-rest [148.8, 236] 138
+个 f-slim-2-run [328.4, 256] 144
+个 f-slim-2-stand [154.6, 237] 136
+个 f-slim-3-rest [158.6, 235] 134
+个 f-slim-3-run [343.0, 246] 138
+个 f-slim-3-stand [156.9, 234] 134
+个 f-slim-4-rest [150.0, 237] 136
+个 f-slim-4-run [333.0, 258] 147
+个 f-slim-4-stand [156.1, 240] 139
+个 f-slim-5-rest [161.4, 237] 140
+个 f-slim-5-run [334.8, 251] 137
+个 f-slim-5-stand [162.9, 232] 134
+个 round-1-rest [215.5, 229] 145
+个 round-1-run [372.9, 248] 150
+个 round-1-stand [216.1, 227] 147
+个 round-2-rest [200.4, 232] 139
+个 round-2-run [367.9, 243] 148
+个 round-2-stand [192.3, 229] 143
+个 round-3-rest [189.3, 229] 144
+个 round-3-run [357.4, 253] 156
+个 round-3-stand [190.3, 230] 146
+个 round-4-rest [176.5, 218] 141
+个 round-4-run [361.4, 227] 138
+个 round-4-stand [181.1, 214] 123
+个 round-5-rest [173.2, 212] 132
+个 round-5-run [356.6, 227] 133
+个 round-5-stand [180.3, 214] 125
+个 slim-1-rest [147.9, 239] 138
+个 slim-1-run [331.9, 249] 143
+个 slim-1-stand [152.3, 232] 139
+个 slim-2-rest [153.6, 235] 136
+个 slim-2-run [339.1, 252] 149
+个 slim-2-stand [157.8, 235] 139
+个 slim-3-rest [159.9, 235] 136
+个 slim-3-run [357.2, 249] 130
+个 slim-3-stand [156.8, 236] 138
+个 slim-4-rest [155.9, 234] 149
+个 slim-4-run [346.2, 247] 148
+个 slim-4-stand [160.2, 234] 137
+个 slim-5-rest [166.4, 231] 141
+个 slim-5-run [340.7, 248] 145
+个 slim-5-stand [165.3, 233] 142
+赣府 bob [251.0, 559] 309 ['f1', 'f2', 'f3'] ['glasses', 'cap', 'headband', 'sunglasses']
+赣府 buzz [228.4, 559] 331 ['f1', 'f2', 'f3'] ['stubble', 'glasses', 'cap', 'headband', 'sunglasses']
+赣府 long-straight [249.5, 559] 309 ['f1', 'f2', 'f3'] ['glasses', 'cap', 'headband', 'sunglasses']
+赣府 ponytail [251.0, 489] 263 ['f1', 'f2', 'f3'] ['glasses', 'cap', 'headband', 'sunglasses']
+赣府 short-curly [247.0, 559] 303 ['f1', 'f2', 'f3'] ['stubble', 'glasses', 'cap', 'headband', 'sunglasses']
+赣府 short-up [223.5, 559] 298 ['f1', 'f2', 'f3'] ['stubble', 'glasses', 'cap', 'headband', 'sunglasses']
+赣府 side-part [234.5, 558] 320 ['f1', 'f2', 'f3'] ['stubble', 'glasses', 'cap', 'headband', 'sunglasses']
+赣府 wavy-short [254.5, 559] 319 ['f1', 'f2', 'f3'] ['glasses', 'cap', 'headband', 'sunglasses']

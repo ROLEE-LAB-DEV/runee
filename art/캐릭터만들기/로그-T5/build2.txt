@@ -1,0 +1,32 @@
+个 f-round-4-rest [173.7, 238] 145
+个 f-round-4-run [346.4, 257] 155
+个 f-round-4-stand [181.5, 236] 145
+个 f-round-5-rest [169.4, 233] 144
+个 f-round-5-run [346.0, 259] 158
+个 f-round-5-stand [179.8, 236] 143
+个 f-slim-4-rest [146.9, 236] 135
+个 f-slim-4-run [326.9, 251] 144
+个 f-slim-4-stand [151.7, 232] 135
+个 f-slim-5-rest [146.1, 231] 134
+个 f-slim-5-run [326.4, 251] 136
+个 f-slim-5-stand [150.7, 230] 133
+个 round-4-rest [180.8, 229] 145
+个 round-4-run [353.1, 254] 157
+个 round-4-stand [188.0, 231] 148
+个 round-5-rest [184.2, 228] 146
+个 round-5-run [348.3, 253] 157
+个 round-5-stand [180.7, 230] 146
+个 slim-4-rest [149.5, 229] 133
+个 slim-4-run [329.9, 249] 146
+个 slim-4-stand [160.3, 229] 134
+个 slim-5-rest [144.5, 227] 136
+个 slim-5-run [332.2, 249] 148
+个 slim-5-stand [154.4, 229] 138
+赣府 bob [251.0, 559] 309 ['f1', 'f2', 'f3'] ['glasses', 'cap', 'headband', 'sunglasses']
+赣府 buzz [228.4, 559] 331 ['f1', 'f2', 'f3'] ['stubble', 'glasses', 'cap', 'headband', 'sunglasses']
+赣府 long-straight [217.0, 491] 253 ['f1', 'f2', 'f3'] ['glasses', 'cap', 'headband', 'sunglasses']
+赣府 ponytail [251.0, 489] 263 ['f1', 'f2', 'f3'] ['glasses', 'cap', 'headband', 'sunglasses']
+赣府 short-curly [247.0, 559] 303 ['f1', 'f2', 'f3'] ['stubble', 'glasses', 'cap', 'headband', 'sunglasses']
+赣府 short-up [223.5, 559] 298 ['f1', 'f2', 'f3'] ['stubble', 'glasses', 'cap', 'headband', 'sunglasses']
+赣府 side-part [234.5, 558] 320 ['f1', 'f2', 'f3'] ['stubble', 'glasses', 'cap', 'headband', 'sunglasses']
+赣府 wavy-short [254.5, 559] 319 ['f1', 'f2', 'f3'] ['glasses', 'cap', 'headband', 'sunglasses']

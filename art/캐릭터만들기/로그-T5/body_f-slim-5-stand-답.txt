@@ -1,0 +1,5 @@
+저장 경로: 지정 경로에 저장하지 못함. [생성된 원본 PNG](C:/Users/user/.codex/generated_images/01a1f278-cb54-7830-8ce1-26a548e8dda4/exec-fc58ed35-ef05-430d-a31c-86d8527dbbb1.png)
+
+다시 그린 횟수: 0회
+
+눈에 띄는 문제: 로고·글자·숫자는 보이지 않음.
