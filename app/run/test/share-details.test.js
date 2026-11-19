@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { prepareRoute, visibleRoute } from '../lib/geo.js';
+import { privacySummary, shareCopy, stepForProgress, timeOfDay } from '../lib/share-details.js';
+
+test('export steps follow progress and the real finish signal, including a GIF retry', () => {
+  assert.equal(stepForProgress('png', 0), '오늘 길을 그리는 중');
+  assert.equal(stepForProgress('png', { value: 1, stage: 'finish' }), '저장할 준비 중');
+  for (const kind of ['gif', 'video']) {
+    assert.equal(stepForProgress(kind, 0), '오늘 길을 그리는 중');
+    assert.equal(stepForProgress(kind, 0.01), '러너가 출발했어요');
+    assert.equal(stepForProgress(kind, 0.9), '저장할 준비 중');
+    assert.equal(stepForProgress(kind, { value: 0.7, stage: 'finish' }), '저장할 준비 중');
+  }
+  assert.equal(stepForProgress('gif', { value: 0.95, stage: 'frames' }), '러너가 출발했어요');
+});
+
+test('default share title and text use only the distance, to one decimal place', () => {
+  const expected = '오늘 내 러너가 달린 길 · 5.2km #runee';
+  assert.deepEqual(shareCopy(5210), { title: expected, text: expected });
+  assert.match(shareCopy(5000).text, /5\.0km/);
+});
+
+test('day part follows the start time as written in the record', () => {
+  const at = clock => timeOfDay(`2026-11-19T${clock}:00+09:00`);
+  for (const [clock, label] of [
+    ['00:00', '밤'], ['04:59', '밤'], ['05:00', '아침'], ['10:59', '아침'],
+    ['11:00', '낮'], ['16:59', '낮'], ['17:00', '저녁'], ['20:59', '저녁'], ['21:00', '밤'],
+  ]) assert.equal(at(clock), label);
+  assert.equal(timeOfDay('2026-11-19'), '');
+  assert.equal(timeOfDay(undefined), '');
+});
+
+test('privacy summary uses the actual clipped distance after short-route reduction', () => {
+  const route = prepareRoute([{ lat: 37, lon: 127 }, { lat: 37.001, lon: 127 }]);
+  const hidden = visibleRoute(route, { hideEndsM: 200 });
+  assert.equal(hidden.adjusted, true);
+  assert.equal(privacySummary(hidden, { hideEnds: true, hideNames: true }),
+    '출발·도착 근처 30m와 동네 이름을 가렸어요 · 바꾸기 ›');
+  assert.equal(privacySummary(hidden, { hideEnds: true, hideNames: false }),
+    '출발·도착 근처 30m를 가렸어요 · 바꾸기 ›');
+  const all = visibleRoute(route, { hideAll: true });
+  assert.equal(privacySummary(all, { hideEnds: false, hideNames: true }), '길 전체를 가렸어요 · 바꾸기 ›');
+  const shown = visibleRoute(route, { hideEndsM: 0 });
+  assert.equal(privacySummary(shown, { hideEnds: false, hideNames: true }), '출발·도착이 보여요 · 바꾸기 ›');
+});
+
+test('privacy summary names the radius around start and end, not the sum of hidden road', () => {
+  const pts = [];
+  for (let i = 0; i <= 50; i++) pts.push({ lat: 37 + i * 0.0002, lon: 127, t: i * 10 });
+  const route = visibleRoute(prepareRoute(pts), { hideEndsM: 200, seed: 'a' });
+  assert.ok(route.hiddenM > route.radiusM * 1.5);
+  assert.equal(privacySummary(route, { hideEnds: true, hideNames: false }),
+    `출발·도착 근처 ${Math.ceil(route.radiusM / 10) * 10}m를 가렸어요 · 바꾸기 ›`);
+});

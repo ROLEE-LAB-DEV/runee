@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>runee 화면 한눈에</title>
+<style>
+body{margin:0;padding:14px;background:#efe3d6;font-family:"Malgun Gothic",sans-serif;color:#33262b}
+h1{font-size:18px;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(6,200px);gap:12px 10px}
+figure{margin:0}
+figcaption{font-size:12px;font-weight:700;margin:0 0 4px 4px}
+.f{width:195px;height:422px;overflow:hidden;border-radius:16px;box-shadow:0 2px 8px #0003;background:#fbf3eb}
+iframe{width:390px;height:844px;border:0;transform:scale(.5);transform-origin:top left}
+</style></head><body>
+<h1>runee 서비스 화면 (견본 자료: 몇 주 달린 사람) — 개발 시안</h1>
+<div class="grid" id="g"></div>
+<script>
+const items=[['홈','home'],['성장','growth'],['꾸미기','wardrobe'],['상점','shop'],['대회 목록','contests'],['기록 대회 상세','event?id=grandprix'],
+['내 기록','records'],['설정','settings'],['처음 설정(다시 만들기)','onboarding?redo=1'],['달리기(오늘의 훈련 방이 끼움)','run'],['캐릭터 대결(게임 방이 끼움)','battle?contestId=daily'],['주간 목표','goals']];
+const g=document.getElementById('g');
+for(const [t,r] of items){const f=document.createElement('figure');f.innerHTML=`<figcaption>${t}</figcaption><div class="f"><iframe src="../index.html#/${r}" title="${t}"></iframe></div>`;g.append(f)}
+</script></body></html>

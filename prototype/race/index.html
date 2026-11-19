@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; connect-src 'none'; object-src 'none'; style-src 'self' file: 'unsafe-inline'">
+  <title>runee · 경주 시제품</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="characters.js"></script>
+  <script defer src="race-engine.js"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <div class="phone" id="phone">
+    <nav class="steps" aria-label="대회 진행 단계">
+      <ol>
+        <li aria-current="step"><span>1</span> 출전</li>
+        <li><span>2</span> 작전</li>
+        <li><span>3</span> 관전</li>
+        <li><span>4</span> 결과</li>
+      </ol>
+    </nav>
+    <main id="screen" aria-label="경주 시제품"></main>
+    <footer class="prototype-note">규칙을 보여 주는 시제품입니다. 실제 앱과 다릅니다</footer>
+  </div>
+</body>
+</html>

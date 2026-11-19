@@ -1,0 +1,5 @@
+세 장을 생성했지만 지정 폴더로 저장하는 명령이 응답하지 않아 저장을 확인하지 못했습니다. 아래는 생성된 원본 경로입니다.
+
+- C1: [원본 PNG](C:/Users/user/.codex/generated_images/01a1ee22-97a6-7fd1-9dc1-73a6707771b2/exec-1bd803cd-c6fa-4adb-8df6-c2dd848e0cc9.png) — 다시 그린 횟수 0회; 눈에 띄는 문제 없음.
+- C2: [원본 PNG](C:/Users/user/.codex/generated_images/01a1ee22-97a6-7fd1-9dc1-73a6707771b2/exec-f153c63d-7117-4c53-95fc-cb40903e9e09.png) — 다시 그린 횟수 0회; 눈에 띄는 문제 없음.
+- C3: [원본 PNG](C:/Users/user/.codex/generated_images/01a1ee22-97a6-7fd1-9dc1-73a6707771b2/exec-e82f619b-976c-4d5e-8388-1c197aa396a3.png) — 다시 그린 횟수 0회; 눈에 띄는 문제 없음.

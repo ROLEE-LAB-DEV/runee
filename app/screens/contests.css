@@ -1,0 +1,113 @@
+.rn-contests .rn-seg__item {
+  min-height: var(--tap-min);
+}
+
+.rn-contests__daily .rn-item__thumb,
+.rn-contests__daily .rn-row .rn-icon {
+  color: var(--c-primary-ink);
+}
+
+.rn-contests__daily .rn-row .rn-icon {
+  width: var(--sp-4);
+  height: var(--sp-4);
+}
+
+.rn-contests__row {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--c-line);
+  background: transparent;
+  text-align: start;
+}
+
+.rn-contests__row .rn-item__title,
+.rn-contests__row .rn-item__sub {
+  display: block;
+  white-space: normal;
+}
+
+.rn-contests__row .rn-item__thumb {
+  color: var(--c-primary-ink);
+}
+
+.rn-contests__poster {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  min-height: calc(4 * var(--sp-12));
+  border: 0;
+  background: linear-gradient(to bottom, transparent, var(--ink-900) 70%),
+    url('../assets/ui/poster-autumn-river.jpg') center 55% / cover no-repeat,
+    var(--grad-dawn);
+  color: var(--c-on-primary);
+  text-align: start;
+}
+
+.rn-contests__poster-info {
+  font-size: var(--fs-13);
+}
+
+.rn-contests__poster .rn-badge {
+  background: var(--ink-900);
+  color: inherit;
+}
+
+.rn-contests__record-later {
+  padding-block: 0;
+  opacity: .9;
+}
+
+.rn-contests__record-later summary {
+  min-height: var(--tap-min);
+  padding-block: var(--sp-3);
+  color: var(--c-text-2);
+  font-size: var(--fs-15);
+  font-weight: var(--fw-bold);
+  cursor: pointer;
+}
+
+.rn-contests__record-later[open] summary {
+  border-bottom: 1px solid var(--c-line);
+}
+
+.rn-contests__reward {
+  color: var(--c-primary-ink);
+  font-weight: var(--fw-bold);
+}
+
+.rn-contests .rn-grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.rn-contests .rn-grid-2 .rn-badge {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--sp-6);
+  padding-block: var(--sp-1);
+  white-space: normal;
+  line-height: var(--lh-snug);
+}
+
+.rn-contests__info > div {
+  display: grid;
+  grid-template-columns: calc(var(--sp-12) + var(--sp-2)) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--sp-4);
+}
+
+.rn-contests__info > div + div {
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--c-line);
+}
+
+.rn-contests__rules {
+  display: grid;
+  gap: var(--sp-2);
+  padding-inline-start: var(--sp-4);
+  list-style: disc;
+}
+
+.rn-contests__later { opacity: .78; }

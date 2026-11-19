@@ -1,0 +1,5 @@
+이미지 3장을 생성했지만 파일 저장 명령이 응답하지 않아 지정 폴더에 저장되었는지 확인하지 못했습니다. 아래는 생성된 원본 경로입니다.
+
+- B1 포니테일: [원본 PNG](C:/Users/user/.codex/generated_images/01a1ee22-9773-7770-abfa-12c47b7d739b/exec-4237d355-4be8-4ca2-b02d-665a19064b81.png) · 다시 그린 횟수 0회 · 얼굴에 물방울이 보임.
+- B2 올림머리: [원본 PNG](C:/Users/user/.codex/generated_images/01a1ee22-9773-7770-abfa-12c47b7d739b/exec-a9ef0396-99a8-4a1a-b8a8-1aa6223b809b.png) · 다시 그린 횟수 0회 · 얼굴에 물방울이 보임.
+- B3 단발: [원본 PNG](C:/Users/user/.codex/generated_images/01a1ee22-9773-7770-abfa-12c47b7d739b/exec-f09b2819-6175-426c-849e-2a8fbd22b976.png) · 다시 그린 횟수 0회 · 얼굴에 물방울이 보임.

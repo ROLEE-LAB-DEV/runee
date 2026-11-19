@@ -1,0 +1,45 @@
+[
+  {
+    "id": "yeouido-riverside",
+    "name": "여의도 한강공원",
+    "bbox": [
+      37.518,
+      126.904,
+      37.54,
+      126.952
+    ],
+    "file": "yeouido-riverside.json",
+    "samples": [
+      "강변왕복-5km.gpx"
+    ]
+  },
+  {
+    "id": "olympic-park",
+    "name": "올림픽공원",
+    "bbox": [
+      37.512,
+      127.108,
+      37.53,
+      127.134
+    ],
+    "file": "olympic-park.json",
+    "samples": [
+      "공원순환-3km.gpx"
+    ]
+  },
+  {
+    "id": "downtown-jongno",
+    "name": "청계천과 종로",
+    "bbox": [
+      37.564,
+      126.95,
+      37.58,
+      127.058
+    ],
+    "file": "downtown-jongno.json",
+    "samples": [
+      "도심-10km.gpx",
+      "도심-10km.csv"
+    ]
+  }
+]

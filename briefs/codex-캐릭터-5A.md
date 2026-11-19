@@ -1,0 +1,5 @@
+# 캐릭터 5A — 안경·수염 고쳐 그리기
+공통 규칙을 따른다. 프롬프트는 아래 문장만 쓴다. 각 그림은 적힌 참고 이미지 한 장을 넣고 그 그림을 고쳐 그린다.
+1. `art/캐릭터만들기/머리/side-part-glasses.png` — 참고: `art/캐릭터만들기/머리/side-part.png`. Edit this exact image. Add ONLY a pair of thin, round, clear-framed glasses with a light gray frame, sitting naturally on the nose. Keep everything else exactly the same: the same face, hair, expression, head angle, head size, neck cut, lighting, framing, background and image size.
+2. `art/캐릭터만들기/머리/short-curly-glasses.png` — 참고: `art/캐릭터만들기/머리/short-curly.png`. Edit this exact image. Add ONLY a pair of thin, round, clear-framed glasses with a light gray frame, sitting naturally on the nose. Keep everything else exactly the same: the same face, hair, expression, head angle, head size, neck cut, lighting, framing, background and image size.
+3. `art/캐릭터만들기/머리/buzz-glasses.png` — 참고: `art/캐릭터만들기/머리/buzz.png`. Edit this exact image. Add ONLY a pair of thin, round, clear-framed glasses with a light gray frame, sitting naturally on the nose. Keep everything else exactly the same: the same face, hair, expression, head angle, head size, neck cut, lighting, framing, background and image size.

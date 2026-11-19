@@ -1,0 +1,5 @@
+지정 폴더로의 저장을 확인하지 못해 생성 원본 경로를 적습니다.
+
+- S19: [생성 원본](C:/Users/user/.codex/generated_images/01a1ef53-d03d-7143-bdab-10656fa3f6bf/exec-3f239580-a992-48e9-ba09-bc2ae117fb13.png) · 다시 그린 횟수 0회 · 눈에 띄는 문제 없음
+- S20: [생성 원본](C:/Users/user/.codex/generated_images/01a1ef53-d03d-7143-bdab-10656fa3f6bf/exec-e8ac28c7-e942-4c2f-b959-78f35c71437d.png) · 다시 그린 횟수 0회 · 눈에 띄는 문제 없음
+- S21: [생성 원본](C:/Users/user/.codex/generated_images/01a1ef53-d03d-7143-bdab-10656fa3f6bf/exec-a387d7fe-a604-4efd-b7a7-f1b937485f2c.png) · 다시 그린 횟수 0회 · 요청한 약 4등신보다 길고 평면적인 그림에 가까움

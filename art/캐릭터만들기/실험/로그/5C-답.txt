@@ -1,0 +1,3 @@
+- [short-curly-stubble.png](art/캐릭터만들기/머리/short-curly-stubble.png) — 다시 그린 횟수 0회; 눈에 띄는 문제 없음.
+- [buzz-stubble.png](art/캐릭터만들기/머리/buzz-stubble.png) — 다시 그린 횟수 0회; 눈에 띄는 문제 없음.
+- [short-up-glasses-stubble.png](art/캐릭터만들기/머리/short-up-glasses-stubble.png) — 다시 그린 횟수 0회; 안경테가 투명 소재보다는 금속성 회색으로 보임.

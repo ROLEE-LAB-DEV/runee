@@ -1,0 +1,41 @@
+/* 시안 1a·1b (처음 설정) 전용 배치 */
+.ob-top { position: absolute; left: 0; right: 0; top: 47px; height: 52px; display: flex; align-items: center; gap: 8px; padding: 0 8px; z-index: 5; }
+.ob-steps { flex: 1; display: flex; gap: 6px; justify-content: center; }
+.ob-steps b { width: 28px; height: 6px; border-radius: 3px; background: var(--c-line-strong); }
+.ob-steps b.done { background: var(--sun-200); }
+.ob-steps b.now { width: 44px; background: var(--grad-sun); }
+.ob-head { position: absolute; left: var(--page-x); right: var(--page-x); top: 104px; z-index: 5; }
+.ob-head h1 { font-size: 26px; font-weight: 900; letter-spacing: -.045em; line-height: 1.25; }
+.ob-head p { margin-top: 4px; font-size: 14px; color: var(--c-text-2); }
+
+.ob-stage { position: absolute; left: var(--page-x); right: var(--page-x); top: 182px; height: 300px; border-radius: var(--r-xl); background: var(--grad-stage); overflow: hidden; }
+.ob-stage__glow { position: absolute; left: 50%; top: 45%; width: 280px; height: 280px; margin: -140px 0 0 -140px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.9), transparent 65%); }
+.ob-stage__char { position: absolute; left: 0; right: 0; margin: 0 auto; bottom: 30px; height: 250px; filter: drop-shadow(0 12px 12px rgba(120,60,30,.22)); z-index: 2; }
+.ob-stage__floor { position: absolute; left: 50%; bottom: 22px; width: 150px; height: 22px; margin-left: -75px; border-radius: 50%; background: radial-gradient(closest-side, rgba(120,60,30,.28), transparent); }
+.ob-preview { position: absolute; right: 10px; top: 10px; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 4px 8px 4px 10px; border-radius: 999px; background: rgba(255,255,255,.8); backdrop-filter: blur(8px); box-shadow: var(--sh-1); font-size: 11px; font-weight: 700; color: var(--c-text-2); }
+.ob-preview span { margin-right: 4px; }
+.ob-preview img { height: 30px; }
+.ob-preview .rn-icon { width: 10px; height: 10px; color: var(--c-text-3); }
+
+.ob-panel { position: absolute; left: var(--page-x); right: var(--page-x); top: 498px; display: flex; flex-direction: column; gap: 12px; }
+.ob-body { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ob-body__opt { align-items: center; text-align: center; padding: 14px 10px 14px; }
+.ob-body__opt svg { width: 64px; height: 76px; }
+.ob-body__opt b { font-size: 17px; font-weight: 900; letter-spacing: -.03em; }
+.ob-body__opt small { font-size: 12px; color: var(--c-text-3); }
+.ob-cta { position: absolute; left: var(--page-x); right: var(--page-x); bottom: 30px; }
+
+/* 1a: 외관 고르기 */
+.ob-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--c-line); }
+.ob-tabs button { flex: 1; height: 40px; border: 0; background: none; font-size: 14px; font-weight: 700; color: var(--c-text-3); border-bottom: 2.5px solid transparent; margin-bottom: -1px; }
+.ob-tabs button[aria-selected="true"] { color: var(--c-text); border-color: var(--c-text); }
+.ob-hair { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ob-hair .rn-choice { padding: 6px 6px 8px; align-items: center; gap: 2px; }
+.ob-hair .face { width: 100%; height: 58px; border-radius: 12px; background: var(--grad-dawn); overflow: hidden; }
+.ob-hair .face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0%; }
+.ob-hair small { font-size: 11.5px; font-weight: 700; color: var(--c-text-2); white-space: nowrap; }
+.ob-hair .rn-choice[aria-checked="true"]::after { right: 6px; top: 6px; width: 20px; height: 20px; font-size: 12px; }
+.ob-colors { display: flex; align-items: center; gap: 12px; }
+.ob-colors span { font-size: 13px; font-weight: 700; color: var(--c-text-2); width: 44px; }
+.ob-name { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 14px; background: var(--c-surface); box-shadow: inset 0 0 0 1.5px var(--c-line); font-size: 16px; font-weight: 800; }
+.ob-name .rn-icon { margin-left: auto; width: 18px; height: 18px; color: var(--c-text-3); }

@@ -1,0 +1,8757 @@
+[
+  {
+    "name": "직접 입력만",
+    "runs": [
+      {
+        "id": "same",
+        "startedAt": "2026-01-05T08:00:00+09:00",
+        "durationSec": 2040,
+        "distanceM": 4100,
+        "zones": [
+          0,
+          2040,
+          0,
+          0,
+          0
+        ],
+        "climbM": 25,
+        "source": "manual"
+      }
+    ],
+    "now": "2026-01-06T00:00:00+09:00",
+    "expect": {
+      "mastery": {
+        "cardio": 0.0,
+        "tempo": 0.0,
+        "endurance": 0.0,
+        "sprint": 0.0,
+        "legs": 0.0
+      },
+      "training": {
+        "cardio": 0.0,
+        "tempo": 0.0,
+        "endurance": 0.0,
+        "sprint": 0.0,
+        "legs": 0.0
+      },
+      "condition": 50,
+      "stage": 1
+    }
+  },
+  {
+    "name": "직접 입력과 같은 ID 건강 기록",
+    "runs": [
+      {
+        "id": "same",
+        "startedAt": "2026-01-05T08:00:00+09:00",
+        "durationSec": 2040,
+        "distanceM": 4100,
+        "zones": [
+          0,
+          2040,
+          0,
+          0,
+          0
+        ],
+        "climbM": 25,
+        "source": "manual"
+      },
+      {
+        "id": "same",
+        "startedAt": "2026-01-05T08:00:00+09:00",
+        "durationSec": 2040,
+        "distanceM": 4100,
+        "zones": [
+          0,
+          2040,
+          0,
+          0,
+          0
+        ],
+        "climbM": 25,
+        "source": "health"
+      }
+    ],
+    "now": "2026-01-06T00:00:00+09:00",
+    "expect": {
+      "mastery": {
+        "cardio": 0.647455915188472,
+        "tempo": 0.686410106629689,
+        "endurance": 0.8486328571424062,
+        "sprint": 0.3805638700366776,
+        "legs": 0.7139273506125088
+      },
+      "training": {
+        "cardio": 0.4086667721018504,
+        "tempo": 0.4328265560493048,
+        "endurance": 0.5328873807741297,
+        "sprint": 0.24179731695490544,
+        "legs": 0.44986236728273693
+      },
+      "condition": 46.457142857142856,
+      "stage": 1
+    }
+  },
+  {
+    "name": "중복 ID와 순서",
+    "runs": [
+      {
+        "id": "same",
+        "startedAt": "2026-01-05T08:00:00+09:00",
+        "durationSec": 2040,
+        "distanceM": 2000,
+        "zones": [
+          0,
+          2040,
+          0,
+          0,
+          0
+        ],
+        "climbM": 25,
+        "source": "health"
+      },
+      {
+        "id": "same",
+        "startedAt": "2026-01-05T08:00:00+09:00",
+        "durationSec": 2040,
+        "distanceM": 4100,
+        "zones": [
+          0,
+          2040,
+          0,
+          0,
+          0
+        ],
+        "climbM": 25,
+        "source": "health"
+      },
+      {
+        "id": "same",
+        "startedAt": "2026-01-05T08:00:00+09:00",
+        "durationSec": 2040,
+        "distanceM": 4100,
+        "zones": [
+          0,
+          2040,
+          0,
+          0,
+          0
+        ],
+        "climbM": 25,
+        "source": "health"
+      }
+    ],
+    "now": "2026-01-06T00:00:00+09:00",
+    "expect": {
+      "mastery": {
+        "cardio": 0.647455915188472,
+        "tempo": 0.686410106629689,
+        "endurance": 0.8486328571424062,
+        "sprint": 0.3805638700366776,
+        "legs": 0.7139273506125088
+      },
+      "training": {
+        "cardio": 0.4086667721018504,
+        "tempo": 0.4328265560493048,
+        "endurance": 0.5328873807741297,
+        "sprint": 0.24179731695490544,
+        "legs": 0.44986236728273693
+      },
+      "condition": 46.457142857142856,
+      "stage": 1
+    }
+  },
+  {
+    "name": "겹침은 긴 기록 우선",
+    "runs": [
+      {
+        "id": "same",
+        "startedAt": "2026-01-05T08:00:00+09:00",
+        "durationSec": 2040,
+        "distanceM": 4100,
+        "zones": [
+          0,
+          2040,
+          0,
+          0,
+          0
+        ],
+        "climbM": 25,
+        "source": "health"
+      },
+      {
+        "id": "longer",
+        "startedAt": "2026-01-05T08:15:00+09:00",
+        "durationSec": 2700,
+        "distanceM": 4500,
+        "zones": [
+          0,
+          0,
+          2700,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      }
+    ],
+    "now": "2026-01-06T00:00:00+09:00",
+    "expect": {
+      "mastery": {
+        "cardio": 1.45884059426018,
+        "tempo": 2.0608388154527955,
+        "endurance": 0.8685930810014879,
+        "sprint": 0.7402853542682584,
+        "legs": 1.0733752250305786
+      },
+      "training": {
+        "cardio": 0.9009671045790147,
+        "tempo": 1.2505025870876312,
+        "endurance": 0.5451368666278393,
+        "sprint": 0.46615656268393174,
+        "legs": 0.6700071581961345
+      },
+      "condition": 46.0,
+      "stage": 1
+    }
+  },
+  {
+    "name": "자정 운동 한 건",
+    "runs": [
+      {
+        "id": "whole",
+        "startedAt": "2026-01-11T23:00:00+09:00",
+        "durationSec": 9000,
+        "distanceM": 0,
+        "zones": [
+          0,
+          4500,
+          4500,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      }
+    ],
+    "now": "2026-01-13T00:00:00+09:00",
+    "expect": {
+      "mastery": {
+        "cardio": 1.8572471054526971,
+        "tempo": 2.378141864564264,
+        "endurance": 2.6057947194479434,
+        "sprint": 1.012585736187482,
+        "legs": 1.4592561986072088
+      },
+      "training": {
+        "cardio": 1.1106042918558061,
+        "tempo": 1.4009862156133543,
+        "endurance": 1.524720052695963,
+        "sprint": 0.61918654539214,
+        "legs": 0.8821217261781622
+      },
+      "condition": 42.8,
+      "stage": 1
+    }
+  },
+  {
+    "name": "자정 운동 둘로 분할",
+    "runs": [
+      {
+        "id": "part-1",
+        "startedAt": "2026-01-11T23:00:00+09:00",
+        "durationSec": 3600,
+        "distanceM": 0,
+        "zones": [
+          0,
+          1800,
+          1800,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "part-2",
+        "startedAt": "2026-01-12T00:00:00+09:00",
+        "durationSec": 5400,
+        "distanceM": 0,
+        "zones": [
+          0,
+          2700,
+          2700,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      }
+    ],
+    "now": "2026-01-13T00:00:00+09:00",
+    "expect": {
+      "mastery": {
+        "cardio": 1.8572471054526971,
+        "tempo": 2.378141864564264,
+        "endurance": 2.6057947194479434,
+        "sprint": 1.012585736187482,
+        "legs": 1.4592561986072088
+      },
+      "training": {
+        "cardio": 1.1106042918558061,
+        "tempo": 1.4009862156133543,
+        "endurance": 1.524720052695963,
+        "sprint": 0.61918654539214,
+        "legs": 0.8821217261781622
+      },
+      "condition": 42.8,
+      "stage": 1
+    }
+  },
+  {
+    "name": "구간 없는 자정 운동 한 건",
+    "runs": [
+      {
+        "id": "whole-speed",
+        "startedAt": "2026-01-11T23:30:00+09:00",
+        "durationSec": 3000,
+        "distanceM": 6000,
+        "zones": null,
+        "climbM": 0,
+        "source": "health"
+      }
+    ],
+    "now": "2026-01-13T00:00:00+09:00",
+    "expect": {
+      "mastery": {
+        "cardio": 0.30590314801724516,
+        "tempo": 0.4347200403618703,
+        "endurance": 0.8134696745758221,
+        "sprint": 0.28372234940947627,
+        "legs": 0.41598454408133323
+      },
+      "training": {
+        "cardio": 0.17326819010163247,
+        "tempo": 0.24574997896525058,
+        "endurance": 0.4570159113718077,
+        "sprint": 0.16075761196689903,
+        "legs": 0.2352268567043967
+      },
+      "condition": 51.6,
+      "stage": 1
+    }
+  },
+  {
+    "name": "구간 없는 자정 운동 둘로 분할",
+    "runs": [
+      {
+        "id": "slow-part",
+        "startedAt": "2026-01-11T23:30:00+09:00",
+        "durationSec": 1800,
+        "distanceM": 2800,
+        "zones": null,
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "fast-part",
+        "startedAt": "2026-01-12T00:00:00+09:00",
+        "durationSec": 1200,
+        "distanceM": 3200,
+        "zones": null,
+        "climbM": 0,
+        "source": "health"
+      }
+    ],
+    "now": "2026-01-13T00:00:00+09:00",
+    "expect": {
+      "mastery": {
+        "cardio": 0.31273344711321016,
+        "tempo": 0.44435638267224253,
+        "endurance": 0.8311321937765201,
+        "sprint": 0.290065387323051,
+        "legs": 0.42521525795484094
+      },
+      "training": {
+        "cardio": 0.1771189186423914,
+        "tempo": 0.2511598576640692,
+        "endurance": 0.4667965756573906,
+        "sprint": 0.16433614210885902,
+        "legs": 0.24041226418285766
+      },
+      "condition": 51.6,
+      "stage": 1
+    }
+  },
+  {
+    "name": "하루 한도 전에 긴 달리기",
+    "runs": [
+      {
+        "id": "long",
+        "startedAt": "2026-01-05T08:00:00+09:00",
+        "durationSec": 6600,
+        "distanceM": 4300,
+        "zones": [
+          0,
+          0,
+          6600,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      }
+    ],
+    "now": "2026-01-06T00:00:00+09:00",
+    "expect": {
+      "mastery": {
+        "cardio": 2.041272493856006,
+        "tempo": 2.853398123810502,
+        "endurance": 2.076854793443771,
+        "sprint": 1.0508423152426662,
+        "legs": 1.5131329426471833
+      },
+      "training": {
+        "cardio": 1.239362228897765,
+        "tempo": 1.6889464115127422,
+        "endurance": 1.2596103212216956,
+        "sprint": 0.6563396442914516,
+        "legs": 0.9330572808833678
+      },
+      "condition": 46.0,
+      "stage": 1
+    }
+  },
+  {
+    "name": "하루 한도 뒤 전력 달리기",
+    "runs": [
+      {
+        "id": "long",
+        "startedAt": "2026-01-05T08:00:00+09:00",
+        "durationSec": 6600,
+        "distanceM": 4300,
+        "zones": [
+          0,
+          0,
+          6600,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "flat-out",
+        "startedAt": "2026-01-05T15:00:00+09:00",
+        "durationSec": 1080,
+        "distanceM": 900,
+        "zones": [
+          0,
+          0,
+          0,
+          0,
+          1080
+        ],
+        "climbM": 170,
+        "source": "health"
+      }
+    ],
+    "now": "2026-01-06T00:00:00+09:00",
+    "expect": {
+      "mastery": {
+        "cardio": 2.041272493856006,
+        "tempo": 2.853398123810502,
+        "endurance": 2.076854793443771,
+        "sprint": 1.0508423152426662,
+        "legs": 1.5131329426471833
+      },
+      "training": {
+        "cardio": 1.239362228897765,
+        "tempo": 1.6889464115127422,
+        "endurance": 1.2596103212216956,
+        "sprint": 0.6563396442914516,
+        "legs": 0.9330572808833678
+      },
+      "condition": 46.0,
+      "stage": 1
+    }
+  },
+  {
+    "name": "주 한도 뒤 일곱째 날 3분",
+    "runs": [
+      {
+        "id": "easy-0",
+        "startedAt": "2026-01-05T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4800,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "easy-1",
+        "startedAt": "2026-01-06T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4800,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "easy-2",
+        "startedAt": "2026-01-07T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4800,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "easy-3",
+        "startedAt": "2026-01-08T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4800,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "easy-4",
+        "startedAt": "2026-01-09T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4800,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "easy-5",
+        "startedAt": "2026-01-10T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4800,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "extra",
+        "startedAt": "2026-01-11T08:00:00+09:00",
+        "durationSec": 180,
+        "distanceM": 300,
+        "zones": [
+          0,
+          180,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      }
+    ],
+    "now": "2026-01-12T00:00:00+09:00",
+    "expect": {
+      "mastery": {
+        "cardio": 3.417592647822201,
+        "tempo": 3.5975510188742548,
+        "endurance": 4.325031770142449,
+        "sprint": 2.119278102661754,
+        "legs": 2.9890621535020756
+      },
+      "training": {
+        "cardio": 1.7320176293488527,
+        "tempo": 1.815699793280292,
+        "endurance": 2.1448395346593028,
+        "sprint": 1.1033248421204496,
+        "legs": 1.5292512476791573
+      },
+      "condition": 39.572863999999996,
+      "stage": 1
+    }
+  },
+  {
+    "name": "주 한도 뒤 일곱째 날 쉬기",
+    "runs": [
+      {
+        "id": "easy-0",
+        "startedAt": "2026-01-05T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4800,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "easy-1",
+        "startedAt": "2026-01-06T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4800,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "easy-2",
+        "startedAt": "2026-01-07T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4800,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "easy-3",
+        "startedAt": "2026-01-08T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4800,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "easy-4",
+        "startedAt": "2026-01-09T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4800,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "easy-5",
+        "startedAt": "2026-01-10T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4800,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      }
+    ],
+    "now": "2026-01-12T00:00:00+09:00",
+    "expect": {
+      "mastery": {
+        "cardio": 3.417592647822201,
+        "tempo": 3.5975510188742548,
+        "endurance": 4.325031770142449,
+        "sprint": 2.119278102661754,
+        "legs": 2.9890621535020756
+      },
+      "training": {
+        "cardio": 1.730800241666939,
+        "tempo": 1.8144406141657445,
+        "endurance": 2.143431210785154,
+        "sprint": 1.1024716214281651,
+        "legs": 1.5281416326391666
+      },
+      "condition": 41.572863999999996,
+      "stage": 1
+    }
+  },
+  {
+    "name": "템포 주 초",
+    "runs": [
+      {
+        "id": "0",
+        "startedAt": "2026-01-05T08:00:00+09:00",
+        "durationSec": 1920,
+        "distanceM": 4400,
+        "zones": [
+          0,
+          0,
+          1920,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "1",
+        "startedAt": "2026-01-06T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4400,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "2",
+        "startedAt": "2026-01-07T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4400,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "3",
+        "startedAt": "2026-01-08T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4400,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "4",
+        "startedAt": "2026-01-09T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4400,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "5",
+        "startedAt": "2026-01-10T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4400,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "6",
+        "startedAt": "2026-01-11T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4400,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      }
+    ],
+    "now": "2026-01-12T00:00:00+09:00",
+    "expect": {
+      "mastery": {
+        "cardio": 3.495078368055843,
+        "tempo": 3.868022220903643,
+        "endurance": 4.0769768180708885,
+        "sprint": 2.119278102661754,
+        "legs": 2.9890621535020756
+      },
+      "training": {
+        "cardio": 1.7814382418106471,
+        "tempo": 1.9480219357631516,
+        "endurance": 2.0597337049733944,
+        "sprint": 1.114276048430356,
+        "legs": 1.5434839064590329
+      },
+      "condition": 39.572863999999996,
+      "stage": 1
+    }
+  },
+  {
+    "name": "템포 주 말",
+    "runs": [
+      {
+        "id": "0",
+        "startedAt": "2026-01-05T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4400,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "1",
+        "startedAt": "2026-01-06T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4400,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "2",
+        "startedAt": "2026-01-07T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4400,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "3",
+        "startedAt": "2026-01-08T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4400,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "4",
+        "startedAt": "2026-01-09T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4400,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "5",
+        "startedAt": "2026-01-10T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4400,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "6",
+        "startedAt": "2026-01-11T08:00:00+09:00",
+        "durationSec": 1920,
+        "distanceM": 4400,
+        "zones": [
+          0,
+          0,
+          1920,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      }
+    ],
+    "now": "2026-01-12T00:00:00+09:00",
+    "expect": {
+      "mastery": {
+        "cardio": 3.495078368055843,
+        "tempo": 3.868022220903643,
+        "endurance": 4.0769768180708885,
+        "sprint": 2.119278102661754,
+        "legs": 2.9890621535020756
+      },
+      "training": {
+        "cardio": 1.7866649734358966,
+        "tempo": 1.9657024485279466,
+        "endurance": 2.043358656312879,
+        "sprint": 1.114276048430356,
+        "legs": 1.5434839064590329
+      },
+      "condition": 39.572863999999996,
+      "stage": 1
+    }
+  },
+  {
+    "name": "구간 추정, 이전 속도 중앙값",
+    "runs": [
+      {
+        "id": "pace-0",
+        "startedAt": "2026-01-05T08:00:00+09:00",
+        "durationSec": 1200,
+        "distanceM": 2880,
+        "zones": [
+          0,
+          1200,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "pace-2",
+        "startedAt": "2026-01-07T08:00:00+09:00",
+        "durationSec": 1200,
+        "distanceM": 2880,
+        "zones": [
+          0,
+          1200,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "pace-4",
+        "startedAt": "2026-01-09T08:00:00+09:00",
+        "durationSec": 1200,
+        "distanceM": 2880,
+        "zones": [
+          0,
+          1200,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "guess",
+        "startedAt": "2026-01-11T08:00:00+09:00",
+        "durationSec": 1800,
+        "distanceM": 5100,
+        "zones": null,
+        "climbM": 0,
+        "source": "health"
+      }
+    ],
+    "now": "2026-01-12T00:00:00+09:00",
+    "expect": {
+      "mastery": {
+        "cardio": 1.8283626981405987,
+        "tempo": 2.1619653572110185,
+        "endurance": 1.9255019795029507,
+        "sprint": 1.0431855212545609,
+        "legs": 1.5023562919824096
+      },
+      "training": {
+        "cardio": 0.9756448138482494,
+        "tempo": 1.1533713906680076,
+        "endurance": 1.011488930333962,
+        "sprint": 0.5623477635987806,
+        "legs": 0.8037750399218684
+      },
+      "condition": 45.50953864156601,
+      "stage": 1
+    }
+  },
+  {
+    "name": "구간 추정, 20분 한도와 1km 시간",
+    "runs": [
+      {
+        "id": "splits",
+        "startedAt": "2026-01-05T08:00:00+09:00",
+        "durationSec": 1740,
+        "distanceM": 5000,
+        "zones": null,
+        "climbM": 0,
+        "source": "health",
+        "splits": [
+          {
+            "distanceM": 1000,
+            "durationSec": 280
+          },
+          {
+            "distanceM": 1000,
+            "durationSec": 280
+          },
+          {
+            "distanceM": 1000,
+            "durationSec": 280
+          },
+          {
+            "distanceM": 1000,
+            "durationSec": 360
+          },
+          {
+            "distanceM": 1000,
+            "durationSec": 540
+          }
+        ]
+      }
+    ],
+    "now": "2026-01-06T00:00:00+09:00",
+    "expect": {
+      "mastery": {
+        "cardio": 0.7286133319627106,
+        "tempo": 1.0435508562750728,
+        "endurance": 0.5407159532775903,
+        "sprint": 0.3860399041294267,
+        "legs": 0.5645313534033372
+      },
+      "training": {
+        "cardio": 0.4589439575815597,
+        "tempo": 0.6519130859094693,
+        "endurance": 0.34220759796589884,
+        "sprint": 0.24524415364110022,
+        "legs": 0.3570682191371847
+      },
+      "condition": 46.22857142857143,
+      "stage": 1
+    }
+  },
+  {
+    "name": "연속 고강도 10분 경계",
+    "runs": [
+      {
+        "id": "hard-0",
+        "startedAt": "2026-01-05T08:00:00+09:00",
+        "durationSec": 2700,
+        "distanceM": 3100,
+        "zones": [
+          0,
+          300,
+          0,
+          1800,
+          600
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "hard-1",
+        "startedAt": "2026-01-06T08:00:00+09:00",
+        "durationSec": 2700,
+        "distanceM": 3100,
+        "zones": [
+          0,
+          300,
+          0,
+          1800,
+          600
+        ],
+        "climbM": 0,
+        "source": "health"
+      }
+    ],
+    "now": "2026-01-07T00:00:00+09:00",
+    "expect": {
+      "mastery": {
+        "cardio": 3.6768098965545333,
+        "tempo": 2.1638774143990007,
+        "endurance": 0.8829607737116876,
+        "sprint": 5.264152861344401,
+        "legs": 2.717622673990776
+      },
+      "training": {
+        "cardio": 2.095535682415383,
+        "tempo": 1.2936371443641228,
+        "endurance": 0.5470262317539001,
+        "sprint": 2.839663368665065,
+        "legs": 1.597506965757996
+      },
+      "condition": 44.8,
+      "stage": 1
+    }
+  },
+  {
+    "name": "긴 휴식 뒤 복귀",
+    "runs": [
+      {
+        "id": "0",
+        "startedAt": "2026-01-05T08:00:00+09:00",
+        "durationSec": 1800,
+        "distanceM": 3900,
+        "zones": [
+          0,
+          1800,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "2",
+        "startedAt": "2026-01-07T08:00:00+09:00",
+        "durationSec": 1800,
+        "distanceM": 3900,
+        "zones": [
+          0,
+          1800,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "4",
+        "startedAt": "2026-01-09T08:00:00+09:00",
+        "durationSec": 1800,
+        "distanceM": 3900,
+        "zones": [
+          0,
+          1800,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "6",
+        "startedAt": "2026-01-11T08:00:00+09:00",
+        "durationSec": 1800,
+        "distanceM": 3900,
+        "zones": [
+          0,
+          1800,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "8",
+        "startedAt": "2026-01-13T08:00:00+09:00",
+        "durationSec": 1800,
+        "distanceM": 3900,
+        "zones": [
+          0,
+          1800,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "10",
+        "startedAt": "2026-01-15T08:00:00+09:00",
+        "durationSec": 1800,
+        "distanceM": 3900,
+        "zones": [
+          0,
+          1800,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "32",
+        "startedAt": "2026-02-06T08:00:00+09:00",
+        "durationSec": 1800,
+        "distanceM": 3900,
+        "zones": [
+          0,
+          1800,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "34",
+        "startedAt": "2026-02-08T08:00:00+09:00",
+        "durationSec": 1800,
+        "distanceM": 3900,
+        "zones": [
+          0,
+          1800,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "36",
+        "startedAt": "2026-02-10T08:00:00+09:00",
+        "durationSec": 1800,
+        "distanceM": 3900,
+        "zones": [
+          0,
+          1800,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      }
+    ],
+    "now": "2026-02-11T00:00:00+09:00",
+    "expect": {
+      "mastery": {
+        "cardio": 4.548827557893191,
+        "tempo": 4.778079801487362,
+        "endurance": 5.698028115993956,
+        "sprint": 2.8708320428817853,
+        "legs": 3.9999044516103024
+      },
+      "training": {
+        "cardio": 1.9530270957465077,
+        "tempo": 2.0439053322384573,
+        "endurance": 2.3983697862074553,
+        "sprint": 1.2602412272181858,
+        "legs": 1.7315348163441078
+      },
+      "condition": 45.179266714655895,
+      "stage": 2
+    }
+  },
+  {
+    "name": "오르막 하루 상한과 구간별 부하",
+    "runs": [
+      {
+        "id": "hill-a",
+        "startedAt": "2026-01-05T08:00:00+09:00",
+        "durationSec": 3000,
+        "distanceM": 2400,
+        "zones": [
+          0,
+          3000,
+          0,
+          0,
+          0
+        ],
+        "climbM": 130,
+        "source": "health"
+      },
+      {
+        "id": "hill-b",
+        "startedAt": "2026-01-05T18:00:00+09:00",
+        "durationSec": 3600,
+        "distanceM": 2900,
+        "zones": [
+          0,
+          0,
+          3600,
+          0,
+          0
+        ],
+        "climbM": 220,
+        "source": "health"
+      }
+    ],
+    "now": "2026-01-06T00:00:00+09:00",
+    "expect": {
+      "mastery": {
+        "cardio": 1.6736002390504132,
+        "tempo": 2.0442098759036718,
+        "endurance": 2.776252569653918,
+        "sprint": 0.9355988964621,
+        "legs": 2.4288671725210254
+      },
+      "training": {
+        "cardio": 1.027254311151967,
+        "tempo": 1.2410356264748104,
+        "endurance": 1.6473799578146324,
+        "sprint": 0.5861569649580075,
+        "legs": 1.4572251421647857
+      },
+      "condition": 46.0,
+      "stage": 1
+    }
+  },
+  {
+    "name": "진행 중 일요일, 보너스 미정산",
+    "runs": [
+      {
+        "id": "easy-0",
+        "startedAt": "2026-01-05T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4800,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "easy-1",
+        "startedAt": "2026-01-06T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4800,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "easy-2",
+        "startedAt": "2026-01-07T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4800,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "easy-3",
+        "startedAt": "2026-01-08T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4800,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "easy-4",
+        "startedAt": "2026-01-09T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4800,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "easy-5",
+        "startedAt": "2026-01-10T08:00:00+09:00",
+        "durationSec": 2880,
+        "distanceM": 4800,
+        "zones": [
+          0,
+          2880,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      },
+      {
+        "id": "extra",
+        "startedAt": "2026-01-11T08:00:00+09:00",
+        "durationSec": 180,
+        "distanceM": 300,
+        "zones": [
+          0,
+          180,
+          0,
+          0,
+          0
+        ],
+        "climbM": 0,
+        "source": "health"
+      }
+    ],
+    "now": "2026-01-11T21:00:00+09:00",
+    "expect": {
+      "mastery": {
+        "cardio": 3.1504273394763604,
+        "tempo": 3.318174024937016,
+        "endurance": 3.997672206482418,
+        "sprint": 1.9448829641352317,
+        "legs": 2.751572846754234
+      },
+      "training": {
+        "cardio": 1.7320176293488527,
+        "tempo": 1.815699793280292,
+        "endurance": 2.1448395346593028,
+        "sprint": 1.1033248421204496,
+        "legs": 1.5292512476791573
+      },
+      "condition": 39.572863999999996,
+      "stage": 1
+    }
+  },
+  {
+    "name": "32주 주 4회와 3주 휴식",
+    "runs": [
+      {
+        "id": "0",
+        "startedAt": "2026-01-05T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "2",
+        "startedAt": "2026-01-07T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "4",
+        "startedAt": "2026-01-09T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "6",
+        "startedAt": "2026-01-11T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "7",
+        "startedAt": "2026-01-12T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "9",
+        "startedAt": "2026-01-14T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "11",
+        "startedAt": "2026-01-16T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "13",
+        "startedAt": "2026-01-18T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "14",
+        "startedAt": "2026-01-19T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "16",
+        "startedAt": "2026-01-21T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "18",
+        "startedAt": "2026-01-23T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "20",
+        "startedAt": "2026-01-25T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "21",
+        "startedAt": "2026-01-26T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "23",
+        "startedAt": "2026-01-28T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "25",
+        "startedAt": "2026-01-30T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "27",
+        "startedAt": "2026-02-01T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "28",
+        "startedAt": "2026-02-02T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "30",
+        "startedAt": "2026-02-04T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "32",
+        "startedAt": "2026-02-06T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "34",
+        "startedAt": "2026-02-08T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "35",
+        "startedAt": "2026-02-09T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "37",
+        "startedAt": "2026-02-11T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "39",
+        "startedAt": "2026-02-13T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "41",
+        "startedAt": "2026-02-15T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "42",
+        "startedAt": "2026-02-16T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "44",
+        "startedAt": "2026-02-18T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "46",
+        "startedAt": "2026-02-20T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "48",
+        "startedAt": "2026-02-22T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "49",
+        "startedAt": "2026-02-23T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "51",
+        "startedAt": "2026-02-25T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "53",
+        "startedAt": "2026-02-27T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "55",
+        "startedAt": "2026-03-01T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "56",
+        "startedAt": "2026-03-02T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "58",
+        "startedAt": "2026-03-04T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "60",
+        "startedAt": "2026-03-06T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "62",
+        "startedAt": "2026-03-08T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "63",
+        "startedAt": "2026-03-09T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "65",
+        "startedAt": "2026-03-11T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "67",
+        "startedAt": "2026-03-13T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "69",
+        "startedAt": "2026-03-15T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "70",
+        "startedAt": "2026-03-16T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "72",
+        "startedAt": "2026-03-18T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "74",
+        "startedAt": "2026-03-20T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "76",
+        "startedAt": "2026-03-22T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "77",
+        "startedAt": "2026-03-23T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "79",
+        "startedAt": "2026-03-25T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "81",
+        "startedAt": "2026-03-27T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "83",
+        "startedAt": "2026-03-29T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "105",
+        "startedAt": "2026-04-20T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "107",
+        "startedAt": "2026-04-22T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "109",
+        "startedAt": "2026-04-24T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "111",
+        "startedAt": "2026-04-26T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "112",
+        "startedAt": "2026-04-27T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "114",
+        "startedAt": "2026-04-29T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "116",
+        "startedAt": "2026-05-01T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "118",
+        "startedAt": "2026-05-03T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "119",
+        "startedAt": "2026-05-04T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "121",
+        "startedAt": "2026-05-06T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "123",
+        "startedAt": "2026-05-08T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "125",
+        "startedAt": "2026-05-10T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "126",
+        "startedAt": "2026-05-11T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "128",
+        "startedAt": "2026-05-13T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "130",
+        "startedAt": "2026-05-15T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "132",
+        "startedAt": "2026-05-17T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "133",
+        "startedAt": "2026-05-18T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "135",
+        "startedAt": "2026-05-20T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "137",
+        "startedAt": "2026-05-22T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "139",
+        "startedAt": "2026-05-24T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "140",
+        "startedAt": "2026-05-25T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "142",
+        "startedAt": "2026-05-27T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "144",
+        "startedAt": "2026-05-29T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "146",
+        "startedAt": "2026-05-31T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "147",
+        "startedAt": "2026-06-01T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "149",
+        "startedAt": "2026-06-03T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "151",
+        "startedAt": "2026-06-05T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "153",
+        "startedAt": "2026-06-07T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "154",
+        "startedAt": "2026-06-08T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "156",
+        "startedAt": "2026-06-10T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "158",
+        "startedAt": "2026-06-12T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "160",
+        "startedAt": "2026-06-14T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "161",
+        "startedAt": "2026-06-15T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "163",
+        "startedAt": "2026-06-17T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "165",
+        "startedAt": "2026-06-19T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "167",
+        "startedAt": "2026-06-21T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "168",
+        "startedAt": "2026-06-22T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "170",
+        "startedAt": "2026-06-24T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "172",
+        "startedAt": "2026-06-26T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "174",
+        "startedAt": "2026-06-28T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "175",
+        "startedAt": "2026-06-29T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "177",
+        "startedAt": "2026-07-01T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "179",
+        "startedAt": "2026-07-03T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "181",
+        "startedAt": "2026-07-05T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "182",
+        "startedAt": "2026-07-06T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "184",
+        "startedAt": "2026-07-08T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "186",
+        "startedAt": "2026-07-10T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "188",
+        "startedAt": "2026-07-12T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "189",
+        "startedAt": "2026-07-13T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "191",
+        "startedAt": "2026-07-15T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "193",
+        "startedAt": "2026-07-17T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "195",
+        "startedAt": "2026-07-19T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "196",
+        "startedAt": "2026-07-20T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "198",
+        "startedAt": "2026-07-22T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "200",
+        "startedAt": "2026-07-24T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "202",
+        "startedAt": "2026-07-26T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "203",
+        "startedAt": "2026-07-27T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "205",
+        "startedAt": "2026-07-29T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "207",
+        "startedAt": "2026-07-31T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "209",
+        "startedAt": "2026-08-02T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "210",
+        "startedAt": "2026-08-03T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "212",
+        "startedAt": "2026-08-05T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "214",
+        "startedAt": "2026-08-07T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "216",
+        "startedAt": "2026-08-09T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "217",
+        "startedAt": "2026-08-10T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "219",
+        "startedAt": "2026-08-12T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "221",
+        "startedAt": "2026-08-14T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      },
+      {
+        "id": "223",
+        "startedAt": "2026-08-16T08:00:00+09:00",
+        "durationSec": 2100.0,
+        "distanceM": 5460.0,
+        "zones": [
+          210.0,
+          1680.0,
+          210.0,
+          0,
+          0
+        ],
+        "climbM": 21.84,
+        "source": "health"
+      }
+    ],
+    "now": "2026-08-17T00:00:00+09:00",
+    "expect": {
+      "mastery": {
+        "cardio": 28.42872118185005,
+        "tempo": 30.598146750693246,
+        "endurance": 31.91748510716044,
+        "sprint": 20.70681549940491,
+        "legs": 29.33463235492974
+      },
+      "training": {
+        "cardio": 4.564904453973648,
+        "tempo": 4.825803035924188,
+        "endurance": 4.97424298261392,
+        "sprint": 3.460267501124597,
+        "legs": 4.676436709186043
+      },
+      "condition": 67.99999987140679,
+      "stage": 4
+    }
+  },
+  {
+    "name": "52주 매일 60분",
+    "runs": [
+      {
+        "id": "0",
+        "startedAt": "2026-01-05T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "1",
+        "startedAt": "2026-01-06T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "2",
+        "startedAt": "2026-01-07T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "3",
+        "startedAt": "2026-01-08T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "4",
+        "startedAt": "2026-01-09T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "5",
+        "startedAt": "2026-01-10T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "6",
+        "startedAt": "2026-01-11T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "7",
+        "startedAt": "2026-01-12T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "8",
+        "startedAt": "2026-01-13T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "9",
+        "startedAt": "2026-01-14T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "10",
+        "startedAt": "2026-01-15T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "11",
+        "startedAt": "2026-01-16T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "12",
+        "startedAt": "2026-01-17T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "13",
+        "startedAt": "2026-01-18T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "14",
+        "startedAt": "2026-01-19T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "15",
+        "startedAt": "2026-01-20T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "16",
+        "startedAt": "2026-01-21T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "17",
+        "startedAt": "2026-01-22T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "18",
+        "startedAt": "2026-01-23T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "19",
+        "startedAt": "2026-01-24T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "20",
+        "startedAt": "2026-01-25T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "21",
+        "startedAt": "2026-01-26T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "22",
+        "startedAt": "2026-01-27T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "23",
+        "startedAt": "2026-01-28T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "24",
+        "startedAt": "2026-01-29T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "25",
+        "startedAt": "2026-01-30T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "26",
+        "startedAt": "2026-01-31T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "27",
+        "startedAt": "2026-02-01T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "28",
+        "startedAt": "2026-02-02T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "29",
+        "startedAt": "2026-02-03T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "30",
+        "startedAt": "2026-02-04T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "31",
+        "startedAt": "2026-02-05T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "32",
+        "startedAt": "2026-02-06T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "33",
+        "startedAt": "2026-02-07T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "34",
+        "startedAt": "2026-02-08T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "35",
+        "startedAt": "2026-02-09T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "36",
+        "startedAt": "2026-02-10T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "37",
+        "startedAt": "2026-02-11T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "38",
+        "startedAt": "2026-02-12T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "39",
+        "startedAt": "2026-02-13T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "40",
+        "startedAt": "2026-02-14T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "41",
+        "startedAt": "2026-02-15T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "42",
+        "startedAt": "2026-02-16T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "43",
+        "startedAt": "2026-02-17T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "44",
+        "startedAt": "2026-02-18T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "45",
+        "startedAt": "2026-02-19T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "46",
+        "startedAt": "2026-02-20T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "47",
+        "startedAt": "2026-02-21T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "48",
+        "startedAt": "2026-02-22T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "49",
+        "startedAt": "2026-02-23T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "50",
+        "startedAt": "2026-02-24T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "51",
+        "startedAt": "2026-02-25T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "52",
+        "startedAt": "2026-02-26T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "53",
+        "startedAt": "2026-02-27T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "54",
+        "startedAt": "2026-02-28T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "55",
+        "startedAt": "2026-03-01T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "56",
+        "startedAt": "2026-03-02T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "57",
+        "startedAt": "2026-03-03T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "58",
+        "startedAt": "2026-03-04T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "59",
+        "startedAt": "2026-03-05T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "60",
+        "startedAt": "2026-03-06T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "61",
+        "startedAt": "2026-03-07T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "62",
+        "startedAt": "2026-03-08T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "63",
+        "startedAt": "2026-03-09T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "64",
+        "startedAt": "2026-03-10T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "65",
+        "startedAt": "2026-03-11T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "66",
+        "startedAt": "2026-03-12T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "67",
+        "startedAt": "2026-03-13T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "68",
+        "startedAt": "2026-03-14T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "69",
+        "startedAt": "2026-03-15T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "70",
+        "startedAt": "2026-03-16T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "71",
+        "startedAt": "2026-03-17T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "72",
+        "startedAt": "2026-03-18T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "73",
+        "startedAt": "2026-03-19T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "74",
+        "startedAt": "2026-03-20T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "75",
+        "startedAt": "2026-03-21T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "76",
+        "startedAt": "2026-03-22T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "77",
+        "startedAt": "2026-03-23T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "78",
+        "startedAt": "2026-03-24T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "79",
+        "startedAt": "2026-03-25T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "80",
+        "startedAt": "2026-03-26T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "81",
+        "startedAt": "2026-03-27T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "82",
+        "startedAt": "2026-03-28T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "83",
+        "startedAt": "2026-03-29T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "84",
+        "startedAt": "2026-03-30T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "85",
+        "startedAt": "2026-03-31T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "86",
+        "startedAt": "2026-04-01T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "87",
+        "startedAt": "2026-04-02T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "88",
+        "startedAt": "2026-04-03T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "89",
+        "startedAt": "2026-04-04T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "90",
+        "startedAt": "2026-04-05T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "91",
+        "startedAt": "2026-04-06T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "92",
+        "startedAt": "2026-04-07T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "93",
+        "startedAt": "2026-04-08T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "94",
+        "startedAt": "2026-04-09T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "95",
+        "startedAt": "2026-04-10T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "96",
+        "startedAt": "2026-04-11T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "97",
+        "startedAt": "2026-04-12T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "98",
+        "startedAt": "2026-04-13T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "99",
+        "startedAt": "2026-04-14T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "100",
+        "startedAt": "2026-04-15T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "101",
+        "startedAt": "2026-04-16T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "102",
+        "startedAt": "2026-04-17T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "103",
+        "startedAt": "2026-04-18T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "104",
+        "startedAt": "2026-04-19T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "105",
+        "startedAt": "2026-04-20T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "106",
+        "startedAt": "2026-04-21T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "107",
+        "startedAt": "2026-04-22T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "108",
+        "startedAt": "2026-04-23T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "109",
+        "startedAt": "2026-04-24T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "110",
+        "startedAt": "2026-04-25T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "111",
+        "startedAt": "2026-04-26T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "112",
+        "startedAt": "2026-04-27T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "113",
+        "startedAt": "2026-04-28T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "114",
+        "startedAt": "2026-04-29T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "115",
+        "startedAt": "2026-04-30T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "116",
+        "startedAt": "2026-05-01T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "117",
+        "startedAt": "2026-05-02T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "118",
+        "startedAt": "2026-05-03T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "119",
+        "startedAt": "2026-05-04T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "120",
+        "startedAt": "2026-05-05T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "121",
+        "startedAt": "2026-05-06T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "122",
+        "startedAt": "2026-05-07T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "123",
+        "startedAt": "2026-05-08T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "124",
+        "startedAt": "2026-05-09T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "125",
+        "startedAt": "2026-05-10T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "126",
+        "startedAt": "2026-05-11T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "127",
+        "startedAt": "2026-05-12T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "128",
+        "startedAt": "2026-05-13T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "129",
+        "startedAt": "2026-05-14T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "130",
+        "startedAt": "2026-05-15T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "131",
+        "startedAt": "2026-05-16T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "132",
+        "startedAt": "2026-05-17T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "133",
+        "startedAt": "2026-05-18T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "134",
+        "startedAt": "2026-05-19T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "135",
+        "startedAt": "2026-05-20T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "136",
+        "startedAt": "2026-05-21T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "137",
+        "startedAt": "2026-05-22T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "138",
+        "startedAt": "2026-05-23T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "139",
+        "startedAt": "2026-05-24T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "140",
+        "startedAt": "2026-05-25T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "141",
+        "startedAt": "2026-05-26T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "142",
+        "startedAt": "2026-05-27T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "143",
+        "startedAt": "2026-05-28T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "144",
+        "startedAt": "2026-05-29T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "145",
+        "startedAt": "2026-05-30T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "146",
+        "startedAt": "2026-05-31T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "147",
+        "startedAt": "2026-06-01T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "148",
+        "startedAt": "2026-06-02T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "149",
+        "startedAt": "2026-06-03T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "150",
+        "startedAt": "2026-06-04T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "151",
+        "startedAt": "2026-06-05T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "152",
+        "startedAt": "2026-06-06T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "153",
+        "startedAt": "2026-06-07T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "154",
+        "startedAt": "2026-06-08T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "155",
+        "startedAt": "2026-06-09T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "156",
+        "startedAt": "2026-06-10T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "157",
+        "startedAt": "2026-06-11T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "158",
+        "startedAt": "2026-06-12T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "159",
+        "startedAt": "2026-06-13T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "160",
+        "startedAt": "2026-06-14T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "161",
+        "startedAt": "2026-06-15T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "162",
+        "startedAt": "2026-06-16T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "163",
+        "startedAt": "2026-06-17T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "164",
+        "startedAt": "2026-06-18T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "165",
+        "startedAt": "2026-06-19T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "166",
+        "startedAt": "2026-06-20T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "167",
+        "startedAt": "2026-06-21T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "168",
+        "startedAt": "2026-06-22T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "169",
+        "startedAt": "2026-06-23T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "170",
+        "startedAt": "2026-06-24T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "171",
+        "startedAt": "2026-06-25T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "172",
+        "startedAt": "2026-06-26T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "173",
+        "startedAt": "2026-06-27T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "174",
+        "startedAt": "2026-06-28T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "175",
+        "startedAt": "2026-06-29T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "176",
+        "startedAt": "2026-06-30T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "177",
+        "startedAt": "2026-07-01T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "178",
+        "startedAt": "2026-07-02T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "179",
+        "startedAt": "2026-07-03T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "180",
+        "startedAt": "2026-07-04T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "181",
+        "startedAt": "2026-07-05T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "182",
+        "startedAt": "2026-07-06T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "183",
+        "startedAt": "2026-07-07T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "184",
+        "startedAt": "2026-07-08T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "185",
+        "startedAt": "2026-07-09T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "186",
+        "startedAt": "2026-07-10T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "187",
+        "startedAt": "2026-07-11T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "188",
+        "startedAt": "2026-07-12T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "189",
+        "startedAt": "2026-07-13T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "190",
+        "startedAt": "2026-07-14T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "191",
+        "startedAt": "2026-07-15T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "192",
+        "startedAt": "2026-07-16T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "193",
+        "startedAt": "2026-07-17T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "194",
+        "startedAt": "2026-07-18T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "195",
+        "startedAt": "2026-07-19T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "196",
+        "startedAt": "2026-07-20T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "197",
+        "startedAt": "2026-07-21T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "198",
+        "startedAt": "2026-07-22T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "199",
+        "startedAt": "2026-07-23T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "200",
+        "startedAt": "2026-07-24T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "201",
+        "startedAt": "2026-07-25T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "202",
+        "startedAt": "2026-07-26T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "203",
+        "startedAt": "2026-07-27T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "204",
+        "startedAt": "2026-07-28T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "205",
+        "startedAt": "2026-07-29T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "206",
+        "startedAt": "2026-07-30T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "207",
+        "startedAt": "2026-07-31T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "208",
+        "startedAt": "2026-08-01T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "209",
+        "startedAt": "2026-08-02T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "210",
+        "startedAt": "2026-08-03T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "211",
+        "startedAt": "2026-08-04T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "212",
+        "startedAt": "2026-08-05T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "213",
+        "startedAt": "2026-08-06T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "214",
+        "startedAt": "2026-08-07T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "215",
+        "startedAt": "2026-08-08T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "216",
+        "startedAt": "2026-08-09T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "217",
+        "startedAt": "2026-08-10T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "218",
+        "startedAt": "2026-08-11T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "219",
+        "startedAt": "2026-08-12T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "220",
+        "startedAt": "2026-08-13T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "221",
+        "startedAt": "2026-08-14T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "222",
+        "startedAt": "2026-08-15T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "223",
+        "startedAt": "2026-08-16T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "224",
+        "startedAt": "2026-08-17T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "225",
+        "startedAt": "2026-08-18T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "226",
+        "startedAt": "2026-08-19T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "227",
+        "startedAt": "2026-08-20T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "228",
+        "startedAt": "2026-08-21T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "229",
+        "startedAt": "2026-08-22T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "230",
+        "startedAt": "2026-08-23T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "231",
+        "startedAt": "2026-08-24T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "232",
+        "startedAt": "2026-08-25T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "233",
+        "startedAt": "2026-08-26T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "234",
+        "startedAt": "2026-08-27T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "235",
+        "startedAt": "2026-08-28T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "236",
+        "startedAt": "2026-08-29T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "237",
+        "startedAt": "2026-08-30T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "238",
+        "startedAt": "2026-08-31T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "239",
+        "startedAt": "2026-09-01T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "240",
+        "startedAt": "2026-09-02T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "241",
+        "startedAt": "2026-09-03T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "242",
+        "startedAt": "2026-09-04T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "243",
+        "startedAt": "2026-09-05T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "244",
+        "startedAt": "2026-09-06T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "245",
+        "startedAt": "2026-09-07T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "246",
+        "startedAt": "2026-09-08T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "247",
+        "startedAt": "2026-09-09T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "248",
+        "startedAt": "2026-09-10T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "249",
+        "startedAt": "2026-09-11T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "250",
+        "startedAt": "2026-09-12T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "251",
+        "startedAt": "2026-09-13T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "252",
+        "startedAt": "2026-09-14T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "253",
+        "startedAt": "2026-09-15T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "254",
+        "startedAt": "2026-09-16T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "255",
+        "startedAt": "2026-09-17T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "256",
+        "startedAt": "2026-09-18T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "257",
+        "startedAt": "2026-09-19T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "258",
+        "startedAt": "2026-09-20T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "259",
+        "startedAt": "2026-09-21T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "260",
+        "startedAt": "2026-09-22T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "261",
+        "startedAt": "2026-09-23T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "262",
+        "startedAt": "2026-09-24T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "263",
+        "startedAt": "2026-09-25T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "264",
+        "startedAt": "2026-09-26T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "265",
+        "startedAt": "2026-09-27T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "266",
+        "startedAt": "2026-09-28T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "267",
+        "startedAt": "2026-09-29T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "268",
+        "startedAt": "2026-09-30T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "269",
+        "startedAt": "2026-10-01T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "270",
+        "startedAt": "2026-10-02T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "271",
+        "startedAt": "2026-10-03T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "272",
+        "startedAt": "2026-10-04T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "273",
+        "startedAt": "2026-10-05T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "274",
+        "startedAt": "2026-10-06T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "275",
+        "startedAt": "2026-10-07T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "276",
+        "startedAt": "2026-10-08T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "277",
+        "startedAt": "2026-10-09T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "278",
+        "startedAt": "2026-10-10T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "279",
+        "startedAt": "2026-10-11T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "280",
+        "startedAt": "2026-10-12T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "281",
+        "startedAt": "2026-10-13T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "282",
+        "startedAt": "2026-10-14T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "283",
+        "startedAt": "2026-10-15T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "284",
+        "startedAt": "2026-10-16T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "285",
+        "startedAt": "2026-10-17T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "286",
+        "startedAt": "2026-10-18T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "287",
+        "startedAt": "2026-10-19T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "288",
+        "startedAt": "2026-10-20T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "289",
+        "startedAt": "2026-10-21T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "290",
+        "startedAt": "2026-10-22T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "291",
+        "startedAt": "2026-10-23T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "292",
+        "startedAt": "2026-10-24T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "293",
+        "startedAt": "2026-10-25T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "294",
+        "startedAt": "2026-10-26T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "295",
+        "startedAt": "2026-10-27T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "296",
+        "startedAt": "2026-10-28T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "297",
+        "startedAt": "2026-10-29T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "298",
+        "startedAt": "2026-10-30T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "299",
+        "startedAt": "2026-10-31T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "300",
+        "startedAt": "2026-11-01T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "301",
+        "startedAt": "2026-11-02T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "302",
+        "startedAt": "2026-11-03T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "303",
+        "startedAt": "2026-11-04T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "304",
+        "startedAt": "2026-11-05T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "305",
+        "startedAt": "2026-11-06T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "306",
+        "startedAt": "2026-11-07T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "307",
+        "startedAt": "2026-11-08T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "308",
+        "startedAt": "2026-11-09T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "309",
+        "startedAt": "2026-11-10T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "310",
+        "startedAt": "2026-11-11T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "311",
+        "startedAt": "2026-11-12T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "312",
+        "startedAt": "2026-11-13T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "313",
+        "startedAt": "2026-11-14T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "314",
+        "startedAt": "2026-11-15T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "315",
+        "startedAt": "2026-11-16T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "316",
+        "startedAt": "2026-11-17T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "317",
+        "startedAt": "2026-11-18T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "318",
+        "startedAt": "2026-11-19T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "319",
+        "startedAt": "2026-11-20T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "320",
+        "startedAt": "2026-11-21T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "321",
+        "startedAt": "2026-11-22T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "322",
+        "startedAt": "2026-11-23T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "323",
+        "startedAt": "2026-11-24T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "324",
+        "startedAt": "2026-11-25T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "325",
+        "startedAt": "2026-11-26T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "326",
+        "startedAt": "2026-11-27T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "327",
+        "startedAt": "2026-11-28T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "328",
+        "startedAt": "2026-11-29T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "329",
+        "startedAt": "2026-11-30T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "330",
+        "startedAt": "2026-12-01T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "331",
+        "startedAt": "2026-12-02T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "332",
+        "startedAt": "2026-12-03T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "333",
+        "startedAt": "2026-12-04T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "334",
+        "startedAt": "2026-12-05T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "335",
+        "startedAt": "2026-12-06T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "336",
+        "startedAt": "2026-12-07T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "337",
+        "startedAt": "2026-12-08T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "338",
+        "startedAt": "2026-12-09T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "339",
+        "startedAt": "2026-12-10T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "340",
+        "startedAt": "2026-12-11T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "341",
+        "startedAt": "2026-12-12T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "342",
+        "startedAt": "2026-12-13T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "343",
+        "startedAt": "2026-12-14T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "344",
+        "startedAt": "2026-12-15T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "345",
+        "startedAt": "2026-12-16T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "346",
+        "startedAt": "2026-12-17T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "347",
+        "startedAt": "2026-12-18T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "348",
+        "startedAt": "2026-12-19T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "349",
+        "startedAt": "2026-12-20T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "350",
+        "startedAt": "2026-12-21T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "351",
+        "startedAt": "2026-12-22T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "352",
+        "startedAt": "2026-12-23T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "353",
+        "startedAt": "2026-12-24T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "354",
+        "startedAt": "2026-12-25T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "355",
+        "startedAt": "2026-12-26T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "356",
+        "startedAt": "2026-12-27T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "357",
+        "startedAt": "2026-12-28T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "358",
+        "startedAt": "2026-12-29T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "359",
+        "startedAt": "2026-12-30T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "360",
+        "startedAt": "2026-12-31T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "361",
+        "startedAt": "2027-01-01T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "362",
+        "startedAt": "2027-01-02T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      },
+      {
+        "id": "363",
+        "startedAt": "2027-01-03T08:00:00+09:00",
+        "durationSec": 3600.0,
+        "distanceM": 9360.0,
+        "zones": [
+          360.0,
+          2880.0,
+          360.0,
+          0,
+          0
+        ],
+        "climbM": 56.16,
+        "source": "health"
+      }
+    ],
+    "now": "2027-01-04T00:00:00+09:00",
+    "expect": {
+      "mastery": {
+        "cardio": 45.58558948549481,
+        "tempo": 48.75325944262923,
+        "endurance": 50.6761663218779,
+        "sprint": 34.22755961750178,
+        "legs": 49.184860771620976
+      },
+      "training": {
+        "cardio": 5.183905981070513,
+        "tempo": 5.424317665007074,
+        "endurance": 5.558926368988641,
+        "sprint": 4.108639202586049,
+        "legs": 5.455253188412854
+      },
+      "condition": 57.999999999999986,
+      "stage": 5
+    }
+  }
+]

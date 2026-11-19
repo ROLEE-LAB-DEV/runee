@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>runee 부품 견본 — 색·글자·부품·로고 후보</title>
+<link rel="stylesheet" href="../../../app/design/tokens.css">
+<link rel="stylesheet" href="../../../app/design/components.css">
+<link rel="stylesheet" href="../../../app/design/icons.css">
+<style>
+  body { margin: 0; }
+  .page { padding: 40px 48px 60px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; max-width: 1240px; }
+  .page > h1 { grid-column: 1 / -1; font-size: 34px; font-weight: 900; letter-spacing: -.04em; }
+  .page > h1 small { font-size: 15px; font-weight: 600; color: var(--c-text-3); margin-left: 10px; letter-spacing: 0; }
+  h2 { font-size: 17px; font-weight: 800; margin-bottom: 14px; }
+  .sw { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+  .sw div { height: 64px; border-radius: 14px; display: flex; align-items: flex-end; padding: 8px; font-size: 11px; font-weight: 700; color: #fff; box-shadow: inset 0 0 0 1px rgba(0,0,0,.05); }
+  .sw div.l { color: var(--ink-900); }
+  .type p { display: flex; align-items: baseline; gap: 14px; line-height: 1.25; margin-bottom: 6px; }
+  .type span { width: 70px; flex: none; font-size: 11px; color: var(--c-text-3); font-weight: 700; }
+  .icons { display: grid; grid-template-columns: repeat(12, 1fr); gap: 10px; color: var(--c-text); }
+  .icons i { width: 24px; height: 24px; }
+  .logos { display: flex; gap: 22px; align-items: center; }
+  .logos img { height: 92px; }
+  .logos figure { text-align: center; font-size: 11px; color: var(--c-text-3); font-weight: 700; }
+  .logos figure img { margin: 0 auto 6px; }
+  .wide { grid-column: 1 / -1; }
+  .night-box { padding: 20px; border-radius: 24px; background: var(--c-bg); color: var(--c-text); }
+</style>
+</head>
+<body class="rn-app">
+<div class="page">
+  <h1>runee 부품 견본 <small>app/design/tokens.css · components.css · icons.css (v1, 2026-11-18)</small></h1>
+
+  <section class="rn-card">
+    <h2>색</h2>
+    <div class="sw">
+      <div style="background:var(--sun-500)">주색 sun-500</div><div style="background:var(--grad-sun)">grad-sun</div><div style="background:var(--mint-500)">accent</div>
+      <div style="background:var(--ink-900)">ink-900</div><div class="l" style="background:var(--cream-100)">bg cream</div><div class="l" style="background:var(--grad-stage)">stage</div>
+      <div style="background:var(--stat-cardio)">심폐력</div><div style="background:var(--stat-tempo)">지속력</div><div style="background:var(--stat-endurance)">지구력</div>
+      <div style="background:var(--stat-sprint)">스퍼트</div><div style="background:var(--stat-legs)">각력</div><div style="background:var(--stat-condition)">컨디션</div>
+      <div style="background:var(--grade-1)">1 기본</div><div style="background:var(--grade-2)">2 좋음</div><div style="background:var(--grade-3)">3 뛰어남</div>
+      <div style="background:var(--grade-4)">4 희귀</div><div style="background:var(--grade-5)">5 전설</div><div style="background:var(--grad-night)">grad-night</div>
+    </div>
+  </section>
+
+  <section class="rn-card type">
+    <h2>글자</h2>
+    <p><span>72 / 900</span><b class="rn-num" style="font-size:56px; font-weight:900; letter-spacing:-.03em">5.20<small style="font-size:24px; color:var(--c-text-2)">km</small></b></p>
+    <p><span>30 / 900</span><b style="font-size:30px; font-weight:900; letter-spacing:-.045em">‘리듬’ 단계가 됐어요!</b></p>
+    <p><span>24 / 900</span><b class="rn-h1">오늘의 경주 · 강변 5km</b></p>
+    <p><span>20 / 800</span><b class="rn-h2">이번 주</b></p>
+    <p><span>17 / 700</span><b class="rn-h3">오늘의 성장</b></p>
+    <p><span>15 / 400</span><span class="rn-body" style="width:auto; color:var(--c-text); font-size:15px; font-weight:400">일정한 속도로 오래 달렸어요</span></p>
+    <p><span>13 / 500</span><span class="rn-sub" style="width:auto">지난주보다 2.1km 더</span></p>
+    <p><span>12 / 500</span><span class="rn-cap" style="width:auto">캐릭터 대결에서만 반영돼요</span></p>
+  </section>
+
+  <section class="rn-card">
+    <h2>버튼 · 배지 · 탭</h2>
+    <div class="rn-row" style="flex-wrap:wrap; gap:8px">
+      <button class="rn-btn rn-btn--primary">성장 확인하기</button><button class="rn-btn">저장</button><button class="rn-btn rn-btn--dark">착용 중</button>
+      <button class="rn-btn rn-btn--soft">대장간</button><button class="rn-btn rn-btn--accent rn-btn--sm">완료</button><button class="rn-btn rn-btn--soon rn-btn--sm" aria-disabled="true"><i class="rn-icon rn-i-lock"></i>준비 중</button>
+    </div>
+    <div class="rn-row" style="flex-wrap:wrap; gap:6px; margin-top:14px">
+      <span class="rn-badge rn-badge--primary">성장 점수 64</span><span class="rn-badge rn-badge--accent"><i class="rn-icon rn-i-check"></i>출전함</span>
+      <span class="rn-badge" data-stat="condition">좋음</span><span class="rn-badge" data-stat="tempo">지속력 ▲0.8</span>
+      <span class="rn-badge" data-grade="2">좋음</span><span class="rn-badge" data-grade="3">뛰어남</span><span class="rn-badge" data-grade="4">희귀</span><span class="rn-badge" data-grade="5">전설</span>
+      <span class="rn-badge rn-badge--soon">준비 중</span><span class="rn-badge rn-badge--live" style="background:#ffe6e6;color:#c8193f">진행 중</span>
+    </div>
+    <div class="rn-seg" style="margin-top:14px"><button class="rn-seg__item" aria-selected="true">장비</button><button class="rn-seg__item">이력</button><button class="rn-seg__item">펫</button><button class="rn-seg__item">겉모습</button></div>
+    <div class="rn-chips" style="margin-top:10px"><button class="rn-chip" aria-pressed="true">전체</button><button class="rn-chip">열림</button><button class="rn-chip">준비 중</button></div>
+  </section>
+
+  <section class="rn-card">
+    <h2>능력치 막대 · 큰 숫자 · 아이템 칸</h2>
+    <div class="rn-stat" data-stat="tempo" style="--val:.62; --gain:.04"><span class="rn-stat__icon"><i class="rn-icon rn-i-stat-tempo"></i></span><span class="rn-stat__name">지속력</span><span class="rn-stat__bar"></span><span class="rn-stat__val rn-num">31.8 <small>▲ 0.8</small></span></div>
+    <div class="rn-stat" data-stat="sprint" style="--val:.4"><span class="rn-stat__icon"><i class="rn-icon rn-i-stat-sprint"></i></span><span class="rn-stat__name">스퍼트</span><span class="rn-stat__bar"></span><span class="rn-stat__val rn-num">20.3</span></div>
+    <div class="rn-metrics" style="margin-top:14px"><div class="rn-metric"><span class="rn-metric__label">거리</span><span class="rn-metric__value rn-num">5.20<span class="rn-metric__unit">km</span></span></div><div class="rn-metric"><span class="rn-metric__label">시간</span><span class="rn-metric__value rn-num">32:10</span></div><div class="rn-metric"><span class="rn-metric__label">페이스</span><span class="rn-metric__value rn-num">6’11”</span></div></div>
+    <div class="rn-grid-3" style="grid-template-columns:repeat(5,1fr); margin-top:14px">
+      <div class="rn-slot" data-grade="1"><img src="../../../app/assets/items/shoes-1-s.png" alt=""></div><div class="rn-slot" data-grade="2" aria-selected="true"><img src="../../../app/assets/items/shoes-2-s.png" alt=""></div>
+      <div class="rn-slot" data-grade="4"><img src="../../../app/assets/items/shoes-4-s.png" alt=""></div><div class="rn-slot" data-grade="5"><img src="../../../app/assets/items/shoes-5-s.png" alt=""></div><div class="rn-slot rn-slot--empty"></div>
+    </div>
+  </section>
+
+  <section class="rn-card">
+    <h2>아이콘 (app/design/icons/, 글자색을 따름)</h2>
+    <div class="icons" id="icons"></div>
+  </section>
+
+  <section class="rn-card">
+    <h2>로고 · 앱 아이콘 후보</h2>
+    <div class="logos">
+      <figure><img src="../../../app/assets/ui/logo-mark.svg" alt=""><figcaption>A "r." 해 그라데이션</figcaption></figure>
+      <figure><img src="../../../app/assets/ui/logo-mark-route.svg" alt=""><figcaption>B 밤 + 오늘의 길</figcaption></figure>
+      <figure><img src="../../../app/assets/ui/app-icon-art.png" style="border-radius:22px" alt=""><figcaption>C 날개 러닝화 (그림)</figcaption></figure>
+    </div>
+    <img src="../../../app/assets/ui/logo-wordmark.svg" style="height:52px; margin-top:16px" alt="runee 글자 로고">
+  </section>
+
+  <section class="wide" data-theme="night"><div class="night-box">
+    <h2>어두운 판 (data-theme="night")</h2>
+    <div class="rn-row" style="flex-wrap:wrap; gap:8px">
+      <button class="rn-btn rn-btn--primary">이 작전으로 출전하기</button><button class="rn-btn rn-btn--glass">다시 보기</button><button class="rn-btn rn-btn--soon" aria-disabled="true">준비 중</button>
+      <span class="rn-badge" data-stat="sprint">스퍼트 ▲0.3</span><span class="rn-badge" data-grade="5">전설</span><span class="rn-badge" data-stat="condition">좋음</span>
+      <div class="rn-card" style="padding:12px 16px; flex:1; min-width:280px"><div class="rn-stat" data-stat="cardio" style="--val:.56; --gain:.03"><span class="rn-stat__icon"><i class="rn-icon rn-i-stat-cardio"></i></span><span class="rn-stat__name">심폐력</span><span class="rn-stat__bar"></span><span class="rn-stat__val rn-num">28.5 <small>▲ 0.5</small></span></div></div>
+    </div>
+  </div></section>
+</div>
+<script>
+  const names = ['home','home-fill','run','trophy','shirt','records','user','back','chevron','close','plus','check','more','settings','bell','share','download','play','pause','replay','edit','info','lock','eye-off','camera','image','video','gif','calendar','clock','map','route','pin','flag','pace','distance','fire','sparkle','gift','bag','hammer','swords','users','shield','star','stat-cardio','stat-tempo','stat-endurance','stat-sprint','stat-legs','stat-condition','sweat','material','shoe','cap','watch','medal','tattoo','charm','pet','body'];
+  document.getElementById('icons').innerHTML = names.map(n => `<i class="rn-icon rn-i-${n}" title="${n}"></i>`).join('');
+</script>
+</body>
+</html>

@@ -1,0 +1,392 @@
+OpenAI Codex v0.166.0
+--------
+workdir: C:\Users\user\AppData\Roaming\Claude\scratch-workspaces\cc19c32e-9d5e-4613-941b-dcadbbd1b9a8\f62108ea-a00d-4e5f-be84-defcf48fa9c1\scratch-2026-11-17-0d3dbc
+model: gpt-6.1-terra
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: medium
+reasoning summaries: none
+session id: 01a1ef74-e352-7972-bff3-8b79ec1ad3f3
+--------
+user
+아래 지시를 수행해라. 공통 규칙:
+# 컨셉 샘플 공통 규칙 (모든 codex-컨셉샘플-N 지시문에 붙는다)
+
+- 그림 생성 기능으로 그린다. 한 프롬프트에 그림 한 장. 가장 높은 품질. 크기는 각 항목에 적힌 대로.
+- **참고 이미지를 넣지 않는다**(지금 그림체가 섞이지 않게).
+- 아래 영어 프롬프트를 그대로 쓴다. 특정 회사·작품·작가 이름을 넣지 않는다.
+- 로고·글자·숫자가 보이면 같은 프롬프트로 한 번만 다시 그리고, 다시 그린 횟수를 적는다.
+- 지정한 경로(`art/컨셉샘플/`)에 PNG로 저장한다. 저장하지 못하면 다른 방법을 쓰지 말고 원본 경로를 마지막 답변에 적는다.
+- 사용자에게 되묻지 않는다. 마지막 답변에 파일마다 저장 경로, 다시 그린 횟수, 눈에 띄는 문제를 한 줄씩 적는다.
+
+## [CAST] 인물과 옷 (모든 그림 공통)
+Two adult recreational runners in their thirties, clearly grown adults (not children, not teenagers): A) a man with short black hair styled up at the front and a cheerful grin; B) a woman with long black hair tied in a high ponytail and a bright smile. Both wear the same outfit: a plain white short-sleeve running T-shirt, plain navy running shorts, white crew socks, plain gray running shoes and a black wrist watch.
+
+## [SAFE] (모든 그림 끝에)
+Original characters that do not resemble any existing cartoon, anime, game or mascot character and do not resemble any real person. Absolutely no logos, no brand marks, no text, no letters, no numbers anywhere. Plain light background in a single soft color, no scenery.
+
+## [STYLE] 그림체 12가지
+- S1 미국 TV 카툰풍: Art style: modern American TV cartoon look — bold clean black outlines of even thickness, flat solid colors with no gradients or only one simple shadow tone, bodies built from simple geometric shapes, big expressive exaggerated faces, simple dot or oval eyes.
+- S2 일본 애니 셀풍: Art style: Japanese TV anime cel look — thin clean lines, flat cel shading with one hard-edged shadow tone, about five heads tall, clean simple face with large expressive eyes, smooth hair shapes in clumps.
+- S3 일본 애니 SD: Art style: Japanese anime super-deformed chibi look — about 2.5 heads tall, very big head and tiny body, thin clean lines, flat cel shading, large shiny eyes, simple small mouth. They must still read as adults through adult hairstyles, adult clothing and calm adult expressions.
+- S4 한국 이모티콘풍: Art style: Korean messenger-sticker character look — thick soft rounded outlines, very simple faces with small dot eyes and a tiny mouth, soft squishy rounded body shapes, about 2 to 2.5 heads tall, flat pastel colors, minimal detail, cute and friendly. Adult cues through hairstyles and clothing.
+- S5 플랫 벡터 마스코트: Art style: flat vector app-mascot illustration — no outlines at all, built only from clean geometric shapes and solid color fields, a few flat shadow shapes, very simple faces, friendly modern app illustration look.
+- S6 클레이 인형풍: Art style: handmade clay figure look — characters sculpted from soft matte modeling clay with visible gentle fingerprints and slightly uneven hand-made shapes, simple bead-like dot eyes, rounded chunky forms, warm soft studio lighting, small tabletop miniature feeling.
+- S7 아트토이풍: Art style: designer vinyl art-toy figure look — smooth matte vinyl surfaces with no skin texture, simple minimal facial features (small dot eyes, tiny smile), rounded simplified forms, about 3 heads tall, clean soft studio lighting, like a collectible toy photographed on a plain backdrop.
+- S8 로우폴리 3D: Art style: low-poly 3D game character look — visible flat faceted polygons, simple flat-shaded colors per face, chunky simplified proportions, clean minimal lighting.
+- S9 픽셀 아트: Art style: 16-bit pixel art game sprite look — crisp visible square pixels, limited color palette, simple shading with a few tones, characters about 64 pixels tall scaled up cleanly, no blur or anti-aliasing.
+- S10 그림책·크레용: Art style: warm children's picture-book illustration for adults — hand-drawn crayon and colored-pencil texture, soft wobbly lines, warm gentle colors, simple charming faces, visible paper grain.
+- S11 스포츠 포스터 그래픽: Art style: bold sports poster graphic — strong confident silhouettes, large flat color blocks in a limited bold palette (navy, coral, cream), simplified graphic shapes, dynamic and energetic, minimal facial detail, screen-print feeling.
+- S12 사실감을 뺀 3D: Art style: soft stylized 3D animation look with all realism removed — big rounded head about 3.5 heads tall, completely matte smooth surfaces with no skin pores, no realistic teeth, no individual hair strands (hair as smooth sculpted shapes), no muscle definition, simple oval eyes, soft even lighting, simple shapes.
+- S13 한국 웹툰풍: Art style: Korean webtoon comic look — clean thin digital line art, soft cel shading with gentle gradients, about 4.5 heads tall, casual everyday adult characters, bright clean colors.
+- S14 미국 고전 만화풍: Art style: early 20th-century style rubber-hose cartoon look — bendy tube-like arms and legs without elbows, round white glove hands, simple pie-cut eyes, thick black ink lines, a limited muted vintage color palette over an old-print feeling.
+- S15 유럽 만화풍: Art style: European clear-line comic look — uniform-width clean black outlines, flat colors with no hatching, calm muted palette, simple readable faces, about 5 heads tall.
+- S16 미국 코믹북풍: Art style: American comic book look — bold black ink lines with varied thickness, halftone dot shading, strong confident poses, punchy saturated colors.
+- S17 수채 일러스트: Art style: delicate watercolor illustration — soft pencil sketch lines under transparent watercolor washes, gentle color bleeding at the edges, white paper showing through, fresh clear colors.
+- S18 종이 오림풍: Art style: cut-paper collage look — characters made from layered pieces of colored construction paper cut with scissors, slightly rough paper edges, small drop shadows between paper layers, simple shapes.
+- S19 펠트 인형풍: Art style: handmade wool felt doll look — fuzzy needle-felted wool texture, simple black bead eyes, stitched details, soft rounded chunky forms, cozy warm lighting.
+- S20 원목 인형풍: Art style: hand-painted wooden toy figure look — characters built from simple turned wooden cylinders and spheres, visible wood grain under smooth painted colors, simple painted dot eyes and smile, generic peg-style toy shape.
+- S21 3D 툰 렌더링: Art style: 3D cel-shaded toon render — 3D modeled characters rendered with clean dark outlines and flat two-tone shading like a cartoon, no realistic texture, about 4 heads tall.
+- S22 복셀: Art style: voxel 3D look — characters built entirely from small cubes like 3D pixels, blocky simplified forms, flat colors per cube, soft simple lighting; generic blocky shapes not resembling any existing game.
+- S23 마커 낙서풍: Art style: hand-drawn marker doodle — thick felt-tip marker lines, slightly wobbly playful strokes, simple marker color fills that go a little outside the lines, on white paper.
+- S24 미니멀 선 그림: Art style: minimal line drawing — a single even line weight in dark gray, only one or two flat accent colors (navy and a soft coral), lots of white space, very simple faces.
+- S25 스티커 캐릭터: Art style: die-cut sticker character — thick white sticker border around each character, bold clean outlines, very simple cute faces, flat bright colors, slight glossy sticker shine.
+- S26 콩 모양 캐릭터: Art style: simple bean-shaped 3D characters — rounded bean-like body with very short stubby arms and legs, very simple face, smooth matte surface, soft lighting; a generic bean shape not resembling any existing game character. Adult cues through hairstyles and clothing.
+- S27 레트로 에어브러시: Art style: retro 1980s–90s airbrush advertising illustration — smooth airbrushed gradients, soft pastel colors, gentle glow highlights, slightly glossy rounded forms, nostalgic commercial-art feeling.
+
+---
+# 컨셉샘플 6I — 둘째 걸음
+`briefs/codex-컨셉샘플-공통.md`의 규칙을 따르되, 그림마다 적힌 참고 이미지 한 장을 넣는다. 프롬프트 = [STYLE] + 참고 문장 + 구성 + [CAST] + [SAFE].
+1. `art/컨셉샘플/S21-헤어.png` — 참고: `art/컨셉샘플/S21-기준.png`. 프롬프트: Art style: 3D cel-shaded toon render — 3D modeled characters rendered with clean dark outlines and flat two-tone shading like a cartoon, no realistic texture, about 4 heads tall. Use the reference image as the style and character guide: exactly the same art style, the same rendering, the same line work and colors, and the same characters' faces and hair. Character B (the woman) only, head and shoulders, shown four times side by side in one row with four different hairstyles: 1) high ponytail, 2) chin-length bob with bangs, 3) long straight hair past the shoulders, 4) short wavy hair at ear length. Exactly the same face, same expression, same skin and same white T-shirt in all four; only the hairstyle changes. Horizontal 3:2 image (1536x1024). [CAST] [SAFE]
+
+codex
+S21 기준 이미지를 확인한 뒤, 지정된 프롬프트로 헤어 변형 이미지를 생성하고 결과를 검사하겠습니다. 이미지 생성 스킬을 사용합니다.
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-Content -Raw 'C:/Users/user/.codex/skills/.system/imagegen/SKILL.md'" in C:\Users\user\AppData\Roaming\Claude\scratch-workspaces\cc19c32e-9d5e-4613-941b-dcadbbd1b9a8\f62108ea-a00d-4e5f-be84-defcf48fa9c1\scratch-2026-11-17-0d3dbc
+2026-11-18T16:21:28.003081Z ERROR codex_core::tools::router: error=AbsolutePathBuf deserialized without a base path at line 1 column 61
+ succeeded in 6809ms:
+---
+name: "imagegen"
+description: "Generate or edit raster images when the task benefits from AI-created bitmap visuals such as photos, illustrations, textures, sprites, mockups, or transparent-background cutouts. Use when Codex should create a brand-new image, transform an existing image, or derive visual variants from references, and the output should be a bitmap asset rather than repo-native code or vector. Do not use when the task is better handled by editing existing SVG/vector/code-native assets, extending an established icon or logo system, or building the visual directly in HTML/CSS/canvas."
+---
+
+# Image Generation Skill
+
+Generates or edits images for the current project (for example website assets, game assets, UI mockups, product mockups, wireframes, logo design, photorealistic images, or infographics).
+
+## Top-level modes and rules
+
+This skill has exactly two top-level modes:
+
+- **Default built-in tool mode (preferred):** built-in `image_gen` tool for image generation, editing, and transparent-image requests. Does not require `OPENAI_API_KEY`.
+- **Fallback CLI mode:** `scripts/image_gen.py` CLI. Use when the user explicitly asks for or confirms the CLI/API/model path. Requires `OPENAI_API_KEY`.
+
+Within CLI fallback, the CLI exposes three subcommands:
+
+- `generate`
+- `edit`
+- `generate-batch`
+
+Rules:
+- Use the built-in `image_gen` tool by default for normal image generation and editing requests.
+- Do not switch to CLI fallback for ordinary quality, size, or file-path control.
+- For transparent images, ask built-in `image_gen` for a transparent background and preserve the generated alpha.
+- Never silently switch from built-in `image_gen` or CLI `gpt-image-2` to CLI `gpt-image-1.5`; ask the user first unless they explicitly requested `gpt-image-1.5`.
+- The word `batch` by itself does not mean CLI fallback. If the user asks for many assets or says to batch-generate assets without explicitly asking for CLI/API/model controls, stay on the built-in path and issue one built-in call per requested asset or variant.
+- If the built-in tool fails or is unavailable, tell the user the CLI fallback exists and that it requires `OPENAI_API_KEY`. Proceed only if the user explicitly asks for that fallback.
+- If the user explicitly asks for CLI mode, use the bundled `scripts/image_gen.py` workflow. Do not create one-off SDK runners.
+- Never modify `scripts/image_gen.py`. If something is missing, ask the user before doing anything else.
+
+Built-in save-path policy:
+- In built-in tool mode, Codex saves generated images under `$CODEX_HOME/*` by default.
+- Do not describe or rely on OS temp as the default built-in destination.
+- Do not describe or rely on a destination-path argument (if any) on the built-in `image_gen` tool. If a specific location is needed, generate first and then move or copy the selected output from `$CODEX_HOME/generated_images/...`.
+- Save-path precedence in built-in mode:
+  1. If the user names a destination, move or copy the selected output there.
+  2. If the image is meant for the current project, move or copy the final selected image into the workspace before finishing.
+  3. If the image is only for preview or brainstorming, render it inline; the underlying file can remain at the default `$CODEX_HOME/*` path.
+- Never leave a project-referenced asset only at the default `$CODEX_HOME/*` path.
+- Do not overwrite an existing asset unless the user explicitly asked for replacement; otherwise create a sibling versioned filename such as `hero-v2.png` or `item-icon-edited.png`.
+
+Shared prompt guidance for both modes lives in `references/prompting.md` and `references/sample-prompts.md`.
+
+Fallback-only docs/resources for CLI mode:
+- `references/cli.md`
+- `references/image-api.md`
+- `references/codex-network.md`
+- `scripts/image_gen.py`
+
+## When to use
+- Generate a new image (concept art, product shot, cover, website hero)
+- Generate a new image using one or more reference images for style, composition, or mood
+- Edit an existing image (inpainting, lighting or weather transformations, background replacement, object removal, compositing, transparent background)
+- Produce many assets or variants for one task
+
+## When not to use
+- Extending or matching an existing SVG/vector icon set, logo system, or illustration library inside the repo
+- Creating simple shapes, diagrams, wireframes, or icons that are better produced directly in SVG, HTML/CSS, or canvas
+- Making a small project-local asset edit when the source file already exists in an editable native format
+- Any task where the user clearly wants deterministic code-native output instead of a generated bitmap
+
+## Decision tree
+
+Think about two separate questions:
+
+1. **Intent:** is this a new image or an edit of an existing image?
+2. **Execution strategy:** is this one asset or many assets/variants?
+
+Intent:
+- If the user wants to modify an existing image while preserving parts of it, treat the request as **edit**.
+- If the user provides images only as references for style, composition, mood, or subject guidance, treat the request as **generate**.
+- If the user provides no images, treat the request as **generate**.
+
+Built-in edit semantics:
+- Built-in edit mode is for images already visible in the conversation context, such as attached images or images generated earlier in the thread.
+- If the user wants to edit a local image file with the built-in tool, first load it with built-in `view_image` tool so the image is visible in the conversation context, then proceed with the built-in edit flow.
+- Do not promise arbitrary filesystem-path editing through the built-in tool.
+- If a local file still needs direct file-path control, masks, or other explicit CLI-only parameters, use the explicit CLI fallback only when the user asks for it.
+- For edits, preserve invariants aggressively and save non-destructively by default.
+
+Execution strategy:
+- In the built-in default path, produce many assets or variants by issuing one `image_gen` call per requested asset or variant.
+- In the CLI fallback path, use the CLI `generate-batch` subcommand only when the user explicitly chose CLI mode and needs many prompts/assets.
+- For many distinct assets, do not use `n` as a substitute for separate prompts. `n` is for variants of one prompt; distinct assets need distinct built-in calls or distinct CLI `generate-batch` jobs.
+
+Assume the user wants a new image unless they clearly ask to change an existing one.
+
+## Workflow
+1. Decide the top-level mode: built-in by default, including transparent-output requests; fallback CLI only if explicitly requested or confirmed.
+2. Decide the intent: `generate` or `edit`.
+3. Decide whether the output is preview-only or meant to be consumed by the current project.
+4. Decide the execution strategy: single asset vs repeated built-in calls vs CLI `generate-batch`.
+5. Collect inputs up front: prompt(s), exact text (verbatim), constraints/avoid list, and any input images.
+6. For every input image, label its role explicitly:
+   - reference image
+   - edit target
+   - supporting insert/style/compositing input
+7. If the edit target is only on the local filesystem and you are staying on the built-in path, inspect it with `view_image` first so the image is available in conversation context.
+8. If the user asked for a photo, illustration, sprite, product image, banner, or other explicitly raster-style asset, use `image_gen` rather than substituting SVG/HTML/CSS placeholders. If the request is for an icon, logo, or UI graphic that should match existing repo-native SVG/vector/code assets, prefer editing those directly instead.
+9. Augment the prompt based on specificity:
+   - If the user's prompt is already specific and detailed, normalize it into a clear spec without adding creative requirements.
+   - If the user's prompt is generic, add tasteful augmentation only when it materially improves output quality.
+10. Use the built-in `image_gen` tool by default.
+11. For transparent-output requests, ask built-in `image_gen` for a transparent background and preserve the generated alpha channel.
+12. Inspect outputs and validate: subject, style, composition, text accuracy, and invariants/avoid items.
+13. Iterate with a single targeted change, then re-check.
+14. For preview-only work, render the image inline; the underlying file may remain at the default `$CODEX_HOME/generated_images/...` path.
+15. For project-bound work, move or copy the selected artifact into the workspace and update any consuming code or references. Never leave a project-referenced asset only at the default `$CODEX_HOME/generated_images/...` path.
+16. For batches or multi-asset requests, persist every requested deliverable final in the workspace unless the user explicitly asked to keep outputs preview-only. Discarded variants do not need to be kept unless requested.
+17. If the user explicitly chooses or confirms the CLI fallback, then use the fallback-only docs for model, quality, size, `input_fidelity`, masks, output format, output paths, and network setup.
+18. Always report the final saved path(s) for any workspace-bound asset(s), plus the final prompt or prompt set and whether the built-in tool or fallback CLI mode was used.
+
+## Transparent image requests
+
+Ask built-in `image_gen` for a genuinely transparent background and preserve its alpha.
+
+## Prompt augmentation
+
+Reformat user prompts into a structured, production-oriented spec. Make the user's goal clearer and more actionable, but do not blindly add detail.
+
+Treat this as prompt-shaping guidance, not a closed schema. Use only the lines that help, and add a short extra labeled line when it materially improves clarity.
+
+### Specificity policy
+
+Use the user's prompt specificity to decide how much augmentation is appropriate:
+
+- If the prompt is already specific and detailed, preserve that specificity and only normalize/structure it.
+- If the prompt is generic, you may add tasteful augmentation when it will materially improve the result.
+
+Allowed augmentations:
+- composition or framing hints
+- polish level or intended-use hints
+- practical layout guidance
+- reasonable scene concreteness that supports the stated request
+
+Not allowed augmentations:
+- extra characters or objects that are not implied by the request
+- brand names, slogans, palettes, or narrative beats that are not implied
+- arbitrary side-specific placement unless the surrounding layout supports it
+
+## Use-case taxonomy (exact slugs)
+
+Classify each request into one of these buckets and keep the slug consistent across prompts and references.
+
+Generate:
+- photorealistic-natural ??candid/editorial lifestyle scenes with real texture and natural lighting.
+- product-mockup ??product/packaging shots, catalog imagery, merch concepts.
+- ui-mockup ??app/web interface mockups and wireframes; specify the desired fidelity.
+- infographic-diagram ??diagrams/infographics with structured layout and text.
+- scientific-educational ??classroom explainers, scientific diagrams, and learning visuals with required labels and accuracy constraints.
+- ads-marketing ??campaign concepts and ad creatives with audience, brand position, scene, and exact tagline/copy.
+- productivity-visual ??slide, chart, workflow, and data-heavy business visuals.
+- logo-brand ??logo/mark exploration, vector-friendly.
+- illustration-story ??comics, children?셲 book art, narrative scenes.
+- stylized-concept ??style-driven concept art, 3D/stylized renders.
+- historical-scene ??period-accurate/world-knowledge scenes.
+
+Edit:
+- text-localization ??translate/replace in-image text, preserve layout.
+- identity-preserve ??try-on, person-in-scene; lock face/body/pose.
+- precise-object-edit ??remove/replace a specific element (including interior swaps).
+- lighting-weather ??time-of-day/season/atmosphere changes only.
+- background-extraction ??transparent background / clean cutout. Ask built-in `image_gen` for actual transparency.
+- style-transfer ??apply reference style while changing subject/scene.
+- compositing ??multi-image insert/merge with matched lighting/perspective.
+- sketch-to-render ??drawing/line art to photoreal render.
+
+## Shared prompt schema
+
+Use the following labeled spec as shared prompt scaffolding for both top-level modes:
+
+```text
+Use case: <taxonomy slug>
+Asset type: <where the asset will be used>
+Primary request: <user's main prompt>
+Input images: <Image 1: role; Image 2: role> (optional)
+Scene/backdrop: <environment>
+Subject: <main subject>
+Style/medium: <photo/illustration/3D/etc>
+Composition/framing: <wide/close/top-down; placement>
+Lighting/mood: <lighting + mood>
+Color palette: <palette notes>
+Materials/textures: <surface details>
+Text (verbatim): "<exact text>"
+Constraints: <must keep/must avoid>
+Avoid: <negative constraints>
+```
+
+Notes:
+- `Asset type` and `Input images` are prompt scaffolding, not dedicated CLI flags.
+- `Scene/backdrop` refers to the visual setting. It is not the same as the fallback CLI `background` parameter, which controls output transparency behavior.
+- Fallback-only execution notes such as `Quality:`, `Input fidelity:`, masks, output format, and output paths belong in the CLI path only. Do not treat them as built-in `image_gen` tool arguments.
+
+Augmentation rules:
+- Keep it short.
+- Add only the details needed to improve the prompt materially.
+- For edits, explicitly list invariants (`change only X; keep Y unchanged`).
+- If any critical detail is missing and blocks success, ask a question; otherwise proceed.
+
+## Examples
+
+### Generation example (hero image)
+```text
+Use case: product-mockup
+Asset type: landing page hero
+Primary request: a minimal hero image of a ceramic coffee mug
+Style/medium: clean product photography
+Composition/framing: wide composition with usable negative space for page copy if needed
+Lighting/mood: soft studio lighting
+Constraints: no logos, no text, no watermark
+```
+
+### Edit example (invariants)
+```text
+Use case: precise-object-edit
+Asset type: product photo background replacement
+Primary request: replace only the background with a warm sunset gradient
+Constraints: change only the background; keep the product and its edges unchanged; no text; no watermark
+```
+
+## Prompting best practices
+- Structure prompt as scene/backdrop -> subject -> details -> constraints.
+- Include intended use (ad, UI mock, infographic) to set the mode and polish level.
+- Use camera/composition language for photorealism.
+- Only use SVG/vector stand-ins when the user explicitly asked for vector output or a non-image placeholder.
+- Quote exact text and specify typography + placement.
+- For tricky words, spell them letter-by-letter and require verbatim rendering.
+- For multi-image inputs, reference images by index and describe how they should be used.
+- For edits, repeat invariants every iteration to reduce drift.
+- Iterate with single-change follow-ups.
+- If the prompt is generic, add only the extra detail that will materially help.
+- If the prompt is already detailed, normalize it instead of expanding it.
+- For CLI fallback only, see `references/cli.md` and `references/image-api.md` for model, `quality`, `input_fidelity`, masks, output format, and output-path guidance.
+- For transparent images, ask built-in `image_gen` for actual transparency and preserve its alpha.
+
+More principles shared by both modes: `references/prompting.md`.
+Copy/paste specs shared by both modes: `references/sample-prompts.md`.
+
+## Guidance by asset type
+Asset-type templates (website assets, game assets, wireframes, logo) are consolidated in `references/sample-prompts.md`.
+
+## gpt-image-2 guidance for CLI fallback
+
+The fallback CLI defaults to `gpt-image-2`.
+
+- Use `gpt-image-2` for new CLI/API workflows unless the user confirms a different model.
+- CLI `gpt-image-2` does not support `background=transparent`; ask before using `gpt-image-1.5` unless the user explicitly requested that model.
+- `gpt-image-2` always uses high fidelity for image inputs; do not set `input_fidelity` with this model.
+- `gpt-image-2` supports `quality` values `low`, `medium`, `high`, and `auto`.
+- Use `quality low` for fast drafts, thumbnails, and quick iterations. Use `medium`, `high`, or `auto` for final assets, dense text, diagrams, identity-sensitive edits, or high-resolution outputs.
+- Square images are typically fastest to generate. Use `1024x1024` for fast square drafts.
+- If the user asks for 4K-style output, use `3840x2160` for landscape or `2160x3840` for portrait.
+- `gpt-image-2` size may be `auto` or `WIDTHxHEIGHT` if all constraints hold: max edge `<= 3840px`, both edges multiples of `16px`, long-to-short ratio `<= 3:1`, total pixels between `655,360` and `8,294,400`.
+
+Popular `gpt-image-2` sizes:
+- `1024x1024` square
+- `1536x1024` landscape
+- `1024x1536` portrait
+- `2048x2048` 2K square
+- `2048x1152` 2K landscape
+- `3840x2160` 4K landscape
+- `2160x3840` 4K portrait
+- `auto`
+
+## Fallback CLI mode only
+
+### Temp and output conventions
+These conventions apply only to the CLI fallback. They do not describe built-in `image_gen` output behavior.
+- Use `tmp/imagegen/` for intermediate files (for example JSONL batches); delete them when done.
+- Write final artifacts under `output/imagegen/`.
+- Use `--out` or `--out-dir` to control output paths; keep filenames stable and descriptive.
+
+### Dependencies
+Prefer `uv` for dependency management in this repo.
+
+Required Python package:
+```bash
+uv pip install openai
+```
+
+Optional for image inspection and downscaling:
+```bash
+uv pip install pillow
+```
+
+Portability note:
+- If you are using the installed skill outside this repo, install dependencies into that environment with its package manager.
+- In uv-managed environments, `uv pip install ...` remains the preferred path.
+
+### Environment
+- `OPENAI_API_KEY` must be set for live API calls.
+- Do not ask the user for `OPENAI_API_KEY` when using the built-in `image_gen` tool.
+- Never ask the user to paste the full key in chat. Ask them to set it locally and confirm when ready.
+
+If the key is missing, give the user these steps:
+1. Create an API key in the OpenAI platform UI: https://platform.openai.com/api-keys
+2. Set `OPENAI_API_KEY` as an environment variable in their system.
+3. Offer to guide them through setting the environment variable for their OS/shell if needed.
+
+If installation is not possible in this environment, tell the user which dependency is missing and how to install it into their active environment.
+
+### Script-mode notes
+- CLI commands + examples: `references/cli.md`
+- API parameter quick reference: `references/image-api.md`
+- Network approvals / sandbox settings for CLI mode: `references/codex-network.md`
+
+## Reference map
+- `references/prompting.md`: shared prompting principles for both modes.
+- `references/sample-prompts.md`: shared copy/paste prompt recipes for both modes.
+- `references/cli.md`: fallback-only CLI usage via `scripts/image_gen.py`.
+- `references/image-api.md`: fallback-only API/CLI parameter reference.
+- `references/codex-network.md`: fallback-only network/sandbox troubleshooting for CLI mode.
+- `scripts/image_gen.py`: fallback-only CLI implementation. Use only when the user explicitly chooses or confirms CLI mode.
+
+
+codex
+생성된 이미지에는 요청한 네 가지 머리 모양이 보이며, 로고나 글자는 발견되지 않았습니다. 지정된 위치에 저장하겠습니다.
+codex
+- 저장 실패 — [생성 원본 PNG](C:/Users/user/.codex/generated_images/01a1ef74-e352-7972-bff3-8b79ec1ad3f3/exec-bced70f9-86ce-4215-9c3d-a0833cb271fd.png) · 다시 그린 횟수: 0회 · 눈에 띄는 문제: 네 인물의 얼굴과 표정이 완전히 같지는 않음.
+tokens used
+10,765
+- 저장 실패 — [생성 원본 PNG](C:/Users/user/.codex/generated_images/01a1ef74-e352-7972-bff3-8b79ec1ad3f3/exec-bced70f9-86ce-4215-9c3d-a0833cb271fd.png) · 다시 그린 횟수: 0회 · 눈에 띄는 문제: 네 인물의 얼굴과 표정이 완전히 같지는 않음.

@@ -1,0 +1,233 @@
+const TABS = [['battle', '캐릭터 대결'], ['record', '기록 대회']];
+const BATTLE_NOTE = '캐릭터 대결의 보상은 게임 안의 것(땀방울·칭호·훈장·외형)만 있어요. 대결에는 달려서 키운 능력치와 장착 아이템의 수치가 쓰여요.';
+const RECORD_NOTE = '직접 입력한 기록은 대회에 쓰지 않아요. 실제 달리기 기록만 써요.';
+
+export function mount(container, ctx) {
+  const { catalog, navigate, store, ui } = ctx;
+  const { badge, button, card, empty, h, header, icon, loadCss, note, sheet, soon } = ui;
+  loadCss(import.meta.url, 'contests.css');
+
+  const page = h('div', { class: 'rn-page rn-contests' });
+  container.replaceChildren(page);
+  const contests = catalog.CONTESTS;
+  const records = contests.filter(contest => contest.kind === 'record');
+  const entries = () => store.get('entries') ?? [];
+  const isInterest = entry => entry?.kind === 'interest';
+  const backToRecords = () => navigate('contests', { tab: 'record' });
+  const goToBattle = contestId => navigate('battle', { contestId, gear: '1' }); // 모든 캐릭터 대결에 장착 아이템이 반영된다(장비 수치 없이 겨룸)
+  let closeSheet;
+  let unsubscribe;
+
+  function statusBadge(status) {
+    if (status === 'open') return badge('지금 가능', 'accent');
+    return soon(status === 'soon' ? '곧 열려요' : '나중에');
+  }
+
+  function rewardsText(contest) {
+    return contest.rewards?.length ? contest.rewards.join(' · ') : '보상은 없어요';
+  }
+
+  function showBattle(contest) {
+    if (contest.status === 'open') {
+      goToBattle(contest.id);
+      return;
+    }
+
+    closeSheet?.();
+    closeSheet = sheet({
+      title: contest.name,
+      body: [
+        h('div', {}, soon('준비 중이에요')),
+        h('p', {}, contest.desc),
+        h('div', { class: 'rn-stack' },
+          h('h3', { class: 'rn-h3' }, '보상'),
+          h('p', { class: 'rn-sub' }, rewardsText(contest))),
+      ],
+    });
+  }
+
+  function contestRow(contest, iconName, onClick, details, reward) {
+    return h('button', { class: 'rn-item rn-contests__row', type: 'button', onclick: onClick },
+      iconName ? h('span', { class: 'rn-item__thumb' }, icon(iconName)) : null,
+      h('span', { class: 'rn-item__body' },
+        h('span', { class: 'rn-item__title' }, contest.name),
+        h('span', { class: 'rn-item__sub' }, details),
+        reward ? h('span', { class: 'rn-item__sub rn-contests__reward' }, reward) : null),
+      statusBadge(contest.status));
+  }
+
+  function battleList() {
+    const daily = contests.find(contest => contest.kind === 'battle' && contest.id === 'daily');
+    const battles = contests.filter(contest => contest.kind === 'battle' && contest.id !== 'daily');
+    const rowOf = contest => contestRow(contest, 'swords', () => showBattle(contest),
+      contest.when, contest.rewards?.length ? '보상 ' + rewardsText(contest) : rewardsText(contest));
+    const openNow = battles.filter(contest => contest.status === 'open');
+    const soonList = battles.filter(contest => contest.status !== 'open');
+    const featured = daily && h('section', { class: 'rn-card rn-card--tinted rn-stack rn-contests__daily' },
+      h('div', { class: 'rn-between' },
+        h('h2', { class: 'rn-h2' }, '오늘의 한 판'),
+        h('span', { class: 'rn-item__thumb' }, icon('swords'))),
+      h('p', { class: 'rn-row' }, icon('clock'), '오늘 오후 8시'),
+      h('p', { class: 'rn-sub' }, '달려서 키운 능력치와 장착 아이템의 수치로 겨뤄요'),
+      h('p', { class: 'rn-row rn-contests__reward' }, icon('gift'), '보상 ', rewardsText(daily)),
+      button('대결 보기', () => goToBattle(daily.id), 'primary block'));
+
+    return [
+      featured,
+      h('section', { class: 'rn-stack' },
+        h('h2', { class: 'rn-h2' }, '지금 나갈 수 있는 대결'),
+        openNow.length ? card(h('div', { class: 'rn-list' }, openNow.map(rowOf)))
+          : empty('지금 열린 대결이 없어요')),
+      soonList.length ? h('section', { class: 'rn-stack rn-contests__later' },
+        h('h2', { class: 'rn-h3' }, '곧 열려요'),
+        card(h('div', { class: 'rn-list' }, soonList.map(rowOf)))) : null,
+      note(BATTLE_NOTE),
+    ];
+  }
+
+  function interestCount() {
+    const recordIds = new Set(records.map(contest => contest.id));
+    return new Set(entries().filter(entry => isInterest(entry) && recordIds.has(entry.contestId))
+      .map(entry => entry.contestId)).size;
+  }
+
+  function recordList() {
+    if (!records.length) return [empty('열리는 기록 대회가 없어요')];
+
+    const [featured, ...upcoming] = records.filter(contest => contest.status !== 'later');
+    const later = records.filter(contest => contest.status === 'later');
+    const showEvent = contest => navigate('event', { id: contest.id });
+    const detailsOf = contest => [contest.period, contest.distance].filter(Boolean).join(' · ');
+    const rows = contests => h('div', { class: 'rn-list' }, contests.map(contest =>
+      contestRow(contest, null, () => showEvent(contest), detailsOf(contest))));
+
+    return [
+      featured ? h('button', {
+        class: 'rn-card rn-card--press rn-contests__poster', type: 'button',
+        onclick: () => showEvent(featured),
+      },
+      statusBadge(featured.status),
+      h('span', { class: 'rn-h2' }, featured.name),
+      h('span', { class: 'rn-contests__poster-info' }, detailsOf(featured))) : null,
+      upcoming.length ? card(rows(upcoming)) : null,
+      later.length ? h('details', { class: 'rn-card rn-card--flat rn-contests__record-later' },
+        h('summary', {}, `나중에 열릴 대회 ${later.length}개`), rows(later)) : null,
+    ].filter(Boolean);
+  }
+
+  function listPage() {
+    let active = ctx.params?.tab === 'record' ? 'record' : 'battle';
+    const panel = h('div', { class: 'rn-stack-4' });
+    const count = h('p', { class: 'rn-sub', 'aria-live': 'polite' });
+
+    function updateCount() {
+      const total = interestCount();
+      count.hidden = total === 0;
+      count.textContent = total ? `관심 등록한 대회 ${total}개` : '';
+    }
+
+    function showTab() {
+      for (const [kind, tab] of tabs) tab.setAttribute('aria-pressed', String(kind === active));
+      if (active === 'battle') {
+        panel.replaceChildren(...battleList().filter(Boolean));
+        return;
+      }
+
+      updateCount();
+      panel.replaceChildren(
+        h('p', { class: 'rn-sub' }, '실제로 달린 기록으로 나가는 이벤트예요.'),
+        count,
+        ...recordList(),
+        note(RECORD_NOTE));
+    }
+
+    const tabs = TABS.map(([kind, label]) => [kind, h('button', {
+      class: 'rn-seg__item', type: 'button', onclick: () => {
+        if (active === kind) return;
+        active = kind;
+        showTab();
+      },
+    }, label)]);
+    page.append(header('대회'), h('div', { class: 'rn-seg', role: 'group', 'aria-label': '대회 종류' },
+      tabs.map(([, tab]) => tab)), panel);
+    showTab();
+    unsubscribe = store.subscribe('entries', updateCount);
+  }
+
+  function eventPage() {
+    const contest = records.find(record => record.id === ctx.params?.id);
+    const back = button([icon('back'), '기록 대회 목록'], backToRecords, 'ghost');
+    page.append(h('div', {}, back));
+
+    if (!contest) {
+      page.append(empty('기록 대회를 찾을 수 없어요', '기록 대회 목록에서 열릴 대회를 찾아보세요.'));
+      return;
+    }
+
+    const info = [['기간', contest.period], ['거리', contest.distance], ['참가 방법', contest.how]];
+    if (contest.who) info.push(['대상', contest.who]);
+    const rewards = h('div', { class: contest.reviewing?.length ? 'rn-grid-2' : 'rn-stack' },
+      h('div', { class: 'rn-card rn-card--flat rn-card--tight rn-stack' },
+        h('h3', { class: 'rn-h3' }, '게임 안의 보상'),
+        h('p', { class: 'rn-sub' }, rewardsText(contest))),
+      contest.reviewing?.length ? h('div', { class: 'rn-card rn-card--flat rn-card--tight rn-stack' },
+        h('h3', { class: 'rn-h3' }, '검토 중'),
+        h('div', {}, soon('검토 중이에요(확정 아님)')),
+        h('p', { class: 'rn-sub' }, contest.reviewing.join(' · '))) : null);
+    const rules = [
+      '직접 입력한 기록은 쓰지 않아요.',
+      '참가는 무료예요.',
+      contest.id === 'town' ? '경로로 구를 확인해요. 인증 그림을 공유하지 않아도 같아요.' : null,
+      '능력치와 기록을 합쳐 점수를 내는 일은 없어요.',
+      '승부 예측이나 참가비 상금은 없어요.',
+    ];
+
+    page.append(
+      h('div', { class: 'rn-stack' },
+        h('div', {}, statusBadge(contest.status)),
+        h('h1', { class: 'rn-h1' }, contest.name),
+        h('p', { class: 'rn-sub' }, contest.desc)),
+      card(h('dl', { class: 'rn-contests__info' }, info.map(([label, value]) =>
+        h('div', {}, h('dt', { class: 'rn-sub' }, label), h('dd', {}, value ?? '미정'))))),
+      h('section', { class: 'rn-stack' }, h('h2', { class: 'rn-h2' }, '보상'), rewards),
+      h('section', { class: 'rn-stack' },
+        h('h2', { class: 'rn-h2' }, '대회 규칙'),
+        card(h('ul', { class: 'rn-contests__rules rn-sub' },
+          rules.filter(Boolean).map(rule => h('li', {}, rule))))));
+
+    if (contest.status === 'soon') {
+      const matches = entry => isInterest(entry) && entry.contestId === contest.id;
+      const interest = button('관심 등록', () => {
+        const current = entries();
+        const next = current.some(matches) ? current.filter(entry => !matches(entry)) :
+          [...current, { contestId: contest.id, kind: 'interest', at: new Date().toISOString() }];
+        store.set('entries', next);
+      }, 'primary block');
+
+      function updateInterest() {
+        const selected = entries().some(matches);
+        interest.textContent = selected ? '관심 등록 취소' : '관심 등록';
+      }
+
+      updateInterest();
+      unsubscribe = store.subscribe('entries', updateInterest);
+      page.append(interest, note('서버가 열리면 알려 드려요(준비 중)', 'bell'));
+    } else if (contest.status === 'later') {
+      const later = button('나중에 열려요', null, 'block');
+      later.disabled = true;
+      page.append(later);
+    } else {
+      page.append(button(soon('참가 준비 중'), () => ctx.toast('서버 대회는 아직 준비 중이에요'), 'block'));
+    }
+  }
+
+  if (ctx.route === 'event') eventPage();
+  else listPage();
+
+  return {
+    unmount() {
+      unsubscribe?.();
+      closeSheet?.();
+    },
+  };
+}

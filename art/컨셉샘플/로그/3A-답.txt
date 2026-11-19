@@ -1,0 +1,5 @@
+세 시안을 생성했지만 지정 폴더에 저장하지 못했습니다. 아래는 생성된 원본 경로입니다.
+
+- [S1 헤어](<C:/Users/user/.codex/generated_images/01a1ef48-b831-7a92-bbdc-bcd9b9defbcc/exec-0bc1f2f1-d24e-406f-aff6-5e0ac087dd5d.png>) — 다시 그림 0회; 눈에 띄는 문제 없음.
+- [S2 헤어](<C:/Users/user/.codex/generated_images/01a1ef48-b831-7a92-bbdc-bcd9b9defbcc/exec-b99d168f-34e6-49c8-84ef-288bab19d123.png>) — 다시 그림 0회; 눈에 띄는 문제 없음.
+- [S3 헤어](<C:/Users/user/.codex/generated_images/01a1ef48-b831-7a92-bbdc-bcd9b9defbcc/exec-992c5df2-dd2d-483a-9d7a-cee696689ed3.png>) — 다시 그림 0회; 성인보다는 어려 보이는 인상이 강함.

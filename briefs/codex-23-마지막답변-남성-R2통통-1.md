@@ -1,0 +1,1 @@
+C:\Users\user\.codex\generated_images\01a1edae-3b43-7303-8022-67b7f43d978d\exec-6b216448-f6ae-4de7-b424-2284b59a5560.png

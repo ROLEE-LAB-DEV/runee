@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 64">
+  <!-- runee 글자 로고 후보: 기기의 굵은 고딕(900) + 해 오렌지 마침표. 글꼴에 따라 폭이 조금 다르다 (정식 로고는 글자를 선으로 바꿔야 함) -->
+  <text x="2" y="48" font-family="Pretendard, 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" font-size="56" font-weight="900" letter-spacing="-3.4" fill="#1b1d2e">runee<tspan fill="#ff6b3d" dx="1">.</tspan></text>
+</svg>

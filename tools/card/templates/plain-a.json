@@ -1,0 +1,55 @@
+{
+ "sizes": {
+  "distance": 210,
+  "unit": 72,
+  "label": 32,
+  "value": 78,
+  "date": 38,
+  "nick": 52,
+  "badge": 32,
+  "brand": 34
+ },
+ "gaps": {
+  "bar": 26,
+  "date": 26,
+  "distance": 34,
+  "stats": 34,
+  "nick": 26
+ },
+ "col_gap": 110,
+ "sticker_scale": 1.0,
+ "sticker_outline_px": 10,
+ "sticker_char_h": 820,
+ "bg_tolerance": 20,
+ "photo": {
+  "band_height": 1100,
+  "band_alpha": 235
+ },
+ "max_h": 0.7,
+ "layout": "a",
+ "align": "c",
+ "modes": {
+  "story": "center",
+  "feed": "center"
+ },
+ "scale": {
+  "story": 1.55,
+  "feed": 1.2
+ },
+ "v_pos": 0.46,
+ "margins": {
+  "story": {
+   "top": 0,
+   "bottom": 110,
+   "brand_bottom": 50,
+   "side": 80
+  },
+  "feed": {
+   "top": 0,
+   "bottom": 90,
+   "brand_bottom": 30,
+   "side": 80
+  }
+ },
+ "distance_boost": 1.4
+}

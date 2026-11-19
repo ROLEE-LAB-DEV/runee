@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>runee 시안 6c — 캐릭터 대결: 결과</title>
+<link rel="stylesheet" href="../../../app/design/tokens.css">
+<link rel="stylesheet" href="../../../app/design/components.css">
+<link rel="stylesheet" href="../../../app/design/icons.css">
+<link rel="stylesheet" href="시안.css">
+<style>
+  .bg { position: absolute; inset: 0; background: radial-gradient(90% 50% at 50% 30%, #4a3f8a 0%, #2a2d52 45%, var(--ink-900) 80%); }
+  .beam { position: absolute; top: 0; width: 160px; margin-left: -80px; height: 520px; background: linear-gradient(180deg, rgba(255,220,170,.35), transparent 80%); filter: blur(6px); clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%); }
+  .confetti i { position: absolute; width: 7px; height: 12px; border-radius: 2px; }
+  .bar { position: absolute; left: 0; right: 0; top: 47px; height: 52px; z-index: 5; display: flex; align-items: center; padding: 0 8px; justify-content: space-between; }
+  .head { position: absolute; left: 0; right: 0; top: 102px; text-align: center; z-index: 4; }
+  .head .place { font-size: 76px; font-weight: 900; letter-spacing: -.05em; line-height: 1; background: linear-gradient(180deg, #fff 30%, #ffd2b8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .head .place small { font-size: 30px; margin-left: 2px; }
+  .head p { margin-top: 6px; font-size: 15px; font-weight: 700; color: var(--c-text-2); }
+  .podium { position: absolute; left: 0; right: 0; top: 230px; height: 300px; z-index: 3; }
+  .pd { position: absolute; bottom: 0; width: 31%; text-align: center; }
+  .pd img { margin: 0 auto -6px; position: relative; filter: drop-shadow(0 10px 10px rgba(0,0,0,.4)); }
+  .pd .block { border-radius: 16px 16px 0 0; display: grid; align-content: start; justify-content: center; padding-top: 8px; line-height: 1; font-size: 30px; font-weight: 900; color: rgba(255,255,255,.9); }
+  .pd .name { position: absolute; left: 0; right: 0; bottom: 10px; font-size: 11.5px; font-weight: 800; color: rgba(255,255,255,.85); }
+  .pd.first .block { height: 104px; background: linear-gradient(180deg, #ffcf3d, #f59e0b); color: #7a4a00; }
+  .pd.second .block { height: 86px; background: linear-gradient(180deg, #ff8a5c, #ff5a3c); }
+  .pd.third .block { height: 72px; background: linear-gradient(180deg, #8c90c8, #5b5f96); }
+  .me-tag { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); z-index: 2; }
+  .reward { position: absolute; left: var(--page-x); right: var(--page-x); top: 546px; z-index: 5; padding: 16px; }
+  .reward h3 { font-size: 15px; font-weight: 800; margin-bottom: 12px; display: flex; justify-content: space-between; }
+  .reward h3 small { font-size: 11.5px; font-weight: 600; color: var(--c-text-3); }
+  .rw { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .rw div { padding: 12px 6px 10px; border-radius: 14px; background: var(--c-surface-2); text-align: center; }
+  .rw .ic { width: 40px; height: 40px; margin: 0 auto 6px; border-radius: 12px; display: grid; place-items: center; }
+  .rw b { display: block; font-size: 15px; font-weight: 900; }
+  .rw small { font-size: 11px; color: var(--c-text-3); }
+  .note { margin-top: 10px; font-size: 11.5px; color: var(--c-text-3); display: flex; gap: 6px; align-items: center; }
+  .note .rn-icon { width: 14px; height: 14px; }
+  .cta { position: absolute; left: var(--page-x); right: var(--page-x); bottom: 30px; display: grid; grid-template-columns: 1fr 1.5fr; gap: 10px; z-index: 5; }
+  @media (max-height: 800px) {
+    .head { top: 84px; }
+    .head .place { font-size: 64px; }
+    .podium { top: 196px; height: 270px; }
+    .pd img { max-height: 158px; }
+    .reward { top: 482px; padding: 14px; }
+    .reward .note { display: none; }
+  }
+</style>
+</head>
+<body class="mock">
+<div class="rn-device rn-app">
+  <div class="rn-screen" data-theme="night">
+    <div class="bg"></div>
+    <div class="beam" style="left:50%"></div>
+    <div class="confetti">
+      <i style="left:40px; top:150px; background:#ff6b3d; transform:rotate(20deg)"></i><i style="left:330px; top:130px; background:#ffcf3d; transform:rotate(-30deg)"></i>
+      <i style="left:80px; top:230px; background:#3fd6ad; transform:rotate(60deg)"></i><i style="left:300px; top:220px; background:#8b5cf6; transform:rotate(15deg)"></i>
+      <i style="left:20px; top:320px; background:#ffcf3d; transform:rotate(-45deg)"></i><i style="left:355px; top:300px; background:#ff4f6d; transform:rotate(40deg)"></i>
+      <i style="left:190px; top:96px; background:#3fd6ad; transform:rotate(-10deg)"></i><i style="left:260px; top:170px; background:#ff6b3d; transform:rotate(75deg)"></i>
+    </div>
+    <div class="mock-status mock-status--light" style="background:none"><span>9:41</span><i></i></div>
+    <div class="bar"><a class="rn-btn rn-btn--icon" href="02-홈.html" aria-label="닫기"><i class="rn-icon rn-i-close"></i></a><button class="rn-btn rn-btn--icon" aria-label="공유"><i class="rn-icon rn-i-share"></i></button></div>
+
+    <div class="head">
+      <div class="place rn-num">2<small>위</small></div>
+      <p>캐릭터 대결 · 8명 중 · 경주 시간 24:51</p>
+    </div>
+
+    <div class="podium">
+      <div class="pd second" style="left:3%"><img src="../../../app/assets/character/preset/p03/stand.png" style="height:178px" alt="2위 새벽바람"><div class="block">2</div><div class="name">새벽바람 <span class="rn-badge rn-badge--dark" style="height:18px; padding:0 6px; font-size:10.5px">나</span></div></div>
+      <div class="pd first" style="left:34.5%"><img src="../../../app/assets/character/preset/p06/stand.png" style="height:192px" alt="1위 바람개비"><div class="block">1</div><div class="name" style="color:#7a4a00">바람개비</div></div>
+      <div class="pd third" style="left:66%"><img src="../../../app/assets/character/preset/p01/stand.png" style="height:164px" alt="3위 노을러너"><div class="block">3</div><div class="name">노을러너</div></div>
+    </div>
+
+    <section class="rn-card reward">
+      <h3>받은 보상 <small>게임 안에서만 써요</small></h3>
+      <div class="rw">
+        <div><span class="ic" style="background:#2f8cf633; color:#7fc0ff"><i class="rn-icon rn-i-sweat"></i></span><b class="rn-num">+40</b><small>땀방울</small></div>
+        <div><span class="ic" style="background:var(--grade-3-soft); color:#8db8ff"><i class="rn-icon rn-i-material"></i></span><b class="rn-num">+2</b><small>밑창 조각</small></div>
+        <div class="rn-shine"><span class="ic" style="background:var(--grade-5-soft); color:var(--gold-400)"><i class="rn-icon rn-i-medal"></i></span><b>새 칭호</b><small>강변의 추격자</small></div>
+      </div>
+      <div class="note"><i class="rn-icon rn-i-info"></i>작전 ‘내 페이스 지키기’가 오르막에서 힘을 아껴 줬어요</div>
+    </section>
+
+    <div class="cta">
+      <a class="rn-btn rn-btn--glass rn-btn--lg" href="06b-대결-관전.html"><i class="rn-icon rn-i-replay"></i>다시 보기</a>
+      <a class="rn-btn rn-btn--primary rn-btn--lg" href="02-홈.html">확인</a>
+    </div>
+    <div class="mock-home-ind mock-home-ind--light"></div>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,181 @@
+const REWARD_COUNTS = [1, 2, 3, 4, 6, 8];
+const TARGET_HELP = '하루에 10분 이상 달리면 1회로 세고, 분 목표는 그 주에 달린 시간을 모두 더해요. 직접 입력한 기록은 빼요.';
+
+export function mount(container, ctx) {
+  const { catalog, engine, goals, goalsLib, labels, store, toast, ui } = ctx;
+  const { button, card, empty, h, icon, itemImg, note, sheet } = ui;
+  const { ITEMS, itemById } = catalog;
+  const { TARGET_CHOICES, GOAL_SWEAT, gradeForAchievement } = goalsLib;
+  const { GRADES, SLOTS, STATS } = labels;
+  const runs = () => store.get('runs') ?? [];
+  const sub = text => h('p', { class: 'rn-sub' }, text);
+  const heading = text => h('h2', { class: 'rn-h3' }, text);
+  const rewardLabel = ({ no, grade }) => `${no}번째 달성 · ${GRADES[grade]} 장비 고르기`;
+  const unit = target => target.type === 'days' ? '회' : '분';
+  const page = h('div', { class: 'rn-page rn-goals' });
+  let changingTarget = false;
+  let closeSheet;
+
+  ui.loadCss(import.meta.url, 'goals.css');
+  container.replaceChildren(page);
+  if (goals.settle(runs()) > 0) toast(`지난주 목표를 달성했어요! 땀방울 +${GOAL_SWEAT}`);
+
+  function targetCard({ target, nextTarget }) {
+    const current = target ? `현재 목표 · 주 ${target.n}${unit(target)}` : null;
+    const next = nextTarget && TARGET_CHOICES.find(choice => choice.type === nextTarget.type && choice.n === nextTarget.n);
+    const scheduled = next ? sub(`다음 주 월요일부터 ${next.label}로 바뀌어요`) : null;
+    if (target && !changingTarget) {
+      return card(h('div', { class: 'rn-stack' },
+        h('div', { class: 'rn-between' }, heading(current), button('바꾸기', () => {
+          changingTarget = true;
+          render();
+          page.querySelector('.rn-choice[aria-pressed="true"]')?.focus();
+        }, 'ghost')), scheduled, sub(TARGET_HELP)));
+    }
+
+    return card(h('div', { class: 'rn-stack' },
+      h('div', { class: 'rn-between' }, heading(current || '목표 고르기'),
+        target ? button('취소', () => {
+          changingTarget = false;
+          render();
+          page.querySelector('button')?.focus();
+        }, 'ghost') : null),
+      scheduled,
+      sub(target ? '다음 주 월요일부터 적용돼요' : '이번 주부터 적용돼요'),
+      sub('어떤 목표를 골라도 보상은 같아요.'),
+      h('div', { class: 'rn-grid-3 rn-goals__choices' }, TARGET_CHOICES.map(choice =>
+        h('button', {
+          class: 'rn-choice', type: 'button',
+          'aria-pressed': target ? String(target.type === choice.type && target.n === choice.n) : null,
+          onclick: () => {
+            changingTarget = false;
+            goals.setTarget(choice);
+            page.querySelector('button')?.focus();
+          },
+        }, choice.label))),
+      sub(TARGET_HELP)));
+  }
+
+  function progressCard({ target, days, minutes, met }) {
+    if (!target) return null;
+    const value = target.type === 'days' ? days : minutes;
+    const progress = `이번 주 ${value}${unit(target)} / ${target.n}${unit(target)}`;
+    return card(h('div', { class: 'rn-stack' }, heading(progress),
+      h('div', {
+        class: 'rn-progress rn-progress--lg', role: 'progressbar', 'aria-label': '이번 주 목표 진행',
+        'aria-valuemin': 0, 'aria-valuemax': target.n, 'aria-valuenow': Math.min(value, target.n),
+        'aria-valuetext': progress, style: { '--val': Math.min(value / target.n, 1) },
+      }, h('i', {})),
+      met ? h('span', { class: 'rn-goals__stamp rn-row' }, icon('check'), '이번 주 목표를 채웠어요') : null));
+  }
+
+  function rewardsCard(achieved) {
+    const upcoming = REWARD_COUNTS.filter(no => no > achieved);
+    return card(h('div', { class: 'rn-stack' },
+      heading(`지금까지 ${achieved}번 달성`),
+      sub('한 주 쉬어도 잃는 것은 없어요'),
+      upcoming.length ? h('div', { class: 'rn-stack' },
+        h('h3', { class: 'rn-body' }, '앞으로 받을 장비'),
+        h('ul', { class: 'rn-goals__rewards rn-sub' }, upcoming.map(no =>
+          h('li', {}, rewardLabel({ no, grade: gradeForAchievement(no) })))),
+        sub(`다음 장비 보상까지 ${upcoming[0] - achieved}번 남았어요.`))
+        : sub(`주간 목표를 달성하면 땀방울 ${GOAL_SWEAT}개를 계속 받을 수 있어요.`)));
+  }
+
+  function gearOptions(title, items, select, hint) {
+    let timeText = () => null;
+    if (items.length && typeof engine?.gearTimeDelta === 'function') {
+      const stats = engine.displayStats(store.get('body'));
+      const equippedIds = new Set(Object.values(store.get('character')?.equipped ?? {}));
+      const equipped = ctx.ownedItems().filter(item => equippedIds.has(item.id));
+      timeText = item => {
+        const trialGear = [...equipped.filter(current => current.slot !== item.slot), item];
+        const { seconds } = engine.gearTimeDelta(stats, trialGear, 'river-5k');
+        if (!Number.isFinite(seconds)) return null;
+        const amount = Math.abs(seconds).toFixed(1);
+        const sign = Number(amount) === 0 ? '' : seconds < 0 ? '−' : '+';
+        return `강변 5km 예상 ${sign}${amount}초`;
+      };
+    }
+
+    const list = h('ul', { class: 'rn-list' }, items.map(item => {
+      const [stat, value] = Object.entries(item.bonus ?? {})[0] ?? [];
+      const details = [SLOTS[item.slot], STATS[stat] ? `${STATS[stat].name} +${value}` : null];
+      const estimate = timeText(item);
+      return h('li', {}, h('button', {
+        type: 'button', class: 'rn-item rn-goals__option', onclick: event => select(item, event.currentTarget),
+      }, h('span', { class: 'rn-item__thumb', 'aria-hidden': 'true' }, itemImg(item)),
+      h('span', { class: 'rn-item__body' },
+        h('span', { class: 'rn-item__title' }, item.name),
+        h('span', { class: 'rn-item__sub' }, details.filter(Boolean).join(' · ')),
+        estimate ? h('span', { class: 'rn-item__sub' }, estimate) : null), icon('chevron')));
+    }));
+    const body = h('div', { class: 'rn-stack' }, hint ? note(hint) : null,
+      items.length ? list : empty('고를 수 있는 장비가 없어요.'));
+    closeSheet?.();
+    closeSheet = sheet({ title, body });
+    return body;
+  }
+
+  function openReward(entry) {
+    const body = gearOptions(rewardLabel(entry), goals.options(entry, ITEMS), (item, opener) => {
+      const original = [...body.childNodes];
+      const confirm = button('고르기', () => {
+        const pending = goals.read()?.pending?.some(reward => reward.no === entry.no);
+        const available = pending && goals.options(entry, ITEMS).some(option => option.id === item.id);
+        const chosen = available && goals.choose(entry.no, item);
+        toast(chosen ? `${item.name} 장비를 골랐어요!` : '이 장비를 지금은 고를 수 없어요.');
+        closeSheet();
+      }, 'primary');
+      body.replaceChildren(h('p', {}, `${item.name} 장비를 고를까요?`),
+        h('div', { class: 'rn-row' }, confirm, button('다시 고르기', () => {
+          body.replaceChildren(...original);
+          opener.focus();
+        }, 'ghost')));
+      confirm.focus();
+    }, entry.no === 4 ? '상점(나중)과 같은 장비예요' : null);
+  }
+
+  function picksCard(picks) {
+    const canSwap = goals.canSwap();
+    return card(h('div', { class: 'rn-stack' }, heading('지금까지 고른 장비'),
+      picks.length ? sub(canSwap ? '같은 칸과 등급에서 주 1번 무료로 바꿀 수 있어요.' : '이번 주에는 이미 바꿨어요') : null,
+      picks.length ? h('ul', { class: 'rn-list' }, picks.map(pick => {
+        const item = itemById(pick.itemId);
+        const alternatives = ITEMS.filter(option => option.slot === pick.slot && option.grade === pick.grade
+          && option.id !== pick.itemId && !option.later);
+        const change = button('종류 바꾸기', () => {
+          gearOptions('종류 바꾸기', alternatives, replacement => {
+            const swapped = goals.swap(pick.itemId, replacement);
+            toast(swapped ? `${replacement.name} 장비로 바꿨어요!` : '지금은 장비를 바꿀 수 없어요.');
+            closeSheet();
+          });
+        }, 'ghost');
+        change.disabled = !canSwap || !alternatives.length;
+        change.setAttribute('aria-haspopup', 'dialog');
+        return h('li', { class: 'rn-item rn-goals__pick' },
+          h('div', { class: 'rn-item__body' },
+            h('div', { class: 'rn-item__title' }, item?.name ?? '장비 이름을 찾을 수 없어요'),
+            h('div', { class: 'rn-item__sub' }, `${pick.no}번째 · ${GRADES[pick.grade]}`),
+            canSwap && !alternatives.length ? h('div', { class: 'rn-item__sub' }, '같은 칸에서 바꿀 장비가 없어요.') : null),
+          change);
+      })) : sub('아직 고른 장비가 없어요.')));
+  }
+
+  function render() {
+    const state = goals.read();
+    const status = goals.status(runs());
+    const pending = state?.pending ?? [];
+    const cards = [targetCard(status), progressCard(status), rewardsCard(state?.achieved ?? 0),
+      ...pending.map(entry => h('button', {
+        class: 'rn-card rn-card--press rn-goals__reward rn-between', type: 'button', 'aria-haspopup': 'dialog',
+        onclick: () => openReward(entry),
+      }, h('span', { class: 'rn-card__title' }, rewardLabel(entry)), icon('chevron'))),
+      picksCard(state?.picks ?? [])];
+    page.replaceChildren(...cards.filter(Boolean));
+  }
+
+  render();
+  const unsubscribe = ['goals', 'runs'].map(key => store.subscribe(key, render));
+  return { unmount() { closeSheet?.(); unsubscribe.forEach(stop => stop()); } };
+}

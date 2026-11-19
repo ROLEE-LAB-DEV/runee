@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>runee 시안 7 — 꾸미기 (주소 끝에 #detail 을 붙이면 아이템 상세)</title>
+<link rel="stylesheet" href="../../../app/design/tokens.css">
+<link rel="stylesheet" href="../../../app/design/components.css">
+<link rel="stylesheet" href="../../../app/design/icons.css">
+<link rel="stylesheet" href="시안.css">
+<style>
+  .top { display: flex; align-items: center; gap: 8px; padding: 52px var(--page-x) 8px; }
+  .top h1 { font-size: 26px; font-weight: 900; letter-spacing: -.045em; margin-right: auto; }
+  .doll { position: relative; height: 318px; margin: 4px var(--page-x) 0; border-radius: var(--r-xl); background: var(--grad-stage); overflow: hidden; }
+  .doll::before { content: ""; position: absolute; left: 50%; top: 46%; width: 260px; height: 260px; margin: -130px 0 0 -130px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.9), transparent 66%); }
+  .doll__char { position: absolute; left: 0; right: 0; margin: 0 auto; bottom: 26px; height: 262px; filter: drop-shadow(0 12px 12px rgba(120,60,30,.22)); }
+  .doll__pet { position: absolute; left: 218px; bottom: 22px; height: 70px; filter: drop-shadow(0 6px 6px rgba(120,60,30,.25)); }
+  .doll__floor { position: absolute; left: 50%; bottom: 18px; width: 170px; height: 24px; margin-left: -85px; border-radius: 50%; background: radial-gradient(closest-side, rgba(120,60,30,.28), transparent); }
+  .doll__col { position: absolute; top: 14px; display: flex; flex-direction: column; gap: 8px; z-index: 2; }
+  .doll__col.l { left: 12px; } .doll__col.r { right: 12px; }
+  .doll .rn-slot { width: 62px; }
+  .doll .rn-slot__label { font-size: 10px; }
+  .power { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 2; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: rgba(255,255,255,.85); backdrop-filter: blur(8px); font-size: 12px; font-weight: 800; box-shadow: var(--sh-1); white-space: nowrap; }
+  .power b { color: var(--c-accent-ink); }
+  .tabs { margin: 16px var(--page-x) 12px; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 0 var(--page-x) 110px; }
+  .grid .cell { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+  .grid .cell small { font-size: 11px; font-weight: 700; color: var(--c-text-2); text-align: center; line-height: 1.25; }
+  .grid .rn-slot { width: 100%; }
+  .on-tag { position: absolute; right: 5px; top: 5px; padding: 1px 6px; border-radius: 6px; background: var(--ink-900); color: #fff; font-size: 9.5px; font-weight: 800; }
+
+  /* 아이템 상세 (바닥 시트) */
+  .detail { display: none; }
+  .show-detail .detail { display: block; }
+  .d-head { display: grid; grid-template-columns: 112px 1fr; gap: 14px; align-items: center; }
+  .d-head .rn-slot { width: 112px; border-radius: 22px; }
+  .d-head h2 { font-size: 22px; font-weight: 900; letter-spacing: -.04em; margin: 6px 0 2px; }
+  .d-head p { font-size: 12.5px; color: var(--c-text-3); }
+  .d-box { margin-top: 16px; padding: 14px; border-radius: 16px; background: var(--c-surface-2); }
+  .d-box h3 { font-size: 13px; font-weight: 800; color: var(--c-text-2); margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .d-box h3 small { font-weight: 600; color: var(--c-text-3); }
+  .eff { display: flex; align-items: center; gap: 8px; height: 30px; font-size: 14px; font-weight: 700; }
+  .eff .rn-gain { margin-left: auto; }
+  .d-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 16px; }
+</style>
+</head>
+<body class="mock">
+<div class="rn-device rn-app">
+  <div class="rn-screen" id="screen">
+    <div class="mock-status"><span>9:41</span><i></i></div>
+    <div style="flex:1; overflow:hidden">
+      <header class="top">
+        <h1>꾸미기</h1>
+        <span class="rn-coin rn-num"><span class="rn-coin__dot"><i class="rn-icon rn-i-sweat"></i></span>318</span>
+        <button class="rn-btn rn-btn--icon rn-btn--circle" aria-label="대장간"><i class="rn-icon rn-i-hammer"></i></button>
+      </header>
+
+      <section class="doll">
+        <span class="power"><i class="rn-icon rn-i-shoe" style="width:15px;height:15px;color:var(--c-accent)"></i>장비 보정 <b class="rn-num">+2.2</b> / 3.0</span>
+        <div class="doll__col l">
+          <div class="rn-slot" data-grade="3" aria-selected="true"><img src="../../../app/assets/items/shoes-3-s.png" alt=""><span class="rn-slot__label">신발</span></div>
+          <div class="rn-slot" data-grade="3"><img src="../../../app/assets/items/top-4-s.png" alt=""><span class="rn-slot__label">의류</span></div>
+          <div class="rn-slot" data-grade="2"><img src="../../../app/assets/items/acc-sunglasses-s.png" alt=""><span class="rn-slot__label">액세서리</span></div>
+        </div>
+        <div class="doll__col r">
+          <div class="rn-slot" data-grade="4"><img src="../../../app/assets/items/medal-win-s.png" alt=""><span class="rn-slot__label">훈장</span></div>
+          <div class="rn-slot" data-grade="2"><img src="../../../app/assets/items/tattoo-wing-s.png" alt=""><span class="rn-slot__label">문신</span></div>
+          <div class="rn-slot" data-grade="2"><img src="../../../app/assets/items/pet-dog-s.png" alt=""><span class="rn-slot__label">펫</span></div>
+        </div>
+        <div class="doll__floor"></div>
+        <img class="doll__char" src="../../../app/assets/character/preset/p03/stand.png" alt="꾸민 내 캐릭터">
+        <img class="doll__pet" src="../../../app/assets/items/pet-dog-s.png" alt="펫 콩이">
+      </section>
+
+      <div class="rn-seg tabs" role="tablist">
+        <button class="rn-seg__item" role="tab" aria-selected="true">장비</button>
+        <button class="rn-seg__item" role="tab" aria-selected="false">이력</button>
+        <button class="rn-seg__item" role="tab" aria-selected="false">펫</button>
+        <button class="rn-seg__item" role="tab" aria-selected="false">겉모습</button>
+      </div>
+
+      <div class="grid">
+        <div class="cell"><div class="rn-slot" data-grade="1"><img src="../../../app/assets/items/shoes-1-s.png" alt=""></div><small>기본 러닝화</small></div>
+        <div class="cell"><div class="rn-slot" data-grade="2"><img src="../../../app/assets/items/shoes-2-s.png" alt=""></div><small>새벽 러닝화</small></div>
+        <div class="cell"><div class="rn-slot" data-grade="3" aria-selected="true"><img src="../../../app/assets/items/shoes-3-s.png" alt=""><span class="on-tag">착용</span></div><small>노을 러닝화</small></div>
+        <div class="cell"><div class="rn-slot" data-grade="4"><img src="../../../app/assets/items/shoes-4-s.png" alt=""></div><small>물빛 대회화</small></div>
+        <div class="cell"><div class="rn-slot" data-grade="1"><img src="../../../app/assets/items/top-1-s.png" alt=""></div><small>통풍 러닝 셔츠</small></div>
+        <div class="cell"><div class="rn-slot" data-grade="2"><img src="../../../app/assets/items/top-2-s.png" alt=""></div><small>하늘빛 러닝 셔츠</small></div>
+        <div class="cell"><div class="rn-slot" data-grade="3"><img src="../../../app/assets/items/top-4-s.png" alt=""><span class="on-tag">착용</span></div><small>밤하늘 싱글렛</small></div>
+        <div class="cell"><div class="rn-slot rn-slot--locked" data-grade="2"><img src="../../../app/assets/items/top-3-s.png" alt=""></div><small>민트 싱글렛<br>주간 목표 4주</small></div>
+      </div>
+    </div>
+
+    <!-- 아이템 상세 -->
+    <div class="detail">
+      <div class="rn-scrim"></div>
+      <section class="rn-sheet" aria-label="아이템 상세">
+        <div class="d-head">
+          <div class="rn-slot" data-grade="3"><img src="../../../app/assets/items/shoes-3.png" alt=""></div>
+          <div>
+            <div class="rn-row" style="gap:6px"><span class="rn-badge" data-grade="3">뛰어남</span><span class="rn-badge rn-badge--accent"><i class="rn-icon rn-i-check"></i>착용 중</span></div>
+            <h2>노을 러닝화</h2>
+            <p>해 질 녘 막판 스퍼트를 위한 신발</p>
+          </div>
+        </div>
+        <div class="d-box">
+          <h3>대결 효과 <small>캐릭터 대결에서만 반영돼요</small></h3>
+          <div class="eff" data-stat="sprint"><i class="rn-icon rn-i-stat-sprint" style="color:var(--s); width:18px; height:18px"></i>스퍼트<span class="rn-gain rn-num">0.75</span></div>
+          <div class="eff" style="color:var(--c-text-3); font-size:12.5px; font-weight:600">장비 보정 합계는 상한 3.0 안에서만 반영돼요</div>
+        </div>
+        <div class="d-box" style="margin-top:10px">
+          <h3>얻은 곳</h3>
+          <div class="rn-row" style="font-size:14px; font-weight:700"><i class="rn-icon rn-i-calendar" style="width:18px;height:18px;color:var(--c-text-3)"></i>주간 목표 4주 누적 · 11월 10일</div>
+        </div>
+        <div class="d-actions">
+          <button class="rn-btn rn-btn--lg">벗기</button>
+          <button class="rn-btn rn-btn--primary rn-btn--lg"><i class="rn-icon rn-i-hammer"></i>대장간에서 강화</button>
+        </div>
+      </section>
+    </div>
+
+    <nav class="rn-tabbar" aria-label="아래 탭">
+      <a class="rn-tab" href="02-홈.html"><i class="rn-icon rn-i-home"></i>홈</a>
+      <a class="rn-tab" href="08a-대회.html"><i class="rn-icon rn-i-trophy"></i>대회</a>
+      <a class="rn-tab rn-tab--center" href="03-오늘의훈련.html"><span class="rn-tab__bubble"><i class="rn-icon rn-i-run"></i></span>오늘 훈련</a>
+      <a class="rn-tab" aria-current="page" href="07-꾸미기.html"><i class="rn-icon rn-i-shirt"></i>꾸미기</a>
+      <a class="rn-tab" href="#"><i class="rn-icon rn-i-records"></i>기록</a>
+    </nav>
+    <div class="mock-home-ind"></div>
+  </div>
+</div>
+<script>
+  const sync = () => document.getElementById('screen').classList.toggle('show-detail', location.hash === '#detail');
+  addEventListener('hashchange', sync); sync();
+</script>
+</body>
+</html>

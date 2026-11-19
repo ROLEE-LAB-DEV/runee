@@ -1,0 +1,408 @@
+{
+  "groups": {
+    "상급": {
+      "runningDays": 11649,
+      "calendarDays": 15288,
+      "counts": [
+        1517,
+        108,
+        79
+      ],
+      "codes": {
+        "first-record": 44,
+        "daily_time_soft": 957,
+        "stat-cap": 1199,
+        "distance_spike": 40,
+        "day-cap": 167,
+        "weekly_load_spike": 79,
+        "estimated_z5": 67,
+        "time_spike": 1
+      },
+      "running": [
+        0.13022577045239936,
+        0.009271182075714654,
+        0.006781697999828311
+      ],
+      "calendar": [
+        0.09922815279958137,
+        0.00706436420722135,
+        0.005167451596023024
+      ]
+    },
+    "초보": {
+      "runningDays": 17633,
+      "calendarDays": 54964,
+      "counts": [
+        176,
+        6,
+        9
+      ],
+      "codes": {
+        "first-record": 176,
+        "distance_spike": 5,
+        "weekly_load_spike": 9,
+        "estimated_z5": 1
+      },
+      "running": [
+        0.009981285090455396,
+        0.0003402710826291612,
+        0.0005104066239437419
+      ],
+      "calendar": [
+        0.0032020959173277054,
+        0.00010916236081798996,
+        0.00016374354122698494
+      ]
+    },
+    "중급": {
+      "runningDays": 18260,
+      "calendarDays": 38948,
+      "counts": [
+        687,
+        56,
+        625
+      ],
+      "codes": {
+        "first-record": 122,
+        "daily_time_soft": 367,
+        "distance_spike": 53,
+        "day-cap": 99,
+        "weekly_load_spike": 625,
+        "stat-cap": 199,
+        "estimated_z5": 3
+      },
+      "running": [
+        0.03762322015334064,
+        0.0030668127053669223,
+        0.03422782037239869
+      ],
+      "calendar": [
+        0.017638903152921846,
+        0.0014378145219266715,
+        0.016047037075074457
+      ]
+    }
+  },
+  "schedules": {
+    "주 1회 × 35분": {
+      "runningDays": 5200,
+      "calendarDays": 36400,
+      "counts": [
+        100,
+        0,
+        0
+      ],
+      "codes": {
+        "first-record": 100
+      },
+      "running": [
+        0.019230769230769232,
+        0.0,
+        0.0
+      ],
+      "calendar": [
+        0.0027472527472527475,
+        0.0,
+        0.0
+      ]
+    },
+    "주 1회 × 140분 · 5km": {
+      "runningDays": 5200,
+      "calendarDays": 36400,
+      "counts": [
+        5200,
+        0,
+        0
+      ],
+      "codes": {
+        "first-record": 100,
+        "daily_time_soft": 5200,
+        "day-cap": 4900
+      },
+      "running": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "calendar": [
+        0.14285714285714285,
+        0.0,
+        0.0
+      ]
+    },
+    "주 4회 × 35분": {
+      "runningDays": 20800,
+      "calendarDays": 36400,
+      "counts": [
+        100,
+        0,
+        0
+      ],
+      "codes": {
+        "first-record": 100
+      },
+      "running": [
+        0.004807692307692308,
+        0.0,
+        0.0
+      ],
+      "calendar": [
+        0.0027472527472527475,
+        0.0,
+        0.0
+      ]
+    },
+    "매일 × 20분": {
+      "runningDays": 36400,
+      "calendarDays": 36400,
+      "counts": [
+        100,
+        0,
+        0
+      ],
+      "codes": {
+        "first-record": 100
+      },
+      "running": [
+        0.0027472527472527475,
+        0.0,
+        0.0
+      ],
+      "calendar": [
+        0.0027472527472527475,
+        0.0,
+        0.0
+      ]
+    },
+    "매일 × 60분": {
+      "runningDays": 36400,
+      "calendarDays": 36400,
+      "counts": [
+        300,
+        0,
+        0
+      ],
+      "codes": {
+        "first-record": 100,
+        "daily_time_soft": 300
+      },
+      "running": [
+        0.008241758241758242,
+        0.0,
+        0.0
+      ],
+      "calendar": [
+        0.008241758241758242,
+        0.0,
+        0.0
+      ]
+    },
+    "주 4회 × 35분 · 13~15주 휴식": {
+      "runningDays": 19600,
+      "calendarDays": 36400,
+      "counts": [
+        100,
+        0,
+        54
+      ],
+      "codes": {
+        "first-record": 100,
+        "weekly_load_spike": 54
+      },
+      "running": [
+        0.00510204081632653,
+        0.0,
+        0.0027551020408163266
+      ],
+      "calendar": [
+        0.0027472527472527475,
+        0.0,
+        0.0014835164835164836
+      ]
+    },
+    "주 2회 × 70분": {
+      "runningDays": 10400,
+      "calendarDays": 36400,
+      "counts": [
+        300,
+        0,
+        0
+      ],
+      "codes": {
+        "first-record": 100,
+        "daily_time_soft": 300
+      },
+      "running": [
+        0.028846153846153848,
+        0.0,
+        0.0
+      ],
+      "calendar": [
+        0.008241758241758242,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "noviceTrials": [
+    {
+      "weeklyRatio": 1.5,
+      "weeklyMin": 300,
+      "runningDays": 17633,
+      "calendarDays": 54964,
+      "counts": [
+        176,
+        6,
+        9
+      ],
+      "codes": {
+        "first-record": 176,
+        "distance_spike": 5,
+        "weekly_load_spike": 9,
+        "estimated_z5": 1
+      },
+      "running": [
+        0.009981285090455396,
+        0.0003402710826291612,
+        0.0005104066239437419
+      ],
+      "calendar": [
+        0.0032020959173277054,
+        0.00010916236081798996,
+        0.00016374354122698494
+      ]
+    },
+    {
+      "weeklyRatio": 1.65,
+      "weeklyMin": 300,
+      "runningDays": 17633,
+      "calendarDays": 54964,
+      "counts": [
+        176,
+        6,
+        6
+      ],
+      "codes": {
+        "first-record": 176,
+        "distance_spike": 5,
+        "weekly_load_spike": 6,
+        "estimated_z5": 1
+      },
+      "running": [
+        0.009981285090455396,
+        0.0003402710826291612,
+        0.0003402710826291612
+      ],
+      "calendar": [
+        0.0032020959173277054,
+        0.00010916236081798996,
+        0.00010916236081798996
+      ]
+    },
+    {
+      "weeklyRatio": 1.75,
+      "weeklyMin": 300,
+      "runningDays": 17633,
+      "calendarDays": 54964,
+      "counts": [
+        176,
+        6,
+        6
+      ],
+      "codes": {
+        "first-record": 176,
+        "distance_spike": 5,
+        "weekly_load_spike": 6,
+        "estimated_z5": 1
+      },
+      "running": [
+        0.009981285090455396,
+        0.0003402710826291612,
+        0.0003402710826291612
+      ],
+      "calendar": [
+        0.0032020959173277054,
+        0.00010916236081798996,
+        0.00010916236081798996
+      ]
+    },
+    {
+      "weeklyRatio": 1.75,
+      "weeklyMin": 350,
+      "runningDays": 17633,
+      "calendarDays": 54964,
+      "counts": [
+        176,
+        6,
+        0
+      ],
+      "codes": {
+        "first-record": 176,
+        "distance_spike": 5,
+        "estimated_z5": 1
+      },
+      "running": [
+        0.009981285090455396,
+        0.0003402710826291612,
+        0.0
+      ],
+      "calendar": [
+        0.0032020959173277054,
+        0.00010916236081798996,
+        0.0
+      ]
+    },
+    {
+      "weeklyRatio": 2,
+      "weeklyMin": 300,
+      "runningDays": 17633,
+      "calendarDays": 54964,
+      "counts": [
+        176,
+        6,
+        1
+      ],
+      "codes": {
+        "first-record": 176,
+        "distance_spike": 5,
+        "weekly_load_spike": 1,
+        "estimated_z5": 1
+      },
+      "running": [
+        0.009981285090455396,
+        0.0003402710826291612,
+        5.67118471048602e-05
+      ],
+      "calendar": [
+        0.0032020959173277054,
+        0.00010916236081798996,
+        1.8193726802998326e-05
+      ]
+    }
+  ],
+  "noviceDefault": {
+    "runningDays": 17633,
+    "calendarDays": 54964,
+    "counts": [
+      176,
+      6,
+      9
+    ],
+    "codes": {
+      "first-record": 176,
+      "distance_spike": 5,
+      "weekly_load_spike": 9,
+      "estimated_z5": 1
+    },
+    "running": [
+      0.009981285090455396,
+      0.0003402710826291612,
+      0.0005104066239437419
+    ],
+    "calendar": [
+      0.0032020959173277054,
+      0.00010916236081798996,
+      0.00016374354122698494
+    ]
+  }
+}

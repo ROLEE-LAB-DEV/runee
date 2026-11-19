@@ -1,0 +1,278 @@
+import { COURSES, DRAFT_SAVING, PASS_COST, STRATEGIES, VERSION, clamp, statValues, sum, zeros } from './constants.js';
+import { gearBonus } from './gear.js';
+import { seededRandom, validateSeed } from './rng.js';
+import { makeReplay, decisiveSegment } from './replay.js';
+import { tunePlan } from './strategy.js';
+
+/** @typedef {import('./constants.js').Stats} Stats */
+/** @typedef {import('./constants.js').Strategy} Strategy */
+/** @typedef {import('./constants.js').Course} Course */
+/** @typedef {{id: string, name: string, stats: Stats, gear?: (import('./gear.js').Item | null)[], strategy: Strategy, condition?: number, isMe?: boolean}} Entrant */
+/** @typedef {{rank: number, id: string, name: string, timeSec: number, gapSec: number, strategy: Strategy}} Place */
+
+const STEPS = 100;
+const PLANS = {
+  front: { initial: 1.02, kickAt: 0.90, kickMultiplier: 0.9, adaptiveCap: 0, phaseBonus: 0 },
+  even: { initial: 1, kickAt: 0.88, kickMultiplier: 1, adaptiveCap: 1.02, phaseBonus: 0 },
+  closer: { initial: 0.98, kickAt: 0.80, kickMultiplier: 1.3, adaptiveCap: 0, phaseBonus: 0 },
+};
+
+/** @param {string | Course} course @returns {Course} */
+export function resolveCourse(course) {
+  const id = typeof course === 'string' ? course : course?.id;
+  const known = COURSES.find((entry) => entry.id === id);
+  if (!known || (typeof course !== 'string' &&
+    (course.distanceM !== known.distanceM || course.kind !== known.kind || course.name !== known.name))) {
+    throw new RangeError('Invalid course');
+  }
+  return known;
+}
+
+/** @param {Entrant} entrant */
+export function validateEntrant(entrant) {
+  if (typeof entrant?.id !== 'string' || !entrant.id || typeof entrant.name !== 'string' || !entrant.name ||
+      !STRATEGIES.some((plan) => plan.id === entrant.strategy)) throw new RangeError('Invalid race entrant');
+  if (entrant.condition !== undefined && (!Number.isFinite(entrant.condition) || entrant.condition < 30 || entrant.condition > 75)) {
+    throw new RangeError('Invalid condition');
+  }
+  if (entrant.isMe !== undefined && typeof entrant.isMe !== 'boolean') throw new RangeError('Invalid isMe flag');
+  return statValues(entrant.stats, 100);
+}
+
+/** @param {number} seed @param {{id: string, condition?: number}} entrant */
+export function raceLuck(seed, { id }) {
+  const random = seededRandom(seed + '|' + id);
+  return { noise: (2 * random() - 1) * 0.02, blockDraw: random() };
+}
+
+/** @param {Course} course @param {number} fraction */
+export function gradeAt(course, fraction) {
+  if (course.kind === 'hill' && fraction >= 0.3 && fraction < 0.5) {
+    return fraction < 0.4 ? 0.03 : -0.03;
+  }
+  return course.kind === 'finalHill' && fraction >= 0.8 && fraction < 0.92 ? 0.03 : 0;
+}
+
+/** @param {number[]} stats @param {Strategy} strategy @param {ReturnType<typeof raceLuck>} luck @param {number} condition */
+function makeRunner(stats, strategy, { noise, blockDraw }, condition = 50, plan = PLANS[strategy]) {
+  const [cardio, tempo, endurance, sprint, legs] = stats;
+  const average = sum(stats) / 5;
+  const capacity = 60 + 0.5 * (50 + endurance - average);
+  return {
+    strategy, plan, blockDraw, capacity, tank: capacity, elapsed: 0,
+    cruise: (3.3 + 0.004 * tempo) * (1 + 0.0002 * (condition - 50)) * (1 + noise),
+    efficiency: clamp(1 - 0.004 * (cardio - average), 0.7, 1.3),
+    legRelative: legs - average, early: 0.7 * cardio + 0.3 * legs, late: endurance,
+    final: 0.7 * sprint + 0.3 * legs, kickMax: 0.04 + 0.07 * sprint / 100,
+    blockedUntil: -1, kicking: false, tired: false,
+  };
+}
+
+/** @typedef {ReturnType<typeof makeRunner>} Runner */
+/** @typedef {{grade: number, draft: boolean, war: boolean, blocked: boolean, kick: boolean, tired: boolean, legRelative: number}} StepDetail */
+/** @typedef {{step: number, index: number, type: 'kick' | 'pass' | 'blocked' | 'lead' | 'tired' | 'finish', n?: number, end?: boolean}} RaceEvent */
+/** @typedef {{times: number[], tank: number[], order: number[]}} Checkpoint */
+
+/** @param {Runner} runner @param {number} fraction @param {number} grade @param {number} k
+ * @param {number} remaining @param {number} step @param {boolean} draft @param {boolean} war @param {number} nearby @param {boolean} record
+ * @returns {{detail: StepDetail, startedKick: boolean, startedBlock: boolean, becameTired: boolean} | undefined} */
+function advance(runner, fraction, grade, k, remaining, step, draft, war, nearby, record) {
+  const plan = runner.plan;
+  let consumption = runner.efficiency * (draft ? 1 - DRAFT_SAVING : 1) * (war ? 1.06 : 1);
+  let hillSpeed = 1;
+  if (grade > 0) {
+    const factor = Math.max(0.5, 1 - 0.6 * runner.legRelative / 100);
+    consumption *= 1 + 4 * grade * factor;
+    hillSpeed -= 3 * grade * factor;
+  } else if (grade < 0) {
+    consumption *= 1 + 3 * -grade * Math.max(0, 0.5 - runner.legRelative / 100);
+    hillSpeed += 1.5 * -grade;
+  }
+
+  const need = k * consumption * remaining;
+  const startedKick = fraction >= plan.kickAt && !runner.kicking;
+  const startedBlock = startedKick && runner.blockDraw < Math.min(0.40, 0.08 * nearby);
+  if (startedKick) runner.kicking = true;
+  if (startedBlock) runner.blockedUntil = fraction + (1 - plan.kickAt) * 0.5;
+  const blocked = fraction < runner.blockedUntil;
+  let pace;
+  if (runner.kicking) {
+    const feasible = (Math.max(0, runner.tank) / need) ** (1 / 3);
+    const multiplier = plan.kickMultiplier * (blocked ? 0.5 : 1);
+    pace = Math.min(1 + runner.kickMax * multiplier, Math.max(feasible, 0.86));
+  } else {
+    pace = fraction < 0.3 ? plan.initial : 1;
+    if (runner.tank < need) {
+      pace = Math.min(pace, Math.max(0.86, (Math.max(0, runner.tank) / need) ** (1 / 3)));
+    } else if (plan.adaptiveCap && fraction >= 0.7 && runner.tank > need) {
+      pace = Math.max(pace, Math.min(plan.adaptiveCap, (runner.tank / need) ** (1 / 3)));
+    }
+  }
+  const becameTired = runner.tank <= 0 && !runner.tired;
+  if (runner.tank <= 0) {
+    pace = 0.86;
+    runner.tired = true;
+  }
+
+  let phaseSpeed = 1;
+  if (fraction < 0.3) phaseSpeed += 0.375 * (runner.early - 50) / 100;
+  if (fraction >= 0.5) phaseSpeed += 0.25 * (runner.late - 50) / 100;
+  if (fraction >= 0.8) phaseSpeed += 0.625 * (runner.final - 50) / 100;
+  if ((runner.strategy === 'front' && fraction < 0.3) ||
+      (runner.strategy === 'even' && fraction >= 0.5) ||
+      (runner.strategy === 'closer' && fraction >= 0.8)) phaseSpeed += plan.phaseBonus;
+  const speed = runner.cruise * pace * hillSpeed * phaseSpeed;
+  if (runner.tank > 0) runner.tank -= k * consumption * pace ** 3 * step;
+  runner.elapsed += step / speed;
+  if (!record) return;
+  return { detail: { grade, draft, war, blocked, kick: runner.kicking && pace > 1, tired: runner.tired,
+    legRelative: runner.legRelative }, startedKick, startedBlock, becameTired };
+}
+
+/** @param {Runner[]} runners @param {Course} course @param {boolean} record */
+function simulate(runners, course, record) {
+  const order = runners.map((_, i) => i);
+  const times = runners.map(() => 0);
+  const previousRanks = runners.map(() => 0);
+  const compare = (a, b) => runners[a].elapsed - runners[b].elapsed || a - b;
+  const step = course.distanceM / STEPS;
+  const k = 0.92 * 85 / course.distanceM;
+  /** @type {Checkpoint[]} */
+  const checkpoints = record ? [{ times: [...times], tank: runners.map(() => 100), order: [...order] }] : [];
+  /** @type {RaceEvent[]} */
+  const events = [];
+  /** @type {StepDetail[][]} */
+  const details = [];
+  for (let j = 0; j < STEPS; j++) {
+    const fraction = j / STEPS;
+    const remaining = course.distanceM - j * step;
+    const grade = gradeAt(course, fraction);
+    for (let i = 0; i < runners.length; i++) times[i] = runners[i].elapsed;
+    const previousLeader = order[0];
+    const leaderTime = times[previousLeader];
+    let frontCount = 0;
+    if (j > 0 && fraction < 0.5) {
+      for (let rank = 0; rank < order.length && times[order[rank]] - leaderTime <= 1; rank++) {
+        if (runners[order[rank]].strategy === 'front') frontCount++;
+      }
+    }
+    const row = record ? [] : null;
+    for (let rank = 0; rank < order.length; rank++) {
+      const index = order[rank];
+      const runner = runners[index];
+      const at = times[index];
+      const draft = j > 0 && rank > 0 && at - times[order[rank - 1]] <= 1;
+      const war = frontCount >= 2 && runner.strategy === 'front' && at - leaderTime <= 1;
+      let nearby = 0;
+      if (!runner.kicking && fraction >= runner.plan.kickAt) {
+        for (let ahead = rank - 1; ahead >= 0 && at - times[order[ahead]] <= 3; ahead--) nearby++;
+      }
+      previousRanks[index] = rank;
+      const state = advance(runner, fraction, grade, k, remaining, step, draft, war, nearby, record);
+      if (row && state) {
+        row[index] = state.detail;
+        if (state.startedBlock) events.push({ step: j, index, type: 'blocked' });
+        if (state.startedKick) events.push({ step: j, index, type: 'kick' });
+        if (state.becameTired) events.push({ step: j, index, type: 'tired' });
+      }
+    }
+    order.sort(compare);
+    if (j > 0) {
+      for (let rank = 0; rank < order.length; rank++) {
+        const index = order[rank];
+        const passed = previousRanks[index] - rank;
+        if (passed <= 0) continue;
+        runners[index].tank -= PASS_COST * passed;
+        if (record) events.push({ step: j, index, type: 'pass', n: passed, end: true });
+      }
+      if (record && order[0] !== previousLeader) events.push({ step: j, index: order[0], type: 'lead', end: true });
+    }
+    if (row) {
+      details.push(row);
+      checkpoints.push({ times: runners.map((runner) => runner.elapsed),
+        tank: runners.map((runner) => clamp(100 * runner.tank / runner.capacity, 0, 100)), order: [...order] });
+    }
+  }
+  if (record) order.forEach((index) => events.push({ step: STEPS - 1, index, type: 'finish', end: true }));
+  return { order, checkpoints, details, events };
+}
+
+/** @param {{entrants: Entrant[], course: string | Course, seed: number}} input */
+function runRace(input, tune, record) {
+  if (!input || !Array.isArray(input.entrants) || input.entrants.length < 2 || input.entrants.length > 9) {
+    throw new RangeError('Race needs 2 to 9 entrants');
+  }
+  const { entrants, seed } = input;
+  validateSeed(seed);
+  const { id, name, distanceM, kind } = resolveCourse(input.course);
+  const course = { id, name, distanceM, kind };
+  const ids = new Set();
+  let perspective;
+  const runners = Array.from(entrants, (entrant, index) => {
+    const stats = validateEntrant(entrant);
+    if (ids.has(entrant.id)) throw new RangeError('Duplicate entrant id');
+    ids.add(entrant.id);
+    if (entrant.isMe && perspective === undefined) perspective = index;
+    const gear = statValues(gearBonus(entrant.gear).total);
+    const plan = tune(PLANS[entrant.strategy], entrant.strategy, stats);
+    return makeRunner(stats.map((value, i) => value + gear[i]), entrant.strategy, raceLuck(seed, entrant), entrant.condition, plan);
+  });
+  return { course, runners, perspective, ...simulate(runners, course, record) };
+}
+
+// Internal experiment path. It runs the same race without constructing a replay.
+export function raceOrder(input, tune = tunePlan) {
+  return runRace(input, tune, false).order;
+}
+
+/** @param {{entrants: Entrant[], course: string | Course, seed: number}} input */
+export function battle(input) {
+  const { course, runners, perspective, order, checkpoints, events, details } = runRace(input, tunePlan, true);
+  const { entrants, seed } = input;
+  const winnerTime = runners[order[0]].elapsed;
+  /** @type {Place[]} */
+  const places = order.map((index, rank) => ({
+    rank: rank + 1, id: entrants[index].id, name: entrants[index].name,
+    timeSec: runners[index].elapsed, gapSec: runners[index].elapsed - winnerTime, strategy: entrants[index].strategy,
+  }));
+  let withoutGear = null;
+  if (perspective !== undefined && entrants[perspective].gear?.some((item) => item !== null)) {
+    const unequipped = entrants.map((entrant, index) => index === perspective ? { ...entrant, gear: [] } : entrant);
+    const comparison = runRace({ ...input, entrants: unequipped }, tunePlan, false);
+    const timeSec = comparison.runners[perspective].elapsed;
+    withoutGear = { rank: comparison.order.indexOf(perspective) + 1, timeSec,
+      gapSec: timeSec - runners[perspective].elapsed };
+  }
+  return { version: VERSION, seed, course, places, withoutGear,
+    decisive: decisiveSegment(perspective ?? order[0], course, checkpoints, details, events),
+    replay: makeReplay(entrants, course, checkpoints, events, seed) };
+}
+
+/** @param {Stats} stats @param {Stats | undefined} gearTotal @param {string | Course} course */
+export function expectedTime(stats, gearTotal, course) {
+  const base = statValues(stats, 100);
+  const gear = gearTotal === undefined ? zeros() : statValues(gearTotal, 1);
+  if (sum(gear) > 2 + 1e-12) throw new RangeError('Gear bonus exceeds cap');
+  const runner = makeRunner(base.map((value, i) => value + gear[i]), 'even', { noise: 0, blockDraw: 1 });
+  const known = resolveCourse(course);
+  const step = known.distanceM / STEPS;
+  const k = 0.92 * 85 / known.distanceM;
+  for (let j = 0; j < STEPS; j++) {
+    const fraction = j / STEPS;
+    advance(runner, fraction, gradeAt(known, fraction), k, known.distanceM - j * step, step, false, false, 0, false);
+  }
+  return runner.elapsed;
+}
+
+/** @param {Stats} stats @param {(import('./gear.js').Item | null)[]} items @param {string | Course} course */
+export function gearTimeDelta(stats, items = [], course) {
+  const withGear = expectedTime(stats, gearBonus(items).total, course);
+  const bare = expectedTime(stats, undefined, course);
+  const perItem = items.flatMap((item, index) => {
+    if (item === null) return [];
+    const remaining = items.filter((_, i) => i !== index);
+    const withoutItem = expectedTime(stats, gearBonus(remaining).total, course);
+    return [{ id: item.id, slot: item.slot, seconds: withoutItem - withGear }];
+  });
+  return { seconds: withGear - bare, perItem };
+}

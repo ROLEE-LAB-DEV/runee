@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>runee 시안 1a — 캐릭터 만들기: 외관</title>
+<link rel="stylesheet" href="../../../app/design/tokens.css">
+<link rel="stylesheet" href="../../../app/design/components.css">
+<link rel="stylesheet" href="../../../app/design/icons.css">
+<link rel="stylesheet" href="시안.css">
+<link rel="stylesheet" href="onboarding.css">
+<style>
+  .ob-stage { top: 160px; height: 266px; }
+  .ob-stage__char { height: 228px; bottom: 24px; }
+  .ob-panel { top: 440px; gap: 12px; }
+  .ob-head { top: 100px; }
+  .ob-head h1 { font-size: 24px; }
+  @media (max-height: 800px) {
+    .ob-stage { height: 214px; }
+    .ob-stage__char { height: 182px; bottom: 18px; }
+    .ob-panel { top: 388px; gap: 10px; }
+  }
+</style>
+</head>
+<body class="mock">
+<div class="rn-device rn-app">
+  <div class="rn-screen">
+    <div class="mock-status" style="background:none"><span>9:41</span><i></i></div>
+    <div class="ob-top">
+      <a class="rn-back" href="#" aria-label="뒤로"><i class="rn-icon rn-i-back"></i></a>
+      <div class="ob-steps" aria-label="4단계 중 2단계"><b class="done"></b><b class="now"></b><b></b><b></b></div>
+      <button class="rn-btn rn-btn--ghost rn-btn--sm">나중에</button>
+    </div>
+    <div class="ob-head">
+      <div class="ob-name">새벽바람 <i class="rn-icon rn-i-edit"></i></div>
+    </div>
+
+    <div class="ob-stage">
+      <div class="ob-stage__glow"></div>
+      <img class="ob-stage__char" src="img/grow-f-1.png" alt="꾸미는 중인 내 캐릭터">
+      <div class="ob-stage__floor"></div>
+    </div>
+
+    <div class="ob-panel">
+      <div class="ob-tabs" role="tablist">
+        <button role="tab" aria-selected="true">헤어</button>
+        <button role="tab" aria-selected="false">얼굴</button>
+        <button role="tab" aria-selected="false">피부</button>
+        <button role="tab" aria-selected="false">안경·수염</button>
+      </div>
+      <div class="ob-hair" role="radiogroup" aria-label="헤어스타일">
+        <button class="rn-choice" role="radio" aria-checked="false"><span class="face"><img src="../../../app/assets/character/preset/p02/portrait-s.png" alt=""></span><small>짧은 올림머리</small></button>
+        <button class="rn-choice" role="radio" aria-checked="false"><span class="face"><img src="../../../app/assets/character/preset/p04/portrait-s.png" alt=""></span><small>단정한 가르마</small></button>
+        <button class="rn-choice" role="radio" aria-checked="false"><span class="face"><img src="../../../app/assets/character/preset/p06/portrait-s.png" alt=""></span><small>짧은 곱슬</small></button>
+        <button class="rn-choice" role="radio" aria-checked="true"><span class="face"><img src="../../../app/assets/character/preset/p01/portrait-s.png" alt=""></span><small>높은 포니테일</small></button>
+        <button class="rn-choice" role="radio" aria-checked="false"><span class="face"><img src="../../../app/assets/character/preset/p03/portrait-s.png" alt=""></span><small>단발</small></button>
+        <button class="rn-choice" role="radio" aria-checked="false"><span class="face"><img src="../../../app/assets/character/preset/p05/portrait-s.png" alt=""></span><small>짧은 웨이브</small></button>
+      </div>
+      <div class="ob-colors" role="radiogroup" aria-label="머리색">
+        <span>머리색</span>
+        <button class="rn-swatch" role="radio" aria-checked="true" style="--sw:#1f1b1a" aria-label="검정"></button>
+        <button class="rn-swatch" role="radio" aria-checked="false" style="--sw:#6b4430" aria-label="갈색"></button>
+        <button class="rn-swatch" role="radio" aria-checked="false" style="--sw:#7a6a5e" aria-label="애쉬 브라운"></button>
+        <button class="rn-swatch" role="radio" aria-checked="false" style="--sw:#9a9590" aria-label="희끗희끗"></button>
+      </div>
+    </div>
+
+    <div class="ob-cta"><a class="rn-btn rn-btn--primary rn-btn--lg rn-btn--block" href="01b-캐릭터만들기-체형.html">다음</a></div>
+    <div class="mock-home-ind"></div>
+  </div>
+</div>
+</body>
+</html>

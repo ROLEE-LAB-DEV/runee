@@ -1,0 +1,3016 @@
+{
+  "python": "3.14.6",
+  "seed": 2026111834,
+  "pools_per_size": 16,
+  "repeats": 16,
+  "virtual_runners_generated": 5184,
+  "entrants": 4400,
+  "original_fixture": [
+    {
+      "seconds": 1769,
+      "group": 1,
+      "position": 8,
+      "hits": 0,
+      "repeats": 300
+    },
+    {
+      "seconds": 1770,
+      "group": 1,
+      "position": 8,
+      "hits": 0,
+      "repeats": 300
+    },
+    {
+      "seconds": 1771,
+      "group": 2,
+      "position": 1,
+      "hits": 288,
+      "repeats": 300
+    }
+  ],
+  "common_draw_fixture": {
+    "baseline": [
+      {
+        "seconds": 1769,
+        "hits": 0,
+        "repeats": 300
+      },
+      {
+        "seconds": 1770,
+        "hits": 0,
+        "repeats": 300
+      },
+      {
+        "seconds": 1771,
+        "hits": 293,
+        "repeats": 300
+      }
+    ],
+    "nearest": [
+      {
+        "seconds": 1769,
+        "hits": 142,
+        "repeats": 300
+      },
+      {
+        "seconds": 1770,
+        "hits": 215,
+        "repeats": 300
+      },
+      {
+        "seconds": 1771,
+        "hits": 212,
+        "repeats": 300
+      }
+    ],
+    "registration": [
+      {
+        "seconds": 1769,
+        "hits": 293,
+        "repeats": 300
+      },
+      {
+        "seconds": 1770,
+        "hits": 292,
+        "repeats": 300
+      },
+      {
+        "seconds": 1771,
+        "hits": 290,
+        "repeats": 300
+      }
+    ],
+    "character": [
+      {
+        "seconds": 1769,
+        "hits": 0,
+        "repeats": 300
+      },
+      {
+        "seconds": 1770,
+        "hits": 0,
+        "repeats": 300
+      },
+      {
+        "seconds": 1771,
+        "hits": 0,
+        "repeats": 300
+      }
+    ],
+    "character_balanced": [
+      {
+        "seconds": 1769,
+        "hits": 0,
+        "repeats": 300
+      },
+      {
+        "seconds": 1770,
+        "hits": 0,
+        "repeats": 300
+      },
+      {
+        "seconds": 1771,
+        "hits": 0,
+        "repeats": 300
+      }
+    ],
+    "all": [
+      {
+        "seconds": 1769,
+        "hits": 77,
+        "repeats": 300
+      },
+      {
+        "seconds": 1770,
+        "hits": 76,
+        "repeats": 300
+      },
+      {
+        "seconds": 1771,
+        "hits": 72,
+        "repeats": 300
+      }
+    ]
+  },
+  "rules": {
+    "baseline": {
+      "weight": null,
+      "overall": {
+        "podium_초보": {
+          "pct": 27.362292879534262,
+          "lo95": 25.99738976926599,
+          "hi95": 28.727195989802535,
+          "numerator": 9776,
+          "denominator": 35728
+        },
+        "podium_중급": {
+          "pct": 42.41013071895425,
+          "lo95": 40.10312883307212,
+          "hi95": 44.71713260483637,
+          "numerator": 10382,
+          "denominator": 24480
+        },
+        "podium_상급": {
+          "pct": 50.88304552590267,
+          "lo95": 47.71512932601855,
+          "hi95": 54.05096172578679,
+          "numerator": 5186,
+          "denominator": 10192
+        },
+        "inversion_real": {
+          "pct": 38.61832157258064,
+          "lo95": 35.74731669422505,
+          "hi95": 41.48932645093624,
+          "numerator": 85813,
+          "denominator": 222208
+        },
+        "inversion_ag": {
+          "pct": 5.1757194813409235,
+          "lo95": 3.91451013896411,
+          "hi95": 6.436928823717738,
+          "numerator": 5237,
+          "denominator": 101184
+        },
+        "faster_drop_fraction": {
+          "pct": 0.8863636363636364,
+          "lo95": 0.542377448870464,
+          "hi95": 1.2303498238568087,
+          "numerator": 39,
+          "denominator": 4400
+        },
+        "honorees": {
+          "pct": 36.0,
+          "lo95": 35.27493059907415,
+          "hi95": 36.72506940092584,
+          "numerator": 25344,
+          "denominator": 70400
+        },
+        "faster_1s": {
+          "pct": 0.7286931818181819,
+          "lo95": 0.6323067620032048,
+          "hi95": 0.8250796016331589,
+          "numerator": 513,
+          "denominator": 70400
+        },
+        "registration_slow_8pct": {
+          "pct": 13.213068181818183,
+          "lo95": 11.46990471156682,
+          "hi95": 14.956231652069546,
+          "numerator": 9302,
+          "denominator": 70400
+        },
+        "registration_slow_8pct_gain_fraction": {
+          "pct": 24.363636363636363,
+          "lo95": 20.87939718344068,
+          "hi95": 27.847875543832046,
+          "numerator": 1072,
+          "denominator": 4400
+        },
+        "race_slow_5pct": {
+          "pct": -30.88494318181818,
+          "lo95": -32.70671439418196,
+          "hi95": -29.063171969454405,
+          "numerator": -21743,
+          "denominator": 70400
+        },
+        "race_slow_5pct_gain_fraction": {
+          "pct": 0.3409090909090909,
+          "lo95": 0.14392878733600223,
+          "hi95": 0.5378893944821795,
+          "numerator": 15,
+          "denominator": 4400
+        }
+      },
+      "per_size": {
+        "12": {
+          "sizes": {
+            "12": 1
+          },
+          "slots": 3,
+          "rates": {
+            "podium_초보": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 1328
+            },
+            "podium_중급": {
+              "pct": 17.91044776119403,
+              "lo95": 9.519442183732602,
+              "hi95": 26.301453338655456,
+              "numerator": 192,
+              "denominator": 1072
+            },
+            "podium_상급": {
+              "pct": 85.71428571428571,
+              "lo95": 75.18198983358025,
+              "hi95": 96.24658159499117,
+              "numerator": 576,
+              "denominator": 672
+            },
+            "inversion_real": {
+              "pct": 12.019716885743174,
+              "lo95": 9.870820639669846,
+              "hi95": 14.168613131816505,
+              "numerator": 1902,
+              "denominator": 15824
+            },
+            "inversion_ag": {
+              "pct": 0.4056795131845842,
+              "lo95": 0.06752196221997092,
+              "hi95": 0.7438370641491974,
+              "numerator": 64,
+              "denominator": 15776
+            },
+            "faster_drop_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 192
+            },
+            "honorees": {
+              "pct": 25.0,
+              "lo95": 25.0,
+              "hi95": 25.0,
+              "numerator": 768,
+              "denominator": 3072
+            },
+            "faster_1s": {
+              "pct": 0.13020833333333331,
+              "lo95": -0.06747155914817607,
+              "hi95": 0.3278882258148427,
+              "numerator": 4,
+              "denominator": 3072
+            },
+            "registration_slow_8pct": {
+              "pct": 0.0,
+              "lo95": 0.0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 3072
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 192
+            },
+            "race_slow_5pct": {
+              "pct": -5.436197916666666,
+              "lo95": -7.281136703401689,
+              "hi95": -3.591259129931644,
+              "numerator": -167,
+              "denominator": 3072
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 192
+            }
+          }
+        },
+        "23": {
+          "sizes": {
+            "11": 1,
+            "12": 1
+          },
+          "slots": 3,
+          "rates": {
+            "podium_초보": {
+              "pct": 16.242732558139537,
+              "lo95": 12.462308629764081,
+              "hi95": 20.023156486514992,
+              "numerator": 447,
+              "denominator": 2752
+            },
+            "podium_중급": {
+              "pct": 20.80592105263158,
+              "lo95": 16.26693660238151,
+              "hi95": 25.344905502881648,
+              "numerator": 506,
+              "denominator": 2432
+            },
+            "podium_상급": {
+              "pct": 82.8125,
+              "lo95": 70.66310874175717,
+              "hi95": 94.96189125824283,
+              "numerator": 583,
+              "denominator": 704
+            },
+            "inversion_real": {
+              "pct": 23.996643315820197,
+              "lo95": 20.70964997691264,
+              "hi95": 27.28363665472776,
+              "numerator": 6577,
+              "denominator": 27408
+            },
+            "inversion_ag": {
+              "pct": 1.5537600994406464,
+              "lo95": 1.0942502926387552,
+              "hi95": 2.013269906242537,
+              "numerator": 400,
+              "denominator": 25744
+            },
+            "faster_drop_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 368
+            },
+            "honorees": {
+              "pct": 26.08695652173913,
+              "lo95": 26.08695652173913,
+              "hi95": 26.08695652173913,
+              "numerator": 1536,
+              "denominator": 5888
+            },
+            "faster_1s": {
+              "pct": 0.20380434782608695,
+              "lo95": 0.07065462061548544,
+              "hi95": 0.3369540750366885,
+              "numerator": 12,
+              "denominator": 5888
+            },
+            "registration_slow_8pct": {
+              "pct": 3.260869565217391,
+              "lo95": 1.6106722018934867,
+              "hi95": 4.911066928541295,
+              "numerator": 192,
+              "denominator": 5888
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 3.260869565217391,
+              "lo95": 1.6106722018934867,
+              "hi95": 4.911066928541295,
+              "numerator": 12,
+              "denominator": 368
+            },
+            "race_slow_5pct": {
+              "pct": -12.483016304347826,
+              "lo95": -15.071956878942267,
+              "hi95": -9.894075729753386,
+              "numerator": -735,
+              "denominator": 5888
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.2717391304347826,
+              "lo95": 0,
+              "hi95": 0.8043380392771887,
+              "numerator": 1,
+              "denominator": 368
+            }
+          }
+        },
+        "40": {
+          "sizes": {
+            "8": 5
+          },
+          "slots": 3,
+          "rates": {
+            "podium_초보": {
+              "pct": 28.619462025316455,
+              "lo95": 26.243923997618907,
+              "hi95": 30.995000053014003,
+              "numerator": 1447,
+              "denominator": 5056
+            },
+            "podium_중급": {
+              "pct": 43.574766355140184,
+              "lo95": 41.27791854752567,
+              "hi95": 45.8716141627547,
+              "numerator": 1492,
+              "denominator": 3424
+            },
+            "podium_상급": {
+              "pct": 51.19318181818182,
+              "lo95": 46.26598229416142,
+              "hi95": 56.12038134220222,
+              "numerator": 901,
+              "denominator": 1760
+            },
+            "inversion_real": {
+              "pct": 33.13106796116505,
+              "lo95": 30.11890533436674,
+              "hi95": 36.14323058796336,
+              "numerator": 10374,
+              "denominator": 31312
+            },
+            "inversion_ag": {
+              "pct": 4.146798365122615,
+              "lo95": 3.1647168703220276,
+              "hi95": 5.128879859923203,
+              "numerator": 974,
+              "denominator": 23488
+            },
+            "faster_drop_fraction": {
+              "pct": 0.15625,
+              "lo95": 0,
+              "hi95": 0.4624943725843834,
+              "numerator": 1,
+              "denominator": 640
+            },
+            "honorees": {
+              "pct": 37.5,
+              "lo95": 37.5,
+              "hi95": 37.5,
+              "numerator": 3840,
+              "denominator": 10240
+            },
+            "faster_1s": {
+              "pct": 0.5859375,
+              "lo95": 0.4265628755158127,
+              "hi95": 0.7453121244841874,
+              "numerator": 60,
+              "denominator": 10240
+            },
+            "registration_slow_8pct": {
+              "pct": 5.3515625,
+              "lo95": 3.425121488835666,
+              "hi95": 7.278003511164332,
+              "numerator": 548,
+              "denominator": 10240
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 5.9375,
+              "lo95": 3.9941950504064816,
+              "hi95": 7.880804949593517,
+              "numerator": 38,
+              "denominator": 640
+            },
+            "race_slow_5pct": {
+              "pct": -28.505859374999996,
+              "lo95": -30.37180861359019,
+              "hi95": -26.639910136409807,
+              "numerator": -2919,
+              "denominator": 10240
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 1.09375,
+              "lo95": 0.09669056002674127,
+              "hi95": 2.0908094399732584,
+              "numerator": 7,
+              "denominator": 640
+            }
+          }
+        },
+        "200": {
+          "sizes": {
+            "8": 25
+          },
+          "slots": 3,
+          "rates": {
+            "podium_초보": {
+              "pct": 29.640493381468108,
+              "lo95": 28.631350039217963,
+              "hi95": 30.649636723718253,
+              "numerator": 7882,
+              "denominator": 26592
+            },
+            "podium_중급": {
+              "pct": 46.672743846855056,
+              "lo95": 45.09913456665638,
+              "hi95": 48.24635312705374,
+              "numerator": 8192,
+              "denominator": 17552
+            },
+            "podium_상급": {
+              "pct": 44.302721088435376,
+              "lo95": 42.923645549024805,
+              "hi95": 45.68179662784594,
+              "numerator": 3126,
+              "denominator": 7056
+            },
+            "inversion_real": {
+              "pct": 45.346191353342725,
+              "lo95": 43.670669791655925,
+              "hi95": 47.021712915029525,
+              "numerator": 66960,
+              "denominator": 147664
+            },
+            "inversion_ag": {
+              "pct": 10.501437417072092,
+              "lo95": 9.102872099746321,
+              "hi95": 11.900002734397862,
+              "numerator": 3799,
+              "denominator": 36176
+            },
+            "faster_drop_fraction": {
+              "pct": 1.1875,
+              "lo95": 0.7413211117239373,
+              "hi95": 1.6336788882760627,
+              "numerator": 38,
+              "denominator": 3200
+            },
+            "honorees": {
+              "pct": 37.5,
+              "lo95": 37.5,
+              "hi95": 37.5,
+              "numerator": 19200,
+              "denominator": 51200
+            },
+            "faster_1s": {
+              "pct": 0.853515625,
+              "lo95": 0.745861725496443,
+              "hi95": 0.961169524503557,
+              "numerator": 437,
+              "denominator": 51200
+            },
+            "registration_slow_8pct": {
+              "pct": 16.72265625,
+              "lo95": 15.47215787445678,
+              "hi95": 17.973154625543224,
+              "numerator": 8562,
+              "denominator": 51200
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 31.937500000000004,
+              "lo95": 30.01697905613943,
+              "hi95": 33.85802094386057,
+              "numerator": 1022,
+              "denominator": 3200
+            },
+            "race_slow_5pct": {
+              "pct": -35.00390625,
+              "lo95": -35.45266573026849,
+              "hi95": -34.55514676973151,
+              "numerator": -17922,
+              "denominator": 51200
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.21875000000000003,
+              "lo95": 0.06461037935030245,
+              "hi95": 0.3728896206496976,
+              "numerator": 7,
+              "denominator": 3200
+            }
+          }
+        }
+      },
+      "worst": {
+        "faster_1s": {
+          "hits": 16,
+          "size": 200,
+          "pool": 9,
+          "entrant": 113,
+          "repeats": 800,
+          "discovery_pct": 100.0,
+          "delta_pct": -96.0,
+          "lo95": -97.35875236666789,
+          "hi95": -94.6412476333321,
+          "gained": 0,
+          "lost": 768,
+          "same_opponents": false,
+          "before_s": 1839.583481424903,
+          "after_s": 1838.583481424903
+        },
+        "registration_slow_8pct": {
+          "hits": 16,
+          "size": 23,
+          "pool": 1,
+          "entrant": 0,
+          "repeats": 800,
+          "discovery_pct": 100.0,
+          "delta_pct": 100.0,
+          "lo95": 100.0,
+          "hi95": 100,
+          "gained": 800,
+          "lost": 0,
+          "same_opponents": false,
+          "before_s": 1449.9673743906528,
+          "after_s": 1449.9673743906528
+        },
+        "race_slow_5pct": {
+          "hits": 14,
+          "size": 40,
+          "pool": 1,
+          "entrant": 17,
+          "repeats": 800,
+          "discovery_pct": 87.5,
+          "delta_pct": 77.375,
+          "lo95": 74.4738557293581,
+          "hi95": 80.27614427064191,
+          "gained": 619,
+          "lost": 0,
+          "same_opponents": false,
+          "before_s": 1814.5875245314287,
+          "after_s": 1905.3169007580002
+        }
+      }
+    },
+    "nearest": {
+      "weight": 0.8,
+      "overall": {
+        "podium_초보": {
+          "pct": 23.211486789072996,
+          "lo95": 21.396709283459224,
+          "hi95": 25.02626429468677,
+          "numerator": 8293,
+          "denominator": 35728
+        },
+        "podium_중급": {
+          "pct": 45.39624183006536,
+          "lo95": 43.616584046779714,
+          "hi95": 47.175899613351,
+          "numerator": 11113,
+          "denominator": 24480
+        },
+        "podium_상급": {
+          "pct": 53.73822605965463,
+          "lo95": 50.16915163659827,
+          "hi95": 57.30730048271098,
+          "numerator": 5477,
+          "denominator": 10192
+        },
+        "inversion_real": {
+          "pct": 42.058467206585235,
+          "lo95": 39.960901189893995,
+          "hi95": 44.15603322327648,
+          "numerator": 101371,
+          "denominator": 241024
+        },
+        "inversion_ag": {
+          "pct": 9.712230215827338,
+          "lo95": 7.973915886750277,
+          "hi95": 11.450544544904401,
+          "numerator": 9072,
+          "denominator": 93408
+        },
+        "faster_drop_fraction": {
+          "pct": 2.409090909090909,
+          "lo95": 1.844550029685864,
+          "hi95": 2.973631788495954,
+          "numerator": 106,
+          "denominator": 4400
+        },
+        "honorees": {
+          "pct": 35.34517045454545,
+          "lo95": 34.65716072509347,
+          "hi95": 36.03318018399744,
+          "numerator": 24883,
+          "denominator": 70400
+        },
+        "faster_1s": {
+          "pct": 0.5681818181818182,
+          "lo95": 0.4393589436719388,
+          "hi95": 0.6970046926916976,
+          "numerator": 400,
+          "denominator": 70400
+        },
+        "registration_slow_8pct": {
+          "pct": 12.774147727272728,
+          "lo95": 11.536016408700482,
+          "hi95": 14.012279045844975,
+          "numerator": 8993,
+          "denominator": 70400
+        },
+        "registration_slow_8pct_gain_fraction": {
+          "pct": 41.06818181818182,
+          "lo95": 37.339246860207204,
+          "hi95": 44.797116776156436,
+          "numerator": 1807,
+          "denominator": 4400
+        },
+        "race_slow_5pct": {
+          "pct": -30.126420454545453,
+          "lo95": -31.448823964886135,
+          "hi95": -28.804016944204776,
+          "numerator": -21209,
+          "denominator": 70400
+        },
+        "race_slow_5pct_gain_fraction": {
+          "pct": 0.11363636363636363,
+          "lo95": 0.019818318388607814,
+          "hi95": 0.20745440888411945,
+          "numerator": 5,
+          "denominator": 4400
+        }
+      },
+      "per_size": {
+        "12": {
+          "sizes": {
+            "8": 3
+          },
+          "slots": 3,
+          "rates": {
+            "podium_초보": {
+              "pct": 3.313253012048193,
+              "lo95": 0,
+              "hi95": 7.744810615171452,
+              "numerator": 44,
+              "denominator": 1328
+            },
+            "podium_중급": {
+              "pct": 31.436567164179102,
+              "lo95": 16.623136761944394,
+              "hi95": 46.24999756641381,
+              "numerator": 337,
+              "denominator": 1072
+            },
+            "podium_상급": {
+              "pct": 88.98809523809523,
+              "lo95": 80.11781440901447,
+              "hi95": 97.858376067176,
+              "numerator": 598,
+              "denominator": 672
+            },
+            "inversion_real": {
+              "pct": 15.929276315789473,
+              "lo95": 13.258724141531022,
+              "hi95": 18.599828490047923,
+              "numerator": 1937,
+              "denominator": 12160
+            },
+            "inversion_ag": {
+              "pct": 1.3842838196286473,
+              "lo95": 0.6323327611842785,
+              "hi95": 2.136234878073016,
+              "numerator": 167,
+              "denominator": 12064
+            },
+            "faster_drop_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 192
+            },
+            "honorees": {
+              "pct": 31.868489583333332,
+              "lo95": 28.212487691128572,
+              "hi95": 35.52449147553809,
+              "numerator": 979,
+              "denominator": 3072
+            },
+            "faster_1s": {
+              "pct": 0.03255208333333333,
+              "lo95": -0.03124882762174655,
+              "hi95": 0.09635299428841322,
+              "numerator": 1,
+              "denominator": 3072
+            },
+            "registration_slow_8pct": {
+              "pct": 1.3997395833333335,
+              "lo95": -0.13068456040814835,
+              "hi95": 2.9301637270748153,
+              "numerator": 43,
+              "denominator": 3072
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 3.125,
+              "lo95": 0.5968947736322884,
+              "hi95": 5.653105226367712,
+              "numerator": 6,
+              "denominator": 192
+            },
+            "race_slow_5pct": {
+              "pct": -10.15625,
+              "lo95": -12.654987787229977,
+              "hi95": -7.657512212770025,
+              "numerator": -312,
+              "denominator": 3072
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 192
+            }
+          }
+        },
+        "23": {
+          "sizes": {
+            "8": 11
+          },
+          "slots": 3,
+          "rates": {
+            "podium_초보": {
+              "pct": 7.994186046511628,
+              "lo95": 4.1968404498861345,
+              "hi95": 11.791531643137123,
+              "numerator": 220,
+              "denominator": 2752
+            },
+            "podium_중급": {
+              "pct": 46.875,
+              "lo95": 39.701921326103815,
+              "hi95": 54.048078673896185,
+              "numerator": 1140,
+              "denominator": 2432
+            },
+            "podium_상급": {
+              "pct": 86.07954545454545,
+              "lo95": 74.52821235573577,
+              "hi95": 97.63087855335515,
+              "numerator": 606,
+              "denominator": 704
+            },
+            "inversion_real": {
+              "pct": 30.37408759124088,
+              "lo95": 27.198039271471075,
+              "hi95": 33.550135911010685,
+              "numerator": 6658,
+              "denominator": 21920
+            },
+            "inversion_ag": {
+              "pct": 4.439691151919867,
+              "lo95": 3.3699059394430853,
+              "hi95": 5.509476364396648,
+              "numerator": 851,
+              "denominator": 19168
+            },
+            "faster_drop_fraction": {
+              "pct": 0.5434782608695652,
+              "lo95": 0,
+              "hi95": 1.2711469004578237,
+              "numerator": 2,
+              "denominator": 368
+            },
+            "honorees": {
+              "pct": 33.389945652173914,
+              "lo95": 30.717259907849094,
+              "hi95": 36.06263139649874,
+              "numerator": 1966,
+              "denominator": 5888
+            },
+            "faster_1s": {
+              "pct": 0.35665760869565216,
+              "lo95": 0.07433517929014999,
+              "hi95": 0.6389800381011543,
+              "numerator": 21,
+              "denominator": 5888
+            },
+            "registration_slow_8pct": {
+              "pct": 4.653532608695652,
+              "lo95": 3.079678801714164,
+              "hi95": 6.22738641567714,
+              "numerator": 274,
+              "denominator": 5888
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 13.31521739130435,
+              "lo95": 10.680781254848776,
+              "hi95": 15.94965352775992,
+              "numerator": 49,
+              "denominator": 368
+            },
+            "race_slow_5pct": {
+              "pct": -21.26358695652174,
+              "lo95": -24.219990680497034,
+              "hi95": -18.307183232546443,
+              "numerator": -1252,
+              "denominator": 5888
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.2717391304347826,
+              "lo95": 0,
+              "hi95": 0.8043380392771887,
+              "numerator": 1,
+              "denominator": 368
+            }
+          }
+        },
+        "40": {
+          "sizes": {
+            "8": 19
+          },
+          "slots": 3,
+          "rates": {
+            "podium_초보": {
+              "pct": 17.998417721518987,
+              "lo95": 14.73236307622603,
+              "hi95": 21.264472366811944,
+              "numerator": 910,
+              "denominator": 5056
+            },
+            "podium_중급": {
+              "pct": 40.2161214953271,
+              "lo95": 35.926076574651724,
+              "hi95": 44.50616641600248,
+              "numerator": 1377,
+              "denominator": 3424
+            },
+            "podium_상급": {
+              "pct": 52.67045454545455,
+              "lo95": 44.95490640526194,
+              "hi95": 60.386002685647156,
+              "numerator": 927,
+              "denominator": 1760
+            },
+            "inversion_real": {
+              "pct": 36.88228312473025,
+              "lo95": 34.19883110569045,
+              "hi95": 39.565735143770056,
+              "numerator": 13673,
+              "denominator": 37072
+            },
+            "inversion_ag": {
+              "pct": 7.790941811637672,
+              "lo95": 6.823836196707769,
+              "hi95": 8.758047426567575,
+              "numerator": 2078,
+              "denominator": 26672
+            },
+            "faster_drop_fraction": {
+              "pct": 1.09375,
+              "lo95": 0.09669056002674127,
+              "hi95": 2.0908094399732584,
+              "numerator": 7,
+              "denominator": 640
+            },
+            "honorees": {
+              "pct": 31.386718749999996,
+              "lo95": 29.73757195147091,
+              "hi95": 33.03586554852909,
+              "numerator": 3214,
+              "denominator": 10240
+            },
+            "faster_1s": {
+              "pct": 0.458984375,
+              "lo95": 0.10045958519376294,
+              "hi95": 0.817509164806237,
+              "numerator": 47,
+              "denominator": 10240
+            },
+            "registration_slow_8pct": {
+              "pct": 10.224609375,
+              "lo95": 8.824017343316283,
+              "hi95": 11.625201406683718,
+              "numerator": 1047,
+              "denominator": 10240
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 30.625000000000004,
+              "lo95": 27.477975846596976,
+              "hi95": 33.77202415340303,
+              "numerator": 196,
+              "denominator": 640
+            },
+            "race_slow_5pct": {
+              "pct": -26.523437500000004,
+              "lo95": -28.04788146530262,
+              "hi95": -24.998993534697384,
+              "numerator": -2716,
+              "denominator": 10240
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.15625,
+              "lo95": 0,
+              "hi95": 0.4624943725843834,
+              "numerator": 1,
+              "denominator": 640
+            }
+          }
+        },
+        "200": {
+          "sizes": {
+            "8": 107
+          },
+          "slots": 3,
+          "rates": {
+            "podium_초보": {
+              "pct": 26.771209386281587,
+              "lo95": 25.644172952719522,
+              "hi95": 27.89824581984365,
+              "numerator": 7119,
+              "denominator": 26592
+            },
+            "podium_중급": {
+              "pct": 47.054466727438474,
+              "lo95": 45.39938096422986,
+              "hi95": 48.70955249064708,
+              "numerator": 8259,
+              "denominator": 17552
+            },
+            "podium_상급": {
+              "pct": 47.42063492063492,
+              "lo95": 45.142779274194325,
+              "hi95": 49.69849056707551,
+              "numerator": 3346,
+              "denominator": 7056
+            },
+            "inversion_real": {
+              "pct": 46.566238108693604,
+              "lo95": 45.26552443155215,
+              "hi95": 47.866951785835056,
+              "numerator": 79103,
+              "denominator": 169872
+            },
+            "inversion_ag": {
+              "pct": 16.83190626408292,
+              "lo95": 15.137727425454317,
+              "hi95": 18.526085102711527,
+              "numerator": 5976,
+              "denominator": 35504
+            },
+            "faster_drop_fraction": {
+              "pct": 3.03125,
+              "lo95": 2.3589988412972183,
+              "hi95": 3.7035011587027813,
+              "numerator": 97,
+              "denominator": 3200
+            },
+            "honorees": {
+              "pct": 36.5703125,
+              "lo95": 36.22489835124994,
+              "hi95": 36.915726648750066,
+              "numerator": 18724,
+              "denominator": 51200
+            },
+            "faster_1s": {
+              "pct": 0.646484375,
+              "lo95": 0.4895590339421367,
+              "hi95": 0.8034097160578633,
+              "numerator": 331,
+              "denominator": 51200
+            },
+            "registration_slow_8pct": {
+              "pct": 14.900390625000002,
+              "lo95": 13.735692387432822,
+              "hi95": 16.06508886256718,
+              "numerator": 7629,
+              "denominator": 51200
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 48.625,
+              "lo95": 45.90198405662754,
+              "hi95": 51.348015943372474,
+              "numerator": 1556,
+              "denominator": 3200
+            },
+            "race_slow_5pct": {
+              "pct": -33.064453125,
+              "lo95": -33.577461011652616,
+              "hi95": -32.551445238347384,
+              "numerator": -16929,
+              "denominator": 51200
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.09375,
+              "lo95": 0,
+              "hi95": 0.19251084262965093,
+              "numerator": 3,
+              "denominator": 3200
+            }
+          }
+        }
+      },
+      "worst": {
+        "faster_1s": {
+          "hits": 9,
+          "size": 200,
+          "pool": 12,
+          "entrant": 53,
+          "repeats": 800,
+          "discovery_pct": 56.25,
+          "delta_pct": -56.625,
+          "lo95": -60.06135919027462,
+          "hi95": -53.188640809725385,
+          "gained": 0,
+          "lost": 453,
+          "same_opponents": false,
+          "before_s": 1557.2584202985026,
+          "after_s": 1556.2584202985026
+        },
+        "registration_slow_8pct": {
+          "hits": 16,
+          "size": 12,
+          "pool": 0,
+          "entrant": 3,
+          "repeats": 800,
+          "discovery_pct": 100.0,
+          "delta_pct": 100.0,
+          "lo95": 100.0,
+          "hi95": 100,
+          "gained": 800,
+          "lost": 0,
+          "same_opponents": false,
+          "before_s": 1755.4791686489125,
+          "after_s": 1755.4791686489125
+        },
+        "race_slow_5pct": {
+          "hits": 6,
+          "size": 23,
+          "pool": 6,
+          "entrant": 20,
+          "repeats": 800,
+          "discovery_pct": 37.5,
+          "delta_pct": 30.375000000000004,
+          "lo95": 27.148812926865723,
+          "hi95": 33.601187073134284,
+          "gained": 245,
+          "lost": 2,
+          "same_opponents": false,
+          "before_s": 1768.1484837129192,
+          "after_s": 1856.5559078985652
+        }
+      }
+    },
+    "registration": {
+      "weight": 0.8,
+      "overall": {
+        "podium_초보": {
+          "pct": 27.468652037617552,
+          "lo95": 26.118256535802693,
+          "hi95": 28.819047539432415,
+          "numerator": 9814,
+          "denominator": 35728
+        },
+        "podium_중급": {
+          "pct": 42.079248366013076,
+          "lo95": 39.83787937830235,
+          "hi95": 44.320617353723804,
+          "numerator": 10301,
+          "denominator": 24480
+        },
+        "podium_상급": {
+          "pct": 51.30494505494505,
+          "lo95": 48.10209339842095,
+          "hi95": 54.50779671146916,
+          "numerator": 5229,
+          "denominator": 10192
+        },
+        "inversion_real": {
+          "pct": 38.805249606637105,
+          "lo95": 36.04847156333601,
+          "hi95": 41.5620276499382,
+          "numerator": 86812,
+          "denominator": 223712
+        },
+        "inversion_ag": {
+          "pct": 9.189203502330178,
+          "lo95": 7.238875865556197,
+          "hi95": 11.139531139104161,
+          "numerator": 10411,
+          "denominator": 113296
+        },
+        "faster_drop_fraction": {
+          "pct": 0.0,
+          "lo95": 0,
+          "hi95": 0.0,
+          "numerator": 0,
+          "denominator": 4400
+        },
+        "honorees": {
+          "pct": 36.0,
+          "lo95": 35.27493059907415,
+          "hi95": 36.72506940092584,
+          "numerator": 25344,
+          "denominator": 70400
+        },
+        "faster_1s": {
+          "pct": 0.7713068181818182,
+          "lo95": 0.6903997621135793,
+          "hi95": 0.852213874250057,
+          "numerator": 543,
+          "denominator": 70400
+        },
+        "registration_slow_8pct": {
+          "pct": 51.117897727272734,
+          "lo95": 47.71949181527212,
+          "hi95": 54.516303639273346,
+          "numerator": 35987,
+          "denominator": 70400
+        },
+        "registration_slow_8pct_gain_fraction": {
+          "pct": 74.77272727272727,
+          "lo95": 68.692485449654,
+          "hi95": 80.85296909580055,
+          "numerator": 3290,
+          "denominator": 4400
+        },
+        "race_slow_5pct": {
+          "pct": -30.089488636363637,
+          "lo95": -31.906964578207507,
+          "hi95": -28.272012694519766,
+          "numerator": -21183,
+          "denominator": 70400
+        },
+        "race_slow_5pct_gain_fraction": {
+          "pct": 0.0,
+          "lo95": 0,
+          "hi95": 0.0,
+          "numerator": 0,
+          "denominator": 4400
+        }
+      },
+      "per_size": {
+        "12": {
+          "sizes": {
+            "12": 1
+          },
+          "slots": 3,
+          "rates": {
+            "podium_초보": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 1328
+            },
+            "podium_중급": {
+              "pct": 17.91044776119403,
+              "lo95": 9.519442183732602,
+              "hi95": 26.301453338655456,
+              "numerator": 192,
+              "denominator": 1072
+            },
+            "podium_상급": {
+              "pct": 85.71428571428571,
+              "lo95": 75.18198983358025,
+              "hi95": 96.24658159499117,
+              "numerator": 576,
+              "denominator": 672
+            },
+            "inversion_real": {
+              "pct": 12.240899898887765,
+              "lo95": 10.124221391627637,
+              "hi95": 14.357578406147892,
+              "numerator": 1937,
+              "denominator": 15824
+            },
+            "inversion_ag": {
+              "pct": 1.0585699797160242,
+              "lo95": 0.48382895957850436,
+              "hi95": 1.633310999853544,
+              "numerator": 167,
+              "denominator": 15776
+            },
+            "faster_drop_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 192
+            },
+            "honorees": {
+              "pct": 25.0,
+              "lo95": 25.0,
+              "hi95": 25.0,
+              "numerator": 768,
+              "denominator": 3072
+            },
+            "faster_1s": {
+              "pct": 0.0,
+              "lo95": 0.0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 3072
+            },
+            "registration_slow_8pct": {
+              "pct": 0.0,
+              "lo95": 0.0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 3072
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 192
+            },
+            "race_slow_5pct": {
+              "pct": -5.891927083333334,
+              "lo95": -7.361565521947804,
+              "hi95": -4.422288644718864,
+              "numerator": -181,
+              "denominator": 3072
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 192
+            }
+          }
+        },
+        "23": {
+          "sizes": {
+            "11": 1,
+            "12": 1
+          },
+          "slots": 3,
+          "rates": {
+            "podium_초보": {
+              "pct": 15.843023255813954,
+              "lo95": 11.868035710648641,
+              "hi95": 19.818010800979266,
+              "numerator": 436,
+              "denominator": 2752
+            },
+            "podium_중급": {
+              "pct": 21.175986842105264,
+              "lo95": 16.77060258733948,
+              "hi95": 25.58137109687105,
+              "numerator": 515,
+              "denominator": 2432
+            },
+            "podium_상급": {
+              "pct": 83.0965909090909,
+              "lo95": 70.92312497495948,
+              "hi95": 95.27005684322233,
+              "numerator": 585,
+              "denominator": 704
+            },
+            "inversion_real": {
+              "pct": 24.26020408163265,
+              "lo95": 20.913074194636845,
+              "hi95": 27.60733396862846,
+              "numerator": 6657,
+              "denominator": 27440
+            },
+            "inversion_ag": {
+              "pct": 3.0434782608695654,
+              "lo95": 2.4227926554093817,
+              "hi95": 3.664163866329749,
+              "numerator": 784,
+              "denominator": 25760
+            },
+            "faster_drop_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 368
+            },
+            "honorees": {
+              "pct": 26.08695652173913,
+              "lo95": 26.08695652173913,
+              "hi95": 26.08695652173913,
+              "numerator": 1536,
+              "denominator": 5888
+            },
+            "faster_1s": {
+              "pct": 0.16983695652173914,
+              "lo95": 0.04235579829994754,
+              "hi95": 0.2973181147435307,
+              "numerator": 10,
+              "denominator": 5888
+            },
+            "registration_slow_8pct": {
+              "pct": 21.518342391304348,
+              "lo95": 17.798014554597945,
+              "hi95": 25.238670228010758,
+              "numerator": 1267,
+              "denominator": 5888
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 21.73913043478261,
+              "lo95": 17.849577948440963,
+              "hi95": 25.62868292112426,
+              "numerator": 80,
+              "denominator": 368
+            },
+            "race_slow_5pct": {
+              "pct": -11.294157608695652,
+              "lo95": -13.527989832177735,
+              "hi95": -9.06032538521357,
+              "numerator": -665,
+              "denominator": 5888
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 368
+            }
+          }
+        },
+        "40": {
+          "sizes": {
+            "8": 5
+          },
+          "slots": 3,
+          "rates": {
+            "podium_초보": {
+              "pct": 28.75791139240506,
+              "lo95": 26.754582017714878,
+              "hi95": 30.761240767095245,
+              "numerator": 1454,
+              "denominator": 5056
+            },
+            "podium_중급": {
+              "pct": 42.99065420560748,
+              "lo95": 40.81999482192894,
+              "hi95": 45.16131358928602,
+              "numerator": 1472,
+              "denominator": 3424
+            },
+            "podium_상급": {
+              "pct": 51.93181818181818,
+              "lo95": 47.13031721677748,
+              "hi95": 56.73331914685888,
+              "numerator": 914,
+              "denominator": 1760
+            },
+            "inversion_real": {
+              "pct": 33.78188775510204,
+              "lo95": 30.778833818818086,
+              "hi95": 36.784941691385995,
+              "numerator": 10594,
+              "denominator": 31360
+            },
+            "inversion_ag": {
+              "pct": 6.701858108108108,
+              "lo95": 5.475355600345358,
+              "hi95": 7.928360615870858,
+              "numerator": 1587,
+              "denominator": 23680
+            },
+            "faster_drop_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 640
+            },
+            "honorees": {
+              "pct": 37.5,
+              "lo95": 37.5,
+              "hi95": 37.5,
+              "numerator": 3840,
+              "denominator": 10240
+            },
+            "faster_1s": {
+              "pct": 0.556640625,
+              "lo95": 0.38437816542128433,
+              "hi95": 0.7289030845787158,
+              "numerator": 57,
+              "denominator": 10240
+            },
+            "registration_slow_8pct": {
+              "pct": 43.41796875,
+              "lo95": 41.28781311839667,
+              "hi95": 45.54812438160333,
+              "numerator": 4446,
+              "denominator": 10240
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 55.15624999999999,
+              "lo95": 52.17344448396363,
+              "hi95": 58.139055516036365,
+              "numerator": 353,
+              "denominator": 640
+            },
+            "race_slow_5pct": {
+              "pct": -27.783203125,
+              "lo95": -29.454087958018384,
+              "hi95": -26.112318291981616,
+              "numerator": -2845,
+              "denominator": 10240
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 640
+            }
+          }
+        },
+        "200": {
+          "sizes": {
+            "8": 25
+          },
+          "slots": 3,
+          "rates": {
+            "podium_초보": {
+              "pct": 29.79843561973526,
+              "lo95": 28.848230341399606,
+              "hi95": 30.74864089807091,
+              "numerator": 7924,
+              "denominator": 26592
+            },
+            "podium_중급": {
+              "pct": 46.2739288969918,
+              "lo95": 44.76854268201607,
+              "hi95": 47.77931511196753,
+              "numerator": 8122,
+              "denominator": 17552
+            },
+            "podium_상급": {
+              "pct": 44.69954648526077,
+              "lo95": 43.172947673189384,
+              "hi95": 46.22614529733216,
+              "numerator": 3154,
+              "denominator": 7056
+            },
+            "inversion_real": {
+              "pct": 45.3584460184589,
+              "lo95": 43.945695215810474,
+              "hi95": 46.77119682110732,
+              "numerator": 67624,
+              "denominator": 149088
+            },
+            "inversion_ag": {
+              "pct": 16.374792013311147,
+              "lo95": 14.664111204855143,
+              "hi95": 18.085472821767155,
+              "numerator": 7873,
+              "denominator": 48080
+            },
+            "faster_drop_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 3200
+            },
+            "honorees": {
+              "pct": 37.5,
+              "lo95": 37.5,
+              "hi95": 37.5,
+              "numerator": 19200,
+              "denominator": 51200
+            },
+            "faster_1s": {
+              "pct": 0.9296875,
+              "lo95": 0.8756228625381222,
+              "hi95": 0.9837521374618777,
+              "numerator": 476,
+              "denominator": 51200
+            },
+            "registration_slow_8pct": {
+              "pct": 59.12890625,
+              "lo95": 58.75052090986581,
+              "hi95": 59.507291590134194,
+              "numerator": 30274,
+              "denominator": 51200
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 89.28125,
+              "lo95": 88.73001012934812,
+              "hi95": 89.83248987065188,
+              "numerator": 2857,
+              "denominator": 3200
+            },
+            "race_slow_5pct": {
+              "pct": -34.1640625,
+              "lo95": -34.73801543821476,
+              "hi95": -33.59010956178523,
+              "numerator": -17492,
+              "denominator": 51200
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 3200
+            }
+          }
+        }
+      },
+      "worst": {
+        "registration_slow_8pct": {
+          "hits": 16,
+          "size": 23,
+          "pool": 0,
+          "entrant": 1,
+          "repeats": 800,
+          "discovery_pct": 100.0,
+          "delta_pct": 100.0,
+          "lo95": 100.0,
+          "hi95": 100,
+          "gained": 800,
+          "lost": 0,
+          "same_opponents": false,
+          "before_s": 1463.0009363468637,
+          "after_s": 1463.0009363468637
+        }
+      }
+    },
+    "character": {
+      "weight": 0.8,
+      "overall": {
+        "podium_초보": {
+          "pct": 33.16726377071205,
+          "lo95": 31.493084414104487,
+          "hi95": 34.84144312731961,
+          "numerator": 11850,
+          "denominator": 35728
+        },
+        "podium_중급": {
+          "pct": 33.345588235294116,
+          "lo95": 31.92995394695961,
+          "hi95": 34.76122252362862,
+          "numerator": 8163,
+          "denominator": 24480
+        },
+        "podium_상급": {
+          "pct": 52.30572998430141,
+          "lo95": 48.848756391612376,
+          "hi95": 55.76270357699045,
+          "numerator": 5331,
+          "denominator": 10192
+        },
+        "inversion_real": {
+          "pct": 23.053446860894542,
+          "lo95": 21.81033960772881,
+          "hi95": 24.296554114060275,
+          "numerator": 53934,
+          "denominator": 233952
+        },
+        "inversion_ag": {
+          "pct": 1.399294049848725,
+          "lo95": 1.2875359664668782,
+          "hi95": 1.511052133230572,
+          "numerator": 3108,
+          "denominator": 222112
+        },
+        "faster_drop_fraction": {
+          "pct": 0.0,
+          "lo95": 0,
+          "hi95": 0.0,
+          "numerator": 0,
+          "denominator": 4400
+        },
+        "honorees": {
+          "pct": 36.0,
+          "lo95": 35.27493059907415,
+          "hi95": 36.72506940092584,
+          "numerator": 25344,
+          "denominator": 70400
+        },
+        "faster_1s": {
+          "pct": 0.35511363636363635,
+          "lo95": 0.3094521118788049,
+          "hi95": 0.4007751608484678,
+          "numerator": 250,
+          "denominator": 70400
+        },
+        "registration_slow_8pct": {
+          "pct": 0.0,
+          "lo95": 0.0,
+          "hi95": 0.0,
+          "numerator": 0,
+          "denominator": 70400
+        },
+        "registration_slow_8pct_gain_fraction": {
+          "pct": 0.0,
+          "lo95": 0,
+          "hi95": 0.0,
+          "numerator": 0,
+          "denominator": 4400
+        },
+        "race_slow_5pct": {
+          "pct": -18.88068181818182,
+          "lo95": -19.96028624690263,
+          "hi95": -17.80107738946101,
+          "numerator": -13292,
+          "denominator": 70400
+        },
+        "race_slow_5pct_gain_fraction": {
+          "pct": 0.0,
+          "lo95": 0,
+          "hi95": 0.0,
+          "numerator": 0,
+          "denominator": 4400
+        }
+      },
+      "per_size": {
+        "12": {
+          "sizes": {
+            "12": 1
+          },
+          "slots": 3,
+          "rates": {
+            "podium_초보": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 1328
+            },
+            "podium_중급": {
+              "pct": 17.91044776119403,
+              "lo95": 9.519442183732602,
+              "hi95": 26.301453338655456,
+              "numerator": 192,
+              "denominator": 1072
+            },
+            "podium_상급": {
+              "pct": 85.71428571428571,
+              "lo95": 75.18198983358025,
+              "hi95": 96.24658159499117,
+              "numerator": 576,
+              "denominator": 672
+            },
+            "inversion_real": {
+              "pct": 12.240899898887765,
+              "lo95": 10.124221391627637,
+              "hi95": 14.357578406147892,
+              "numerator": 1937,
+              "denominator": 15824
+            },
+            "inversion_ag": {
+              "pct": 1.0585699797160242,
+              "lo95": 0.48382895957850436,
+              "hi95": 1.633310999853544,
+              "numerator": 167,
+              "denominator": 15776
+            },
+            "faster_drop_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 192
+            },
+            "honorees": {
+              "pct": 25.0,
+              "lo95": 25.0,
+              "hi95": 25.0,
+              "numerator": 768,
+              "denominator": 3072
+            },
+            "faster_1s": {
+              "pct": 0.0,
+              "lo95": 0.0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 3072
+            },
+            "registration_slow_8pct": {
+              "pct": 0.0,
+              "lo95": 0.0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 3072
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 192
+            },
+            "race_slow_5pct": {
+              "pct": -5.891927083333334,
+              "lo95": -7.361565521947804,
+              "hi95": -4.422288644718864,
+              "numerator": -181,
+              "denominator": 3072
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 192
+            }
+          }
+        },
+        "23": {
+          "sizes": {
+            "11": 1,
+            "12": 1
+          },
+          "slots": 3,
+          "rates": {
+            "podium_초보": {
+              "pct": 14.861918604651162,
+              "lo95": 10.458255115095003,
+              "hi95": 19.265582094207318,
+              "numerator": 409,
+              "denominator": 2752
+            },
+            "podium_중급": {
+              "pct": 20.929276315789476,
+              "lo95": 15.67541507386125,
+              "hi95": 26.183137557717696,
+              "numerator": 509,
+              "denominator": 2432
+            },
+            "podium_상급": {
+              "pct": 87.7840909090909,
+              "lo95": 74.5057831924927,
+              "hi95": 100,
+              "numerator": 618,
+              "denominator": 704
+            },
+            "inversion_real": {
+              "pct": 20.23073605520414,
+              "lo95": 17.970806164314627,
+              "hi95": 22.490665946093653,
+              "numerator": 5629,
+              "denominator": 27824
+            },
+            "inversion_ag": {
+              "pct": 1.6052318668252081,
+              "lo95": 1.2087550147546071,
+              "hi95": 2.0017087188958094,
+              "numerator": 432,
+              "denominator": 26912
+            },
+            "faster_drop_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 368
+            },
+            "honorees": {
+              "pct": 26.08695652173913,
+              "lo95": 26.08695652173913,
+              "hi95": 26.08695652173913,
+              "numerator": 1536,
+              "denominator": 5888
+            },
+            "faster_1s": {
+              "pct": 0.1358695652173913,
+              "lo95": 0.038630753058850165,
+              "hi95": 0.23310837737593243,
+              "numerator": 8,
+              "denominator": 5888
+            },
+            "registration_slow_8pct": {
+              "pct": 0.0,
+              "lo95": 0.0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 5888
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 368
+            },
+            "race_slow_5pct": {
+              "pct": -9.171195652173914,
+              "lo95": -11.556769127013599,
+              "hi95": -6.785622177334229,
+              "numerator": -540,
+              "denominator": 5888
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 368
+            }
+          }
+        },
+        "40": {
+          "sizes": {
+            "8": 5
+          },
+          "slots": 3,
+          "rates": {
+            "podium_초보": {
+              "pct": 32.75316455696203,
+              "lo95": 31.237216590590037,
+              "hi95": 34.269112523334016,
+              "numerator": 1656,
+              "denominator": 5056
+            },
+            "podium_중급": {
+              "pct": 35.80607476635514,
+              "lo95": 32.47542344124423,
+              "hi95": 39.136726091466045,
+              "numerator": 1226,
+              "denominator": 3424
+            },
+            "podium_상급": {
+              "pct": 54.43181818181818,
+              "lo95": 49.55027768526862,
+              "hi95": 59.31335867836774,
+              "numerator": 958,
+              "denominator": 1760
+            },
+            "inversion_real": {
+              "pct": 22.657421289355323,
+              "lo95": 20.51910785441557,
+              "hi95": 24.795734724295077,
+              "numerator": 7254,
+              "denominator": 32016
+            },
+            "inversion_ag": {
+              "pct": 1.4835018626929217,
+              "lo95": 1.0769641555751404,
+              "hi95": 1.890039569810703,
+              "numerator": 446,
+              "denominator": 30064
+            },
+            "faster_drop_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 640
+            },
+            "honorees": {
+              "pct": 37.5,
+              "lo95": 37.5,
+              "hi95": 37.5,
+              "numerator": 3840,
+              "denominator": 10240
+            },
+            "faster_1s": {
+              "pct": 0.439453125,
+              "lo95": 0.31374751924343175,
+              "hi95": 0.5651587307565683,
+              "numerator": 45,
+              "denominator": 10240
+            },
+            "registration_slow_8pct": {
+              "pct": 0.0,
+              "lo95": 0.0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 10240
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 640
+            },
+            "race_slow_5pct": {
+              "pct": -18.80859375,
+              "lo95": -20.758498229222848,
+              "hi95": -16.85868927077715,
+              "numerator": -1926,
+              "denominator": 10240
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 640
+            }
+          }
+        },
+        "200": {
+          "sizes": {
+            "8": 25
+          },
+          "slots": 3,
+          "rates": {
+            "podium_초보": {
+              "pct": 36.79678098676293,
+              "lo95": 36.49482742034596,
+              "hi95": 37.09873455317991,
+              "numerator": 9785,
+              "denominator": 26592
+            },
+            "podium_중급": {
+              "pct": 35.52871467639015,
+              "lo95": 34.69272243041116,
+              "hi95": 36.36470692236915,
+              "numerator": 6236,
+              "denominator": 17552
+            },
+            "podium_상급": {
+              "pct": 45.05385487528344,
+              "lo95": 43.41152915421736,
+              "hi95": 46.69618059634952,
+              "numerator": 3179,
+              "denominator": 7056
+            },
+            "inversion_real": {
+              "pct": 24.710653997776205,
+              "lo95": 23.25894863112312,
+              "hi95": 26.162359364429292,
+              "numerator": 39114,
+              "denominator": 158288
+            },
+            "inversion_ag": {
+              "pct": 1.3812265666845207,
+              "lo95": 1.268347258881072,
+              "hi95": 1.4941058744879694,
+              "numerator": 2063,
+              "denominator": 149360
+            },
+            "faster_drop_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 3200
+            },
+            "honorees": {
+              "pct": 37.5,
+              "lo95": 37.5,
+              "hi95": 37.5,
+              "numerator": 19200,
+              "denominator": 51200
+            },
+            "faster_1s": {
+              "pct": 0.384765625,
+              "lo95": 0.33180548838091173,
+              "hi95": 0.4377257616190882,
+              "numerator": 197,
+              "denominator": 51200
+            },
+            "registration_slow_8pct": {
+              "pct": 0.0,
+              "lo95": 0.0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 51200
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 3200
+            },
+            "race_slow_5pct": {
+              "pct": -20.791015625,
+              "lo95": -21.609051588618044,
+              "hi95": -19.972979661381956,
+              "numerator": -10645,
+              "denominator": 51200
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 3200
+            }
+          }
+        }
+      },
+      "worst": {}
+    },
+    "character_balanced": {
+      "weight": 0.8,
+      "overall": {
+        "podium_초보": {
+          "pct": 35.02295118674429,
+          "lo95": 34.16168845774883,
+          "hi95": 35.88421391573975,
+          "numerator": 12513,
+          "denominator": 35728
+        },
+        "podium_중급": {
+          "pct": 35.26143790849673,
+          "lo95": 34.347214756853475,
+          "hi95": 36.175661060139994,
+          "numerator": 8632,
+          "denominator": 24480
+        },
+        "podium_상급": {
+          "pct": 51.24607535321821,
+          "lo95": 48.136435113537615,
+          "hi95": 54.35571559289881,
+          "numerator": 5223,
+          "denominator": 10192
+        },
+        "inversion_real": {
+          "pct": 24.005385360763267,
+          "lo95": 22.849974340871956,
+          "hi95": 25.16079638065458,
+          "numerator": 51529,
+          "denominator": 214656
+        },
+        "inversion_ag": {
+          "pct": 1.3885606239659656,
+          "lo95": 1.2785535017352814,
+          "hi95": 1.4985677461966496,
+          "numerator": 2820,
+          "denominator": 203088
+        },
+        "faster_drop_fraction": {
+          "pct": 0.0,
+          "lo95": 0,
+          "hi95": 0.0,
+          "numerator": 0,
+          "denominator": 4400
+        },
+        "honorees": {
+          "pct": 37.45454545454546,
+          "lo95": 37.34071706171276,
+          "hi95": 37.568373847378155,
+          "numerator": 26368,
+          "denominator": 70400
+        },
+        "faster_1s": {
+          "pct": 0.37357954545454547,
+          "lo95": 0.3281900200310068,
+          "hi95": 0.41896907087808416,
+          "numerator": 263,
+          "denominator": 70400
+        },
+        "registration_slow_8pct": {
+          "pct": 0.0,
+          "lo95": 0.0,
+          "hi95": 0.0,
+          "numerator": 0,
+          "denominator": 70400
+        },
+        "registration_slow_8pct_gain_fraction": {
+          "pct": 0.0,
+          "lo95": 0,
+          "hi95": 0.0,
+          "numerator": 0,
+          "denominator": 4400
+        },
+        "race_slow_5pct": {
+          "pct": -19.626420454545453,
+          "lo95": -20.486262672738228,
+          "hi95": -18.76657823635268,
+          "numerator": -13817,
+          "denominator": 70400
+        },
+        "race_slow_5pct_gain_fraction": {
+          "pct": 0.0,
+          "lo95": 0,
+          "hi95": 0.0,
+          "numerator": 0,
+          "denominator": 4400
+        }
+      },
+      "per_size": {
+        "12": {
+          "sizes": {
+            "6": 2
+          },
+          "slots": 2,
+          "rates": {
+            "podium_초보": {
+              "pct": 21.686746987951807,
+              "lo95": 15.977836399376832,
+              "hi95": 27.395657576526784,
+              "numerator": 288,
+              "denominator": 1328
+            },
+            "podium_중급": {
+              "pct": 25.55970149253731,
+              "lo95": 18.80476532050724,
+              "hi95": 32.314637664567385,
+              "numerator": 274,
+              "denominator": 1072
+            },
+            "podium_상급": {
+              "pct": 68.75,
+              "lo95": 55.31921584042614,
+              "hi95": 82.18078415957386,
+              "numerator": 462,
+              "denominator": 672
+            },
+            "inversion_real": {
+              "pct": 18.621867881548976,
+              "lo95": 14.42847274410814,
+              "hi95": 22.81526301898981,
+              "numerator": 1308,
+              "denominator": 7024
+            },
+            "inversion_ag": {
+              "pct": 1.0875870069605569,
+              "lo95": 0.6207591459314367,
+              "hi95": 1.5544148679896772,
+              "numerator": 75,
+              "denominator": 6896
+            },
+            "faster_drop_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 192
+            },
+            "honorees": {
+              "pct": 33.33333333333333,
+              "lo95": 33.33333333333333,
+              "hi95": 33.33333333333333,
+              "numerator": 1024,
+              "denominator": 3072
+            },
+            "faster_1s": {
+              "pct": 0.32552083333333337,
+              "lo95": 0.09964998928372608,
+              "hi95": 0.5513916773829406,
+              "numerator": 10,
+              "denominator": 3072
+            },
+            "registration_slow_8pct": {
+              "pct": 0.0,
+              "lo95": 0.0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 3072
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 192
+            },
+            "race_slow_5pct": {
+              "pct": -12.98828125,
+              "lo95": -16.48183022714291,
+              "hi95": -9.49473227285709,
+              "numerator": -399,
+              "denominator": 3072
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 192
+            }
+          }
+        },
+        "23": {
+          "sizes": {
+            "7": 1,
+            "8": 2
+          },
+          "slots": 3,
+          "rates": {
+            "podium_초보": {
+              "pct": 28.488372093023255,
+              "lo95": 25.849688436444517,
+              "hi95": 31.127055749601993,
+              "numerator": 784,
+              "denominator": 2752
+            },
+            "podium_중급": {
+              "pct": 36.84210526315789,
+              "lo95": 32.67180913412037,
+              "hi95": 41.012401392195414,
+              "numerator": 896,
+              "denominator": 2432
+            },
+            "podium_상급": {
+              "pct": 88.63636363636364,
+              "lo95": 75.16582443876464,
+              "hi95": 100,
+              "numerator": 624,
+              "denominator": 704
+            },
+            "inversion_real": {
+              "pct": 22.23568790397045,
+              "lo95": 19.585596986683733,
+              "hi95": 24.88577882125717,
+              "numerator": 3853,
+              "denominator": 17328
+            },
+            "inversion_ag": {
+              "pct": 1.407442748091603,
+              "lo95": 0.8844505594969082,
+              "hi95": 1.9304349366862976,
+              "numerator": 236,
+              "denominator": 16768
+            },
+            "faster_drop_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 368
+            },
+            "honorees": {
+              "pct": 39.130434782608695,
+              "lo95": 39.130434782608695,
+              "hi95": 39.130434782608695,
+              "numerator": 2304,
+              "denominator": 5888
+            },
+            "faster_1s": {
+              "pct": 0.18682065217391305,
+              "lo95": 0.043259557312180244,
+              "hi95": 0.3303817470356458,
+              "numerator": 11,
+              "denominator": 5888
+            },
+            "registration_slow_8pct": {
+              "pct": 0.0,
+              "lo95": 0.0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 5888
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 368
+            },
+            "race_slow_5pct": {
+              "pct": -14.385190217391305,
+              "lo95": -17.32916200102897,
+              "hi95": -11.441218433753642,
+              "numerator": -847,
+              "denominator": 5888
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 368
+            }
+          }
+        },
+        "40": {
+          "sizes": {
+            "8": 5
+          },
+          "slots": 3,
+          "rates": {
+            "podium_초보": {
+              "pct": 32.75316455696203,
+              "lo95": 31.237216590590037,
+              "hi95": 34.269112523334016,
+              "numerator": 1656,
+              "denominator": 5056
+            },
+            "podium_중급": {
+              "pct": 35.80607476635514,
+              "lo95": 32.47542344124423,
+              "hi95": 39.136726091466045,
+              "numerator": 1226,
+              "denominator": 3424
+            },
+            "podium_상급": {
+              "pct": 54.43181818181818,
+              "lo95": 49.55027768526862,
+              "hi95": 59.31335867836774,
+              "numerator": 958,
+              "denominator": 1760
+            },
+            "inversion_real": {
+              "pct": 22.657421289355323,
+              "lo95": 20.51910785441557,
+              "hi95": 24.795734724295077,
+              "numerator": 7254,
+              "denominator": 32016
+            },
+            "inversion_ag": {
+              "pct": 1.4835018626929217,
+              "lo95": 1.0769641555751404,
+              "hi95": 1.890039569810703,
+              "numerator": 446,
+              "denominator": 30064
+            },
+            "faster_drop_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 640
+            },
+            "honorees": {
+              "pct": 37.5,
+              "lo95": 37.5,
+              "hi95": 37.5,
+              "numerator": 3840,
+              "denominator": 10240
+            },
+            "faster_1s": {
+              "pct": 0.439453125,
+              "lo95": 0.31374751924343175,
+              "hi95": 0.5651587307565683,
+              "numerator": 45,
+              "denominator": 10240
+            },
+            "registration_slow_8pct": {
+              "pct": 0.0,
+              "lo95": 0.0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 10240
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 640
+            },
+            "race_slow_5pct": {
+              "pct": -18.80859375,
+              "lo95": -20.758498229222848,
+              "hi95": -16.85868927077715,
+              "numerator": -1926,
+              "denominator": 10240
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 640
+            }
+          }
+        },
+        "200": {
+          "sizes": {
+            "8": 25
+          },
+          "slots": 3,
+          "rates": {
+            "podium_초보": {
+              "pct": 36.79678098676293,
+              "lo95": 36.49482742034596,
+              "hi95": 37.09873455317991,
+              "numerator": 9785,
+              "denominator": 26592
+            },
+            "podium_중급": {
+              "pct": 35.52871467639015,
+              "lo95": 34.69272243041116,
+              "hi95": 36.36470692236915,
+              "numerator": 6236,
+              "denominator": 17552
+            },
+            "podium_상급": {
+              "pct": 45.05385487528344,
+              "lo95": 43.41152915421736,
+              "hi95": 46.69618059634952,
+              "numerator": 3179,
+              "denominator": 7056
+            },
+            "inversion_real": {
+              "pct": 24.710653997776205,
+              "lo95": 23.25894863112312,
+              "hi95": 26.162359364429292,
+              "numerator": 39114,
+              "denominator": 158288
+            },
+            "inversion_ag": {
+              "pct": 1.3812265666845207,
+              "lo95": 1.268347258881072,
+              "hi95": 1.4941058744879694,
+              "numerator": 2063,
+              "denominator": 149360
+            },
+            "faster_drop_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 3200
+            },
+            "honorees": {
+              "pct": 37.5,
+              "lo95": 37.5,
+              "hi95": 37.5,
+              "numerator": 19200,
+              "denominator": 51200
+            },
+            "faster_1s": {
+              "pct": 0.384765625,
+              "lo95": 0.33180548838091173,
+              "hi95": 0.4377257616190882,
+              "numerator": 197,
+              "denominator": 51200
+            },
+            "registration_slow_8pct": {
+              "pct": 0.0,
+              "lo95": 0.0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 51200
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 3200
+            },
+            "race_slow_5pct": {
+              "pct": -20.791015625,
+              "lo95": -21.609051588618044,
+              "hi95": -19.972979661381956,
+              "numerator": -10645,
+              "denominator": 51200
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 3200
+            }
+          }
+        }
+      },
+      "worst": {}
+    },
+    "all": {
+      "weight": 0.2,
+      "overall": {
+        "podium_초보": {
+          "pct": 0.0,
+          "lo95": 0,
+          "hi95": 0.0,
+          "numerator": 0,
+          "denominator": 35728
+        },
+        "podium_중급": {
+          "pct": 62.50816993464052,
+          "lo95": 58.45258566712136,
+          "hi95": 66.56375420215969,
+          "numerator": 15302,
+          "denominator": 24480
+        },
+        "podium_상급": {
+          "pct": 98.52825745682888,
+          "lo95": 97.44142514306911,
+          "hi95": 99.61508977058867,
+          "numerator": 10042,
+          "denominator": 10192
+        },
+        "inversion_real": {
+          "pct": 16.914871204134798,
+          "lo95": 16.441058859197398,
+          "hi95": 17.3886835490722,
+          "numerator": 844615,
+          "denominator": 4993328
+        },
+        "inversion_ag": {
+          "pct": 8.256682797650688,
+          "lo95": 7.985007148952078,
+          "hi95": 8.5283584463493,
+          "numerator": 407571,
+          "denominator": 4936256
+        },
+        "faster_drop_fraction": {
+          "pct": 0.0,
+          "lo95": 0,
+          "hi95": 0.0,
+          "numerator": 0,
+          "denominator": 4400
+        },
+        "honorees": {
+          "pct": 36.0,
+          "lo95": 35.27493059907415,
+          "hi95": 36.72506940092584,
+          "numerator": 25344,
+          "denominator": 70400
+        },
+        "faster_1s": {
+          "pct": 0.078125,
+          "lo95": 0.0574081712600317,
+          "hi95": 0.0988418287399683,
+          "numerator": 55,
+          "denominator": 70400
+        },
+        "registration_slow_8pct": {
+          "pct": 0.0,
+          "lo95": 0.0,
+          "hi95": 0.0,
+          "numerator": 0,
+          "denominator": 70400
+        },
+        "registration_slow_8pct_gain_fraction": {
+          "pct": 0.0,
+          "lo95": 0,
+          "hi95": 0.0,
+          "numerator": 0,
+          "denominator": 4400
+        },
+        "race_slow_5pct": {
+          "pct": -6.901988636363636,
+          "lo95": -7.317431063662179,
+          "hi95": -6.486546209065093,
+          "numerator": -4859,
+          "denominator": 70400
+        },
+        "race_slow_5pct_gain_fraction": {
+          "pct": 0.0,
+          "lo95": 0,
+          "hi95": 0.0,
+          "numerator": 0,
+          "denominator": 4400
+        }
+      },
+      "per_size": {
+        "12": {
+          "sizes": {
+            "12": 1
+          },
+          "slots": 3,
+          "rates": {
+            "podium_초보": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 1328
+            },
+            "podium_중급": {
+              "pct": 18.19029850746269,
+              "lo95": 9.951965496290551,
+              "hi95": 26.428631518634827,
+              "numerator": 195,
+              "denominator": 1072
+            },
+            "podium_상급": {
+              "pct": 85.26785714285714,
+              "lo95": 74.87013174905445,
+              "hi95": 95.66558253665983,
+              "numerator": 573,
+              "denominator": 672
+            },
+            "inversion_real": {
+              "pct": 14.496966632962588,
+              "lo95": 12.601598122279354,
+              "hi95": 16.392335143645823,
+              "numerator": 2294,
+              "denominator": 15824
+            },
+            "inversion_ag": {
+              "pct": 6.763438133874239,
+              "lo95": 5.8069924645887605,
+              "hi95": 7.719883803159718,
+              "numerator": 1067,
+              "denominator": 15776
+            },
+            "faster_drop_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 192
+            },
+            "honorees": {
+              "pct": 25.0,
+              "lo95": 25.0,
+              "hi95": 25.0,
+              "numerator": 768,
+              "denominator": 3072
+            },
+            "faster_1s": {
+              "pct": 0.03255208333333333,
+              "lo95": -0.03124882762174655,
+              "hi95": 0.09635299428841322,
+              "numerator": 1,
+              "denominator": 3072
+            },
+            "registration_slow_8pct": {
+              "pct": 0.0,
+              "lo95": 0.0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 3072
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 192
+            },
+            "race_slow_5pct": {
+              "pct": -4.817708333333334,
+              "lo95": -5.713954075919081,
+              "hi95": -3.921462590747586,
+              "numerator": -148,
+              "denominator": 3072
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 192
+            }
+          }
+        },
+        "23": {
+          "sizes": {
+            "23": 1
+          },
+          "slots": 6,
+          "rates": {
+            "podium_초보": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 2752
+            },
+            "podium_중급": {
+              "pct": 34.786184210526315,
+              "lo95": 27.205912099846408,
+              "hi95": 42.36645632120622,
+              "numerator": 846,
+              "denominator": 2432
+            },
+            "podium_상급": {
+              "pct": 98.01136363636364,
+              "lo95": 95.58848530595371,
+              "hi95": 100,
+              "numerator": 690,
+              "denominator": 704
+            },
+            "inversion_real": {
+              "pct": 17.930273019271947,
+              "lo95": 15.628142949909835,
+              "hi95": 20.23240308863406,
+              "numerator": 10718,
+              "denominator": 59776
+            },
+            "inversion_ag": {
+              "pct": 8.29594888526373,
+              "lo95": 7.547895187898096,
+              "hi95": 9.044002582629366,
+              "numerator": 4882,
+              "denominator": 58848
+            },
+            "faster_drop_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 368
+            },
+            "honorees": {
+              "pct": 26.08695652173913,
+              "lo95": 26.08695652173913,
+              "hi95": 26.08695652173913,
+              "numerator": 1536,
+              "denominator": 5888
+            },
+            "faster_1s": {
+              "pct": 0.08491847826086957,
+              "lo95": 0.004751726593526964,
+              "hi95": 0.16508522992821217,
+              "numerator": 5,
+              "denominator": 5888
+            },
+            "registration_slow_8pct": {
+              "pct": 0.0,
+              "lo95": 0.0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 5888
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 368
+            },
+            "race_slow_5pct": {
+              "pct": -6.538722826086957,
+              "lo95": -7.76144893374012,
+              "hi95": -5.315996718433793,
+              "numerator": -385,
+              "denominator": 5888
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 368
+            }
+          }
+        },
+        "40": {
+          "sizes": {
+            "40": 1
+          },
+          "slots": 15,
+          "rates": {
+            "podium_초보": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 5056
+            },
+            "podium_중급": {
+              "pct": 61.390186915887845,
+              "lo95": 51.79121353882786,
+              "hi95": 70.98916029294783,
+              "numerator": 2102,
+              "denominator": 3424
+            },
+            "podium_상급": {
+              "pct": 98.75,
+              "lo95": 97.5358556122613,
+              "hi95": 99.96414438773871,
+              "numerator": 1738,
+              "denominator": 1760
+            },
+            "inversion_real": {
+              "pct": 15.698261056247317,
+              "lo95": 13.990075234290645,
+              "hi95": 17.40644687820399,
+              "numerator": 29249,
+              "denominator": 186320
+            },
+            "inversion_ag": {
+              "pct": 7.734381816595411,
+              "lo95": 6.972329669037442,
+              "hi95": 8.496433964153379,
+              "numerator": 14183,
+              "denominator": 183376
+            },
+            "faster_drop_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 640
+            },
+            "honorees": {
+              "pct": 37.5,
+              "lo95": 37.5,
+              "hi95": 37.5,
+              "numerator": 3840,
+              "denominator": 10240
+            },
+            "faster_1s": {
+              "pct": 0.05859375,
+              "lo95": 0.0035619969696690863,
+              "hi95": 0.1136255030303309,
+              "numerator": 6,
+              "denominator": 10240
+            },
+            "registration_slow_8pct": {
+              "pct": 0.0,
+              "lo95": 0.0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 10240
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 640
+            },
+            "race_slow_5pct": {
+              "pct": -6.044921875,
+              "lo95": -7.396890125399222,
+              "hi95": -4.692953624600778,
+              "numerator": -619,
+              "denominator": 10240
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 640
+            }
+          }
+        },
+        "200": {
+          "sizes": {
+            "200": 1
+          },
+          "slots": 75,
+          "rates": {
+            "podium_초보": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 26592
+            },
+            "podium_중급": {
+              "pct": 69.27415679124887,
+              "lo95": 65.98562622024097,
+              "hi95": 72.56268736225675,
+              "numerator": 12159,
+              "denominator": 17552
+            },
+            "podium_상급": {
+              "pct": 99.7874149659864,
+              "lo95": 99.52783519904085,
+              "hi95": 100,
+              "numerator": 7041,
+              "denominator": 7056
+            },
+            "inversion_real": {
+              "pct": 16.958038706448484,
+              "lo95": 16.452028524529037,
+              "hi95": 17.464048888367927,
+              "numerator": 802354,
+              "denominator": 4731408
+            },
+            "inversion_ag": {
+              "pct": 8.281697282064085,
+              "lo95": 7.990121454670324,
+              "hi95": 8.573273109457846,
+              "numerator": 387439,
+              "denominator": 4678256
+            },
+            "faster_drop_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 3200
+            },
+            "honorees": {
+              "pct": 37.5,
+              "lo95": 37.5,
+              "hi95": 37.5,
+              "numerator": 19200,
+              "denominator": 51200
+            },
+            "faster_1s": {
+              "pct": 0.083984375,
+              "lo95": 0.05915606380514765,
+              "hi95": 0.10881268619485235,
+              "numerator": 43,
+              "denominator": 51200
+            },
+            "registration_slow_8pct": {
+              "pct": 0.0,
+              "lo95": 0.0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 51200
+            },
+            "registration_slow_8pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 3200
+            },
+            "race_slow_5pct": {
+              "pct": -7.240234375,
+              "lo95": -7.693631857679087,
+              "hi95": -6.786836892320913,
+              "numerator": -3707,
+              "denominator": 51200
+            },
+            "race_slow_5pct_gain_fraction": {
+              "pct": 0.0,
+              "lo95": 0,
+              "hi95": 0.0,
+              "numerator": 0,
+              "denominator": 3200
+            }
+          }
+        }
+      },
+      "worst": {}
+    }
+  }
+}

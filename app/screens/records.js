@@ -1,0 +1,297 @@
+const PAGE_SIZE = 10;
+const SECTIONS = [
+  ['runs', '달린 기록'],
+  ['certs', '지난 인증'],
+  ['battles', '지난 대결'],
+];
+const SOURCES = {
+  sample: '견본',
+  gpx: '파일',
+  gps: '위치',
+  health: '건강 저장소',
+  manual: '직접 입력',
+};
+const CERT_KINDS = {
+  image: '그림',
+  video: '영상',
+  gif: 'GIF',
+  그림: '그림',
+  영상: '영상',
+};
+
+function newestFirst(items, field) {
+  return [...items].sort((a, b) => Date.parse(b[field]) - Date.parse(a[field]));
+}
+
+export function mount(container, ctx) {
+  const { store, navigate, labels, toast, ui } = ctx;
+  const { h, badge, button, icon } = ui;
+  ui.loadCss(import.meta.url, 'records.css');
+
+  let selected = 'runs';
+  let limit = PAGE_SIZE;
+  let closeDetail;
+  let copying = false;
+  const read = key => store.get(key) ?? [];
+  const sourceName = run => SOURCES[run.source] ?? '출처 알 수 없음';
+  const summary = h('section', { class: 'rn-card rn-card--tight rn-stack', 'aria-label': '달리기 요약' });
+  const weekPreview = h('p', { class: 'rn-sub records-week-preview' });
+  const copyStatus = h('div', { class: 'records-copy-status' });
+  const copyButton = button('이번 주 복사', copyWeek, 'soft');
+  const weekSummary = h('section', { class: 'rn-stack', 'aria-label': '이번 주' },
+    h('div', { class: 'records-week' }, h('h2', { class: 'rn-h3' }, '이번 주'), weekPreview, copyButton),
+    copyStatus);
+  const panel = h('section', { id: 'records-panel', class: 'rn-stack', 'aria-label': SECTIONS[0][1] });
+  const settings = button(icon('settings'), () => navigate('settings'), 'icon circle');
+  settings.setAttribute('aria-label', '설정');
+
+  const tabs = SECTIONS.map(([key, label]) => h('button', {
+    type: 'button',
+    class: 'rn-seg__item',
+    'aria-pressed': String(selected === key),
+    'aria-controls': 'records-panel',
+    onclick: () => {
+      if (selected === key) return;
+      selected = key;
+      tabs.forEach((tab, index) => tab.setAttribute('aria-pressed', String(SECTIONS[index][0] === key)));
+      panel.setAttribute('aria-label', label);
+      drawPanel();
+    },
+  }, label));
+
+  function dateText(value) {
+    return value && Number.isFinite(Date.parse(value)) ? labels.dateKo(value) : '날짜 알 수 없음';
+  }
+
+  function runMetrics(run) {
+    const distance = run.distanceM ?? 0;
+    const seconds = run.durationSec ?? 0;
+    const pace = distance ? ` · 페이스 ${labels.pace(seconds, distance)}/km` : '';
+    return `${labels.km(distance)} · ${labels.dur(seconds)}${pace}`;
+  }
+
+  function metric(label, value) {
+    return h('div', { class: 'rn-metric' },
+      h('dt', { class: 'rn-metric__label' }, label),
+      h('dd', { class: 'rn-metric__value' }, value));
+  }
+
+  function distanceMetric(label, meters) {
+    const formatted = labels.km(meters);
+    return metric(label, [formatted.slice(0, -2), h('span', { class: 'rn-metric__unit' }, 'km')]);
+  }
+
+  function copyWithTextarea(text, trigger) {
+    const field = h('textarea', { class: 'records-copy-field', readonly: true, tabindex: '-1' });
+    field.value = text;
+    document.body.append(field);
+    try {
+      field.focus({ preventScroll: true });
+      field.select();
+      field.setSelectionRange(0, text.length);
+      if (!document.execCommand('copy')) throw new Error('Copy unavailable');
+    } finally {
+      field.remove();
+      trigger.focus({ preventScroll: true });
+    }
+  }
+
+  async function copyWeek(event) {
+    if (copying) return;
+    copying = true;
+    const trigger = event.currentTarget;
+    try {
+      const text = ctx.weekCopy();
+      weekPreview.textContent = text;
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
+      else copyWithTextarea(text, trigger);
+      if (!copyButton.isConnected) return;
+      if (copyStatus.contains(document.activeElement)) copyButton.focus({ preventScroll: true });
+      copyStatus.replaceChildren();
+      toast('복사했어요');
+    } catch {
+      if (!copyButton.isConnected) return;
+      const moveFocus = copyStatus.contains(document.activeElement);
+      const retry = button('다시 시도', copyWeek);
+      copyStatus.replaceChildren(ui.errorBox('복사하지 못했어요', retry));
+      if (moveFocus) retry.focus({ preventScroll: true });
+    } finally {
+      copying = false;
+    }
+  }
+
+  function drawSummary(runs) {
+    weekPreview.textContent = ctx.weekCopy();
+    const now = new Date();
+    let monthDistance = 0;
+    let monthCount = 0;
+    let totalDistance = 0;
+    let totalSeconds = 0;
+    for (const run of runs) {
+      const date = new Date(run.startedAt ?? NaN);
+      const distance = run.distanceM ?? 0;
+      totalDistance += distance;
+      totalSeconds += run.durationSec ?? 0;
+      if (date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth()) {
+        monthDistance += distance;
+        monthCount++;
+      }
+    }
+    const minutes = Math.round(totalSeconds / 60);
+    const hours = Math.floor(minutes / 60);
+    summary.replaceChildren(
+      weekSummary,
+      h('dl', { class: 'rn-metrics records-metrics' },
+        distanceMetric('이번 달 거리', monthDistance),
+        metric('이번 달 횟수', [monthCount, h('span', { class: 'rn-metric__unit' }, '회')]),
+        distanceMetric('누적 거리', totalDistance)),
+      h('p', { class: 'rn-sub rn-num' }, `달린 시간 누적 ${hours}시간 ${labels.dur((minutes % 60) * 60)}`));
+  }
+
+  function openRun(run, trigger) {
+    closeDetail?.();
+    const hasRoute = Array.isArray(run.route) && run.route.length > 0;
+    const content = h('div', { class: 'rn-stack' },
+      h('p', { class: 'rn-body rn-num' }, runMetrics(run)),
+      h('p', { class: 'rn-row' }, icon('route'), hasRoute ? '달린 경로가 있어요' : '저장된 경로가 없어요'),
+      h('p', { class: 'rn-row' }, '기록 출처', badge(sourceName(run))),
+      run.source === 'manual' ? ui.note('대회에는 쓰이지 않아요') : null);
+
+    function dismiss() {
+      closeDetail?.();
+      closeDetail = null;
+      trigger.focus({ preventScroll: true });
+      return false;
+    }
+
+    closeDetail = ui.sheet({
+      title: `${dateText(run.startedAt)} 달리기`,
+      body: content,
+      actions: [
+        { label: '인증 만들기', cls: 'primary', onclick: () => navigate('share', { runId: run.id }) },
+        { label: '오늘의 훈련에서 보기', onclick: () => navigate('run', { runId: run.id }) },
+        { label: '닫기', cls: 'ghost', onclick: dismiss },
+      ],
+    });
+    content.closest('.rn-sheet').addEventListener('keydown', event => {
+      if (event.key === 'Escape') dismiss();
+    });
+  }
+
+  function rowAction(title, subtitle, tag, onclick) {
+    return h('button', { type: 'button', class: 'records-row-action', onclick },
+      h('span', { class: 'rn-item__body records-row-text' },
+        h('strong', { class: 'rn-item__title' }, title),
+        h('span', { class: 'rn-item__sub rn-num' }, subtitle)),
+      tag, icon('chevron'));
+  }
+
+  function runRow(run) {
+    const details = rowAction(dateText(run.startedAt), runMetrics(run), badge(sourceName(run)),
+      event => openRun(run, event.currentTarget));
+    details.setAttribute('aria-haspopup', 'dialog');
+    const row = h('li', { class: 'rn-item records-run-row' }, details,
+      h('div', { class: 'rn-between records-run-status' },
+        badge(run.applied ? '반영함' : '아직 반영 전', run.applied ? 'accent' : ''),
+        run.applied ? null : button('성장에 반영', () => {
+          const result = ctx.applyRun(run.id);
+          if (result) ctx.toast('달리기를 성장에 반영했어요');
+          const updated = [...panel.querySelectorAll('[data-record-id]')]
+            .find(row => row.dataset.recordId === String(run.id));
+          updated?.querySelector('.records-row-action')?.focus({ preventScroll: true });
+        }, 'sm soft')),
+      run.source === 'manual' ? h('p', { class: 'rn-item__sub' }, '대회에는 쓰이지 않아요') : null);
+    row.dataset.recordId = run.id;
+    return row;
+  }
+
+  function emptyState(symbol, text, label, route) {
+    return h('div', { class: 'rn-card rn-stack records-empty' },
+      icon(symbol), h('p', {}, text), button(label, () => navigate(route), 'primary'));
+  }
+
+  function runList(runs) {
+    if (!runs.length) return emptyState('run', '첫 기록을 기다리고 있어요', '달리기 탭 가기', 'run');
+
+    const ordered = newestFirst(runs, 'startedAt');
+    const list = h('ul', { class: 'rn-list' }, ordered.slice(0, limit).map(runRow));
+    const more = ordered.length > limit ? button('더 보기', () => {
+      const firstNew = limit;
+      limit += PAGE_SIZE;
+      drawPanel();
+      panel.querySelectorAll('.records-row-action')[firstNew]?.focus({ preventScroll: true });
+    }, 'block') : null;
+
+    return h('div', { class: 'rn-card rn-card--tight rn-stack records-list-card' }, list, more);
+  }
+
+  function certList(runs) {
+    const certs = newestFirst(read('certs'), 'at');
+    if (!certs.length) return emptyState('image', '달린 길이 생기면 여기서 다시 볼 수 있어요', '오늘의 훈련 보기', 'run');
+
+    const runsById = new Map(runs.map(run => [run.id, run]));
+    return h('div', { class: 'rn-card rn-card--tight records-list-card' },
+      h('ul', { class: 'rn-list' }, certs.map(cert => {
+        const run = runsById.get(cert.runId);
+        const kind = CERT_KINDS[String(cert.kind).toLowerCase()] ?? '인증';
+        const date = dateText(run?.startedAt ?? cert.at);
+        const kindBadge = badge(kind);
+        return h('li', { class: 'rn-item' }, run
+          ? rowAction(date, labels.km(run.distanceM ?? 0), kindBadge, () => navigate('share', { runId: run.id }))
+          : h('div', { class: 'rn-between records-cert-missing' },
+            h('div', { class: 'records-row-text' },
+              h('strong', { class: 'rn-item__title' }, date),
+              h('p', { class: 'rn-item__sub' }, '달린 기록을 찾을 수 없어요')),
+            kindBadge));
+      })));
+  }
+
+  function battleList() {
+    const battles = newestFirst(read('battles'), 'at');
+    if (!battles.length) return emptyState('swords', '지금 나갈 수 있는 대결을 둘러봐요', '대결 보기', 'contests');
+
+    return h('div', { class: 'rn-card rn-card--tight records-list-card' },
+      h('ul', { class: 'rn-list' }, battles.map(battle => {
+        const contest = ctx.catalog.contestById(battle.contestId);
+        const rank = battle.of ? `${battle.place}위 / ${battle.of}명` : `${battle.place}위`;
+        return h('li', { class: 'rn-item records-battle-row' },
+          h('div', { class: 'rn-item__body records-row-text' },
+            h('strong', { class: 'rn-item__title' }, contest?.name ?? '캐릭터 대결'),
+            h('p', { class: 'rn-item__sub' }, dateText(battle.at)),
+            h('p', { class: 'rn-sub' }, battle.reward || '보상 없음')),
+          badge(rank, 'accent'));
+      })));
+  }
+
+  function drawPanel(runs = read('runs')) {
+    const list = selected === 'runs' ? runList(runs)
+      : selected === 'certs' ? certList(runs) : battleList();
+    panel.replaceChildren(list);
+  }
+
+  function updateRuns() {
+    const runs = read('runs');
+    drawSummary(runs);
+    if (selected !== 'battles') drawPanel(runs);
+  }
+
+  container.replaceChildren(h('div', { class: 'rn-page records-page' },
+    ui.header('내 기록', null, settings),
+    summary,
+    h('div', { class: 'rn-seg records-seg', role: 'group', 'aria-label': '기록 종류' }, tabs),
+    panel,
+    ui.note('경로는 이 기기 안에서만 다뤄요. 공유할 때 출발·도착 구간은 기본으로 가려져요.')));
+
+  updateRuns();
+  const unsubscribe = [
+    store.subscribe('runs', updateRuns),
+    store.subscribe('certs', () => { if (selected === 'certs') drawPanel(); }),
+    store.subscribe('battles', () => { if (selected === 'battles') drawPanel(); }),
+  ];
+  return {
+    unmount() {
+      unsubscribe.forEach(stop => stop());
+      closeDetail?.();
+    },
+  };
+}

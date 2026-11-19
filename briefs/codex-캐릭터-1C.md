@@ -1,0 +1,6 @@
+# 캐릭터 실험 1C — 기준 그림 고쳐 그리기 3장 (방식 나)
+`briefs/codex-캐릭터-공통.md`의 규칙을 따른다. 저장 폴더: `art/캐릭터만들기/실험/`. 프롬프트는 아래 문장만 쓴다(STYLE을 붙이지 않는다). 각 그림은 적힌 참고 이미지 한 장을 넣고, 그 그림을 고쳐 그리는 방식으로 만든다.
+
+1. `C1-고침-단발.png` — 참고: `art/견본세트/03-여성30대-a.png`. Edit this exact image. Change ONLY the hairstyle: remove the visor and the sunglasses and give her a glossy chin-length black bob haircut with soft bangs. Keep everything else exactly the same: the same face, expression, pose, outfit, medal, shoes, lighting, camera framing, background and image size.
+2. `C2-고침-둥근몸.png` — 참고: `art/견본세트/02-남성30대-a.png`. Edit this exact image. Change ONLY the body build: make him a soft, round, huggable chubby build with a round belly that gently curves the tank top and plump soft arms and thighs, drawn with warmth and affection, never as a joke. Keep everything else exactly the same: the same face, hair, cap, expression, pose, outfit colors, medal, shoes, lighting, camera framing, background and image size.
+3. `C3-고침-머리색.png` — 참고: `art/견본세트/06-남성20대-a.png`. Edit this exact image. Change ONLY the hair: make it short straight hair with a neat side part, dyed warm brown, and remove the headband. Keep everything else exactly the same: the same face, glasses, beard shadow, expression, pose, outfit, shoes, lighting, camera framing, background and image size.

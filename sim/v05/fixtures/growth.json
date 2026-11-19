@@ -1,0 +1,7298 @@
+{
+  "zoneUnit": "minutes",
+  "timezone": "Asia/Seoul",
+  "cases": [
+    {
+      "id": "first_long_record",
+      "runs": [
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 7200,
+          "distanceM": 18000.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 1.107779027479987,
+          "tempo": 1.2611355650041074,
+          "endurance": 1.6296888688560796,
+          "sprint": 0.5730180749769318,
+          "legs": 1.0721712016959508
+        },
+        "training": {
+          "cardio": 0.6908401244074099,
+          "tempo": 0.7831857557462023,
+          "endurance": 1.0015745346999723,
+          "sprint": 0.36235937444696886,
+          "legs": 0.6692773055641645
+        },
+        "condition": 46.0,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 1,
+            "code": "first-record",
+            "key": "first-record",
+            "text": "첫 기록을 저장했어요. 오늘 캐릭터 성장에 반영했어요.",
+            "values": {}
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 30,
+              "todayMinutes": 120.0,
+              "ratio": 4.0
+            }
+          }
+        ],
+        "usual": 30,
+        "sweat": 25,
+        "load": 123.2308806508669
+      }
+    },
+    {
+      "id": "slow_159",
+      "runs": [
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 2862.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 0.22387579842348604,
+          "tempo": 0.31002104251297125,
+          "endurance": 0.44559114659043564,
+          "sprint": 0.1363429425273024,
+          "legs": 0.23832896680549687
+        },
+        "training": {
+          "cardio": 0.14277462445225014,
+          "tempo": 0.19731051046657652,
+          "endurance": 0.2826666280799996,
+          "sprint": 0.08712862669149993,
+          "legs": 0.15194039594932224
+        },
+        "condition": 51.6,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 1,
+            "code": "first-record",
+            "key": "first-record",
+            "text": "첫 기록을 저장했어요. 오늘 캐릭터 성장에 반영했어요.",
+            "values": {}
+          }
+        ],
+        "usual": 30,
+        "sweat": 9,
+        "load": 28.6
+      }
+    },
+    {
+      "id": "pace_one_hr_minute",
+      "runs": [
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 0.6582331003725141,
+          "tempo": 0.7102254005449942,
+          "endurance": 0.6942406522493456,
+          "sprint": 0.32169246378719984,
+          "legs": 0.4838386864274753
+        },
+        "training": {
+          "cardio": 0.4153559651210665,
+          "tempo": 0.447571988799749,
+          "endurance": 0.437677005622587,
+          "sprint": 0.20468167330405548,
+          "legs": 0.30664186840895596
+        },
+        "condition": 47.82857142857143,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 1,
+            "code": "first-record",
+            "key": "first-record",
+            "text": "첫 기록을 저장했어요. 오늘 캐릭터 성장에 반영했어요.",
+            "values": {}
+          }
+        ],
+        "usual": 30,
+        "sweat": 18,
+        "load": 59.2
+      }
+    },
+    {
+      "id": "pace_tiny_hr",
+      "runs": [
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 60,
+          "distanceM": 150.0,
+          "zones": {
+            "z4": 0.4
+          },
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 0.03181052480500912,
+          "tempo": 0.01791430499900004,
+          "endurance": 0.010300174407606555,
+          "sprint": 0.018430829553957695,
+          "legs": 0.016678444270736392
+        },
+        "training": {
+          "cardio": 0.02037676589062171,
+          "tempo": 0.011478905673465154,
+          "endurance": 0.006601148606452076,
+          "sprint": 0.011809740479674848,
+          "legs": 0.01068730359398233
+        },
+        "condition": 50.0,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 1,
+            "code": "first-record",
+            "key": "first-record",
+            "text": "첫 기록을 저장했어요. 오늘 캐릭터 성장에 반영했어요.",
+            "values": {}
+          }
+        ],
+        "usual": 30,
+        "sweat": 1,
+        "load": 1.68
+      }
+    },
+    {
+      "id": "pace_fractional_hr",
+      "runs": [
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 1830.0,
+          "distanceM": 4575.0,
+          "zones": {
+            "z4": 0.5
+          },
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 0.6418419510782054,
+          "tempo": 0.7059393080575984,
+          "endurance": 0.7132597471324813,
+          "sprint": 0.3008247850710275,
+          "legs": 0.4865260459921905
+        },
+        "training": {
+          "cardio": 0.4051807584779841,
+          "tempo": 0.44491962752037173,
+          "endurance": 0.449449358397858,
+          "sprint": 0.19149956882436692,
+          "legs": 0.3083246521560008
+        },
+        "condition": 47.82857142857143,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 1,
+            "code": "first-record",
+            "key": "first-record",
+            "text": "첫 기록을 저장했어요. 오늘 캐릭터 성장에 반영했어요.",
+            "values": {}
+          }
+        ],
+        "usual": 30,
+        "sweat": 18,
+        "load": 59.2
+      }
+    },
+    {
+      "id": "no_hr",
+      "runs": [
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 0.6099392252511717,
+          "tempo": 0.6836191455962524,
+          "endurance": 0.7027713501806534,
+          "sprint": 0.27059559803962197,
+          "legs": 0.47038982123481365
+        },
+        "training": {
+          "cardio": 0.3853507474016202,
+          "tempo": 0.4310972626471927,
+          "endurance": 0.442958803616469,
+          "sprint": 0.17237985092297436,
+          "legs": 0.2982168928022507
+        },
+        "condition": 48.285714285714285,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 1,
+            "code": "first-record",
+            "key": "first-record",
+            "text": "첫 기록을 저장했어요. 오늘 캐릭터 성장에 반영했어요.",
+            "values": {}
+          }
+        ],
+        "usual": 30,
+        "sweat": 17,
+        "load": 57.2
+      }
+    },
+    {
+      "id": "usual_one_vote_per_day",
+      "runs": [
+        {
+          "id": "5-8-0",
+          "startedAt": "2026-01-10T08:00:00+09:00",
+          "durationSec": 360,
+          "distanceM": 900.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "5-9-0",
+          "startedAt": "2026-01-10T09:00:00+09:00",
+          "durationSec": 360,
+          "distanceM": 900.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "5-10-0",
+          "startedAt": "2026-01-10T10:00:00+09:00",
+          "durationSec": 360,
+          "distanceM": 900.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "5-11-0",
+          "startedAt": "2026-01-10T11:00:00+09:00",
+          "durationSec": 360,
+          "distanceM": 900.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "8-8-0",
+          "startedAt": "2026-01-13T08:00:00+09:00",
+          "durationSec": 360,
+          "distanceM": 900.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "8-9-0",
+          "startedAt": "2026-01-13T09:00:00+09:00",
+          "durationSec": 360,
+          "distanceM": 900.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "8-10-0",
+          "startedAt": "2026-01-13T10:00:00+09:00",
+          "durationSec": 360,
+          "distanceM": 900.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "8-11-0",
+          "startedAt": "2026-01-13T11:00:00+09:00",
+          "durationSec": 360,
+          "distanceM": 900.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "10-8-0",
+          "startedAt": "2026-01-15T08:00:00+09:00",
+          "durationSec": 360,
+          "distanceM": 900.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "10-9-0",
+          "startedAt": "2026-01-15T09:00:00+09:00",
+          "durationSec": 360,
+          "distanceM": 900.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "10-10-0",
+          "startedAt": "2026-01-15T10:00:00+09:00",
+          "durationSec": 360,
+          "distanceM": 900.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "10-11-0",
+          "startedAt": "2026-01-15T11:00:00+09:00",
+          "durationSec": 360,
+          "distanceM": 900.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 3000,
+          "distanceM": 7500.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 2.2545468890323654,
+          "tempo": 1.9667634784550279,
+          "endurance": 2.1755976783662483,
+          "sprint": 0.9167743016596059,
+          "legs": 1.7489946650361305
+        },
+        "training": {
+          "cardio": 1.185210074827931,
+          "tempo": 1.0628336833450103,
+          "endurance": 1.182203266366661,
+          "sprint": 0.5035243232208756,
+          "legs": 0.941939932572987
+        },
+        "condition": 43.57647576654003,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 2,
+            "code": "distance_spike",
+            "key": "distance-over",
+            "text": "평소보다 길게 달렸어요(최근 가장 길게 달린 날 3.6 km → 오늘 7.5 km). 오늘은 무리하지 마세요.",
+            "values": {
+              "longestDistanceM": 3600.0,
+              "todayDistanceM": 7500.0,
+              "ratio": 2.0833333333333335
+            }
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 24.0,
+              "todayMinutes": 50.0,
+              "ratio": 2.0833333333333335
+            }
+          }
+        ],
+        "usual": 24.0,
+        "sweat": 20,
+        "load": 79.57320470358756
+      }
+    },
+    {
+      "id": "usual_fewer_than_three_days",
+      "runs": [
+        {
+          "id": "5-8-0",
+          "startedAt": "2026-01-10T08:00:00+09:00",
+          "durationSec": 360,
+          "distanceM": 900.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "5-9-0",
+          "startedAt": "2026-01-10T09:00:00+09:00",
+          "durationSec": 360,
+          "distanceM": 900.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "5-10-0",
+          "startedAt": "2026-01-10T10:00:00+09:00",
+          "durationSec": 360,
+          "distanceM": 900.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "5-11-0",
+          "startedAt": "2026-01-10T11:00:00+09:00",
+          "durationSec": 360,
+          "distanceM": 900.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "8-8-0",
+          "startedAt": "2026-01-13T08:00:00+09:00",
+          "durationSec": 360,
+          "distanceM": 900.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "8-9-0",
+          "startedAt": "2026-01-13T09:00:00+09:00",
+          "durationSec": 360,
+          "distanceM": 900.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "8-10-0",
+          "startedAt": "2026-01-13T10:00:00+09:00",
+          "durationSec": 360,
+          "distanceM": 900.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "8-11-0",
+          "startedAt": "2026-01-13T11:00:00+09:00",
+          "durationSec": 360,
+          "distanceM": 900.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 6600,
+          "distanceM": 16500.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 2.0793519821713025,
+          "tempo": 1.9663695336481564,
+          "endurance": 2.318880635007074,
+          "sprint": 0.9200605155691419,
+          "legs": 1.7411253182015616
+        },
+        "training": {
+          "cardio": 1.1297724513273026,
+          "tempo": 1.0987451535535804,
+          "endurance": 1.3009996138353277,
+          "sprint": 0.5246119145686724,
+          "legs": 0.9720807499793666
+        },
+        "condition": 54.2067225156408,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 2,
+            "code": "distance_spike",
+            "key": "distance-over",
+            "text": "평소보다 길게 달렸어요(최근 가장 길게 달린 날 3.6 km → 오늘 16.5 km). 오늘은 무리하지 마세요.",
+            "values": {
+              "longestDistanceM": 3600.0,
+              "todayDistanceM": 16500.0,
+              "ratio": 4.583333333333333
+            }
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 30,
+              "todayMinutes": 110.0,
+              "ratio": 3.6666666666666665
+            }
+          }
+        ],
+        "usual": 30,
+        "sweat": 25,
+        "load": 120.81089246447166
+      }
+    },
+    {
+      "id": "usual_last_ten_eligible_days",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 3000,
+          "distanceM": 7500.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "1-8-0",
+          "startedAt": "2026-01-06T08:00:00+09:00",
+          "durationSec": 3000,
+          "distanceM": 7500.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 3000,
+          "distanceM": 7500.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "3-8-0",
+          "startedAt": "2026-01-08T08:00:00+09:00",
+          "durationSec": 3000,
+          "distanceM": 7500.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 3000,
+          "distanceM": 7500.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "5-8-0",
+          "startedAt": "2026-01-10T08:00:00+09:00",
+          "durationSec": 3000,
+          "distanceM": 7500.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "6-8-0",
+          "startedAt": "2026-01-11T08:00:00+09:00",
+          "durationSec": 3000,
+          "distanceM": 7500.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 3000,
+          "distanceM": 7500.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "8-8-0",
+          "startedAt": "2026-01-13T08:00:00+09:00",
+          "durationSec": 1440,
+          "distanceM": 3600.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1440,
+          "distanceM": 3600.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "10-8-0",
+          "startedAt": "2026-01-15T08:00:00+09:00",
+          "durationSec": 1440,
+          "distanceM": 3600.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "11-8-0",
+          "startedAt": "2026-01-16T08:00:00+09:00",
+          "durationSec": 1440,
+          "distanceM": 3600.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "12-8-0",
+          "startedAt": "2026-01-17T08:00:00+09:00",
+          "durationSec": 1440,
+          "distanceM": 3600.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "13-8-0",
+          "startedAt": "2026-01-18T08:00:00+09:00",
+          "durationSec": 1440,
+          "distanceM": 3600.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 1440,
+          "distanceM": 3600.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "15-8-0",
+          "startedAt": "2026-01-20T08:00:00+09:00",
+          "durationSec": 1440,
+          "distanceM": 3600.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "16-8-0",
+          "startedAt": "2026-01-21T08:00:00+09:00",
+          "durationSec": 1440,
+          "distanceM": 3600.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "17-8-0",
+          "startedAt": "2026-01-22T08:00:00+09:00",
+          "durationSec": 1440,
+          "distanceM": 3600.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "18-8-0",
+          "startedAt": "2026-01-23T08:00:00+09:00",
+          "durationSec": 3000,
+          "distanceM": 7500.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-24T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 7.817216911390739,
+          "tempo": 8.239942523037861,
+          "endurance": 8.533258773970912,
+          "sprint": 4.169496711853284,
+          "legs": 6.40564648202066
+        },
+        "training": {
+          "cardio": 3.3109311345006085,
+          "tempo": 3.4503936035400686,
+          "endurance": 3.5421881374303035,
+          "sprint": 1.922528863582921,
+          "legs": 2.8085449780304104
+        },
+        "condition": 30.657842204944888,
+        "stage": 2,
+        "notices": [
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 24.0,
+              "todayMinutes": 50.0,
+              "ratio": 2.0833333333333335
+            }
+          }
+        ],
+        "usual": 24.0,
+        "sweat": 20,
+        "load": 79.57320470358756
+      }
+    },
+    {
+      "id": "usual_excludes_missing_month",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "45-8-0",
+          "startedAt": "2026-02-19T08:00:00+09:00",
+          "durationSec": 6000,
+          "distanceM": 15000.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-02-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 5.408709793068136,
+          "tempo": 5.959384307809879,
+          "endurance": 6.730636472451928,
+          "sprint": 3.096154177948529,
+          "legs": 4.801343074914275
+        },
+        "training": {
+          "cardio": 2.291159323342346,
+          "tempo": 2.492548763686805,
+          "endurance": 2.7199073698691234,
+          "sprint": 1.3631765412514938,
+          "legs": 2.013604430629365
+        },
+        "condition": 45.994213004897574,
+        "stage": 2,
+        "notices": [
+          {
+            "level": 1,
+            "code": "welcome-back",
+            "key": "welcome-back",
+            "text": "오랜만의 달리기를 기록했어요. 오늘 캐릭터 성장에 반영했어요.",
+            "values": {}
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 30,
+              "todayMinutes": 100.0,
+              "ratio": 3.3333333333333335
+            }
+          }
+        ],
+        "usual": 30,
+        "sweat": 24,
+        "load": 117.95828266322854
+      }
+    },
+    {
+      "id": "usual_excludes_short_days_and_walks",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 540,
+          "distanceM": 1350.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "1-8-0",
+          "startedAt": "2026-01-06T08:00:00+09:00",
+          "durationSec": 540,
+          "distanceM": 1350.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 540,
+          "distanceM": 1350.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "3-8-0",
+          "startedAt": "2026-01-08T08:00:00+09:00",
+          "durationSec": 540,
+          "distanceM": 1350.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 3000,
+          "distanceM": 3000,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 3000,
+          "distanceM": 3000,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "11-8-0",
+          "startedAt": "2026-01-16T08:00:00+09:00",
+          "durationSec": 3000,
+          "distanceM": 3000,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 4200,
+          "distanceM": 10500.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 1.8070678014728272,
+          "tempo": 1.7169826718901688,
+          "endurance": 1.9954943595683543,
+          "sprint": 0.7896016435109698,
+          "legs": 1.4921302929395093
+        },
+        "training": {
+          "cardio": 0.9501599197187699,
+          "tempo": 0.9377941669702882,
+          "endurance": 1.1003541190912791,
+          "sprint": 0.43683278385414614,
+          "legs": 0.8098216850689296
+        },
+        "condition": 52.45512564027359,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 2,
+            "code": "distance_spike",
+            "key": "distance-over",
+            "text": "평소보다 길게 달렸어요(최근 가장 길게 달린 날 1.4 km → 오늘 10.5 km). 오늘은 무리하지 마세요.",
+            "values": {
+              "longestDistanceM": 1350.0,
+              "todayDistanceM": 10500.0,
+              "ratio": 7.777777777777778
+            }
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 30,
+              "todayMinutes": 70.0,
+              "ratio": 2.3333333333333335
+            }
+          }
+        ],
+        "usual": 30,
+        "sweat": 25,
+        "load": 105.01737704127652
+      }
+    },
+    {
+      "id": "short_records_do_not_set_pace",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 120,
+          "distanceM": 192.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "1-8-0",
+          "startedAt": "2026-01-06T08:00:00+09:00",
+          "durationSec": 120,
+          "distanceM": 192.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 120,
+          "distanceM": 192.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "3-8-0",
+          "startedAt": "2026-01-08T08:00:00+09:00",
+          "durationSec": 120,
+          "distanceM": 192.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 120,
+          "distanceM": 192.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 1200,
+          "distanceM": 3000.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 0.5131924388879658,
+          "tempo": 0.5272822762398377,
+          "endurance": 0.523485284639132,
+          "sprint": 0.20966897994693778,
+          "legs": 0.3685571049705185
+        },
+        "training": {
+          "cardio": 0.31002769057740726,
+          "tempo": 0.3216626837565551,
+          "endurance": 0.3128282740247914,
+          "sprint": 0.1271395352031343,
+          "legs": 0.2208822537870807
+        },
+        "condition": 58.2801953488896,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 2,
+            "code": "distance_spike",
+            "key": "distance-over",
+            "text": "평소보다 길게 달렸어요(최근 가장 길게 달린 날 0.2 km → 오늘 3.0 km). 오늘은 무리하지 마세요.",
+            "values": {
+              "longestDistanceM": 192.0,
+              "todayDistanceM": 3000.0,
+              "ratio": 15.625
+            }
+          }
+        ],
+        "usual": 30,
+        "sweat": 11,
+        "load": 37.2
+      }
+    },
+    {
+      "id": "four_long_records_skip_relative_spike",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 2880.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 2880.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 2880.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 2880.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 1200,
+          "distanceM": 3000.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 3.0004050228747996,
+          "tempo": 3.443238253855193,
+          "endurance": 3.031977049933342,
+          "sprint": 1.3676072982309326,
+          "legs": 2.2788469744161333
+        },
+        "training": {
+          "cardio": 1.428925021558846,
+          "tempo": 1.6438343038920322,
+          "endurance": 1.3908880196858082,
+          "sprint": 0.657861394161609,
+          "legs": 1.08372696095252
+        },
+        "condition": 43.054171252455994,
+        "stage": 1,
+        "notices": [],
+        "usual": 30.0,
+        "sweat": 16,
+        "load": 55.8
+      }
+    },
+    {
+      "id": "five_long_records_check_relative_spike",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 2880.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 2880.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 2880.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 2880.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 2880.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 1200,
+          "distanceM": 3000.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 2.952265709916019,
+          "tempo": 3.2682019848299206,
+          "endurance": 3.349243663193773,
+          "sprint": 1.3970059534498491,
+          "legs": 2.334225767103593
+        },
+        "training": {
+          "cardio": 1.3410829379218139,
+          "tempo": 1.478262013244972,
+          "endurance": 1.5131758518570742,
+          "sprint": 0.6446252219019579,
+          "legs": 1.0681576670367285
+        },
+        "condition": 40.92186725063675,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 1,
+            "code": "check-record",
+            "key": "check-record",
+            "text": "기록을 확인해 주세요. 속도가 너무 빠르게 잡혀 성장에 넣지 않았어요.",
+            "values": {
+              "speedMps": 2.5,
+              "limitMps": 2.4000000000000004,
+              "usualSpeedMps": 1.6
+            }
+          }
+        ],
+        "usual": 30.0,
+        "sweat": 0,
+        "load": 0.0
+      }
+    },
+    {
+      "id": "short_gps_jump",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4677.5,
+          "zones": null,
+          "climbM": 0.0,
+          "route": [
+            {
+              "lat": 0,
+              "lon": 0.0,
+              "t": 0
+            },
+            {
+              "lat": 0,
+              "lon": 0.020212253093023467,
+              "t": 899
+            },
+            {
+              "lat": 0,
+              "lon": 0.021831031983677182,
+              "t": 900
+            },
+            {
+              "lat": 0,
+              "lon": 0.04206576811684862,
+              "t": 1800
+            }
+          ],
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 3.407117420674385,
+          "tempo": 3.76455141587658,
+          "endurance": 3.8560733686479725,
+          "sprint": 1.7444210507021574,
+          "legs": 2.704691451804643
+        },
+        "training": {
+          "cardio": 1.610239219690039,
+          "tempo": 1.767641745548297,
+          "endurance": 1.8074959921908211,
+          "sprint": 0.8614325241630367,
+          "legs": 1.2931753245353481
+        },
+        "condition": 40.4743607308405,
+        "stage": 1,
+        "notices": [],
+        "usual": 30.0,
+        "sweat": 17,
+        "load": 57.2
+      }
+    },
+    {
+      "id": "walking_under_one_minute",
+      "runs": [
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 30.0,
+          "distanceM": 30.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0.5",
+          "startedAt": "2026-01-19T08:00:30+09:00",
+          "durationSec": 30.0,
+          "distanceM": 75.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 0.008709782954465561,
+          "tempo": 0.006402215092951025,
+          "endurance": 0.006598627755486808,
+          "sprint": 0.002882400661118556,
+          "legs": 0.005960270334410156
+        },
+        "training": {
+          "cardio": 0.005582102297071069,
+          "tempo": 0.0041033941893944305,
+          "endurance": 0.004229262984210289,
+          "sprint": 0.0018475732105883542,
+          "legs": 0.003820174911436063
+        },
+        "condition": 50.0,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 1,
+            "code": "first-record",
+            "key": "first-record",
+            "text": "첫 기록을 저장했어요. 오늘 캐릭터 성장에 반영했어요.",
+            "values": {}
+          }
+        ],
+        "usual": 30,
+        "sweat": 0,
+        "load": 0.6
+      }
+    },
+    {
+      "id": "walking_then_running_review_12",
+      "runs": [
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 360,
+          "distanceM": 360,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-6",
+          "startedAt": "2026-01-19T08:06:00+09:00",
+          "durationSec": 1200,
+          "distanceM": 3000.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 0.43786384312925053,
+          "tempo": 0.46615443374633414,
+          "endurance": 0.4297866747134842,
+          "sprint": 0.17692848829281838,
+          "legs": 0.30192208733780634
+        },
+        "training": {
+          "cardio": 0.2778171126468604,
+          "tempo": 0.2955624486195272,
+          "endurance": 0.272745987170585,
+          "sprint": 0.1129582124808493,
+          "legs": 0.1921930714497293
+        },
+        "condition": 51.6,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 1,
+            "code": "first-record",
+            "key": "first-record",
+            "text": "첫 기록을 저장했어요. 오늘 캐릭터 성장에 반영했어요.",
+            "values": {}
+          }
+        ],
+        "usual": 30,
+        "sweat": 11,
+        "load": 37.2
+      }
+    },
+    {
+      "id": "walking_and_running_one_average",
+      "runs": [
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 1560,
+          "distanceM": 3360.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 0.20362920397082873,
+          "tempo": 0.2777076803488152,
+          "endurance": 0.37241329065188644,
+          "sprint": 0.11740170218974733,
+          "legs": 0.19956361973618497
+        },
+        "training": {
+          "cardio": 0.12992413123892585,
+          "tempo": 0.17688072676778055,
+          "endurance": 0.23666525956224474,
+          "sprint": 0.07505713388497542,
+          "legs": 0.1273422079508432
+        },
+        "condition": 50.0,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 1,
+            "code": "first-record",
+            "key": "first-record",
+            "text": "첫 기록을 저장했어요. 오늘 캐릭터 성장에 반영했어요.",
+            "values": {}
+          }
+        ],
+        "usual": 30,
+        "sweat": 7,
+        "load": 24.6
+      }
+    },
+    {
+      "id": "cap_preserves_early_stat",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 5400,
+          "distanceM": 13500.0,
+          "zones": [
+            0,
+            90,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-12-0",
+          "startedAt": "2026-01-19T12:00:00+09:00",
+          "durationSec": 7200,
+          "distanceM": 18000.0,
+          "zones": [
+            0,
+            120,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 5.9984358565326925,
+          "tempo": 6.549339325972348,
+          "endurance": 6.866398377015242,
+          "sprint": 3.3847801001173563,
+          "legs": 5.232656045844716
+        },
+        "training": {
+          "cardio": 2.7655596298602947,
+          "tempo": 2.971148042462695,
+          "endurance": 3.0417255585397673,
+          "sprint": 1.6497247391869851,
+          "legs": 2.4508813771426
+        },
+        "condition": 40.15393162788864,
+        "stage": 2,
+        "notices": [
+          {
+            "level": 3,
+            "code": "daily_time_spike",
+            "key": "day-over",
+            "text": "오늘은 평소 시간의 3.5배를 달렸어요. 이 뒤로는 성장이 조금씩만 더해져요. 몸 상태를 살피며 쉬어 가도 괜찮아요.",
+            "values": {
+              "usualMinutes": 60.0,
+              "todayMinutes": 210.0,
+              "ratio": 3.5
+            }
+          },
+          {
+            "level": 2,
+            "code": "time_spike",
+            "key": "over-usual",
+            "text": "평소보다 많이 달렸어요(평소 60분 → 오늘 210분). 오늘은 무리하지 마세요.",
+            "values": {
+              "usualMinutes": 60.0,
+              "todayMinutes": 210.0,
+              "ratio": 3.5
+            }
+          },
+          {
+            "level": 2,
+            "code": "distance_spike",
+            "key": "distance-over",
+            "text": "평소보다 길게 달렸어요(최근 가장 길게 달린 날 9.0 km → 오늘 31.5 km). 오늘은 무리하지 마세요.",
+            "values": {
+              "longestDistanceM": 9000.0,
+              "todayDistanceM": 31500.0,
+              "ratio": 3.5
+            }
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 60.0,
+              "todayMinutes": 210.0,
+              "ratio": 3.5
+            }
+          },
+          {
+            "level": 1,
+            "code": "day-cap",
+            "key": "day-cap",
+            "text": "오늘 자랄 만큼 자랐어요",
+            "values": {
+              "xp": 190,
+              "cap": 190
+            }
+          }
+        ],
+        "usual": 60,
+        "sweat": 0,
+        "load": 22.930323666289883
+      }
+    },
+    {
+      "id": "cap_stops_new_credit",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 14400,
+          "distanceM": 36000.0,
+          "zones": [
+            0,
+            240,
+            0,
+            0,
+            0
+          ],
+          "climbM": 1080.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-13-0",
+          "startedAt": "2026-01-19T13:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 5.786035077088524,
+          "tempo": 6.355957377595319,
+          "endurance": 6.866398377015242,
+          "sprint": 3.292422442523952,
+          "legs": 5.893391998839699
+        },
+        "training": {
+          "cardio": 2.6614094276427216,
+          "tempo": 2.8798594502914185,
+          "endurance": 3.0417255585397673,
+          "sprint": 1.5967253659489118,
+          "legs": 2.77810933771177
+        },
+        "condition": 40.15393162788864,
+        "stage": 2,
+        "notices": [
+          {
+            "level": 3,
+            "code": "daily_time_spike",
+            "key": "day-over",
+            "text": "오늘은 평소 시간의 4.5배를 달렸어요. 이 뒤로는 성장이 조금씩만 더해져요. 몸 상태를 살피며 쉬어 가도 괜찮아요.",
+            "values": {
+              "usualMinutes": 60.0,
+              "todayMinutes": 270.0,
+              "ratio": 4.5
+            }
+          },
+          {
+            "level": 2,
+            "code": "time_spike",
+            "key": "over-usual",
+            "text": "평소보다 많이 달렸어요(평소 60분 → 오늘 270분). 오늘은 무리하지 마세요.",
+            "values": {
+              "usualMinutes": 60.0,
+              "todayMinutes": 270.0,
+              "ratio": 4.5
+            }
+          },
+          {
+            "level": 2,
+            "code": "distance_spike",
+            "key": "distance-over",
+            "text": "평소보다 길게 달렸어요(최근 가장 길게 달린 날 9.0 km → 오늘 40.5 km). 오늘은 무리하지 마세요.",
+            "values": {
+              "longestDistanceM": 9000.0,
+              "todayDistanceM": 40500.0,
+              "ratio": 4.5
+            }
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 60.0,
+              "todayMinutes": 270.0,
+              "ratio": 4.5
+            }
+          },
+          {
+            "level": 1,
+            "code": "day-cap",
+            "key": "day-cap",
+            "text": "오늘 자랄 만큼 자랐어요",
+            "values": {
+              "xp": 190,
+              "cap": 190
+            }
+          }
+        ],
+        "usual": 60,
+        "sweat": 0,
+        "load": 0.0
+      }
+    },
+    {
+      "id": "fast_notice_with_hr",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 2280,
+          "distanceM": 7068.0,
+          "zones": [
+            0,
+            0,
+            0,
+            0,
+            38
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 3.631100794045712,
+          "tempo": 3.6175593799222874,
+          "endurance": 3.473528859462413,
+          "sprint": 4.814462658926253,
+          "legs": 3.381461949902665
+        },
+        "training": {
+          "cardio": 1.738803563276931,
+          "tempo": 1.6833194779667011,
+          "endurance": 1.5866334406273286,
+          "sprint": 2.5421631125961794,
+          "legs": 1.6866819771292318
+        },
+        "condition": 40.4743607308405,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 2,
+            "code": "distance_spike",
+            "key": "distance-over",
+            "text": "평소보다 길게 달렸어요(최근 가장 길게 달린 날 4.5 km → 오늘 7.1 km). 오늘은 무리하지 마세요.",
+            "values": {
+              "longestDistanceM": 4500.0,
+              "todayDistanceM": 7068.0,
+              "ratio": 1.5706666666666667
+            }
+          },
+          {
+            "level": 2,
+            "code": "estimated_z5",
+            "key": "fast-for-long",
+            "text": "평소보다 빠르게 오래 달렸어요. 오늘은 무리하지 마세요.",
+            "values": {
+              "fastMinutes": 20.0
+            }
+          }
+        ],
+        "usual": 30.0,
+        "sweat": 24,
+        "load": 80.10863017999984
+      }
+    },
+    {
+      "id": "sweat_30",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 3.407117420674385,
+          "tempo": 3.76455141587658,
+          "endurance": 3.8560733686479725,
+          "sprint": 1.7444210507021574,
+          "legs": 2.704691451804643
+        },
+        "training": {
+          "cardio": 1.610239219690039,
+          "tempo": 1.767641745548297,
+          "endurance": 1.8074959921908211,
+          "sprint": 0.8614325241630367,
+          "legs": 1.2931753245353481
+        },
+        "condition": 40.4743607308405,
+        "stage": 1,
+        "notices": [],
+        "usual": 30.0,
+        "sweat": 17,
+        "load": 57.2
+      }
+    },
+    {
+      "id": "sweat_60",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 3.643852121322834,
+          "tempo": 4.033393204005007,
+          "endurance": 4.289889294151377,
+          "sprint": 1.9854001316176073,
+          "legs": 3.0063037828384607
+        },
+        "training": {
+          "cardio": 1.7460442392836528,
+          "tempo": 1.918895419716049,
+          "endurance": 2.0485144913014817,
+          "sprint": 1.00872289203345,
+          "legs": 1.471349433805481
+        },
+        "condition": 40.4743607308405,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 2,
+            "code": "time_spike",
+            "key": "over-usual",
+            "text": "평소보다 많이 달렸어요(평소 30분 → 오늘 60분). 오늘은 무리하지 마세요.",
+            "values": {
+              "usualMinutes": 30.0,
+              "todayMinutes": 60.0,
+              "ratio": 2.0
+            }
+          },
+          {
+            "level": 2,
+            "code": "distance_spike",
+            "key": "distance-over",
+            "text": "평소보다 길게 달렸어요(최근 가장 길게 달린 날 4.5 km → 오늘 9.0 km). 오늘은 무리하지 마세요.",
+            "values": {
+              "longestDistanceM": 4500.0,
+              "todayDistanceM": 9000.0,
+              "ratio": 2.0
+            }
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 30.0,
+              "todayMinutes": 60.0,
+              "ratio": 2.0
+            }
+          }
+        ],
+        "usual": 30.0,
+        "sweat": 25,
+        "load": 98.08318857287765
+      }
+    },
+    {
+      "id": "sweat_120",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 7200,
+          "distanceM": 18000.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 3.7869958423652075,
+          "tempo": 4.195647315652617,
+          "endurance": 4.548818248685629,
+          "sprint": 2.1307864357051622,
+          "legs": 3.1876709068330373
+        },
+        "training": {
+          "cardio": 1.8267488859638983,
+          "tempo": 2.0083400056211995,
+          "endurance": 2.187666030821999,
+          "sprint": 1.096341420896983,
+          "legs": 1.5763193757693275
+        },
+        "condition": 40.4743607308405,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 3,
+            "code": "daily_time_spike",
+            "key": "day-over",
+            "text": "오늘은 평소 시간의 4.0배를 달렸어요. 이 뒤로는 성장이 조금씩만 더해져요. 몸 상태를 살피며 쉬어 가도 괜찮아요.",
+            "values": {
+              "usualMinutes": 30.0,
+              "todayMinutes": 120.0,
+              "ratio": 4.0
+            }
+          },
+          {
+            "level": 2,
+            "code": "time_spike",
+            "key": "over-usual",
+            "text": "평소보다 많이 달렸어요(평소 30분 → 오늘 120분). 오늘은 무리하지 마세요.",
+            "values": {
+              "usualMinutes": 30.0,
+              "todayMinutes": 120.0,
+              "ratio": 4.0
+            }
+          },
+          {
+            "level": 2,
+            "code": "distance_spike",
+            "key": "distance-over",
+            "text": "평소보다 길게 달렸어요(최근 가장 길게 달린 날 4.5 km → 오늘 18.0 km). 오늘은 무리하지 마세요.",
+            "values": {
+              "longestDistanceM": 4500.0,
+              "todayDistanceM": 18000.0,
+              "ratio": 4.0
+            }
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 30.0,
+              "todayMinutes": 120.0,
+              "ratio": 4.0
+            }
+          }
+        ],
+        "usual": 30.0,
+        "sweat": 25,
+        "load": 123.2308806508669
+      }
+    },
+    {
+      "id": "sunday_15_minutes",
+      "runs": [
+        {
+          "id": "6-23-30",
+          "startedAt": "2026-01-11T23:30:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-0-15",
+          "startedAt": "2026-01-12T00:15:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-13T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 1.0085222114069756,
+          "tempo": 1.1436425963424954,
+          "endurance": 1.406696249953739,
+          "sprint": 0.5036676160196638,
+          "legs": 0.9281589319421188
+        },
+        "training": {
+          "cardio": 0.5646521151628553,
+          "tempo": 0.6387186143303716,
+          "endurance": 0.781684498183105,
+          "sprint": 0.2844189377639633,
+          "legs": 0.5204058179864822
+        },
+        "condition": 42.8,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 1,
+            "code": "first-record",
+            "key": "first-record",
+            "text": "첫 기록을 저장했어요. 오늘 캐릭터 성장에 반영했어요.",
+            "values": {}
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 30,
+              "todayMinutes": 60.0,
+              "ratio": 2.0
+            }
+          }
+        ],
+        "usual": 30,
+        "sweat": 8
+      }
+    },
+    {
+      "id": "sunday_15_minutes_1_second",
+      "runs": [
+        {
+          "id": "6-23-30",
+          "startedAt": "2026-01-11T23:30:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-0-15.016666666666667",
+          "startedAt": "2026-01-12T00:15:01+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-13T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 1.2366792054360904,
+          "tempo": 1.3807947269131426,
+          "endurance": 1.4180919628959596,
+          "sprint": 0.5589965384220743,
+          "legs": 0.9608708815598248
+        },
+        "training": {
+          "cardio": 0.7273261704061724,
+          "tempo": 0.8093548944577145,
+          "endurance": 0.8304821461548407,
+          "sprint": 0.333637538854882,
+          "legs": 0.568640794337986
+        },
+        "condition": 46.628571428571426,
+        "stage": 1,
+        "notices": [],
+        "usual": 30,
+        "sweat": 17,
+        "load": 57.2
+      }
+    },
+    {
+      "id": "warmup_1m",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 60,
+          "distanceM": 150.0,
+          "zones": [
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-06T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 0.01741082742892197,
+          "tempo": 0.012799706574817993,
+          "endurance": 0.01319223781329426,
+          "sprint": 0.0057638432109579085,
+          "legs": 0.011916446343158915
+        },
+        "training": {
+          "cardio": 0.011156420059387063,
+          "tempo": 0.008202581075848276,
+          "endurance": 0.008454056664805717,
+          "sprint": 0.003694293236524726,
+          "legs": 0.007636703130159134
+        },
+        "condition": 50.0,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 1,
+            "code": "first-record",
+            "key": "first-record",
+            "text": "첫 기록을 저장했어요. 오늘 캐릭터 성장에 반영했어요.",
+            "values": {}
+          }
+        ],
+        "usual": 30,
+        "sweat": 0,
+        "load": 1.2
+      }
+    },
+    {
+      "id": "warmup_7m_plus_30s",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 450.0,
+          "distanceM": 1125.0,
+          "zones": [
+            0.0,
+            7.5,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-06T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 0.17540884277747115,
+          "tempo": 0.12926091923540928,
+          "endurance": 0.1331978762088346,
+          "sprint": 0.05842150458844175,
+          "legs": 0.1203962853604792
+        },
+        "training": {
+          "cardio": 0.11199196606381745,
+          "tempo": 0.08261641321864098,
+          "endurance": 0.085124975567461,
+          "sprint": 0.037400330646951266,
+          "legs": 0.07696632983044462
+        },
+        "condition": 50.0,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 1,
+            "code": "first-record",
+            "key": "first-record",
+            "text": "첫 기록을 저장했어요. 오늘 캐릭터 성장에 반영했어요.",
+            "values": {}
+          }
+        ],
+        "usual": 30,
+        "sweat": 4,
+        "load": 12.2
+      }
+    },
+    {
+      "id": "daily_curve_55m",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 3300,
+          "distanceM": 8250.0,
+          "zones": [
+            0,
+            55,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 3.6190377427298683,
+          "tempo": 4.005243115334463,
+          "endurance": 4.24475120379735,
+          "sprint": 1.960172599363703,
+          "legs": 2.974787773231462
+        },
+        "training": {
+          "cardio": 1.731945952389451,
+          "tempo": 1.9032367363196023,
+          "endurance": 2.0238992339142015,
+          "sprint": 0.9934235931666568,
+          "legs": 1.4529427237460961
+        },
+        "condition": 40.4743607308405,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 2,
+            "code": "distance_spike",
+            "key": "distance-over",
+            "text": "평소보다 길게 달렸어요(최근 가장 길게 달린 날 4.5 km → 오늘 8.3 km). 오늘은 무리하지 마세요.",
+            "values": {
+              "longestDistanceM": 4500.0,
+              "todayDistanceM": 8250.0,
+              "ratio": 1.8333333333333333
+            }
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 30.0,
+              "todayMinutes": 55.0,
+              "ratio": 1.8333333333333333
+            }
+          }
+        ],
+        "usual": 30.0,
+        "sweat": 25,
+        "load": 93.75658456435873
+      }
+    },
+    {
+      "id": "overflow_z4",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 2700,
+          "distanceM": 6750.0,
+          "zones": [
+            0,
+            0,
+            0,
+            45,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 4.461888130667536,
+          "tempo": 4.221544917791916,
+          "endurance": 3.6419211743847812,
+          "sprint": 3.959646069333513,
+          "legs": 3.140373323085388
+        },
+        "training": {
+          "cardio": 2.1931169506708863,
+          "tempo": 2.0224890038350383,
+          "endurance": 1.6848255264250889,
+          "sprint": 2.11690608802687,
+          "legs": 1.54910190621158
+        },
+        "condition": 40.4743607308405,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 2,
+            "code": "distance_spike",
+            "key": "distance-over",
+            "text": "평소보다 길게 달렸어요(최근 가장 길게 달린 날 4.5 km → 오늘 6.8 km). 오늘은 무리하지 마세요.",
+            "values": {
+              "longestDistanceM": 4500.0,
+              "todayDistanceM": 6750.0,
+              "ratio": 1.5
+            }
+          }
+        ],
+        "usual": 30.0,
+        "sweat": 35,
+        "load": 118.21422194987981
+      }
+    },
+    {
+      "id": "overflow_z5",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 2700,
+          "distanceM": 6750.0,
+          "zones": [
+            0,
+            0,
+            0,
+            0,
+            45
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 3.6531338282463293,
+          "tempo": 3.626199909775233,
+          "endurance": 3.481179815950008,
+          "sprint": 4.990244860308513,
+          "legs": 3.4353565348109205
+        },
+        "training": {
+          "cardio": 1.751309434391976,
+          "tempo": 1.688308043536895,
+          "endurance": 1.5911280816477291,
+          "sprint": 2.625621617550572,
+          "legs": 1.717045139508853
+        },
+        "condition": 40.4743607308405,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 2,
+            "code": "distance_spike",
+            "key": "distance-over",
+            "text": "평소보다 길게 달렸어요(최근 가장 길게 달린 날 4.5 km → 오늘 6.8 km). 오늘은 무리하지 마세요.",
+            "values": {
+              "longestDistanceM": 4500.0,
+              "todayDistanceM": 6750.0,
+              "ratio": 1.5
+            }
+          }
+        ],
+        "usual": 30.0,
+        "sweat": 25,
+        "load": 83.95398077180971
+      }
+    },
+    {
+      "id": "overflow_z4_across_runs",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 1200,
+          "distanceM": 3000.0,
+          "zones": [
+            0,
+            0,
+            0,
+            20,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-36",
+          "startedAt": "2026-01-19T08:36:00+09:00",
+          "durationSec": 600,
+          "distanceM": 1500.0,
+          "zones": [
+            0,
+            0,
+            0,
+            10,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 4.264212843218724,
+          "tempo": 4.0649484416192045,
+          "endurance": 3.555426881766346,
+          "sprint": 3.112122319719221,
+          "legs": 2.941177703751117
+        },
+        "training": {
+          "cardio": 2.0882022793203214,
+          "tempo": 1.936398718330579,
+          "endurance": 1.6345807777706092,
+          "sprint": 1.6628507593523492,
+          "legs": 1.4332587443902263
+        },
+        "condition": 40.4743607308405,
+        "stage": 1,
+        "notices": [],
+        "usual": 30.0,
+        "sweat": 7,
+        "load": 20.940122283180756
+      }
+    },
+    {
+      "id": "overflow_z5_across_runs",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 480,
+          "distanceM": 1200.0,
+          "zones": [
+            0,
+            0,
+            0,
+            0,
+            8
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-24",
+          "startedAt": "2026-01-19T08:24:00+09:00",
+          "durationSec": 600,
+          "distanceM": 1500.0,
+          "zones": [
+            0,
+            0,
+            0,
+            0,
+            10
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 3.5014905030522803,
+          "tempo": 3.4652536813764234,
+          "endurance": 3.404471394522206,
+          "sprint": 3.672127767406033,
+          "legs": 3.070579184670591
+        },
+        "training": {
+          "cardio": 1.6647268851591,
+          "tempo": 1.5947298828499763,
+          "endurance": 1.5459212292175004,
+          "sprint": 1.966521589108002,
+          "legs": 1.5087364948514188
+        },
+        "condition": 40.4743607308405,
+        "stage": 1,
+        "notices": [],
+        "usual": 30.0,
+        "sweat": 7,
+        "load": 20.95711624976331
+      }
+    },
+    {
+      "id": "phase_past_80pct",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 1860,
+          "distanceM": 4650.0,
+          "zones": [
+            0,
+            31,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 3.4188178171636725,
+          "tempo": 3.777853802630016,
+          "endurance": 3.877686186375875,
+          "sprint": 1.75634737432867,
+          "legs": 2.7196488061749156
+        },
+        "training": {
+          "cardio": 1.6170198450175666,
+          "tempo": 1.7752158796617135,
+          "endurance": 1.819739813757839,
+          "sprint": 0.8687821760333586,
+          "legs": 1.3021175153113809
+        },
+        "condition": 40.4743607308405,
+        "stage": 1,
+        "notices": [],
+        "usual": 30.0,
+        "sweat": 18,
+        "load": 59.2
+      }
+    },
+    {
+      "id": "phase_fast_finish",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 1860,
+          "distanceM": 4650.0,
+          "zones": [
+            0,
+            4.6499999999999995,
+            3.1,
+            18.599999999999998,
+            4.6499999999999995
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 4.181726723225838,
+          "tempo": 4.138135696822913,
+          "endurance": 3.687019256924726,
+          "sprint": 3.9492955013177626,
+          "legs": 3.1976220905782617
+        },
+        "training": {
+          "cardio": 2.0438404409861555,
+          "tempo": 1.9767936978059384,
+          "endurance": 1.7108632035777593,
+          "sprint": 2.1115570313506695,
+          "legs": 1.5820317073612302
+        },
+        "condition": 40.4743607308405,
+        "stage": 1,
+        "notices": [],
+        "usual": 30.0,
+        "sweat": 33,
+        "load": 110.05386049412677
+      }
+    },
+    {
+      "id": "stat_and_total_cap",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 14400,
+          "distanceM": 36000.0,
+          "zones": [
+            0,
+            240,
+            0,
+            0,
+            0
+          ],
+          "climbM": 1080.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 5.786035077088524,
+          "tempo": 6.355957377595319,
+          "endurance": 6.866398377015242,
+          "sprint": 3.292422442523952,
+          "legs": 5.893391998839699
+        },
+        "training": {
+          "cardio": 2.6614094276427216,
+          "tempo": 2.8798594502914185,
+          "endurance": 3.0417255585397673,
+          "sprint": 1.5967253659489118,
+          "legs": 2.77810933771177
+        },
+        "condition": 40.15393162788864,
+        "stage": 2,
+        "notices": [
+          {
+            "level": 3,
+            "code": "daily_time_spike",
+            "key": "day-over",
+            "text": "오늘은 평소 시간의 4.0배를 달렸어요. 이 뒤로는 성장이 조금씩만 더해져요. 몸 상태를 살피며 쉬어 가도 괜찮아요.",
+            "values": {
+              "usualMinutes": 60.0,
+              "todayMinutes": 240.0,
+              "ratio": 4.0
+            }
+          },
+          {
+            "level": 2,
+            "code": "time_spike",
+            "key": "over-usual",
+            "text": "평소보다 많이 달렸어요(평소 60분 → 오늘 240분). 오늘은 무리하지 마세요.",
+            "values": {
+              "usualMinutes": 60.0,
+              "todayMinutes": 240.0,
+              "ratio": 4.0
+            }
+          },
+          {
+            "level": 2,
+            "code": "distance_spike",
+            "key": "distance-over",
+            "text": "평소보다 길게 달렸어요(최근 가장 길게 달린 날 9.0 km → 오늘 36.0 km). 오늘은 무리하지 마세요.",
+            "values": {
+              "longestDistanceM": 9000.0,
+              "todayDistanceM": 36000.0,
+              "ratio": 4.0
+            }
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 60.0,
+              "todayMinutes": 240.0,
+              "ratio": 4.0
+            }
+          },
+          {
+            "level": 1,
+            "code": "day-cap",
+            "key": "day-cap",
+            "text": "오늘 자랄 만큼 자랐어요",
+            "values": {
+              "xp": 190,
+              "cap": 190
+            }
+          }
+        ],
+        "usual": 60,
+        "sweat": 47,
+        "load": 161.90476190476193
+      }
+    },
+    {
+      "id": "total_cap_alone",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 7200,
+          "distanceM": 18000.0,
+          "zones": [
+            6.0,
+            6.0,
+            18.0,
+            60.0,
+            30.0
+          ],
+          "climbM": 108.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 6.356572806176036,
+          "tempo": 6.3873532523995165,
+          "endurance": 6.195851719662387,
+          "sprint": 5.125641866657745,
+          "legs": 5.5136214833795245
+        },
+        "training": {
+          "cardio": 2.9359293498508197,
+          "tempo": 2.8948113645975773,
+          "endurance": 2.7177869089038076,
+          "sprint": 2.5695251276420796,
+          "legs": 2.5927581521981695
+        },
+        "condition": 40.15393162788864,
+        "stage": 2,
+        "notices": [
+          {
+            "level": 2,
+            "code": "time_spike",
+            "key": "over-usual",
+            "text": "평소보다 많이 달렸어요(평소 60분 → 오늘 120분). 오늘은 무리하지 마세요.",
+            "values": {
+              "usualMinutes": 60.0,
+              "todayMinutes": 120.0,
+              "ratio": 2.0
+            }
+          },
+          {
+            "level": 2,
+            "code": "distance_spike",
+            "key": "distance-over",
+            "text": "평소보다 길게 달렸어요(최근 가장 길게 달린 날 9.0 km → 오늘 18.0 km). 오늘은 무리하지 마세요.",
+            "values": {
+              "longestDistanceM": 9000.0,
+              "todayDistanceM": 18000.0,
+              "ratio": 2.0
+            }
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 60.0,
+              "todayMinutes": 120.0,
+              "ratio": 2.0
+            }
+          },
+          {
+            "level": 1,
+            "code": "day-cap",
+            "key": "day-cap",
+            "text": "오늘 자랄 만큼 자랐어요",
+            "values": {
+              "xp": 190,
+              "cap": 190
+            }
+          }
+        ],
+        "usual": 60,
+        "sweat": 53,
+        "load": 176.16277549343107
+      }
+    },
+    {
+      "id": "stat_cap_alone",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 31200,
+          "distanceM": 78000.0,
+          "zones": [
+            520,
+            0,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 5.30117326467961,
+          "tempo": 6.02942979094221,
+          "endurance": 6.866398377015242,
+          "sprint": 3.215157984261648,
+          "legs": 5.012258488037132
+        },
+        "training": {
+          "cardio": 2.4147081686141325,
+          "tempo": 2.721290652663514,
+          "endurance": 3.0417255585397673,
+          "sprint": 1.5520553741286816,
+          "legs": 2.33669648200078
+        },
+        "condition": 40.15393162788864,
+        "stage": 2,
+        "notices": [
+          {
+            "level": 3,
+            "code": "daily_time_spike",
+            "key": "day-over",
+            "text": "오늘은 평소 시간의 8.7배를 달렸어요. 이 뒤로는 성장이 조금씩만 더해져요. 몸 상태를 살피며 쉬어 가도 괜찮아요.",
+            "values": {
+              "usualMinutes": 60.0,
+              "todayMinutes": 520.0,
+              "ratio": 8.666666666666666
+            }
+          },
+          {
+            "level": 2,
+            "code": "time_spike",
+            "key": "over-usual",
+            "text": "평소보다 많이 달렸어요(평소 60분 → 오늘 520분). 오늘은 무리하지 마세요.",
+            "values": {
+              "usualMinutes": 60.0,
+              "todayMinutes": 520.0,
+              "ratio": 8.666666666666666
+            }
+          },
+          {
+            "level": 2,
+            "code": "distance_spike",
+            "key": "distance-over",
+            "text": "평소보다 길게 달렸어요(최근 가장 길게 달린 날 9.0 km → 오늘 78.0 km). 오늘은 무리하지 마세요.",
+            "values": {
+              "longestDistanceM": 9000.0,
+              "todayDistanceM": 78000.0,
+              "ratio": 8.666666666666666
+            }
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 60.0,
+              "todayMinutes": 520.0,
+              "ratio": 8.666666666666666
+            }
+          },
+          {
+            "level": 1,
+            "code": "stat-cap",
+            "key": "stat-cap",
+            "text": "오늘 지구력에 더할 몫이 찼어요",
+            "values": {
+              "xp": 57.9,
+              "cap": 57.9,
+              "stat": "endurance"
+            }
+          }
+        ],
+        "usual": 60,
+        "sweat": 25,
+        "load": 130.51162733715438
+      }
+    },
+    {
+      "id": "walking_alone",
+      "runs": [
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 2400,
+          "distanceM": 3335.9999999999995,
+          "zones": [
+            0,
+            40,
+            0,
+            0,
+            0
+          ],
+          "climbM": 83.39999999999999,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 0.0,
+          "tempo": 0.0,
+          "endurance": 0.0,
+          "sprint": 0.0,
+          "legs": 0.0
+        },
+        "training": {
+          "cardio": 0.0,
+          "tempo": 0.0,
+          "endurance": 0.0,
+          "sprint": 0.0,
+          "legs": 0.0
+        },
+        "condition": 50.0,
+        "stage": 1,
+        "notices": [],
+        "usual": 30,
+        "sweat": 0,
+        "load": 0.0
+      }
+    },
+    {
+      "id": "walking_before_run",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "walk",
+          "startedAt": "2026-01-19T05:00:00+09:00",
+          "durationSec": 2400,
+          "distanceM": 3335.9999999999995,
+          "zones": [
+            0,
+            40,
+            0,
+            0,
+            0
+          ],
+          "climbM": 83.39999999999999,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 3.184841368749683,
+          "tempo": 3.5090300221401254,
+          "endurance": 3.589046357177879,
+          "sprint": 1.5659490989983382,
+          "legs": 2.516331356732251
+        },
+        "training": {
+          "cardio": 1.480065250457006,
+          "tempo": 1.620320122275232,
+          "endurance": 1.6541583717100994,
+          "sprint": 0.7507074341039442,
+          "legs": 1.179616012693666
+        },
+        "condition": 40.4743607308405,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 2,
+            "code": "time_spike",
+            "key": "over-usual",
+            "text": "평소보다 많이 달렸어요(평소 30분 → 오늘 70분). 오늘은 무리하지 마세요.",
+            "values": {
+              "usualMinutes": 30.0,
+              "todayMinutes": 70.0,
+              "ratio": 2.3333333333333335
+            }
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 30.0,
+              "todayMinutes": 70.0,
+              "ratio": 2.3333333333333335
+            }
+          }
+        ],
+        "usual": 30.0,
+        "sweat": 1,
+        "load": 27.560058348301464
+      }
+    },
+    {
+      "id": "continuous_one",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            6.0,
+            42.0,
+            0,
+            9.0,
+            3.0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 3.907732772501681,
+          "tempo": 4.097258020574793,
+          "endurance": 4.163824970901057,
+          "sprint": 3.217295164708162,
+          "legs": 3.2230019192626465
+        },
+        "training": {
+          "cardio": 1.8939985352540325,
+          "tempo": 1.9542662793349475,
+          "endurance": 1.979499991844622,
+          "sprint": 1.7209703955447175,
+          "legs": 1.5965784528295481
+        },
+        "condition": 40.4743607308405,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 2,
+            "code": "time_spike",
+            "key": "over-usual",
+            "text": "평소보다 많이 달렸어요(평소 30분 → 오늘 60분). 오늘은 무리하지 마세요.",
+            "values": {
+              "usualMinutes": 30.0,
+              "todayMinutes": 60.0,
+              "ratio": 2.0
+            }
+          },
+          {
+            "level": 2,
+            "code": "distance_spike",
+            "key": "distance-over",
+            "text": "평소보다 길게 달렸어요(최근 가장 길게 달린 날 4.5 km → 오늘 9.0 km). 오늘은 무리하지 마세요.",
+            "values": {
+              "longestDistanceM": 4500.0,
+              "todayDistanceM": 9000.0,
+              "ratio": 2.0
+            }
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 30.0,
+              "todayMinutes": 60.0,
+              "ratio": 2.0
+            }
+          }
+        ],
+        "usual": 30.0,
+        "sweat": 29,
+        "load": 115.39592113862929
+      }
+    },
+    {
+      "id": "continuous_split_15m",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            3.0,
+            21.0,
+            0,
+            4.5,
+            1.5
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-45",
+          "startedAt": "2026-01-19T08:45:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            3.0,
+            21.0,
+            0,
+            4.5,
+            1.5
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 3.907732772501681,
+          "tempo": 4.097258020574793,
+          "endurance": 4.163824970901057,
+          "sprint": 3.217295164708162,
+          "legs": 3.2230019192626465
+        },
+        "training": {
+          "cardio": 1.8939985352540325,
+          "tempo": 1.9542662793349475,
+          "endurance": 1.979499991844622,
+          "sprint": 1.7209703955447175,
+          "legs": 1.5965784528295481
+        },
+        "condition": 40.4743607308405,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 2,
+            "code": "time_spike",
+            "key": "over-usual",
+            "text": "평소보다 많이 달렸어요(평소 30분 → 오늘 60분). 오늘은 무리하지 마세요.",
+            "values": {
+              "usualMinutes": 30.0,
+              "todayMinutes": 60.0,
+              "ratio": 2.0
+            }
+          },
+          {
+            "level": 2,
+            "code": "distance_spike",
+            "key": "distance-over",
+            "text": "평소보다 길게 달렸어요(최근 가장 길게 달린 날 4.5 km → 오늘 9.0 km). 오늘은 무리하지 마세요.",
+            "values": {
+              "longestDistanceM": 4500.0,
+              "todayDistanceM": 9000.0,
+              "ratio": 2.0
+            }
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 30.0,
+              "todayMinutes": 60.0,
+              "ratio": 2.0
+            }
+          }
+        ],
+        "usual": 30.0,
+        "sweat": 9
+      }
+    },
+    {
+      "id": "separate_16m",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            3.0,
+            21.0,
+            0,
+            4.5,
+            1.5
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-46",
+          "startedAt": "2026-01-19T08:46:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            3.0,
+            21.0,
+            0,
+            4.5,
+            1.5
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 3.986581208654922,
+          "tempo": 4.164961898375907,
+          "endurance": 4.065359957889474,
+          "sprint": 2.9760189562041397,
+          "legs": 3.1372871274414096
+        },
+        "training": {
+          "cardio": 1.9375123170295128,
+          "tempo": 1.9915299237482718,
+          "endurance": 1.9250132890561023,
+          "sprint": 1.5868908127004882,
+          "legs": 1.5473221025286372
+        },
+        "condition": 40.4743607308405,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 2,
+            "code": "time_spike",
+            "key": "over-usual",
+            "text": "평소보다 많이 달렸어요(평소 30분 → 오늘 60분). 오늘은 무리하지 마세요.",
+            "values": {
+              "usualMinutes": 30.0,
+              "todayMinutes": 60.0,
+              "ratio": 2.0
+            }
+          },
+          {
+            "level": 2,
+            "code": "distance_spike",
+            "key": "distance-over",
+            "text": "평소보다 길게 달렸어요(최근 가장 길게 달린 날 4.5 km → 오늘 9.0 km). 오늘은 무리하지 마세요.",
+            "values": {
+              "longestDistanceM": 4500.0,
+              "todayDistanceM": 9000.0,
+              "ratio": 2.0
+            }
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 30.0,
+              "todayMinutes": 60.0,
+              "ratio": 2.0
+            }
+          }
+        ],
+        "usual": 30.0,
+        "sweat": 8,
+        "load": 44.85259031963866
+      }
+    },
+    {
+      "id": "midnight_one",
+      "runs": [
+        {
+          "id": "4-23-30",
+          "startedAt": "2026-01-09T23:30:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            60,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-11T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 0.921322227893079,
+          "tempo": 1.0453828945082426,
+          "endurance": 1.2872840924682083,
+          "sprint": 0.45904197548320913,
+          "legs": 0.8476016596932008
+        },
+        "training": {
+          "cardio": 0.5646521151628553,
+          "tempo": 0.6387186143303716,
+          "endurance": 0.781684498183105,
+          "sprint": 0.2844189377639633,
+          "legs": 0.5204058179864822
+        },
+        "condition": 42.8,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 1,
+            "code": "first-record",
+            "key": "first-record",
+            "text": "첫 기록을 저장했어요. 오늘 캐릭터 성장에 반영했어요.",
+            "values": {}
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 30,
+              "todayMinutes": 60.0,
+              "ratio": 2.0
+            }
+          }
+        ],
+        "usual": 30,
+        "sweat": 25,
+        "load": 98.08318857287765
+      }
+    },
+    {
+      "id": "midnight_split",
+      "runs": [
+        {
+          "id": "4-23-30",
+          "startedAt": "2026-01-09T23:30:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "5-0-0",
+          "startedAt": "2026-01-10T00:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-11T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 0.921322227893079,
+          "tempo": 1.0453828945082426,
+          "endurance": 1.2872840924682083,
+          "sprint": 0.45904197548320913,
+          "legs": 0.8476016596932008
+        },
+        "training": {
+          "cardio": 0.5646521151628553,
+          "tempo": 0.6387186143303716,
+          "endurance": 0.781684498183105,
+          "sprint": 0.2844189377639633,
+          "legs": 0.5204058179864822
+        },
+        "condition": 42.8,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 1,
+            "code": "first-record",
+            "key": "first-record",
+            "text": "첫 기록을 저장했어요. 오늘 캐릭터 성장에 반영했어요.",
+            "values": {}
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 30,
+              "todayMinutes": 60.0,
+              "ratio": 2.0
+            }
+          }
+        ],
+        "usual": 30,
+        "sweat": 8
+      }
+    },
+    {
+      "id": "timed_route",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 1260,
+          "distanceM": 3024.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": [
+            {
+              "lat": 0,
+              "lon": 0,
+              "t": 0
+            },
+            {
+              "lat": 0,
+              "lon": 0.0108,
+              "t": 900
+            },
+            {
+              "lat": 0,
+              "lon": 0.0216,
+              "t": 1260
+            }
+          ],
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 3.133875614448435,
+          "tempo": 3.4731338354036994,
+          "endurance": 3.491743885759643,
+          "sprint": 1.9469895648197368,
+          "legs": 2.5317751813073044
+        },
+        "training": {
+          "cardio": 1.4498525538390592,
+          "tempo": 1.5993439674746373,
+          "endurance": 1.597328852019634,
+          "sprint": 0.9854174877305086,
+          "legs": 1.1889929953337903
+        },
+        "condition": 40.4743607308405,
+        "stage": 1,
+        "notices": [],
+        "usual": 30.0,
+        "sweat": 7,
+        "load": 24.0
+      }
+    },
+    {
+      "id": "timed_route_with_hr",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 1260,
+          "distanceM": 3024.0,
+          "zones": [
+            0,
+            13,
+            8,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": [
+            {
+              "lat": 0,
+              "lon": 0,
+              "t": 0
+            },
+            {
+              "lat": 0,
+              "lon": 0.0108,
+              "t": 900
+            },
+            {
+              "lat": 0,
+              "lon": 0.0216,
+              "t": 1260
+            }
+          ],
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 3.1214880111647116,
+          "tempo": 3.516969716969001,
+          "endurance": 3.499192839942432,
+          "sprint": 1.5260029515170435,
+          "legs": 2.449923224919335
+        },
+        "training": {
+          "cardio": 1.4424885204103277,
+          "tempo": 1.6249503850097464,
+          "endurance": 1.601697516039891,
+          "sprint": 0.7257353707986296,
+          "legs": 1.1391606579315876
+        },
+        "condition": 40.4743607308405,
+        "stage": 1,
+        "notices": [],
+        "usual": 30.0,
+        "sweat": 6,
+        "load": 21.0
+      }
+    },
+    {
+      "id": "speed_spike_split_with_hr",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 600,
+          "distanceM": 1998.0,
+          "zones": [
+            0,
+            10,
+            0,
+            0,
+            0
+          ],
+          "climbM": 19.98,
+          "route": [
+            {
+              "lat": 0,
+              "lon": 0,
+              "t": 0
+            },
+            {
+              "lat": 0,
+              "lon": 0.009,
+              "t": 120
+            },
+            {
+              "lat": 0,
+              "lon": 0.018,
+              "t": 600
+            }
+          ],
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-06T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 0.2023453509517863,
+          "tempo": 0.16245621699267687,
+          "endurance": 0.16267058350806596,
+          "sprint": 0.07018594825467073,
+          "legs": 0.24990702768173056
+        },
+        "training": {
+          "cardio": 0.12910885114505066,
+          "tempo": 0.10375339034807231,
+          "endurance": 0.10388978017146897,
+          "sprint": 0.04491968683500501,
+          "legs": 0.15927825110871888
+        },
+        "condition": 50.0,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 1,
+            "code": "first-record",
+            "key": "first-record",
+            "text": "첫 기록을 저장했어요. 오늘 캐릭터 성장에 반영했어요.",
+            "values": {}
+          }
+        ],
+        "usual": 30,
+        "sweat": 4,
+        "load": 14.666666666666666
+      }
+    },
+    {
+      "id": "speed_spike_at_end_of_joined_run",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 600,
+          "distanceM": 1500.0,
+          "zones": [
+            0,
+            10,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "0-8-10",
+          "startedAt": "2026-01-05T08:10:00+09:00",
+          "durationSec": 300,
+          "distanceM": 1803.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-06T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 0.2382227017366212,
+          "tempo": 0.18895865341385054,
+          "endurance": 0.18998446548710768,
+          "sprint": 0.08225183921693091,
+          "legs": 0.16369232526587796
+        },
+        "training": {
+          "cardio": 0.15187302907780095,
+          "tempo": 0.12060497502539565,
+          "endurance": 0.12125681218910511,
+          "sprint": 0.052627500690427986,
+          "legs": 0.10453984024523301
+        },
+        "condition": 50.0,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 1,
+            "code": "check-record",
+            "key": "check-record",
+            "text": "기록을 확인해 주세요. 속도가 너무 빠르게 잡혀 성장에 넣지 않았어요.",
+            "values": {
+              "speedMps": 6.01,
+              "limitMps": 6.0,
+              "usualSpeedMps": 2.5
+            }
+          }
+        ],
+        "usual": 30,
+        "sweat": 0
+      }
+    },
+    {
+      "id": "speed_spike_whole_record",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1860,
+          "distanceM": 11178.6,
+          "zones": [
+            0,
+            31,
+            0,
+            0,
+            0
+          ],
+          "climbM": 111.78600000000002,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-06T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 0.0,
+          "tempo": 0.0,
+          "endurance": 0.0,
+          "sprint": 0.0,
+          "legs": 0.0
+        },
+        "training": {
+          "cardio": 0.0,
+          "tempo": 0.0,
+          "endurance": 0.0,
+          "sprint": 0.0,
+          "legs": 0.0
+        },
+        "condition": 50.0,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 1,
+            "code": "check-record",
+            "key": "check-record",
+            "text": "기록을 확인해 주세요. 속도가 너무 빠르게 잡혀 성장에 넣지 않았어요.",
+            "values": {
+              "speedMps": 6.01,
+              "limitMps": 6.0,
+              "usualSpeedMps": 2.5
+            }
+          }
+        ],
+        "usual": 30,
+        "sweat": 0,
+        "load": 0.0
+      }
+    },
+    {
+      "id": "speed_spike_keeps_daily_minutes",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1860,
+          "distanceM": 11178.6,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "0-8-47",
+          "startedAt": "2026-01-05T08:47:00+09:00",
+          "durationSec": 600,
+          "distanceM": 1500.0,
+          "zones": [
+            0,
+            10,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-06T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 0.21003182754063654,
+          "tempo": 0.16509885148177772,
+          "endurance": 0.16647391569761893,
+          "sprint": 0.07214589826919537,
+          "legs": 0.14424931319077872
+        },
+        "training": {
+          "cardio": 0.13398921720944,
+          "tempo": 0.10543465943086965,
+          "endurance": 0.1063094053181988,
+          "sprint": 0.04617201356211183,
+          "legs": 0.09216429420786307
+        },
+        "condition": 50.0,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 1,
+            "code": "first-record",
+            "key": "first-record",
+            "text": "첫 기록을 저장했어요. 오늘 캐릭터 성장에 반영했어요.",
+            "values": {}
+          }
+        ],
+        "usual": 30,
+        "sweat": 5,
+        "load": 15.077935826375159
+      }
+    },
+    {
+      "id": "speed_spike_exact_pace_limit",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 600,
+          "distanceM": 2250.0,
+          "zones": [
+            0,
+            10,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-06T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 0.2382227017366212,
+          "tempo": 0.18895865341385054,
+          "endurance": 0.18998446548710768,
+          "sprint": 0.08225183921693091,
+          "legs": 0.16369232526587796
+        },
+        "training": {
+          "cardio": 0.15187302907780095,
+          "tempo": 0.12060497502539565,
+          "endurance": 0.12125681218910511,
+          "sprint": 0.052627500690427986,
+          "legs": 0.10453984024523301
+        },
+        "condition": 50.0,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 1,
+            "code": "first-record",
+            "key": "first-record",
+            "text": "첫 기록을 저장했어요. 오늘 캐릭터 성장에 반영했어요.",
+            "values": {}
+          }
+        ],
+        "usual": 30,
+        "sweat": 5,
+        "load": 17.2
+      }
+    },
+    {
+      "id": "hr_mix_tie",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 690.0,
+          "distanceM": 1725.0,
+          "zones": [
+            5.75,
+            5.75,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-06T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 0.1864336842179084,
+          "tempo": 0.16999966101967967,
+          "endurance": 0.1875880458304937,
+          "sprint": 0.07296575891147317,
+          "legs": 0.1383691647086025
+        },
+        "training": {
+          "cardio": 0.11900038509150075,
+          "tempo": 0.10855204537853842,
+          "endurance": 0.11973399300189282,
+          "sprint": 0.0466958370666226,
+          "legs": 0.08841933108203537
+        },
+        "condition": 50.0,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 1,
+            "code": "first-record",
+            "key": "first-record",
+            "text": "첫 기록을 저장했어요. 오늘 캐릭터 성장에 반영했어요.",
+            "values": {}
+          }
+        ],
+        "usual": 30,
+        "sweat": 5,
+        "load": 15.25
+      }
+    },
+    {
+      "id": "notice_1",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 2880,
+          "distanceM": 7200.0,
+          "zones": [
+            0,
+            48,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 3.5765608532899322,
+          "tempo": 3.95704026133847,
+          "endurance": 4.1673068806924745,
+          "sprint": 1.9169714641043503,
+          "legs": 2.9207863058471353
+        },
+        "training": {
+          "cardio": 1.7077385354355643,
+          "tempo": 1.8763266595122594,
+          "endurance": 1.98141738817404,
+          "sprint": 0.9671586792563905,
+          "legs": 1.4212890806844296
+        },
+        "condition": 40.4743607308405,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 2,
+            "code": "distance_spike",
+            "key": "distance-over",
+            "text": "평소보다 길게 달렸어요(최근 가장 길게 달린 날 4.5 km → 오늘 7.2 km). 오늘은 무리하지 마세요.",
+            "values": {
+              "longestDistanceM": 4500.0,
+              "todayDistanceM": 7200.0,
+              "ratio": 1.6
+            }
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 30.0,
+              "todayMinutes": 48.0,
+              "ratio": 1.6
+            }
+          }
+        ],
+        "usual": 30.0,
+        "sweat": 25,
+        "load": 86.37282920658501
+      }
+    },
+    {
+      "id": "notice_2_estimated_z5",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 2280,
+          "distanceM": 7068.0,
+          "zones": null,
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 3.8846549119110367,
+          "tempo": 4.13514302629937,
+          "endurance": 3.792378069963903,
+          "sprint": 4.214835648563902,
+          "legs": 3.4729110494806585
+        },
+        "training": {
+          "cardio": 1.881202297692748,
+          "tempo": 1.9751474244311071,
+          "endurance": 1.771266969807296,
+          "sprint": 2.2472631499060935,
+          "legs": 1.7381180235608085
+        },
+        "condition": 40.4743607308405,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 2,
+            "code": "distance_spike",
+            "key": "distance-over",
+            "text": "평소보다 길게 달렸어요(최근 가장 길게 달린 날 4.5 km → 오늘 7.1 km). 오늘은 무리하지 마세요.",
+            "values": {
+              "longestDistanceM": 4500.0,
+              "todayDistanceM": 7068.0,
+              "ratio": 1.5706666666666667
+            }
+          },
+          {
+            "level": 2,
+            "code": "estimated_z5",
+            "key": "fast-for-long",
+            "text": "평소보다 빠르게 오래 달렸어요. 오늘은 무리하지 마세요.",
+            "values": {
+              "fastMinutes": 20.0
+            }
+          }
+        ],
+        "usual": 30.0,
+        "sweat": 34,
+        "load": 113.38722471808978
+      }
+    },
+    {
+      "id": "notice_3_daily",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 5640,
+          "distanceM": 14100.0,
+          "zones": [
+            0,
+            94,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 3.745929994367402,
+          "tempo": 4.149121747904129,
+          "endurance": 4.4747846502433175,
+          "sprint": 2.0891015116293996,
+          "legs": 3.1357143393579667
+        },
+        "training": {
+          "cardio": 1.8037042667729108,
+          "tempo": 1.9828331276697033,
+          "endurance": 2.1482345389096293,
+          "sprint": 1.0713158572878985,
+          "legs": 1.5464148970160785
+        },
+        "condition": 40.4743607308405,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 3,
+            "code": "daily_time_spike",
+            "key": "day-over",
+            "text": "오늘은 평소 시간의 3.1배를 달렸어요. 이 뒤로는 성장이 조금씩만 더해져요. 몸 상태를 살피며 쉬어 가도 괜찮아요.",
+            "values": {
+              "usualMinutes": 30.0,
+              "todayMinutes": 94.0,
+              "ratio": 3.1333333333333333
+            }
+          },
+          {
+            "level": 2,
+            "code": "time_spike",
+            "key": "over-usual",
+            "text": "평소보다 많이 달렸어요(평소 30분 → 오늘 94분). 오늘은 무리하지 마세요.",
+            "values": {
+              "usualMinutes": 30.0,
+              "todayMinutes": 94.0,
+              "ratio": 3.1333333333333333
+            }
+          },
+          {
+            "level": 2,
+            "code": "distance_spike",
+            "key": "distance-over",
+            "text": "평소보다 길게 달렸어요(최근 가장 길게 달린 날 4.5 km → 오늘 14.1 km). 오늘은 무리하지 마세요.",
+            "values": {
+              "longestDistanceM": 4500.0,
+              "todayDistanceM": 14100.0,
+              "ratio": 3.1333333333333333
+            }
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 30.0,
+              "todayMinutes": 94.0,
+              "ratio": 3.1333333333333333
+            }
+          }
+        ],
+        "usual": 30.0,
+        "sweat": 25,
+        "load": 115.98332102885715
+      }
+    },
+    {
+      "id": "notice_3_rolling_week",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "11-8-0",
+          "startedAt": "2026-01-16T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "16-8-0",
+          "startedAt": "2026-01-21T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "18-8-0",
+          "startedAt": "2026-01-23T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "21-8-0",
+          "startedAt": "2026-01-26T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "23-8-0",
+          "startedAt": "2026-01-28T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "25-8-0",
+          "startedAt": "2026-01-30T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "28-8-0",
+          "startedAt": "2026-02-02T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            9.0,
+            6.0,
+            36.0,
+            9.0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "30-8-0",
+          "startedAt": "2026-02-04T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            9.0,
+            6.0,
+            36.0,
+            9.0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "32-8-0",
+          "startedAt": "2026-02-06T08:00:00+09:00",
+          "durationSec": 3600,
+          "distanceM": 9000.0,
+          "zones": [
+            0,
+            9.0,
+            6.0,
+            36.0,
+            9.0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-02-07T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 8.313076313669985,
+          "tempo": 8.188529297581422,
+          "endurance": 7.515502017314487,
+          "sprint": 7.210091135040646,
+          "legs": 6.8040132839169045
+        },
+        "training": {
+          "cardio": 3.3483171732203507,
+          "tempo": 3.205266123221227,
+          "endurance": 2.857970105725541,
+          "sprint": 3.2556091446626274,
+          "legs": 2.8361931028250154
+        },
+        "condition": 40.734755839828,
+        "stage": 2,
+        "notices": [
+          {
+            "level": 3,
+            "code": "weekly_load_spike",
+            "key": "week-over",
+            "text": "최근 일주일 동안 평소 주간 부하의 3.8배를 달렸어요. 이번 주 성장에는 주간 한도가 적용돼요. 몸 상태를 살피며 쉬어 가도 괜찮아요.",
+            "values": {
+              "usualWeeklyLoad": 180.0,
+              "recentLoad": 675.0,
+              "ratio": 3.75
+            }
+          },
+          {
+            "level": 2,
+            "code": "time_spike",
+            "key": "over-usual",
+            "text": "평소보다 많이 달렸어요(평소 30분 → 오늘 60분). 오늘은 무리하지 마세요.",
+            "values": {
+              "usualMinutes": 30.0,
+              "todayMinutes": 60.0,
+              "ratio": 2.0
+            }
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 30.0,
+              "todayMinutes": 60.0,
+              "ratio": 2.0
+            }
+          }
+        ],
+        "usual": 30.0,
+        "sweat": 5,
+        "load": 97.35023627563396
+      }
+    },
+    {
+      "id": "consecutive_fast_days",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "13-8-0",
+          "startedAt": "2026-01-18T08:00:00+09:00",
+          "durationSec": 1920,
+          "distanceM": 4800.0,
+          "zones": [
+            0,
+            4.8,
+            3.2,
+            19.2,
+            4.8
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 1920,
+          "distanceM": 4800.0,
+          "zones": [
+            0,
+            4.8,
+            3.2,
+            19.2,
+            4.8
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 5.186902202525673,
+          "tempo": 4.869314971421316,
+          "endurance": 4.002190705704578,
+          "sprint": 5.281022908489116,
+          "legs": 3.9249651064251254
+        },
+        "training": {
+          "cardio": 2.494055756815514,
+          "tempo": 2.31373588701925,
+          "endurance": 1.866487057703405,
+          "sprint": 2.6381082390182984,
+          "legs": 1.9322426937222485
+        },
+        "condition": 40.4743607308405,
+        "stage": 2,
+        "notices": [],
+        "usual": 30.0,
+        "sweat": 25,
+        "load": 84.72341782340554
+      }
+    },
+    {
+      "id": "duplicates_overlap_manual_future",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 900,
+          "distanceM": 2250.0,
+          "zones": [
+            0,
+            15,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 900,
+          "distanceM": 2250.0,
+          "zones": [
+            0,
+            15,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "0-8-5",
+          "startedAt": "2026-01-05T08:05:00+09:00",
+          "durationSec": 480,
+          "distanceM": 1200.0,
+          "zones": [
+            0,
+            8,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "0-8--5",
+          "startedAt": "2026-01-05T07:55:00+09:00",
+          "durationSec": 6000,
+          "distanceM": 15000.0,
+          "zones": [
+            0,
+            100,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "manual"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 900,
+          "distanceM": 2250.0,
+          "zones": [
+            0,
+            15,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-06T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 0.338603539441517,
+          "tempo": 0.3286374710964399,
+          "endurance": 0.3106956218273922,
+          "sprint": 0.1297181704148016,
+          "legs": 0.23307794198323983
+        },
+        "training": {
+          "cardio": 0.2153544349125785,
+          "tempo": 0.2090658231681931,
+          "endurance": 0.1977366609336286,
+          "sprint": 0.08290778962702577,
+          "legs": 0.1486110893016975
+        },
+        "condition": 51.6,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 1,
+            "code": "first-record",
+            "key": "first-record",
+            "text": "첫 기록을 저장했어요. 오늘 캐릭터 성장에 반영했어요.",
+            "values": {}
+          }
+        ],
+        "usual": 30,
+        "sweat": 4,
+        "load": 27.2
+      }
+    },
+    {
+      "id": "hill_daily_limit",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 1800,
+          "distanceM": 4500.0,
+          "zones": [
+            0,
+            30,
+            0,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "14-8-0",
+          "startedAt": "2026-01-19T08:00:00+09:00",
+          "durationSec": 3000,
+          "distanceM": 7500.0,
+          "zones": [
+            0,
+            50,
+            0,
+            0,
+            0
+          ],
+          "climbM": 750.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-20T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 3.5897632965119937,
+          "tempo": 3.972024583984487,
+          "endurance": 4.191401902993146,
+          "sprint": 1.9304013244321514,
+          "legs": 3.890427279513719
+        },
+        "training": {
+          "cardio": 1.715272593107664,
+          "tempo": 1.8847050344643506,
+          "endurance": 1.9946684059161364,
+          "sprint": 0.9753324541221038,
+          "legs": 1.9677364337248437
+        },
+        "condition": 40.4743607308405,
+        "stage": 1,
+        "notices": [
+          {
+            "level": 2,
+            "code": "distance_spike",
+            "key": "distance-over",
+            "text": "평소보다 길게 달렸어요(최근 가장 길게 달린 날 4.5 km → 오늘 7.5 km). 오늘은 무리하지 마세요.",
+            "values": {
+              "longestDistanceM": 4500.0,
+              "todayDistanceM": 7500.0,
+              "ratio": 1.6666666666666667
+            }
+          },
+          {
+            "level": 1,
+            "code": "daily_time_soft",
+            "key": "growth-enough",
+            "text": "오늘 성장은 충분히 쌓였어요. 이 뒤로는 조금씩만 더해져요.",
+            "values": {
+              "usualMinutes": 30.0,
+              "todayMinutes": 50.0,
+              "ratio": 1.6666666666666667
+            }
+          }
+        ],
+        "usual": 30.0,
+        "sweat": 25,
+        "load": 88.66477359601612
+      }
+    },
+    {
+      "id": "weekly_replay_and_easy_bonus",
+      "runs": [
+        {
+          "id": "0-8-0",
+          "startedAt": "2026-01-05T08:00:00+09:00",
+          "durationSec": 3900,
+          "distanceM": 9750.0,
+          "zones": [
+            6.5,
+            52.0,
+            6.5,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "1-8-0",
+          "startedAt": "2026-01-06T08:00:00+09:00",
+          "durationSec": 3900,
+          "distanceM": 9750.0,
+          "zones": [
+            6.5,
+            52.0,
+            6.5,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "2-8-0",
+          "startedAt": "2026-01-07T08:00:00+09:00",
+          "durationSec": 3900,
+          "distanceM": 9750.0,
+          "zones": [
+            6.5,
+            52.0,
+            6.5,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "3-8-0",
+          "startedAt": "2026-01-08T08:00:00+09:00",
+          "durationSec": 3900,
+          "distanceM": 9750.0,
+          "zones": [
+            6.5,
+            52.0,
+            6.5,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "4-8-0",
+          "startedAt": "2026-01-09T08:00:00+09:00",
+          "durationSec": 3900,
+          "distanceM": 9750.0,
+          "zones": [
+            6.5,
+            52.0,
+            6.5,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "5-8-0",
+          "startedAt": "2026-01-10T08:00:00+09:00",
+          "durationSec": 3900,
+          "distanceM": 9750.0,
+          "zones": [
+            6.5,
+            52.0,
+            6.5,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "6-8-0",
+          "startedAt": "2026-01-11T08:00:00+09:00",
+          "durationSec": 3900,
+          "distanceM": 9750.0,
+          "zones": [
+            6.5,
+            52.0,
+            6.5,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "7-8-0",
+          "startedAt": "2026-01-12T08:00:00+09:00",
+          "durationSec": 3900,
+          "distanceM": 9750.0,
+          "zones": [
+            6.5,
+            52.0,
+            6.5,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "8-8-0",
+          "startedAt": "2026-01-13T08:00:00+09:00",
+          "durationSec": 3900,
+          "distanceM": 9750.0,
+          "zones": [
+            6.5,
+            52.0,
+            6.5,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "9-8-0",
+          "startedAt": "2026-01-14T08:00:00+09:00",
+          "durationSec": 3900,
+          "distanceM": 9750.0,
+          "zones": [
+            6.5,
+            52.0,
+            6.5,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "10-8-0",
+          "startedAt": "2026-01-15T08:00:00+09:00",
+          "durationSec": 3900,
+          "distanceM": 9750.0,
+          "zones": [
+            6.5,
+            52.0,
+            6.5,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        },
+        {
+          "id": "11-8-0",
+          "startedAt": "2026-01-16T08:00:00+09:00",
+          "durationSec": 3900,
+          "distanceM": 9750.0,
+          "zones": [
+            6.5,
+            52.0,
+            6.5,
+            0,
+            0
+          ],
+          "climbM": 0.0,
+          "route": null,
+          "source": "health"
+        }
+      ],
+      "now": "2026-01-19T00:00:00+09:00",
+      "expected": {
+        "mastery": {
+          "cardio": 6.461871628404291,
+          "tempo": 7.341487806075339,
+          "endurance": 7.2502895325752155,
+          "sprint": 3.4665868441506973,
+          "legs": 5.463595977771098
+        },
+        "training": {
+          "cardio": 2.8786701468455864,
+          "tempo": 3.195561143940925,
+          "endurance": 3.1561507459214426,
+          "sprint": 1.6473450245236114,
+          "legs": 2.4879183806831393
+        },
+        "condition": 35.607575088332794,
+        "stage": 2,
+        "notices": [],
+        "usual": 60,
+        "sweat": 4,
+        "load": 76.80000000000001
+      }
+    }
+  ]
+}

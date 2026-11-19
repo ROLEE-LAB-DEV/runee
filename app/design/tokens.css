@@ -1,0 +1,284 @@
+/* =====================================================================
+   runee 디자인 변수 (tokens.css) — 디자인 방
+   모든 화면이 이 파일을 먼저 불러온다. 색·글자·간격·둥글기·그림자·움직임을
+   화면마다 따로 정하지 않고 여기 이름을 쓴다. 설명: design/ui/디자인-기준.md
+   불러오기 순서: tokens.css → components.css → 각 화면의 css
+   어두운 화면(대결·인증 그림·성장 연출): 감싸는 요소에 data-theme="night"
+   ===================================================================== */
+
+:root {
+  /* ---------- 글꼴 (기기에 있는 것만) ---------- */
+  /* 첫 폰 앱은 안드로이드다. 안드로이드의 기본 한글 글꼴(Noto Sans CJK KR, 기기에 따라 제조사 글꼴)로
+     보인다는 전제로 정한다. 받아 써야 하는 글꼴에 기대지 않는다. 굵기는 400·500·700만 믿고,
+     800·900은 그 글꼴에 없으면 700으로 보여도 깨지지 않게 크기로 위계를 만든다. */
+  --font-sans: "Noto Sans CJK KR", "Noto Sans KR", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  /* 숫자 전용: 자리 폭이 같은 숫자로 바꿔 쓴다 (font-variant-numeric) */
+  --font-num: "Noto Sans CJK KR", "Noto Sans KR", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+
+  /* ---------- 기본 색 (팔레트, 직접 쓰기보다 아래 '역할 색'을 쓴다) ---------- */
+  --sun-50:  #fff6ec;
+  --sun-100: #ffe9d4;
+  --sun-200: #ffd0a8;
+  --sun-400: #ff9a5c;
+  --sun-500: #ff6b3d;   /* 주색: 새벽 해 오렌지 */
+  --sun-600: #ec5223;
+  --sun-700: #b83a14;
+
+  --mint-50:  #e8fbf5;
+  --mint-100: #c9f4e6;
+  --mint-400: #3fd6ad;
+  --mint-500: #14b88f;  /* 보조색: 성장·완료 민트 */
+  --mint-700: #0b7a5f;
+
+  --sky-100: #e3efff;
+  --sky-500: #3b82f6;
+  --sky-700: #1d4fb8;
+
+  --berry-100: #f1e8ff;
+  --berry-500: #8b5cf6;
+  --berry-700: #5b33b5;
+
+  --gold-100: #fff3c4;
+  --gold-400: #ffcf3d;
+  --gold-500: #f5b301;
+  --gold-700: #9a6b00;
+
+  --ink-900: #1b1d2e;   /* 밤 남색 (글자·어두운 화면) */
+  --ink-800: #252840;
+  --ink-700: #33375a;
+  --ink-600: #4a4f73;
+  --ink-500: #6b6f8e;
+  --ink-400: #9497b0;
+  --ink-300: #c3c5d6;
+  --ink-200: #e3e4ee;
+  --ink-100: #f1f1f7;
+
+  --cream-0:   #ffffff;
+  --cream-50:  #fffaf5;
+  --cream-100: #fbf3eb;
+  --cream-200: #f4e8dc;
+  --cream-300: #e9d9ca;
+
+  /* ---------- 역할 색 (밝은 화면, 기본) ---------- */
+  --c-bg:          var(--cream-100);  /* 화면 바탕 */
+  --c-bg-soft:     var(--cream-50);
+  --c-surface:     var(--cream-0);    /* 카드 */
+  --c-surface-2:   var(--cream-50);   /* 카드 안의 칸 */
+  --c-line:        #eee3d8;           /* 선 */
+  --c-line-strong: var(--cream-300);
+  --c-text:        var(--ink-900);    /* 본문 글자 */
+  --c-text-2:      var(--ink-600);    /* 보조 글자 */
+  --c-text-3:      var(--ink-500);    /* 희미한 글자 (설명, 단위) - 흰 바탕 대비 4.9:1 */
+  --c-text-invert: #ffffff;
+
+  --c-primary:       var(--sun-500);
+  --c-primary-press: var(--sun-600);
+  --c-primary-soft:  var(--sun-100);
+  --c-primary-ink:   var(--sun-700);  /* 주색 위가 아닌 흰 바탕 위의 주색 글자 */
+  --c-on-primary:    #ffffff;
+
+  --c-accent:      var(--mint-500);
+  --c-accent-soft: var(--mint-50);
+  --c-accent-ink:  var(--mint-700);
+
+  --c-success: var(--mint-500);
+  --c-warning: var(--gold-500);
+  --c-danger:  #e5484d;
+  --c-info:    var(--sky-500);
+
+  --c-focus: #2f6bff;
+  --c-scrim: rgba(18, 19, 32, .48);   /* 바닥 시트 뒤 어둡게 */
+
+  /* 캐릭터 무대 배경 (그림의 복숭아색 바탕과 이어지게) */
+  --c-stage-top:    #ffe7d6;
+  --c-stage-bottom: #ffd2b8;
+  --c-stage-glow:   rgba(255, 255, 255, .75);
+
+  /* ---------- 능력치 다섯 개의 색 (코드 키와 같은 이름) ---------- */
+  --stat-cardio:    #ff4f6d;  /* 심폐력: 심장 분홍빨강 */
+  --stat-tempo:     #ff8a1f;  /* 지속력: 주황 */
+  --stat-endurance: #12b07f;  /* 지구력: 초록 */
+  --stat-sprint:    #8b5cf6;  /* 스퍼트: 보라 번개 */
+  --stat-legs:      #2f7cf6;  /* 각력: 파랑 */
+  --stat-condition: #f5b301;  /* 컨디션: 노랑 */
+  /* 연한 바탕 (배지·막대 뒤) */
+  --stat-cardio-soft:    #ffe6eb;
+  --stat-tempo-soft:     #ffefe0;
+  --stat-endurance-soft: #def7ee;
+  --stat-sprint-soft:    #eee6ff;
+  --stat-legs-soft:      #e2edff;
+  --stat-condition-soft: #fff3c4;
+  /* 글자용 진한 색 (흰·연한 바탕 위의 작은 글자는 이것을 쓴다. 대비 4.5:1 이상) */
+  --stat-cardio-ink:    #c8193f;
+  --stat-tempo-ink:     #b04f00;
+  --stat-endurance-ink: #0b7a5f;
+  --stat-sprint-ink:    #6234d6;
+  --stat-legs-ink:      #1d5fd1;
+  --stat-condition-ink: #845c00;
+
+  /* ---------- 아이템 등급 색 (1~5) ---------- */
+  --grade-1: #8c90a8;  /* 기본 */
+  --grade-2: #14b88f;  /* 좋음 */
+  --grade-3: #2f7cf6;  /* 뛰어남 */
+  --grade-4: #8b5cf6;  /* 희귀 (달리기·대회·이벤트로만) */
+  --grade-5: #f5a300;  /* 전설 (달리기·대회·이벤트로만) */
+  --grade-1-soft: #f1f2f7;
+  --grade-2-soft: #e3f8f1;
+  --grade-3-soft: #e4eeff;
+  --grade-4-soft: #f0e9ff;
+  --grade-5-soft: #fff2cf;
+  --grade-1-ink: #5d6178;
+  --grade-2-ink: #0b7a5f;
+  --grade-3-ink: #1d5fd1;
+  --grade-4-ink: #6234d6;
+  --grade-5-ink: #845c00;
+
+  /* ---------- 그라데이션 ---------- */
+  --grad-sun:   linear-gradient(135deg, #ff7a3d 0%, #f24a2c 55%, #e8336a 100%);
+  --grad-dawn:  linear-gradient(180deg, #ffe9dc 0%, #ffd6c2 60%, #ffc7b0 100%);
+  --grad-mint:  linear-gradient(135deg, #3fe0b4 0%, #12b07f 100%);
+  --grad-gold:  linear-gradient(135deg, #ffe07a 0%, #ffb800 60%, #ff8f1f 100%);
+  --grad-night: linear-gradient(180deg, #2a2d52 0%, #1b1d2e 100%);
+  --grad-stage: radial-gradient(120% 80% at 50% 30%, #fff3ea 0%, var(--c-stage-top) 45%, var(--c-stage-bottom) 100%);
+
+  /* ---------- 글자 크기 단계 ---------- */
+  /* 이름 규칙: 용도로 쓴다. 숫자 단계는 --fs-* */
+  --fs-11: 11px;   /* 아주 작은 표시 (탭 이름, 단위) */
+  --fs-12: 12px;   /* 설명 */
+  --fs-13: 13px;   /* 보조 글 */
+  --fs-15: 15px;   /* 본문 (기본) */
+  --fs-17: 17px;   /* 카드 제목 */
+  --fs-20: 20px;   /* 화면 안 소제목 */
+  --fs-24: 24px;   /* 화면 제목 */
+  --fs-30: 30px;   /* 큰 제목 */
+  --fs-40: 40px;   /* 큰 숫자 */
+  --fs-56: 56px;   /* 아주 큰 숫자 (오늘 거리) */
+  --fs-72: 72px;   /* 연출용 숫자 (성장 순간) */
+
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-bold: 700;
+  --fw-heavy: 800;
+  --fw-black: 900;
+
+  --lh-tight: 1.15;
+  --lh-snug: 1.3;
+  --lh-body: 1.55;
+
+  --ls-tight: -0.035em;  /* 제목 */
+  --ls-num: -0.02em;     /* 큰 숫자 */
+  --ls-body: -0.01em;
+
+  /* ---------- 간격 (4px 단위) ---------- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+  --page-x: 20px;          /* 화면 좌우 여백 (폭 360 이하에서는 16) */
+  --tabbar-h: 64px;        /* 아래 탭 높이 (시스템 내비게이션 영역은 --safe-bottom 으로 따로 더한다) */
+  --topbar-h: 56px;
+  --tap-min: 48px;         /* 손가락으로 누르는 최소 크기 (안드로이드 기준 48) */
+  /* 시스템 표시줄을 피하는 여백. 앱 껍데기(웹뷰)가 화면 끝까지 그릴 때 값이 들어온다.
+     폰 앱 포장 방식이 정해지면 서비스 화면 방이 이 두 값을 채운다. 시안은 상태 표시줄 32, 아래 제스처 막대 24로 흉내 낸다. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* ---------- 둥글기 ---------- */
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;    /* 작은 카드, 입력칸 */
+  --r-lg: 20px;    /* 카드 */
+  --r-xl: 28px;    /* 큰 카드, 바닥 시트 */
+  --r-pill: 999px;
+
+  /* ---------- 그림자 (따뜻한 갈색 기운) ---------- */
+  --sh-1: 0 1px 2px rgba(80, 45, 20, .06), 0 1px 1px rgba(80, 45, 20, .04);
+  --sh-2: 0 4px 14px rgba(80, 45, 20, .08), 0 1px 3px rgba(80, 45, 20, .06);
+  --sh-3: 0 12px 32px rgba(80, 45, 20, .14), 0 3px 8px rgba(80, 45, 20, .06);
+  --sh-primary: 0 8px 20px rgba(255, 90, 50, .32);
+  --sh-inset: inset 0 1px 0 rgba(255, 255, 255, .6);
+
+  /* ---------- 움직임 ---------- */
+  --dur-1: 120ms;  /* 누름 반응 */
+  --dur-2: 200ms;  /* 작은 전환 (탭, 토글) */
+  --dur-3: 320ms;  /* 카드 등장, 시트 열기 */
+  --dur-4: 600ms;  /* 숫자 올라가기, 막대 채우기 */
+  --dur-5: 1200ms; /* 성장 순간 같은 연출 */
+  --ease-out: cubic-bezier(.22, 1, .36, 1);       /* 기본: 빠르게 시작해 부드럽게 멈춤 */
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --ease-bounce: cubic-bezier(.34, 1.56, .64, 1);  /* 통통 튀는 등장 (보상·배지에만) */
+
+  /* ---------- 겹침 순서 ---------- */
+  --z-tabbar: 20;
+  --z-sheet: 40;
+  --z-toast: 60;
+
+  color-scheme: light;
+}
+
+/* ---------- 어두운 화면: 대결, 인증 그림, 성장 연출, 밤 달리기 ---------- */
+[data-theme="night"] {
+  --c-bg:          var(--ink-900);
+  --c-bg-soft:     #202340;
+  --c-surface:     #262a4a;
+  --c-surface-2:   #2f3358;
+  --c-line:        rgba(255, 255, 255, .10);
+  --c-line-strong: rgba(255, 255, 255, .18);
+  --c-text:        #ffffff;
+  --c-text-2:      #d3d5ea;
+  --c-text-3:      #a3a7c7;
+  --c-text-invert: var(--ink-900);
+
+  --c-primary-soft: rgba(255, 107, 61, .18);
+  --c-primary-ink:  #ff9a6e;
+  --c-accent-soft:  rgba(20, 184, 143, .18);
+  --c-accent-ink:   #5fe8c2;
+
+  --c-stage-top:    #343a6b;
+  --c-stage-bottom: #1f2240;
+  --c-stage-glow:   rgba(255, 190, 140, .35);
+
+  --stat-cardio-soft:    rgba(255, 79, 109, .2);
+  --stat-tempo-soft:     rgba(255, 138, 31, .2);
+  --stat-endurance-soft: rgba(18, 176, 127, .2);
+  --stat-sprint-soft:    rgba(139, 92, 246, .24);
+  --stat-legs-soft:      rgba(47, 124, 246, .22);
+  --stat-condition-soft: rgba(245, 179, 1, .2);
+
+  /* 어두운 바탕에서는 글자용 색을 밝게 */
+  --stat-cardio-ink: #ff8da2; --stat-tempo-ink: #ffb26b; --stat-endurance-ink: #5fe0b4;
+  --stat-sprint-ink: #b9a0ff; --stat-legs-ink: #8db8ff; --stat-condition-ink: #ffd75e;
+  --grade-1-ink: #c3c5d6; --grade-2-ink: #5fe0b4; --grade-3-ink: #8db8ff; --grade-4-ink: #b9a0ff; --grade-5-ink: #ffd75e;
+
+  --grade-1-soft: rgba(140, 144, 168, .2);
+  --grade-2-soft: rgba(20, 184, 143, .2);
+  --grade-3-soft: rgba(47, 124, 246, .22);
+  --grade-4-soft: rgba(139, 92, 246, .24);
+  --grade-5-soft: rgba(245, 163, 0, .22);
+
+  --grad-stage: radial-gradient(120% 80% at 50% 30%, #4a4f8a 0%, var(--c-stage-top) 40%, var(--c-stage-bottom) 100%);
+
+  --sh-1: 0 1px 2px rgba(0, 0, 0, .3);
+  --sh-2: 0 6px 18px rgba(0, 0, 0, .35);
+  --sh-3: 0 16px 40px rgba(0, 0, 0, .45);
+  --sh-inset: inset 0 1px 0 rgba(255, 255, 255, .08);
+
+  color-scheme: dark;
+}
+
+/* 좁은 안드로이드 폰 (폭 360 이하) */
+@media (max-width: 360px) {
+  :root { --page-x: 16px; }
+}
+
+/* 움직임 줄이기를 켠 기기: 연출을 거의 없앤다 */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 1ms; --dur-2: 1ms; --dur-3: 1ms; --dur-4: 1ms; --dur-5: 1ms;
+  }
+}

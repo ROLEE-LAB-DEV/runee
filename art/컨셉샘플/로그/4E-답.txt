@@ -1,0 +1,7 @@
+세 이미지를 생성했지만, 지정 폴더로 복사하는 작업이 완료되지 않아 저장을 확인하지 못했습니다. 아래는 생성된 원본 경로입니다.
+
+- **S25**: [원본 PNG](C:/Users/user/.codex/generated_images/01a1ef53-d62c-7f43-b9e1-0c14e1f5843a/exec-a1a06bab-e1b0-4de4-936d-40fb63f4e04e.png) · 다시 그린 횟수 0회 · 머리 위 여백이 좁습니다.
+- **S26**: [원본 PNG](C:/Users/user/.codex/generated_images/01a1ef53-d62c-7f43-b9e1-0c14e1f5843a/exec-df4735f7-b4bf-44b3-b2b3-036ea9036ac7.png) · 다시 그린 횟수 0회 · 팔다리가 지정한 콩 모양 캐릭터보다 깁니다.
+- **S27**: [원본 PNG](C:/Users/user/.codex/generated_images/01a1ef53-d62c-7f43-b9e1-0c14e1f5843a/exec-90af8ad0-0dfb-4073-8916-ae8f17bec276.png) · 다시 그린 횟수 0회 · 인물이 다소 사실적으로 표현됐습니다.
+
+눈에 띄는 로고, 글자, 숫자는 발견하지 못했습니다.

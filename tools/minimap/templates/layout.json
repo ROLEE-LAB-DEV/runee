@@ -1,0 +1,38 @@
+{
+  "_설명": "위치는 [x, y], 상자는 [x, y, 너비, 높이] (픽셀). 글자 크기도 픽셀. story.png의 지도는 영상 끝 장면과 이어지도록 video의 map 값을 그대로 쓴다.",
+  "fonts": {"bold_weight": 800, "regular_weight": 500, "number_weight": 900},
+
+  "video": {
+    "size": [1080, 1920], "fps": 30, "seconds": 10,
+    "intro": 0.8, "finish_pop": 0.6, "crossfade": 0.5, "hold_min": 1.6,
+    "header_y": 70,
+    "map": [60, 230, 960, 960], "map_margin": 70,
+    "sprite_h": 150, "trail_len": 16, "bob_px": 9,
+    "distance_y": 1300, "distance_size": 190, "unit_size": 64,
+    "progress": [90, 1495, 900, 18],
+    "boxes_y": 1560, "box_h": 190, "box_label": 34, "box_value": 62,
+    "pop_size": 150
+  },
+
+  "story": {
+    "size": [1080, 1920], "header_y": 70,
+    "map": [60, 230, 960, 960], "map_margin": 70,
+    "portrait_box": [0, 1215, 540, 705],
+    "stats_x": 560, "stats_y": 1250,
+    "distance_size": 150, "unit_size": 56,
+    "row_label": 30, "row_value": 50, "row_gap": 100,
+    "brand_y": 1870
+  },
+
+  "feed": {
+    "size": [1080, 1350], "header_y": 52,
+    "map": [50, 140, 980, 640], "map_margin": 50,
+    "portrait_box": [0, 800, 520, 550],
+    "stats_x": 530, "stats_y": 810,
+    "distance_size": 140, "unit_size": 50,
+    "row_label": 28, "row_value": 44, "row_gap": 88,
+    "brand_y": 1312
+  },
+
+  "gif": {"width": 540, "fps": 12, "max_mb": 10}
+}

@@ -1,0 +1,15 @@
+{
+ "version": "0.0.1",
+ "configurations": [
+  {
+   "name": "char-8805",
+   "runtimeExecutable": "python",
+   "runtimeArgs": [
+    "-m",
+    "http.server",
+    "8805"
+   ],
+   "port": 8805
+  }
+ ]
+}

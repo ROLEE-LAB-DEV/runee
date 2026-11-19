@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>runee 시안 8a — 대회 목록</title>
+<link rel="stylesheet" href="../../../app/design/tokens.css">
+<link rel="stylesheet" href="../../../app/design/components.css">
+<link rel="stylesheet" href="../../../app/design/icons.css">
+<link rel="stylesheet" href="시안.css">
+<style>
+  .top { display: flex; align-items: center; padding: 52px 0 12px; }
+  .top h1 { font-size: 26px; font-weight: 900; letter-spacing: -.045em; margin-right: auto; }
+  .feat { position: relative; height: 236px; border-radius: var(--r-xl); overflow: hidden; color: #fff; background: url("../../../app/assets/ui/bg-arena-night.jpg") center 60% / cover; box-shadow: var(--sh-3); margin-top: 16px; }
+  .feat::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(27,29,46,.15), rgba(27,29,46,.9) 75%); }
+  .feat > * { position: relative; z-index: 2; }
+  .feat__badges { position: absolute; left: 16px; top: 16px; display: flex; gap: 6px; }
+  .feat__chars { position: absolute; right: 8px; top: 18px; display: flex; }
+  .feat__chars img { height: 112px; margin-left: -26px; filter: drop-shadow(0 8px 8px rgba(0,0,0,.4)); }
+  .feat__body { position: absolute; left: 16px; right: 16px; bottom: 16px; }
+  .feat__body h2 { font-size: 26px; font-weight: 900; letter-spacing: -.04em; }
+  .feat__body p { font-size: 13px; opacity: .85; margin: 2px 0 12px; }
+  .feat__row { display: flex; align-items: center; gap: 10px; }
+  .feat__row .rn-btn { margin-left: auto; }
+  .count { font-size: 13px; font-weight: 700; opacity: .9; }
+  .count b { font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .ct { display: grid; grid-template-columns: 48px 1fr auto; gap: 12px; align-items: center; padding: 14px; }
+  .ct__ic { width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; background: var(--s-soft, var(--c-primary-soft)); color: var(--s, var(--c-primary)); }
+  .ct b { font-size: 15.5px; font-weight: 800; display: block; letter-spacing: -.02em; }
+  .ct small { font-size: 12px; color: var(--c-text-3); }
+  .ct.soon { opacity: .72; }
+  .rec { display: grid; grid-template-columns: 92px 1fr; gap: 14px; align-items: center; padding: 10px; text-decoration: none; }
+  .rec img { width: 92px; height: 112px; border-radius: 14px; object-fit: cover; }
+  .rec b { display: block; font-size: 16px; font-weight: 900; letter-spacing: -.03em; margin: 6px 0 2px; }
+  .rec small { font-size: 12px; color: var(--c-text-3); }
+</style>
+</head>
+<body class="mock">
+<div class="rn-device rn-app">
+  <div class="rn-screen">
+    <div class="mock-status"><span>9:41</span><i></i></div>
+    <div class="rn-scroll">
+      <header class="top"><h1>대회</h1><button class="rn-btn rn-btn--icon rn-btn--circle" aria-label="내 대회 기록"><i class="rn-icon rn-i-records"></i></button></header>
+      <div class="rn-seg" role="tablist">
+        <button class="rn-seg__item" role="tab" aria-selected="true">캐릭터 대결</button>
+        <button class="rn-seg__item" role="tab" aria-selected="false">기록 대회</button>
+      </div>
+
+      <section class="feat">
+        <div class="feat__badges"><span class="rn-badge rn-badge--solid">이번 토요일</span><span class="rn-badge rn-badge--glass">장비 없이</span></div>
+        <div class="feat__chars"><img src="../../../app/assets/character/preset/p06/run-s.png" alt=""><img src="../../../app/assets/character/preset/p03/run-s.png" alt=""></div>
+        <div class="feat__body">
+          <h2>맨몸 컵</h2>
+          <p>장비 없이 달려서 키운 능력치로만 겨뤄요</p>
+          <div class="feat__row"><span class="count">시작까지 <b>2일 9시간</b></span><button class="rn-btn rn-btn--primary rn-btn--sm" style="padding:0 16px">출전 신청</button></div>
+        </div>
+      </section>
+
+      <div class="rn-section-title">열려 있는 대결</div>
+      <div class="rn-stack">
+        <a class="rn-card ct rn-card--press" href="06a-대결-출전.html" data-stat="tempo" style="text-decoration:none"><span class="ct__ic"><i class="rn-icon rn-i-swords"></i></span><span><b>오늘의 대결</b><small>매일 오후 8시 · 보상 땀방울</small></span><span class="rn-badge rn-badge--accent"><i class="rn-icon rn-i-check"></i>출전함</span></a>
+        <div class="rn-card ct" data-stat="endurance"><span class="ct__ic"><i class="rn-icon rn-i-sparkle"></i></span><span><b>신인전</b><small>시작 8주 안의 러너끼리 · 신인 훈장</small></span><i class="rn-icon rn-i-chevron" style="color:var(--c-text-3)"></i></div>
+        <div class="rn-card ct soon" data-stat="legs"><span class="ct__ic"><i class="rn-icon rn-i-stat-endurance"></i></span><span><b>언덕왕 컵</b><small>오르막 많은 코스 · 각력이 빛나요</small></span><span class="rn-badge rn-badge--soon">준비 중</span></div>
+      </div>
+
+      <div class="rn-section-title">기록 대회 <span class="rn-cap" style="font-weight:600">실제로 달린 기록으로 참가</span></div>
+      <a class="rn-card rec rn-card--press" href="08b-기록대회.html">
+        <img src="../../../app/assets/ui/poster-autumn-river.jpg" alt="">
+        <span>
+          <span class="rn-badge rn-badge--soon">준비 중</span>
+          <b>11월 그랑프리 · 가을 강변</b>
+          <small>11.29(토) – 11.30(일) · 5km 또는 10km<br>참가 무료 · 완주 훈장</small>
+        </span>
+      </a>
+    </div>
+
+    <nav class="rn-tabbar" aria-label="아래 탭">
+      <a class="rn-tab" href="02-홈.html"><i class="rn-icon rn-i-home"></i>홈</a>
+      <a class="rn-tab" aria-current="page" href="08a-대회.html"><i class="rn-icon rn-i-trophy"></i>대회</a>
+      <a class="rn-tab rn-tab--center" href="03-오늘의훈련.html"><span class="rn-tab__bubble"><i class="rn-icon rn-i-run"></i></span>오늘 훈련</a>
+      <a class="rn-tab" href="07-꾸미기.html"><i class="rn-icon rn-i-shirt"></i>꾸미기</a>
+      <a class="rn-tab" href="#"><i class="rn-icon rn-i-records"></i>기록</a>
+    </nav>
+    <div class="mock-home-ind"></div>
+  </div>
+</div>
+</body>
+</html>

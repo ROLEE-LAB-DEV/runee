@@ -1,0 +1,350 @@
+import {renderCard, renderStill} from './card.js';
+import {cardSize} from './card-layout.js';
+import {createGifEncoder} from './gif.js';
+
+const GIF_LIMIT = 10_000_000;
+const VIDEO_TYPES = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8'];
+const VIDEO_UNAVAILABLE = '이 브라우저에서는 영상을 저장할 수 없어요. GIF나 그림으로 저장해 주세요.';
+const VIDEO_FAILED = '영상을 저장하지 못했어요. GIF나 그림으로 저장해 주세요.';
+
+// The optional env supplies browser APIs or a clock to tests and other hosts.
+function services(env = {}) {
+  const document = env.document ?? globalThis.document;
+  const OffscreenCanvas = env.OffscreenCanvas ?? globalThis.OffscreenCanvas;
+  const schedule = env.setTimeout ?? globalThis.setTimeout.bind(globalThis);
+  return {
+    document,
+    navigator: env.navigator ?? globalThis.navigator,
+    MediaRecorder: env.MediaRecorder ?? globalThis.MediaRecorder,
+    URL: env.URL ?? globalThis.URL,
+    Blob: env.Blob ?? globalThis.Blob,
+    File: env.File ?? globalThis.File,
+    now: env.now ?? (() => globalThis.performance?.now() ?? Date.now()),
+    schedule,
+    unschedule: env.clearTimeout ?? globalThis.clearTimeout.bind(globalThis),
+    yieldTask: env.yieldTask ?? (() => new Promise(resolve => schedule(resolve, 0))),
+    makeGif: env.createGifEncoder ?? createGifEncoder,
+    createCanvas: env.createCanvas ?? ((width, height, {capture}) => {
+      if (!capture && typeof OffscreenCanvas === 'function') return new OffscreenCanvas(width, height);
+      if (!document) return null;
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      return canvas;
+    }),
+  };
+}
+
+function sizeOf(spec) {
+  return spec.size ?? cardSize();
+}
+
+function openContext(canvas, {read = false} = {}) {
+  const ctx = canvas?.getContext('2d', read ? {willReadFrequently: true} : undefined);
+  if (!ctx) throw new Error('그림을 그릴 수 없어요. 다른 브라우저에서 열어 주세요.');
+  return ctx;
+}
+
+function checkPositive(value, name) {
+  if (!Number.isFinite(value) || value <= 0) throw new RangeError(`${name} 값을 확인해 주세요.`);
+}
+
+function abortError() {
+  const error = new Error('저장을 취소했어요.');
+  error.name = 'AbortError';
+  return error;
+}
+
+function checkAbort(signal) {
+  if (signal?.aborted) throw abortError();
+}
+
+function toPng(canvas) {
+  if (typeof canvas.convertToBlob === 'function') return canvas.convertToBlob({type: 'image/png'});
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => {
+      if (blob) resolve(blob);
+      else reject(new Error('그림을 저장하지 못했어요.'));
+    }, 'image/png');
+  });
+}
+
+export async function exportPng(spec, {scale = 1, signal, onProgress, env} = {}) {
+  checkAbort(signal);
+  checkPositive(scale, '그림 크기');
+  const api = services(env);
+  const start = api.now();
+  if (onProgress) {
+    onProgress(0);
+    await api.yieldTask();
+    checkAbort(signal);
+  }
+  const [baseW, baseH] = sizeOf(spec);
+  const w = Math.max(1, Math.round(baseW * scale));
+  const h = Math.max(1, Math.round(baseH * scale));
+  const canvas = api.createCanvas(w, h, {capture: false});
+  const ctx = openContext(canvas);
+  ctx.setTransform(w / baseW, 0, 0, h / baseH, 0, 0);
+  renderStill(ctx, spec);
+  onProgress?.(1, 'finish');
+  checkAbort(signal);
+  const blob = await toPng(canvas);
+  checkAbort(signal);
+  return {blob, ms: api.now() - start, bytes: blob.size};
+}
+
+async function encodeGif(spec, {width, fps, seconds}, api, signal, report) {
+  const [baseW, baseH] = sizeOf(spec);
+  const height = Math.max(1, Math.round(width * baseH / baseW));
+  const canvas = api.createCanvas(width, height, {capture: false});
+  const ctx = openContext(canvas, {read: true});
+  ctx.setTransform(width / baseW, 0, 0, height / baseH, 0, 0);
+  const encoder = api.makeGif({width, height});
+  const frames = Math.max(1, Math.round(fps * seconds));
+  const delay = seconds * 1000 / frames;
+  for (let i = 0; i < frames; i++) {
+    checkAbort(signal);
+    renderCard(ctx, spec, frames === 1 ? 1 : i / (frames - 1));
+    const {data} = ctx.getImageData(0, 0, width, height);
+    const delayMs = (Math.round((i + 1) * delay / 10) - Math.round(i * delay / 10)) * 10;
+    encoder.addFrame(data, delayMs);
+    report((i + 1) / frames);
+    checkAbort(signal);
+    // Let the browser draw progress and dispatch cancellation between frames.
+    await api.yieldTask();
+  }
+  checkAbort(signal);
+  return {data: encoder.finish(), frames};
+}
+
+export async function exportGif(spec, {width = 540, fps = 12, seconds = 8, onProgress, signal, env} = {}) {
+  checkAbort(signal);
+  checkPositive(width, 'GIF 너비');
+  checkPositive(fps, '초당 그림 수');
+  checkPositive(seconds, 'GIF 길이');
+  width = Math.max(1, Math.round(width));
+  const api = services(env);
+  const start = api.now();
+  onProgress?.(0);
+  let result = await encodeGif(spec, {width, fps, seconds}, api, signal, p => onProgress?.(p * 0.9, 'frames'));
+  if (result.data.byteLength > GIF_LIMIT) {
+    result = null;
+    const smaller = Math.max(1, Math.min(480, Math.floor(width * 0.89)));
+    result = await encodeGif(spec, {width: smaller, fps: Math.min(10, fps), seconds}, api, signal, p => onProgress?.(0.9 + p * 0.09, 'frames'));
+  }
+  if (result.data.byteLength > GIF_LIMIT) {
+    throw new Error('GIF가 10MB를 넘어요. 재생 시간을 줄이거나 그림으로 저장해 주세요.');
+  }
+  if (onProgress) {
+    onProgress(0.99, 'finish');
+    await api.yieldTask();
+    checkAbort(signal);
+  }
+  const blob = new api.Blob([result.data], {type: 'image/gif'});
+  onProgress?.(1);
+  checkAbort(signal);
+  return {blob, ms: api.now() - start, bytes: blob.size, frames: result.frames};
+}
+
+function supportedVideoTypes(MediaRecorder, canvas) {
+  if (typeof canvas?.captureStream !== 'function' || typeof MediaRecorder?.isTypeSupported !== 'function') return [];
+  return VIDEO_TYPES.filter(type => MediaRecorder.isTypeSupported(type));
+}
+
+function openRecorder(MediaRecorder, stream, types) {
+  let cause;
+  for (const mimeType of types) {
+    try {
+      const recorder = new MediaRecorder(stream, {mimeType});
+      recorder.start(500);
+      return {recorder, mimeType};
+    } catch (error) {
+      cause = error;
+    }
+  }
+  throw cause;
+}
+
+function recordCanvas(canvas, ctx, spec, types, {fps, seconds, onProgress, signal}, api, start) {
+  const duration = seconds * 1000;
+  const interval = 1000 / fps;
+  return new Promise((resolve, reject) => {
+    let stream, recorder, timer, startedAt, settled = false, completed = false;
+    let nextFrame = 1;
+    const parts = [];
+
+    function cleanup() {
+      if (timer !== undefined) api.unschedule(timer);
+      signal?.removeEventListener('abort', cancel);
+      if (recorder) {
+        recorder.ondataavailable = recorder.onerror = recorder.onstop = null;
+        if (recorder.state !== 'inactive') {
+          try { recorder.stop(); } catch { /* Recorder may already be stopping. */ }
+        }
+      }
+      for (const track of stream?.getTracks() ?? []) track.stop();
+    }
+
+    function fail(error) {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(error);
+    }
+
+    function cancel() {
+      fail(abortError());
+    }
+
+    function tick() {
+      if (settled) return;
+      try {
+        const elapsed = Math.max(0, api.now() - startedAt);
+        const t = Math.min(1, elapsed / duration);
+        // 일부 기기는 MP4 인코더가 조용히 빈 파일만 낸다. 5초가 지나도 데이터가 없으면 바로 포기해 다음 형식으로 넘어간다.
+        if (elapsed > 5000 && t < 1 && !parts.length) { fail(new Error(VIDEO_FAILED)); return; }
+        renderCard(ctx, spec, t);
+        if (t === 1) {
+          completed = true;
+          stream.getVideoTracks?.()[0]?.requestFrame?.();
+          recorder.stop();
+          return;
+        }
+        onProgress?.(t);
+        if (settled) return;
+        const now = api.now() - startedAt;
+        nextFrame = Math.max(nextFrame + 1, Math.floor(now / interval) + 1);
+        timer = api.schedule(tick, Math.max(0, Math.min(nextFrame * interval, duration) - now));
+      } catch (cause) {
+        fail(new Error(VIDEO_FAILED, {cause}));
+      }
+    }
+
+    try {
+      checkAbort(signal);
+      signal?.addEventListener('abort', cancel, {once: true});
+      renderCard(ctx, spec, 0);
+      stream = canvas.captureStream(fps);
+      const selected = openRecorder(api.MediaRecorder, stream, types);
+      recorder = selected.recorder;
+      recorder.ondataavailable = event => { if (event.data?.size) parts.push(event.data); };
+      recorder.onerror = event => fail(new Error(VIDEO_FAILED, {cause: event.error}));
+      recorder.onstop = () => {
+        if (settled) return;
+        if (!completed || !parts.length) {
+          fail(new Error(VIDEO_FAILED));
+          return;
+        }
+        try {
+          const mimeType = recorder.mimeType || selected.mimeType;
+          const blob = new api.Blob(parts, {type: mimeType});
+          const ext = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm';
+          onProgress?.(1);
+          if (settled) return;
+          settled = true;
+          cleanup();
+          resolve({blob, mimeType, ext, ms: api.now() - start, bytes: blob.size});
+        } catch (error) {
+          fail(error);
+        }
+      };
+      startedAt = api.now();
+      onProgress?.(0);
+      if (!settled) timer = api.schedule(tick, Math.min(interval, duration));
+    } catch (cause) {
+      fail(cause?.name === 'AbortError' ? cause : new Error(VIDEO_FAILED, {cause}));
+    }
+  });
+}
+
+export async function exportVideo(spec, {fps = 30, seconds = 8, onProgress, signal, env} = {}) {
+  checkAbort(signal);
+  checkPositive(fps, '초당 그림 수');
+  checkPositive(seconds, '영상 길이');
+  const api = services(env);
+  const start = api.now();
+  const canvas = api.createCanvas(...sizeOf(spec), {capture: true});
+  const types = supportedVideoTypes(api.MediaRecorder, canvas);
+  if (!types.length) throw new Error(VIDEO_UNAVAILABLE);
+  // WebCodecs VideoEncoder could render faster than real time with a container muxer.
+  const ctx = openContext(canvas);
+  let lastError;
+  // 형식을 하나씩 시도한다(MP4가 되다 안 되다 하는 기기 대비). 사용자가 취소한 경우만 멈춘다.
+  let mp4Failed = false;
+  for (const type of types) {
+    if (mp4Failed && type.startsWith('video/mp4')) continue; // 같은 MP4 인코더라 또 해도 같다
+    try {
+      return await recordCanvas(canvas, ctx, spec, [type], {fps, seconds, onProgress, signal}, api, start);
+    } catch (error) {
+      if (error?.name === 'AbortError') throw error;
+      lastError = error;
+      if (type.startsWith('video/mp4')) mp4Failed = true;
+      console.warn?.('[영상] 이 형식은 건너뛰어요:', type, error?.cause ?? error);
+    }
+  }
+  throw lastError;
+}
+
+export function canShareFiles(navigator, files) {
+  try {
+    return typeof navigator?.share === 'function' && navigator.canShare?.({files}) === true;
+  } catch {
+    return false;
+  }
+}
+
+export async function shareFiles(files, {title, text, env} = {}) {
+  const api = services(env);
+  const list = Array.from(files);
+  if (!list.length) return {method: 'download', ok: false};
+  try {
+    if (canShareFiles(api.navigator, list)) {
+      await api.navigator.share({files: list, title, text});
+      return {method: 'share', ok: true};
+    }
+  } catch (error) {
+    if (error?.name === 'AbortError') return {method: 'share', ok: false};
+  }
+
+  if (!api.document?.body || !api.URL?.createObjectURL) return {method: 'download', ok: false};
+  try {
+    for (const file of list) {
+      const link = api.document.createElement('a');
+      const url = api.URL.createObjectURL(file);
+      try {
+        link.href = url;
+        link.download = file.name || 'runee';
+        api.document.body.appendChild(link);
+        link.click();
+      } finally {
+        link.remove();
+        api.schedule(() => api.URL.revokeObjectURL(url), 1000);
+      }
+    }
+    return {method: 'download', ok: true};
+  } catch {
+    return {method: 'download', ok: false};
+  }
+}
+
+let nextExportId = Math.floor(Math.random() * 36 ** 4);
+
+export function suggestFileName(run, kind = 'png') {
+  const date = /^\d{4}-\d{2}-\d{2}/.exec(run?.startedAt)?.[0] ?? new Date().toISOString().slice(0, 10);
+  const km = Number.isFinite(run?.distanceM) ? Math.max(0, run.distanceM) / 1000 : 0;
+  const format = String(kind).split(';')[0].split('/').at(-1);
+  const ext = ['png', 'gif', 'mp4', 'webm'].includes(format) ? format : kind === 'video' ? 'mp4' : 'png';
+  const id = (nextExportId++).toString(36).padStart(4, '0');
+  return `runee-${date.replaceAll('-', '')}-${km.toFixed(1)}km-${id}.${ext}`;
+}
+
+export function describeSupport(options = {}) {
+  const api = services(options.env ?? options);
+  const types = supportedVideoTypes(api.MediaRecorder, api.createCanvas(1, 1, {capture: true}));
+  const formats = [...new Set(types.map(type => type.startsWith('video/mp4') ? 'MP4' : 'WebM'))];
+  const video = formats.length ? `${formats.join(' 또는 ')} 영상으로 저장할 수 있어요.` : VIDEO_UNAVAILABLE;
+  const canShare = typeof api.File === 'function'
+    && canShareFiles(api.navigator, [new api.File([''], 'runee.png', {type: 'image/png'})]);
+  const share = canShare ? '파일을 바로 공유할 수 있어요.' : '파일을 저장한 뒤 공유할 수 있어요.';
+  return `${video} ${share}`;
+}

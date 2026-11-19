@@ -1,0 +1,5 @@
+세 이미지를 생성했으나 저장 명령이 응답하지 않아 지정 경로에 저장됐는지 확인하지 못했습니다. 아래는 생성 원본 경로입니다.
+
+- `short-up-cap.png` — [생성 원본](C:/Users/user/.codex/generated_images/01a1ee8f-859b-71b1-8ab5-e1206e1073ee/exec-f18fb608-256d-4525-a9af-1f70d5c45a9d.png) — 다시 그린 횟수 0회 — 눈에 띄는 문제 없음.
+- `ponytail-cap.png` — [생성 원본](C:/Users/user/.codex/generated_images/01a1ee8f-859b-71b1-8ab5-e1206e1073ee/exec-2448727b-c7d0-4e5c-8c6f-d14109857817.png) — 다시 그린 횟수 0회 — 눈에 띄는 문제 없음.
+- `bob-headband.png` — [생성 원본](C:/Users/user/.codex/generated_images/01a1ee8f-859b-71b1-8ab5-e1206e1073ee/exec-51433993-3e72-492c-83af-a0bfdeee2a71.png) — 다시 그린 횟수 0회 — 눈에 띄는 문제 없음.

@@ -1,0 +1,46 @@
+.pill.event { background: #f7e2fa; color: #6a3373; }
+
+.item-art { border: 1px solid var(--item-frame, var(--border)); }
+.item-art-mint { --item-frame: #8dc9b5; }
+.item-art-blue { --item-frame: #9cbde8; }
+.item-art-gold { --item-frame: #d6b469; }
+.item-art-event { --item-frame: #ca94d4; }
+.item-art [hidden] { display: none; }
+.item-empty .item-art, .item-locked .item-art {
+  opacity: 0.55;
+  filter: saturate(0.5);
+}
+
+[data-screen='gear'] .item-slot > *,
+[data-screen='itemdetail'] .item-slot > * { max-width: 100%; }
+.collection-grid .item-art { height: 76px; }
+
+:is([data-screen='shop'], [data-screen='forge'], [data-screen='records']) .line {
+  flex-wrap: wrap;
+}
+:is([data-screen='shop'], [data-screen='forge'], [data-screen='records']) :is(.card, .app3-panel, .run-log-entry) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.shop-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.shop-tabs button { padding-inline: 6px; }
+.shop-product {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+}
+.shop-product > .item-art { height: 52px; }
+.shop-product .button { white-space: normal; }
+.shop-later .pill { max-width: 100%; }
+
+[data-screen='forge'] select { min-width: 0; max-width: 100%; }
+[data-screen='forge'] .app3-item-line > div { min-width: 0; }
+[data-screen='forge'] .app3-item-line > .item-art { width: 60px; height: 60px; }
+
+.record-totals dd { margin: 0; }
+.records-chart li { min-width: 0; }
+.records-chart strong { text-align: center; white-space: normal; }
+.run-log-entry .chips { min-width: 0; }
+[data-screen='records'] .record-route { width: 100%; min-width: 0; }
+[data-screen='records'] .record-route svg { display: block; width: 100%; }

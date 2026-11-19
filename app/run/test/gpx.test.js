@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { parseGpx, parseCsv, parseRouteFile, readRouteFile } from '../lib/gpx.js';
+import { prepareRoute } from '../lib/geo.js';
+
+async function sample(file) {
+  const text = await readFile(new URL(`../samples/${file}`, import.meta.url), 'utf8');
+  const parsed = parseRouteFile(file, text);
+  assert.equal(parsed.ok, true, parsed.message);
+  return prepareRoute(parsed.points);
+}
+
+test('견본 3개 거리와 도심 GPX·CSV의 일치', async () => {
+  const [riverside, park, downtown, csv] = await Promise.all(
+    ['강변왕복-5km.gpx', '공원순환-3km.gpx', '도심-10km.gpx', '도심-10km.csv'].map(sample));
+  for (const [route, expected] of [[riverside, 5010], [park, 3020], [downtown, 10090]]) {
+    assert.ok(Math.abs(route.totalM - expected) < 25, String(route.totalM));
+  }
+  assert.deepEqual(csv, downtown);
+});
+
+test('이름, 높이, 시간대 없는 시각, 구간 사이 거리 제외', () => {
+  const xml = `<g:gpx><g:trk><g:name>강 &amp; 길</g:name><g:trkseg>
+    <g:trkpt lon='127' lat='37'><g:ele>32.5</g:ele><g:time>2026-11-18T08:00:00</g:time></g:trkpt>
+    <g:trkpt lat="37.001" lon="127"><g:time>2026-11-18T08:01:00Z</g:time></g:trkpt>
+    </g:trkseg><g:trkseg><g:trkpt lat="38" lon="127"><g:time>2026-11-18T08:02:00Z</g:time></g:trkpt>
+    <g:trkpt lat="38.001" lon="127"><g:time>2026-11-18T08:03:00Z</g:time></g:trkpt>
+    </g:trkseg></g:trk></g:gpx>`;
+  const parsed = parseGpx(xml);
+  assert.equal(parsed.name ?? parsed.title, '강 & 길');
+  assert.equal(parsed.points[0].ele, 32.5);
+  assert.equal(parsed.points[0].t, Date.parse('2026-11-18T08:00:00Z') / 1000);
+  assert.deepEqual(parsed.segBreaks, [2]);
+  const route = prepareRoute(parsed.points);
+  assert.equal(route.pts[1].d, route.pts[2].d);
+  assert.equal(route.durationSec, 180);
+});
+
+test('rtept, CSV 머리글, 시간 없는 경로', () => {
+  const parsed = parseGpx('<gpx><rte><rtept lat="37" lon="127"/><rtept lat="38" lon="127"/></rte></gpx>');
+  assert.equal(parsed.points.length, 2);
+  const csv = parseCsv('\uFEFF# 주석\n"위도","경도","초"\n37,127\n38,127,');
+  const points = csv.points ?? csv;
+  assert.deepEqual(points, parsed.points);
+  assert.equal(prepareRoute(points).durationSec, null);
+});
+
+const unsupported = '아직 읽지 못하는 형식이에요. GPX로 내보내 주세요.';
+
+test('GPX는 정해진 트랙과 경로의 점만 읽고 metadata와 extensions의 점은 무시한다', () => {
+  const fake = '<trk><trkseg><trkpt lat="10" lon="20"><time>잘못된 시간</time></trkpt></trkseg></trk>';
+  const metadata = `<metadata><rtept lat="10" lon="20"/>${fake}</metadata>`;
+  const xml = `<gpx>${metadata}<trk><trkseg>
+    <trkpt lat="37" lon="127"/><extensions>${fake}</extensions><trkpt lat="37.001" lon="127"/>
+    </trkseg></trk><rte><rtept lat="38" lon="127"/></rte></gpx>`;
+  const parsed = parseGpx(xml);
+  assert.deepEqual(parsed.points.map(({ lat }) => lat), [37, 37.001, 38]);
+  assert.deepEqual(parsed.segBreaks, [2]);
+  assert.deepEqual(parseRouteFile('run.gpx', `<gpx>${metadata}</gpx>`), {
+    ok: false, message: '이 파일에서 달린 길을 찾지 못했어요. GPX 파일(.gpx)인지 확인해 주세요.',
+  });
+});
+
+test('가져오기에서 읽기 전 파일 크기와 파싱 중 점 수를 확인하고 50km 초과 튐을 제외한다', async () => {
+  const bytes = 5 * 1024 * 1024;
+  for (const name of ['run.GPX', 'run.csv']) {
+    const file = { name, size: bytes + 1, text: () => assert.fail('큰 파일을 열면 안 돼요') };
+    assert.deepEqual(await readRouteFile(file), { ok: false, message: '파일이 너무 커요(5MB 이하)' });
+  }
+  const csv = '37,127\n'.repeat(19_999) + '37.001,127\n';
+  const open = await readRouteFile({ name: 'run.csv', size: bytes, text: async () => csv });
+  assert.equal(open.points.length, 20_000);
+  const track = count => '<gpx><rte>' + '<rtept lat="37" lon="127"/>'.repeat(count - 1) +
+    '<rtept lat="37.001" lon="127"/></rte></gpx>';
+  assert.equal(parseRouteFile('run.gpx', track(20_000)).points.length, 20_000);
+  for (const [name, text] of [['run.csv', csv + '37,127\n'], ['run.gpx', track(20_001)]]) {
+    assert.deepEqual(parseRouteFile(name, text), { ok: false, message: '점이 너무 많아요' });
+  }
+  const prepareCsv = text => prepareRoute(parseRouteFile('run.csv', text).points);
+  const spike = prepareCsv('37,127\n38,127\n37.001,127');
+  const longLeg = prepareCsv('37,127\n37.001,127\n38,127');
+  for (const route of [spike, longLeg]) {
+    assert.ok(route.totalM > 110 && route.totalM < 112, String(route.totalM));
+  }
+  assert.deepEqual(spike.pts.map(({ lat }) => lat), [37, 37.001]);
+  assert.equal(longLeg.pts.at(-1).segBreak, true);
+});
+for (const [description, name, contents, message] of [
+  ['KML', 'run.kml', '<kml/>', unsupported],
+  ['FIT', 'run.fit', '', unsupported],
+  ['GPX 내용 없음', 'run.gpx', '<gpx><trk/></gpx>', '이 파일에서 달린 길을 찾지 못했어요. GPX 파일(.gpx)인지 확인해 주세요.'],
+  ['점 부족', 'run.csv', '37,127,0', '점이 너무 적어요(2개 미만).'],
+  ['좌표 뒤바뀜', 'run.csv', '127,37,0\n127,38,60', '위도와 경도가 바뀐 것 같아요.'],
+  ['시간 역행', 'run.csv', '37,127,60\n38,127,0', '시간이 거꾸로 가는 곳이 있어요.'],
+  ['좌표 숫자 오류', 'run.gpx', '<gpx><rte><rtept lat="x" lon="127"/><rtept lat="38" lon="127"/></rte></gpx>', /^위도와 경도를 (?:숫자로 )?읽을 수 없어요\./],
+  ['시간 형식 오류', 'run.csv', '37,127,2026-02-30T08:00:00\n38,127,0', /^시간을 읽을 수 없어요\./],
+]) {
+  test(`잘못된 파일 안내 · ${description}`, () => {
+    const result = parseRouteFile(name, contents);
+    assert.equal(result.ok, false);
+    if (typeof message === 'string') assert.equal(result.message, message);
+    else assert.match(result.message, message);
+  });
+}
+

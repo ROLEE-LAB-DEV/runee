@@ -1,0 +1,34 @@
+[
+  {
+    "id": "riverside-5km",
+    "file": "강변왕복-5km.gpx",
+    "title": "강변 왕복 5km",
+    "distanceM": 5000,
+    "place": "서울 · 여의도 한강공원",
+    "mapId": "yeouido-riverside"
+  },
+  {
+    "id": "park-loop-3km",
+    "file": "공원순환-3km.gpx",
+    "title": "공원 순환 3km",
+    "distanceM": 3000,
+    "place": "서울 · 올림픽공원",
+    "mapId": "olympic-park"
+  },
+  {
+    "id": "downtown-10km",
+    "file": "도심-10km.gpx",
+    "title": "도심 10km",
+    "distanceM": 10000,
+    "place": "서울 · 청계천과 종로",
+    "mapId": "downtown-jongno"
+  },
+  {
+    "id": "downtown-10km",
+    "file": "도심-10km.csv",
+    "title": "도심 10km",
+    "distanceM": 10000,
+    "place": "서울 · 청계천과 종로",
+    "mapId": "downtown-jongno"
+  }
+]

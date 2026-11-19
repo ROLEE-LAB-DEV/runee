@@ -1,0 +1,45 @@
+const BLOCKED_TEXT = /상점|결제|구매|충전|유료|할인|구독|판매|장바구니|측정|부상\s*위험|근력/;
+const CAP_CODES = ['day-cap', 'stat-cap', 'growth-enough'];
+const SAVED = '달린 기록과 인증은 그대로 저장돼요';
+
+export function selectNotices(items, settings) {
+  if (!Array.isArray(items)) return [];
+  const seen = new Set();
+  return items.flatMap(item => {
+    const { level = 1, code, key, text } = typeof item === 'string' ? { text: item } : (item ?? {});
+    if (![1, 2, 3].includes(level) || (level === 1 && settings?.hideLevel1Notices === true) ||
+        typeof text !== 'string' || !text.trim() || BLOCKED_TEXT.test(text)) return [];
+    return [{ level, code: code ?? key ?? text, text, ...(key && { key }) }];
+  }).sort((a, b) => b.level - a.level).filter(({ code }) => {
+    if (seen.has(code)) return false;
+    seen.add(code);
+    return true;
+  });
+}
+
+export function checkRunQuietly(ctx, run, recentRuns, options) {
+  try {
+    return ctx.engine?.checkRun?.(run, recentRuns, ...(options ? [options] : []));
+  } catch {
+    return undefined;
+  }
+}
+
+export function growthFeedback(result, preview, settings) {
+  const items = Array.isArray(result.notices) && result.notices.length ? result.notices : preview?.notices;
+  const all = selectNotices(items);
+  const notices = selectNotices(all, settings);
+  const cap = all.find(({ code, key }) => CAP_CODES.includes(code) || CAP_CODES.includes(key));
+  const dayCap = notices.find(({ code, key }) => code === 'day-cap' || key === 'day-cap');
+  const battery = preview?.curve?.battery;
+  let batteryLine = '';
+  if (Number.isFinite(battery?.before) && Number.isFinite(battery?.after)) {
+    const before = Math.round(battery.before);
+    const after = Math.round(battery.after);
+    batteryLine = dayCap?.text ?? (before === after ? `성장 배터리는 ${after}% 그대로예요` : `이번 달리기로 ${before}% → ${after}%`);
+  }
+  const capSaved = cap && ![batteryLine, ...notices.map(({ text }) => text)].some(text => text.includes(SAVED))
+    ? `${SAVED}.` : '';
+  return { notices: notices.map(({ level, code, text }) => ({ level, code, text })),
+    batteryLine, capSaved, hasCap: Boolean(cap) };
+}

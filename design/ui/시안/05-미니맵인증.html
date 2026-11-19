@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>runee 시안 5 — 미니맵 인증</title>
+<link rel="stylesheet" href="../../../app/design/tokens.css">
+<link rel="stylesheet" href="../../../app/design/components.css">
+<link rel="stylesheet" href="../../../app/design/icons.css">
+<link rel="stylesheet" href="시안.css">
+<link rel="stylesheet" href="share-card.css">
+<style>
+  .screen-night { background: radial-gradient(120% 60% at 50% 0%, #2f3463 0%, var(--ink-900) 60%); }
+  .bar { position: absolute; left: 0; right: 0; top: 47px; height: 52px; display: flex; align-items: center; padding: 0 8px; z-index: 5; }
+  .bar h1 { flex: 1; text-align: center; font-size: 17px; font-weight: 800; margin-right: 44px; }
+
+  /* 미리보기 틀: 공유 그림(270x480)을 줄여서 보여 준다 */
+  .preview { position: absolute; left: 50%; top: 100px; width: 243px; height: 432px; margin-left: -121.5px; border-radius: 22px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.08); }
+  .preview .story { transform: scale(.9); transform-origin: 0 0; }
+
+  .vbar { position: absolute; left: 10px; right: 10px; top: 8px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.25); z-index: 3; }
+  .vbar i { display: block; width: 38%; height: 100%; border-radius: inherit; background: #fff; }
+  /* 미리보기 아래: 재생 + 꾸밈 고르기 */
+  .under { position: absolute; left: var(--page-x); right: var(--page-x); top: 538px; display: flex; align-items: center; gap: 8px; }
+  .play { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 0; display: grid; place-items: center; background: #fff; color: var(--ink-900); }
+  .play .rn-icon { width: 16px; height: 16px; }
+  .under .time { font-size: 12px; color: var(--c-text-3); font-variant-numeric: tabular-nums; font-weight: 700; margin-right: auto; }
+  .tplb { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 12px 0 7px; white-space: nowrap; border-radius: 999px; border: 0; background: var(--c-surface); color: var(--c-text-2); font-size: 13px; font-weight: 700; }
+  .tplb i { width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+  .tplb[aria-pressed="true"] { background: #fff; color: var(--ink-900); }
+  .controls { position: absolute; left: var(--page-x); right: var(--page-x); top: 590px; display: flex; flex-direction: column; gap: 8px; }
+  .fmt { align-items: center; }
+  .fmt .rn-chip { min-height: 40px; }
+  .fmt-note { margin-left: auto; font-size: 11.5px; color: var(--c-text-3); white-space: nowrap; }
+  .opt { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-radius: 16px; background: var(--c-surface); }
+  .opt .rn-icon { color: var(--c-text-2); width: 20px; height: 20px; }
+  .opt div { flex: 1; font-size: 14px; font-weight: 700; }
+  .opt div small { display: block; font-size: 11.5px; font-weight: 500; color: var(--c-text-3); }
+  .actions { position: absolute; left: var(--page-x); right: var(--page-x); bottom: 30px; display: grid; grid-template-columns: 1fr 1.7fr; gap: 10px; }
+  @media (max-height: 800px) {
+    .preview { top: 92px; width: 207px; height: 368px; margin-left: -103.5px; }
+    .preview .story { transform: scale(.7667); }
+    .under { top: 468px; }
+    .controls { top: 520px; }
+  }
+</style>
+</head>
+<body class="mock">
+<div class="rn-device rn-app">
+  <div class="rn-screen screen-night" data-theme="night">
+    <div class="mock-status mock-status--light" style="background:none"><span>9:41</span><i></i></div>
+    <div class="bar"><a class="rn-btn rn-btn--icon" href="03-오늘의훈련.html" aria-label="닫기"><i class="rn-icon rn-i-close"></i></a><h1>인증 만들기</h1></div>
+
+    <div class="preview">
+      <!-- 공유 그림 자체 -->
+      <div class="vbar" aria-hidden="true"><i></i></div>
+      <div class="story" id="story">
+        <div class="story__map"><img src="../../../app/assets/ui/map-night.svg" alt=""><svg id="route" viewBox="0 0 390 520"></svg></div>
+        <div class="story__runner" id="runner"><img src="../../../app/assets/character/preset/p03/run-s.png" alt=""></div>
+        <div class="story__shade"></div>
+        <div class="story__top">
+          <div class="story__date"><b>11월 18일 수요일</b>아침 달리기</div>
+          <span class="story__mark">runee</span>
+        </div>
+        <div class="story__bottom">
+          <div class="story__dist">5.20<small>km</small></div>
+          <div class="story__row"><span><small>시간</small>32:10</span><span><small>평균 페이스</small>6’11”</span><span class="row-streak"><small>연속 달리기</small>4일째</span><span class="row-grow"><small>지속력</small><b class="up">▲0.8</b></span></div>
+          <div class="story__grow">
+            <img src="../../../app/assets/character/preset/p03/portrait-s.png" alt="">
+            <div><b>새벽바람 · 3단계 리듬</b><span>오늘 지속력이 자랐어요</span></div>
+            <span class="up">▲0.8</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="under">
+      <button class="play" aria-label="재생 (0:03 / 0:08)"><i class="rn-icon rn-i-play"></i></button><span class="time"></span>
+      <button class="tplb" aria-pressed="true"><i style="background:linear-gradient(160deg,#2f3463,#1b1d2e)"></i>밤</button>
+      <button class="tplb"><i style="background:linear-gradient(160deg,#ffd6c2,#ff8a5c)"></i>새벽</button>
+      <button class="tplb"><i style="background:#f4ede2"></i>종이</button>
+    </div>
+
+    <div class="controls">
+      <div class="rn-seg" role="tablist" aria-label="보낼 곳" style="background:var(--c-surface); border-color:transparent">
+        <button class="rn-seg__item" role="tab" aria-selected="true">스토리 9:16</button>
+        <button class="rn-seg__item" role="tab" aria-selected="false">피드 4:5</button>
+        <button class="rn-seg__item" role="tab" aria-selected="false">카톡 1:1</button>
+      </div>
+      <div class="rn-chips fmt" aria-label="형식">
+        <button class="rn-chip">그림</button><button class="rn-chip" aria-pressed="true">영상 8초</button><button class="rn-chip">GIF</button>
+        <span class="fmt-note">카톡은 그림으로 보내요</span>
+      </div>
+      <label class="opt"><i class="rn-icon rn-i-eye-off"></i><div>출발·도착 근처 빼기<small>집이나 회사 근처의 길을 그림에서 빼요</small></div><input class="rn-switch" type="checkbox" checked></label>
+    </div>
+
+    <div class="actions">
+      <button class="rn-btn rn-btn--lg"><i class="rn-icon rn-i-download"></i>저장</button>
+      <button class="rn-btn rn-btn--primary rn-btn--lg"><i class="rn-icon rn-i-share"></i>공유하기</button>
+    </div>
+    <div class="mock-home-ind mock-home-ind--light"></div>
+  </div>
+</div>
+<script type="module">
+  import { drawRoute, pointAt } from './시안.js';
+  // 공유 그림 비율: 주소 끝 ?r=feed (4:5) 또는 ?r=square (1:1). 없으면 스토리 9:16
+  const story = document.getElementById('story');
+  const r = new URLSearchParams(location.search).get('r');
+  if (r === 'feed' || r === 'square') story.classList.add('story--' + r);
+  const svg = document.getElementById('route');
+  drawRoute(svg, { hideEnds: true, night: true, progress: 1, width: 8 });
+  const cs = getComputedStyle(story);
+  const s = parseFloat(cs.getPropertyValue('--map-s')), mx = parseFloat(cs.getPropertyValue('--map-x')), my = parseFloat(cs.getPropertyValue('--map-y'));
+  const p = pointAt(svg, parseFloat(cs.getPropertyValue('--runner-t')) || .42);
+  const runner = document.getElementById('runner');
+  runner.style.left = (p.x * s + mx) + 'px'; runner.style.top = (p.y * s + my) + 'px';
+</script>
+</body>
+</html>

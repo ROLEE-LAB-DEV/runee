@@ -1,0 +1,5 @@
+지정 경로에 저장하는 명령이 완료되지 않아, 생성된 원본 경로를 적습니다.
+
+- [ponytail-sunglasses 원본](C:/Users/user/.codex/generated_images/01a1eea1-88dd-72f1-865a-d1afbe9325b3/exec-10cafdbb-ce3f-4e84-938d-195561ea19f7.png) — 다시 그린 횟수: 0회 — 눈에 띄는 문제 없음.
+- [long-straight-sunglasses 원본](C:/Users/user/.codex/generated_images/01a1eea1-88dd-72f1-865a-d1afbe9325b3/exec-3ac0e596-831d-4de1-bc2b-d6fd4f41562a.png) — 다시 그린 횟수: 0회 — 눈에 띄는 문제 없음.
+- [wavy-short-sunglasses 원본](C:/Users/user/.codex/generated_images/01a1eea1-88dd-72f1-865a-d1afbe9325b3/exec-02d8afa3-a69d-4563-b4b1-83d02df1cecd.png) — 다시 그린 횟수: 0회 — 안경다리에 작은 표시처럼 보이는 부분이 있음.

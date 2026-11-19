@@ -1,0 +1,116 @@
+.records-page .rn-pagehead {
+  align-items: center;
+  margin-bottom: 0;
+}
+
+.records-week {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+}
+
+.records-week-preview { overflow-wrap: anywhere; }
+.records-week .rn-btn { min-height: var(--tap-min); }
+.records-copy-status:empty { display: none; }
+
+.records-copy-field {
+  position: fixed;
+  inset: 0 auto auto 0;
+  opacity: 0;
+}
+
+.records-metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.records-metrics > .rn-metric {
+  padding-inline: var(--sp-2);
+}
+
+.records-metrics > .rn-metric:last-child {
+  padding-right: 0;
+}
+
+.records-metrics .rn-metric__value {
+  font-size: var(--fs-20);
+}
+
+.records-seg .rn-seg__item,
+.records-run-status .rn-btn {
+  min-height: var(--tap-min);
+}
+
+.records-list-card {
+  padding-block: var(--sp-1);
+}
+
+.records-empty {
+  align-items: center;
+  text-align: center;
+}
+
+.records-empty > .rn-icon {
+  width: var(--sp-5);
+  height: var(--sp-5);
+  color: var(--c-text-2);
+}
+
+.records-list-card > .rn-btn {
+  margin-bottom: var(--sp-2);
+}
+
+.records-row-action {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: var(--sp-1);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  text-align: left;
+}
+
+.records-row-action:active {
+  background: var(--c-surface-2);
+}
+
+.records-row-action > .rn-icon {
+  flex: none;
+  width: var(--sp-4);
+  height: var(--sp-4);
+  color: var(--c-text-3);
+}
+
+.records-row-text {
+  display: grid;
+  min-width: 0;
+  gap: var(--sp-1);
+}
+
+.records-row-text .rn-item__title {
+  white-space: normal;
+}
+
+.records-run-row {
+  display: grid;
+  gap: var(--sp-1);
+  width: 100%;
+}
+
+.records-run-row > .rn-item__sub,
+.records-run-status {
+  padding-inline: var(--sp-1);
+}
+
+.records-cert-missing {
+  width: 100%;
+}
+
+.records-battle-row {
+  padding-inline: var(--sp-1);
+}
+
+.records-metrics .rn-metric__value { font-size: var(--fs-30); }

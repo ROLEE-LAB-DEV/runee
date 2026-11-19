@@ -1,0 +1,12 @@
+먼저 `briefs/codex-서비스화면-공통.md`를 읽고 따른다(문구 규칙, 부품, 파일 밖은 고치지 않기). 그림 파일 이름을 화면 코드에 적지 않는다(그림체를 다시 고르는 중). 아이템 그림은 `ctx.ui.itemImg(item)`(내부에서 `character.itemSrc`/자리표시)만 쓴다. 코어는 이미 준비돼 있다: `ctx.wallet`(total/earnRun/earnBattle/spend(n)→bool/isFull()/cap=800), `ctx.goals`(read/setTarget(choice)/status(runs)/settle(runs)/options(entry, ITEMS)/choose(no,item)/canSwap()/swap(oldId,newItem)), `ctx.goalsLib`(TARGET_CHOICES, GOAL_SWEAT=30, gradeForAchievement, weekStats), `ctx.milestones.progress(store, item)`, `ctx.catalog`(ITEMS의 아이템에는 `grade`(0 보통·1 좋음·2 뛰어남·3 최고), 능력치 하나뿐인 `bonus`, `keepsake`(기념, 성능 0), `unlock`, `source`가 있고 `SHOP`, `PET_CHOICES`가 있음), `store 'goals'`, `store 'pets'`({current, since, history:[{id,since}]}).
+
+# 고칠 파일: `app/screens/wardrobe.js`(+css), `app/screens/onboarding.js`(+css)
+## wardrobe
+1. **대장간 카드를 모두 없앤다**(강화·`enh`·재료 비용 코드 포함. B2: 첫 버전에 대장간 없음). 재료 표시도 지운다.
+2. **장비 카드**(아이템 상세 시트와 목록 줄): 등급 이름(`ctx.labels.GRADES[grade]`), 능력치 하나("지속력 +0.3"), "구매품"(`item.paid`)·"기념"(`item.keepsake`, 성능 0이라 수치 대신 "기념 · 성능 0") 배지, 예상 기록 차이: `ctx.engine.gearTimeDelta`가 함수면 `const {perItem} = gearTimeDelta(ctx.engine.displayStats(body), 장착 장비 배열(slot·bonus 포함), 'river-5k')`에서 이 아이템의 `seconds`를 "이 장비 덕분에 강변 5km 예상 {−N.N초}"로(장착 중인 아이템에만; 장착하지 않은 후보는 후보를 낀 경우를 같은 함수로 계산해 장비 없음 대비 `seconds`를 "끼면 −N.N초"로). 함수가 없으면 이 줄을 보이지 않는다(오류 없이). 시트 맨 위에 "장비는 작은 보정이에요. 승부는 달려서 키운 몸이 정해요" 한 줄. 상한(`gearBonus.cut`)이 있으면 잘린 양 한 줄.
+3. **이력 탭**: 훈장·문신 등 `unlock`이 있는 아이템은 가진 것은 장착 가능, 못 가진 것은 "얻는 법"과 진행 막대 `ctx.milestones.progress(store, item)`(`{now, goal, unit}`, 예 "12일 중 5일")를 보인다. 기념 아이템(`keepsake`)은 따로 "기념" 소제목 아래.
+4. **펫 탭**: 가진 펫 목록에서 하나를 데리고 다닌다. 바꿀 때 `store.set('pets', {current: id, since: 지금ISO, history: [...기존 history, {id, since}]})`와 `character.equipped.pet`을 함께 저장한다(친밀도는 "그 펫과 함께 모은 달리기 땀방울"이고 달리기를 시작한 시각에 데리고 있던 펫에 붙는다는 설명 한 줄, 친밀도 수치는 "준비 중"). 설명: "펫 성능은 친밀도 단계에 따라 0.1 → 0.15 → 0.2".
+5. 장착·해제는 미리보기에 바로 반영(지금대로). `data.stage = 1` 같은 덮어쓰기는 쓰지 않는다.
+## onboarding
+처음 설정에 **펫 고르기 단계**를 추가한다(이름 단계 앞): "함께할 친구를 골라요" — `ctx.catalog.PET_CHOICES`(['pet-dog','pet-cat','pet-bird'])를 `ctx.catalog.itemById(id)`로 가져와 3칸 `rn-choice`(`ui.itemImg`로 그림, 이름, "친밀도가 쌓이면 작은 보정을 더해요"), 하나만 선택(기본 첫 번째). 완료 때: `equipped.pet = 고른 id`, inventory에 그 펫 추가, `store.set('pets', {current: id, since: 지금ISO, history:[{id, since}]})`. 기본 장비(`DEFAULT_EQUIPMENT`)에서 `pet: 'pet-dog'` 고정을 없앤다. 첫 선물 화면에는 고른 펫이 나온다(시작 아이템 `ctx.catalog.STARTER_IDS`에는 이제 펫이 없다). `redo`일 때는 이 단계를 건너뛴다. 단계 점 개수를 맞춘다.
+끝나면 `node --input-type=module --check`로 문법을 본다.

@@ -1,0 +1,2441 @@
+[
+  {
+    "name": "river-5k / 2명 / 맨몸",
+    "entrants": [
+      {
+        "id": "lane-0",
+        "name": "lane-0",
+        "stats": {
+          "cardio": 40,
+          "tempo": 40,
+          "endurance": 40,
+          "sprint": 40,
+          "legs": 40
+        },
+        "strategy": "front",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "lane-1",
+        "name": "lane-1",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 55,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "even",
+        "condition": 75,
+        "gear": []
+      }
+    ],
+    "course": "river-5k",
+    "seed": 20261180,
+    "expect": {
+      "places": [
+        {
+          "id": "lane-1",
+          "timeSec": 1436.503875697106
+        },
+        {
+          "id": "lane-0",
+          "timeSec": 1488.9634510978776
+        }
+      ]
+    }
+  },
+  {
+    "name": "river-5k / 2명 / 장비 상한",
+    "entrants": [
+      {
+        "id": "러너-0",
+        "name": "러너-0",
+        "stats": {
+          "cardio": 100,
+          "tempo": 100,
+          "endurance": 100,
+          "sprint": 100,
+          "legs": 100
+        },
+        "strategy": "front",
+        "condition": 30,
+        "gear": [
+          {
+            "slot": "pet",
+            "bonus": {
+              "sprint": 1
+            }
+          },
+          {
+            "slot": "top",
+            "bonus": {
+              "tempo": 2,
+              "legs": 1
+            }
+          },
+          {
+            "slot": "shoes",
+            "bonus": {
+              "cardio": 1.6,
+              "tempo": 0.3
+            }
+          }
+        ]
+      },
+      {
+        "id": "러너-1",
+        "name": "러너-1",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 55,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "even",
+        "condition": 75,
+        "gear": []
+      }
+    ],
+    "course": "river-5k",
+    "seed": 20261281,
+    "expect": {
+      "places": [
+        {
+          "id": "러너-0",
+          "timeSec": 1136.331249380966
+        },
+        {
+          "id": "러너-1",
+          "timeSec": 1447.0825006217153
+        }
+      ]
+    }
+  },
+  {
+    "name": "river-5k / 8명 / 맨몸",
+    "entrants": [
+      {
+        "id": "lane-0",
+        "name": "lane-0",
+        "stats": {
+          "cardio": 40,
+          "tempo": 40,
+          "endurance": 40,
+          "sprint": 40,
+          "legs": 40
+        },
+        "strategy": "front",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "lane-1",
+        "name": "lane-1",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 55,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "even",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "lane-2",
+        "name": "lane-2",
+        "stats": {
+          "cardio": 38.5,
+          "tempo": 38.5,
+          "endurance": 38.5,
+          "sprint": 56,
+          "legs": 38.5
+        },
+        "strategy": "closer",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "lane-3",
+        "name": "lane-3",
+        "stats": {
+          "cardio": 54,
+          "tempo": 36.5,
+          "endurance": 36.5,
+          "sprint": 36.5,
+          "legs": 36.5
+        },
+        "strategy": "front",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "lane-4",
+        "name": "lane-4",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 37.5,
+          "legs": 55
+        },
+        "strategy": "even",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "lane-5",
+        "name": "lane-5",
+        "stats": {
+          "cardio": 38.5,
+          "tempo": 56,
+          "endurance": 38.5,
+          "sprint": 38.5,
+          "legs": 38.5
+        },
+        "strategy": "closer",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "lane-6",
+        "name": "lane-6",
+        "stats": {
+          "cardio": 40,
+          "tempo": 40,
+          "endurance": 40,
+          "sprint": 40,
+          "legs": 40
+        },
+        "strategy": "front",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "lane-7",
+        "name": "lane-7",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 55,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "even",
+        "condition": 75,
+        "gear": []
+      }
+    ],
+    "course": "river-5k",
+    "seed": 20261366,
+    "expect": {
+      "places": [
+        {
+          "id": "lane-2",
+          "timeSec": 1445.1381233024729
+        },
+        {
+          "id": "lane-4",
+          "timeSec": 1449.0741257384395
+        },
+        {
+          "id": "lane-7",
+          "timeSec": 1459.6069585933706
+        },
+        {
+          "id": "lane-1",
+          "timeSec": 1467.8116358316047
+        },
+        {
+          "id": "lane-0",
+          "timeSec": 1485.1817612969844
+        },
+        {
+          "id": "lane-5",
+          "timeSec": 1487.654774323144
+        },
+        {
+          "id": "lane-3",
+          "timeSec": 1489.20578588453
+        },
+        {
+          "id": "lane-6",
+          "timeSec": 1518.5775761502273
+        }
+      ]
+    }
+  },
+  {
+    "name": "river-5k / 8명 / 장비 상한",
+    "entrants": [
+      {
+        "id": "러너-0",
+        "name": "러너-0",
+        "stats": {
+          "cardio": 100,
+          "tempo": 100,
+          "endurance": 100,
+          "sprint": 100,
+          "legs": 100
+        },
+        "strategy": "front",
+        "condition": 30,
+        "gear": [
+          {
+            "slot": "pet",
+            "bonus": {
+              "sprint": 1
+            }
+          },
+          {
+            "slot": "top",
+            "bonus": {
+              "tempo": 2,
+              "legs": 1
+            }
+          },
+          {
+            "slot": "shoes",
+            "bonus": {
+              "cardio": 1.6,
+              "tempo": 0.3
+            }
+          }
+        ]
+      },
+      {
+        "id": "러너-1",
+        "name": "러너-1",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 55,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "even",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "러너-2",
+        "name": "러너-2",
+        "stats": {
+          "cardio": 38.5,
+          "tempo": 38.5,
+          "endurance": 38.5,
+          "sprint": 56,
+          "legs": 38.5
+        },
+        "strategy": "closer",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "러너-3",
+        "name": "러너-3",
+        "stats": {
+          "cardio": 54,
+          "tempo": 36.5,
+          "endurance": 36.5,
+          "sprint": 36.5,
+          "legs": 36.5
+        },
+        "strategy": "front",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "러너-4",
+        "name": "러너-4",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 37.5,
+          "legs": 55
+        },
+        "strategy": "even",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "러너-5",
+        "name": "러너-5",
+        "stats": {
+          "cardio": 38.5,
+          "tempo": 56,
+          "endurance": 38.5,
+          "sprint": 38.5,
+          "legs": 38.5
+        },
+        "strategy": "closer",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "러너-6",
+        "name": "러너-6",
+        "stats": {
+          "cardio": 40,
+          "tempo": 40,
+          "endurance": 40,
+          "sprint": 40,
+          "legs": 40
+        },
+        "strategy": "front",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "러너-7",
+        "name": "러너-7",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 55,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "even",
+        "condition": 75,
+        "gear": []
+      }
+    ],
+    "course": "river-5k",
+    "seed": 20261467,
+    "expect": {
+      "places": [
+        {
+          "id": "러너-0",
+          "timeSec": 1131.8159012528815
+        },
+        {
+          "id": "러너-2",
+          "timeSec": 1443.3329314771727
+        },
+        {
+          "id": "러너-5",
+          "timeSec": 1445.6905915215214
+        },
+        {
+          "id": "러너-7",
+          "timeSec": 1471.2000951592204
+        },
+        {
+          "id": "러너-4",
+          "timeSec": 1472.8180093155895
+        },
+        {
+          "id": "러너-3",
+          "timeSec": 1478.4159675927108
+        },
+        {
+          "id": "러너-1",
+          "timeSec": 1483.1002307958659
+        },
+        {
+          "id": "러너-6",
+          "timeSec": 1514.8832338595944
+        }
+      ]
+    }
+  },
+  {
+    "name": "river-5k / 9명 / 맨몸",
+    "entrants": [
+      {
+        "id": "lane-0",
+        "name": "lane-0",
+        "stats": {
+          "cardio": 40,
+          "tempo": 40,
+          "endurance": 40,
+          "sprint": 40,
+          "legs": 40
+        },
+        "strategy": "front",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "lane-1",
+        "name": "lane-1",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 55,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "even",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "lane-2",
+        "name": "lane-2",
+        "stats": {
+          "cardio": 38.5,
+          "tempo": 38.5,
+          "endurance": 38.5,
+          "sprint": 56,
+          "legs": 38.5
+        },
+        "strategy": "closer",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "lane-3",
+        "name": "lane-3",
+        "stats": {
+          "cardio": 54,
+          "tempo": 36.5,
+          "endurance": 36.5,
+          "sprint": 36.5,
+          "legs": 36.5
+        },
+        "strategy": "front",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "lane-4",
+        "name": "lane-4",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 37.5,
+          "legs": 55
+        },
+        "strategy": "even",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "lane-5",
+        "name": "lane-5",
+        "stats": {
+          "cardio": 38.5,
+          "tempo": 56,
+          "endurance": 38.5,
+          "sprint": 38.5,
+          "legs": 38.5
+        },
+        "strategy": "closer",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "lane-6",
+        "name": "lane-6",
+        "stats": {
+          "cardio": 40,
+          "tempo": 40,
+          "endurance": 40,
+          "sprint": 40,
+          "legs": 40
+        },
+        "strategy": "front",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "lane-7",
+        "name": "lane-7",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 55,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "even",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "lane-8",
+        "name": "lane-8",
+        "stats": {
+          "cardio": 38.5,
+          "tempo": 38.5,
+          "endurance": 38.5,
+          "sprint": 56,
+          "legs": 38.5
+        },
+        "strategy": "closer",
+        "condition": 50,
+        "gear": []
+      }
+    ],
+    "course": "river-5k",
+    "seed": 20261397,
+    "expect": {
+      "places": [
+        {
+          "id": "lane-2",
+          "timeSec": 1458.6269772268695
+        },
+        {
+          "id": "lane-7",
+          "timeSec": 1458.9016228884816
+        },
+        {
+          "id": "lane-8",
+          "timeSec": 1469.8449389808457
+        },
+        {
+          "id": "lane-1",
+          "timeSec": 1474.967873434022
+        },
+        {
+          "id": "lane-5",
+          "timeSec": 1477.3805612154538
+        },
+        {
+          "id": "lane-3",
+          "timeSec": 1480.6460177231156
+        },
+        {
+          "id": "lane-0",
+          "timeSec": 1495.7167559130357
+        },
+        {
+          "id": "lane-4",
+          "timeSec": 1498.5949383461523
+        },
+        {
+          "id": "lane-6",
+          "timeSec": 1515.2235774169255
+        }
+      ]
+    }
+  },
+  {
+    "name": "river-5k / 9명 / 장비 상한",
+    "entrants": [
+      {
+        "id": "러너-0",
+        "name": "러너-0",
+        "stats": {
+          "cardio": 100,
+          "tempo": 100,
+          "endurance": 100,
+          "sprint": 100,
+          "legs": 100
+        },
+        "strategy": "front",
+        "condition": 30,
+        "gear": [
+          {
+            "slot": "pet",
+            "bonus": {
+              "sprint": 1
+            }
+          },
+          {
+            "slot": "top",
+            "bonus": {
+              "tempo": 2,
+              "legs": 1
+            }
+          },
+          {
+            "slot": "shoes",
+            "bonus": {
+              "cardio": 1.6,
+              "tempo": 0.3
+            }
+          }
+        ]
+      },
+      {
+        "id": "러너-1",
+        "name": "러너-1",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 55,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "even",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "러너-2",
+        "name": "러너-2",
+        "stats": {
+          "cardio": 38.5,
+          "tempo": 38.5,
+          "endurance": 38.5,
+          "sprint": 56,
+          "legs": 38.5
+        },
+        "strategy": "closer",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "러너-3",
+        "name": "러너-3",
+        "stats": {
+          "cardio": 54,
+          "tempo": 36.5,
+          "endurance": 36.5,
+          "sprint": 36.5,
+          "legs": 36.5
+        },
+        "strategy": "front",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "러너-4",
+        "name": "러너-4",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 37.5,
+          "legs": 55
+        },
+        "strategy": "even",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "러너-5",
+        "name": "러너-5",
+        "stats": {
+          "cardio": 38.5,
+          "tempo": 56,
+          "endurance": 38.5,
+          "sprint": 38.5,
+          "legs": 38.5
+        },
+        "strategy": "closer",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "러너-6",
+        "name": "러너-6",
+        "stats": {
+          "cardio": 40,
+          "tempo": 40,
+          "endurance": 40,
+          "sprint": 40,
+          "legs": 40
+        },
+        "strategy": "front",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "러너-7",
+        "name": "러너-7",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 55,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "even",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "러너-8",
+        "name": "러너-8",
+        "stats": {
+          "cardio": 38.5,
+          "tempo": 38.5,
+          "endurance": 38.5,
+          "sprint": 56,
+          "legs": 38.5
+        },
+        "strategy": "closer",
+        "condition": 50,
+        "gear": []
+      }
+    ],
+    "course": "river-5k",
+    "seed": 20261498,
+    "expect": {
+      "places": [
+        {
+          "id": "러너-0",
+          "timeSec": 1170.1955589296438
+        },
+        {
+          "id": "러너-4",
+          "timeSec": 1451.1851306793908
+        },
+        {
+          "id": "러너-2",
+          "timeSec": 1451.261880881384
+        },
+        {
+          "id": "러너-7",
+          "timeSec": 1458.9675438780282
+        },
+        {
+          "id": "러너-1",
+          "timeSec": 1478.2418738266565
+        },
+        {
+          "id": "러너-8",
+          "timeSec": 1486.0633599843159
+        },
+        {
+          "id": "러너-5",
+          "timeSec": 1496.5538956355351
+        },
+        {
+          "id": "러너-3",
+          "timeSec": 1510.5481026719008
+        },
+        {
+          "id": "러너-6",
+          "timeSec": 1516.6452288401356
+        }
+      ]
+    }
+  },
+  {
+    "name": "hill-5k / 2명 / 맨몸",
+    "entrants": [
+      {
+        "id": "lane-0",
+        "name": "lane-0",
+        "stats": {
+          "cardio": 36.5,
+          "tempo": 36.5,
+          "endurance": 54,
+          "sprint": 36.5,
+          "legs": 36.5
+        },
+        "strategy": "even",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "lane-1",
+        "name": "lane-1",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 55,
+          "legs": 37.5
+        },
+        "strategy": "closer",
+        "condition": 75,
+        "gear": []
+      }
+    ],
+    "course": "hill-5k",
+    "seed": 20261181,
+    "expect": {
+      "places": [
+        {
+          "id": "lane-1",
+          "timeSec": 1481.1696146797935
+        },
+        {
+          "id": "lane-0",
+          "timeSec": 1515.9313974124907
+        }
+      ]
+    }
+  },
+  {
+    "name": "hill-5k / 2명 / 장비 상한",
+    "entrants": [
+      {
+        "id": "러너-0",
+        "name": "러너-0",
+        "stats": {
+          "cardio": 100,
+          "tempo": 100,
+          "endurance": 100,
+          "sprint": 100,
+          "legs": 100
+        },
+        "strategy": "even",
+        "condition": 30,
+        "gear": [
+          {
+            "slot": "pet",
+            "bonus": {
+              "sprint": 1
+            }
+          },
+          {
+            "slot": "top",
+            "bonus": {
+              "tempo": 2,
+              "legs": 1
+            }
+          },
+          {
+            "slot": "shoes",
+            "bonus": {
+              "cardio": 1.6,
+              "tempo": 0.3
+            }
+          }
+        ]
+      },
+      {
+        "id": "러너-1",
+        "name": "러너-1",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 55,
+          "legs": 37.5
+        },
+        "strategy": "closer",
+        "condition": 75,
+        "gear": []
+      }
+    ],
+    "course": "hill-5k",
+    "seed": 20261282,
+    "expect": {
+      "places": [
+        {
+          "id": "러너-0",
+          "timeSec": 1173.2849401678152
+        },
+        {
+          "id": "러너-1",
+          "timeSec": 1452.0090709498024
+        }
+      ]
+    }
+  },
+  {
+    "name": "hill-5k / 8명 / 맨몸",
+    "entrants": [
+      {
+        "id": "lane-0",
+        "name": "lane-0",
+        "stats": {
+          "cardio": 36.5,
+          "tempo": 36.5,
+          "endurance": 54,
+          "sprint": 36.5,
+          "legs": 36.5
+        },
+        "strategy": "even",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "lane-1",
+        "name": "lane-1",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 55,
+          "legs": 37.5
+        },
+        "strategy": "closer",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "lane-2",
+        "name": "lane-2",
+        "stats": {
+          "cardio": 56,
+          "tempo": 38.5,
+          "endurance": 38.5,
+          "sprint": 38.5,
+          "legs": 38.5
+        },
+        "strategy": "front",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "lane-3",
+        "name": "lane-3",
+        "stats": {
+          "cardio": 36.5,
+          "tempo": 36.5,
+          "endurance": 36.5,
+          "sprint": 36.5,
+          "legs": 54
+        },
+        "strategy": "even",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "lane-4",
+        "name": "lane-4",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 55,
+          "endurance": 37.5,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "closer",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "lane-5",
+        "name": "lane-5",
+        "stats": {
+          "cardio": 42,
+          "tempo": 42,
+          "endurance": 42,
+          "sprint": 42,
+          "legs": 42
+        },
+        "strategy": "front",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "lane-6",
+        "name": "lane-6",
+        "stats": {
+          "cardio": 36.5,
+          "tempo": 36.5,
+          "endurance": 54,
+          "sprint": 36.5,
+          "legs": 36.5
+        },
+        "strategy": "even",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "lane-7",
+        "name": "lane-7",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 55,
+          "legs": 37.5
+        },
+        "strategy": "closer",
+        "condition": 75,
+        "gear": []
+      }
+    ],
+    "course": "hill-5k",
+    "seed": 20261367,
+    "expect": {
+      "places": [
+        {
+          "id": "lane-2",
+          "timeSec": 1455.6612537655592
+        },
+        {
+          "id": "lane-0",
+          "timeSec": 1459.781489551996
+        },
+        {
+          "id": "lane-7",
+          "timeSec": 1484.7846998382854
+        },
+        {
+          "id": "lane-1",
+          "timeSec": 1485.3951121493658
+        },
+        {
+          "id": "lane-5",
+          "timeSec": 1494.2243979089915
+        },
+        {
+          "id": "lane-3",
+          "timeSec": 1499.8967265709803
+        },
+        {
+          "id": "lane-4",
+          "timeSec": 1502.9916684446973
+        },
+        {
+          "id": "lane-6",
+          "timeSec": 1506.812739122581
+        }
+      ]
+    }
+  },
+  {
+    "name": "hill-5k / 8명 / 장비 상한",
+    "entrants": [
+      {
+        "id": "러너-0",
+        "name": "러너-0",
+        "stats": {
+          "cardio": 100,
+          "tempo": 100,
+          "endurance": 100,
+          "sprint": 100,
+          "legs": 100
+        },
+        "strategy": "even",
+        "condition": 30,
+        "gear": [
+          {
+            "slot": "pet",
+            "bonus": {
+              "sprint": 1
+            }
+          },
+          {
+            "slot": "top",
+            "bonus": {
+              "tempo": 2,
+              "legs": 1
+            }
+          },
+          {
+            "slot": "shoes",
+            "bonus": {
+              "cardio": 1.6,
+              "tempo": 0.3
+            }
+          }
+        ]
+      },
+      {
+        "id": "러너-1",
+        "name": "러너-1",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 55,
+          "legs": 37.5
+        },
+        "strategy": "closer",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "러너-2",
+        "name": "러너-2",
+        "stats": {
+          "cardio": 56,
+          "tempo": 38.5,
+          "endurance": 38.5,
+          "sprint": 38.5,
+          "legs": 38.5
+        },
+        "strategy": "front",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "러너-3",
+        "name": "러너-3",
+        "stats": {
+          "cardio": 36.5,
+          "tempo": 36.5,
+          "endurance": 36.5,
+          "sprint": 36.5,
+          "legs": 54
+        },
+        "strategy": "even",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "러너-4",
+        "name": "러너-4",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 55,
+          "endurance": 37.5,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "closer",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "러너-5",
+        "name": "러너-5",
+        "stats": {
+          "cardio": 42,
+          "tempo": 42,
+          "endurance": 42,
+          "sprint": 42,
+          "legs": 42
+        },
+        "strategy": "front",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "러너-6",
+        "name": "러너-6",
+        "stats": {
+          "cardio": 36.5,
+          "tempo": 36.5,
+          "endurance": 54,
+          "sprint": 36.5,
+          "legs": 36.5
+        },
+        "strategy": "even",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "러너-7",
+        "name": "러너-7",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 55,
+          "legs": 37.5
+        },
+        "strategy": "closer",
+        "condition": 75,
+        "gear": []
+      }
+    ],
+    "course": "hill-5k",
+    "seed": 20261468,
+    "expect": {
+      "places": [
+        {
+          "id": "러너-0",
+          "timeSec": 1172.7606410433962
+        },
+        {
+          "id": "러너-7",
+          "timeSec": 1456.7842853414913
+        },
+        {
+          "id": "러너-4",
+          "timeSec": 1466.1389208223375
+        },
+        {
+          "id": "러너-2",
+          "timeSec": 1469.2321346081112
+        },
+        {
+          "id": "러너-1",
+          "timeSec": 1482.1918813275056
+        },
+        {
+          "id": "러너-5",
+          "timeSec": 1482.8538668458993
+        },
+        {
+          "id": "러너-3",
+          "timeSec": 1486.4689039538623
+        },
+        {
+          "id": "러너-6",
+          "timeSec": 1490.282132512136
+        }
+      ]
+    }
+  },
+  {
+    "name": "hill-5k / 9명 / 맨몸",
+    "entrants": [
+      {
+        "id": "lane-0",
+        "name": "lane-0",
+        "stats": {
+          "cardio": 36.5,
+          "tempo": 36.5,
+          "endurance": 54,
+          "sprint": 36.5,
+          "legs": 36.5
+        },
+        "strategy": "even",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "lane-1",
+        "name": "lane-1",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 55,
+          "legs": 37.5
+        },
+        "strategy": "closer",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "lane-2",
+        "name": "lane-2",
+        "stats": {
+          "cardio": 56,
+          "tempo": 38.5,
+          "endurance": 38.5,
+          "sprint": 38.5,
+          "legs": 38.5
+        },
+        "strategy": "front",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "lane-3",
+        "name": "lane-3",
+        "stats": {
+          "cardio": 36.5,
+          "tempo": 36.5,
+          "endurance": 36.5,
+          "sprint": 36.5,
+          "legs": 54
+        },
+        "strategy": "even",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "lane-4",
+        "name": "lane-4",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 55,
+          "endurance": 37.5,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "closer",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "lane-5",
+        "name": "lane-5",
+        "stats": {
+          "cardio": 42,
+          "tempo": 42,
+          "endurance": 42,
+          "sprint": 42,
+          "legs": 42
+        },
+        "strategy": "front",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "lane-6",
+        "name": "lane-6",
+        "stats": {
+          "cardio": 36.5,
+          "tempo": 36.5,
+          "endurance": 54,
+          "sprint": 36.5,
+          "legs": 36.5
+        },
+        "strategy": "even",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "lane-7",
+        "name": "lane-7",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 55,
+          "legs": 37.5
+        },
+        "strategy": "closer",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "lane-8",
+        "name": "lane-8",
+        "stats": {
+          "cardio": 56,
+          "tempo": 38.5,
+          "endurance": 38.5,
+          "sprint": 38.5,
+          "legs": 38.5
+        },
+        "strategy": "front",
+        "condition": 50,
+        "gear": []
+      }
+    ],
+    "course": "hill-5k",
+    "seed": 20261398,
+    "expect": {
+      "places": [
+        {
+          "id": "lane-2",
+          "timeSec": 1460.5776864623301
+        },
+        {
+          "id": "lane-0",
+          "timeSec": 1464.6483746369058
+        },
+        {
+          "id": "lane-4",
+          "timeSec": 1474.7528674130963
+        },
+        {
+          "id": "lane-7",
+          "timeSec": 1479.1638227288195
+        },
+        {
+          "id": "lane-3",
+          "timeSec": 1483.3039238932708
+        },
+        {
+          "id": "lane-1",
+          "timeSec": 1483.5170267942879
+        },
+        {
+          "id": "lane-6",
+          "timeSec": 1489.3311426993146
+        },
+        {
+          "id": "lane-8",
+          "timeSec": 1495.5879653841287
+        },
+        {
+          "id": "lane-5",
+          "timeSec": 1498.04479837482
+        }
+      ]
+    }
+  },
+  {
+    "name": "hill-5k / 9명 / 장비 상한",
+    "entrants": [
+      {
+        "id": "러너-0",
+        "name": "러너-0",
+        "stats": {
+          "cardio": 100,
+          "tempo": 100,
+          "endurance": 100,
+          "sprint": 100,
+          "legs": 100
+        },
+        "strategy": "even",
+        "condition": 30,
+        "gear": [
+          {
+            "slot": "pet",
+            "bonus": {
+              "sprint": 1
+            }
+          },
+          {
+            "slot": "top",
+            "bonus": {
+              "tempo": 2,
+              "legs": 1
+            }
+          },
+          {
+            "slot": "shoes",
+            "bonus": {
+              "cardio": 1.6,
+              "tempo": 0.3
+            }
+          }
+        ]
+      },
+      {
+        "id": "러너-1",
+        "name": "러너-1",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 55,
+          "legs": 37.5
+        },
+        "strategy": "closer",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "러너-2",
+        "name": "러너-2",
+        "stats": {
+          "cardio": 56,
+          "tempo": 38.5,
+          "endurance": 38.5,
+          "sprint": 38.5,
+          "legs": 38.5
+        },
+        "strategy": "front",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "러너-3",
+        "name": "러너-3",
+        "stats": {
+          "cardio": 36.5,
+          "tempo": 36.5,
+          "endurance": 36.5,
+          "sprint": 36.5,
+          "legs": 54
+        },
+        "strategy": "even",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "러너-4",
+        "name": "러너-4",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 55,
+          "endurance": 37.5,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "closer",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "러너-5",
+        "name": "러너-5",
+        "stats": {
+          "cardio": 42,
+          "tempo": 42,
+          "endurance": 42,
+          "sprint": 42,
+          "legs": 42
+        },
+        "strategy": "front",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "러너-6",
+        "name": "러너-6",
+        "stats": {
+          "cardio": 36.5,
+          "tempo": 36.5,
+          "endurance": 54,
+          "sprint": 36.5,
+          "legs": 36.5
+        },
+        "strategy": "even",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "러너-7",
+        "name": "러너-7",
+        "stats": {
+          "cardio": 37.5,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 55,
+          "legs": 37.5
+        },
+        "strategy": "closer",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "러너-8",
+        "name": "러너-8",
+        "stats": {
+          "cardio": 56,
+          "tempo": 38.5,
+          "endurance": 38.5,
+          "sprint": 38.5,
+          "legs": 38.5
+        },
+        "strategy": "front",
+        "condition": 50,
+        "gear": []
+      }
+    ],
+    "course": "hill-5k",
+    "seed": 20261499,
+    "expect": {
+      "places": [
+        {
+          "id": "러너-0",
+          "timeSec": 1132.6828530087664
+        },
+        {
+          "id": "러너-2",
+          "timeSec": 1451.1003110214192
+        },
+        {
+          "id": "러너-8",
+          "timeSec": 1466.4416928718913
+        },
+        {
+          "id": "러너-4",
+          "timeSec": 1467.107603596913
+        },
+        {
+          "id": "러너-6",
+          "timeSec": 1471.1433629247795
+        },
+        {
+          "id": "러너-1",
+          "timeSec": 1475.2988004519457
+        },
+        {
+          "id": "러너-5",
+          "timeSec": 1488.017702554625
+        },
+        {
+          "id": "러너-7",
+          "timeSec": 1496.5127278827347
+        },
+        {
+          "id": "러너-3",
+          "timeSec": 1508.6689406061676
+        }
+      ]
+    }
+  },
+  {
+    "name": "final-hill-10k / 2명 / 맨몸",
+    "entrants": [
+      {
+        "id": "lane-0",
+        "name": "lane-0",
+        "stats": {
+          "cardio": 36.5,
+          "tempo": 36.5,
+          "endurance": 36.5,
+          "sprint": 54,
+          "legs": 36.5
+        },
+        "strategy": "closer",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "lane-1",
+        "name": "lane-1",
+        "stats": {
+          "cardio": 55,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "front",
+        "condition": 75,
+        "gear": []
+      }
+    ],
+    "course": "final-hill-10k",
+    "seed": 20261182,
+    "expect": {
+      "places": [
+        {
+          "id": "lane-0",
+          "timeSec": 2987.1611118688797
+        },
+        {
+          "id": "lane-1",
+          "timeSec": 3012.302459568816
+        }
+      ]
+    }
+  },
+  {
+    "name": "final-hill-10k / 2명 / 장비 상한",
+    "entrants": [
+      {
+        "id": "러너-0",
+        "name": "러너-0",
+        "stats": {
+          "cardio": 100,
+          "tempo": 100,
+          "endurance": 100,
+          "sprint": 100,
+          "legs": 100
+        },
+        "strategy": "closer",
+        "condition": 30,
+        "gear": [
+          {
+            "slot": "pet",
+            "bonus": {
+              "sprint": 1
+            }
+          },
+          {
+            "slot": "top",
+            "bonus": {
+              "tempo": 2,
+              "legs": 1
+            }
+          },
+          {
+            "slot": "shoes",
+            "bonus": {
+              "cardio": 1.6,
+              "tempo": 0.3
+            }
+          }
+        ]
+      },
+      {
+        "id": "러너-1",
+        "name": "러너-1",
+        "stats": {
+          "cardio": 55,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "front",
+        "condition": 75,
+        "gear": []
+      }
+    ],
+    "course": "final-hill-10k",
+    "seed": 20261283,
+    "expect": {
+      "places": [
+        {
+          "id": "러너-0",
+          "timeSec": 2334.0705658673055
+        },
+        {
+          "id": "러너-1",
+          "timeSec": 2940.526866120231
+        }
+      ]
+    }
+  },
+  {
+    "name": "final-hill-10k / 8명 / 맨몸",
+    "entrants": [
+      {
+        "id": "lane-0",
+        "name": "lane-0",
+        "stats": {
+          "cardio": 36.5,
+          "tempo": 36.5,
+          "endurance": 36.5,
+          "sprint": 54,
+          "legs": 36.5
+        },
+        "strategy": "closer",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "lane-1",
+        "name": "lane-1",
+        "stats": {
+          "cardio": 55,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "front",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "lane-2",
+        "name": "lane-2",
+        "stats": {
+          "cardio": 38.5,
+          "tempo": 38.5,
+          "endurance": 38.5,
+          "sprint": 38.5,
+          "legs": 56
+        },
+        "strategy": "even",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "lane-3",
+        "name": "lane-3",
+        "stats": {
+          "cardio": 36.5,
+          "tempo": 54,
+          "endurance": 36.5,
+          "sprint": 36.5,
+          "legs": 36.5
+        },
+        "strategy": "closer",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "lane-4",
+        "name": "lane-4",
+        "stats": {
+          "cardio": 41,
+          "tempo": 41,
+          "endurance": 41,
+          "sprint": 41,
+          "legs": 41
+        },
+        "strategy": "front",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "lane-5",
+        "name": "lane-5",
+        "stats": {
+          "cardio": 38.5,
+          "tempo": 38.5,
+          "endurance": 56,
+          "sprint": 38.5,
+          "legs": 38.5
+        },
+        "strategy": "even",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "lane-6",
+        "name": "lane-6",
+        "stats": {
+          "cardio": 36.5,
+          "tempo": 36.5,
+          "endurance": 36.5,
+          "sprint": 54,
+          "legs": 36.5
+        },
+        "strategy": "closer",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "lane-7",
+        "name": "lane-7",
+        "stats": {
+          "cardio": 55,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "front",
+        "condition": 75,
+        "gear": []
+      }
+    ],
+    "course": "final-hill-10k",
+    "seed": 20261368,
+    "expect": {
+      "places": [
+        {
+          "id": "lane-7",
+          "timeSec": 2956.7447135387424
+        },
+        {
+          "id": "lane-1",
+          "timeSec": 2965.6293758664356
+        },
+        {
+          "id": "lane-5",
+          "timeSec": 2969.3879780803272
+        },
+        {
+          "id": "lane-2",
+          "timeSec": 3023.4990840820255
+        },
+        {
+          "id": "lane-4",
+          "timeSec": 3027.269586865729
+        },
+        {
+          "id": "lane-3",
+          "timeSec": 3029.311271843017
+        },
+        {
+          "id": "lane-6",
+          "timeSec": 3032.3843795978123
+        },
+        {
+          "id": "lane-0",
+          "timeSec": 3058.2706549403574
+        }
+      ]
+    }
+  },
+  {
+    "name": "final-hill-10k / 8명 / 장비 상한",
+    "entrants": [
+      {
+        "id": "러너-0",
+        "name": "러너-0",
+        "stats": {
+          "cardio": 100,
+          "tempo": 100,
+          "endurance": 100,
+          "sprint": 100,
+          "legs": 100
+        },
+        "strategy": "closer",
+        "condition": 30,
+        "gear": [
+          {
+            "slot": "pet",
+            "bonus": {
+              "sprint": 1
+            }
+          },
+          {
+            "slot": "top",
+            "bonus": {
+              "tempo": 2,
+              "legs": 1
+            }
+          },
+          {
+            "slot": "shoes",
+            "bonus": {
+              "cardio": 1.6,
+              "tempo": 0.3
+            }
+          }
+        ]
+      },
+      {
+        "id": "러너-1",
+        "name": "러너-1",
+        "stats": {
+          "cardio": 55,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "front",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "러너-2",
+        "name": "러너-2",
+        "stats": {
+          "cardio": 38.5,
+          "tempo": 38.5,
+          "endurance": 38.5,
+          "sprint": 38.5,
+          "legs": 56
+        },
+        "strategy": "even",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "러너-3",
+        "name": "러너-3",
+        "stats": {
+          "cardio": 36.5,
+          "tempo": 54,
+          "endurance": 36.5,
+          "sprint": 36.5,
+          "legs": 36.5
+        },
+        "strategy": "closer",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "러너-4",
+        "name": "러너-4",
+        "stats": {
+          "cardio": 41,
+          "tempo": 41,
+          "endurance": 41,
+          "sprint": 41,
+          "legs": 41
+        },
+        "strategy": "front",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "러너-5",
+        "name": "러너-5",
+        "stats": {
+          "cardio": 38.5,
+          "tempo": 38.5,
+          "endurance": 56,
+          "sprint": 38.5,
+          "legs": 38.5
+        },
+        "strategy": "even",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "러너-6",
+        "name": "러너-6",
+        "stats": {
+          "cardio": 36.5,
+          "tempo": 36.5,
+          "endurance": 36.5,
+          "sprint": 54,
+          "legs": 36.5
+        },
+        "strategy": "closer",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "러너-7",
+        "name": "러너-7",
+        "stats": {
+          "cardio": 55,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "front",
+        "condition": 75,
+        "gear": []
+      }
+    ],
+    "course": "final-hill-10k",
+    "seed": 20261469,
+    "expect": {
+      "places": [
+        {
+          "id": "러너-0",
+          "timeSec": 2300.6322426138263
+        },
+        {
+          "id": "러너-5",
+          "timeSec": 2900.2578970904096
+        },
+        {
+          "id": "러너-7",
+          "timeSec": 2934.8276873507148
+        },
+        {
+          "id": "러너-1",
+          "timeSec": 2939.387957781362
+        },
+        {
+          "id": "러너-2",
+          "timeSec": 2952.6019008583703
+        },
+        {
+          "id": "러너-6",
+          "timeSec": 3002.1652015364425
+        },
+        {
+          "id": "러너-3",
+          "timeSec": 3008.597144945477
+        },
+        {
+          "id": "러너-4",
+          "timeSec": 3027.135689268809
+        }
+      ]
+    }
+  },
+  {
+    "name": "final-hill-10k / 9명 / 맨몸",
+    "entrants": [
+      {
+        "id": "lane-0",
+        "name": "lane-0",
+        "stats": {
+          "cardio": 36.5,
+          "tempo": 36.5,
+          "endurance": 36.5,
+          "sprint": 54,
+          "legs": 36.5
+        },
+        "strategy": "closer",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "lane-1",
+        "name": "lane-1",
+        "stats": {
+          "cardio": 55,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "front",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "lane-2",
+        "name": "lane-2",
+        "stats": {
+          "cardio": 38.5,
+          "tempo": 38.5,
+          "endurance": 38.5,
+          "sprint": 38.5,
+          "legs": 56
+        },
+        "strategy": "even",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "lane-3",
+        "name": "lane-3",
+        "stats": {
+          "cardio": 36.5,
+          "tempo": 54,
+          "endurance": 36.5,
+          "sprint": 36.5,
+          "legs": 36.5
+        },
+        "strategy": "closer",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "lane-4",
+        "name": "lane-4",
+        "stats": {
+          "cardio": 41,
+          "tempo": 41,
+          "endurance": 41,
+          "sprint": 41,
+          "legs": 41
+        },
+        "strategy": "front",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "lane-5",
+        "name": "lane-5",
+        "stats": {
+          "cardio": 38.5,
+          "tempo": 38.5,
+          "endurance": 56,
+          "sprint": 38.5,
+          "legs": 38.5
+        },
+        "strategy": "even",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "lane-6",
+        "name": "lane-6",
+        "stats": {
+          "cardio": 36.5,
+          "tempo": 36.5,
+          "endurance": 36.5,
+          "sprint": 54,
+          "legs": 36.5
+        },
+        "strategy": "closer",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "lane-7",
+        "name": "lane-7",
+        "stats": {
+          "cardio": 55,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "front",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "lane-8",
+        "name": "lane-8",
+        "stats": {
+          "cardio": 38.5,
+          "tempo": 38.5,
+          "endurance": 38.5,
+          "sprint": 38.5,
+          "legs": 56
+        },
+        "strategy": "even",
+        "condition": 50,
+        "gear": []
+      }
+    ],
+    "course": "final-hill-10k",
+    "seed": 20261399,
+    "expect": {
+      "places": [
+        {
+          "id": "lane-1",
+          "timeSec": 2941.0698843325986
+        },
+        {
+          "id": "lane-2",
+          "timeSec": 2959.8728327098474
+        },
+        {
+          "id": "lane-3",
+          "timeSec": 2979.476955544656
+        },
+        {
+          "id": "lane-5",
+          "timeSec": 2985.293008203869
+        },
+        {
+          "id": "lane-6",
+          "timeSec": 3005.2174187196183
+        },
+        {
+          "id": "lane-7",
+          "timeSec": 3007.7854710225815
+        },
+        {
+          "id": "lane-4",
+          "timeSec": 3020.588730117234
+        },
+        {
+          "id": "lane-8",
+          "timeSec": 3048.0671386425197
+        },
+        {
+          "id": "lane-0",
+          "timeSec": 3058.116374889357
+        }
+      ]
+    }
+  },
+  {
+    "name": "final-hill-10k / 9명 / 장비 상한",
+    "entrants": [
+      {
+        "id": "러너-0",
+        "name": "러너-0",
+        "stats": {
+          "cardio": 100,
+          "tempo": 100,
+          "endurance": 100,
+          "sprint": 100,
+          "legs": 100
+        },
+        "strategy": "closer",
+        "condition": 30,
+        "gear": [
+          {
+            "slot": "pet",
+            "bonus": {
+              "sprint": 1
+            }
+          },
+          {
+            "slot": "top",
+            "bonus": {
+              "tempo": 2,
+              "legs": 1
+            }
+          },
+          {
+            "slot": "shoes",
+            "bonus": {
+              "cardio": 1.6,
+              "tempo": 0.3
+            }
+          }
+        ]
+      },
+      {
+        "id": "러너-1",
+        "name": "러너-1",
+        "stats": {
+          "cardio": 55,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "front",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "러너-2",
+        "name": "러너-2",
+        "stats": {
+          "cardio": 38.5,
+          "tempo": 38.5,
+          "endurance": 38.5,
+          "sprint": 38.5,
+          "legs": 56
+        },
+        "strategy": "even",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "러너-3",
+        "name": "러너-3",
+        "stats": {
+          "cardio": 36.5,
+          "tempo": 54,
+          "endurance": 36.5,
+          "sprint": 36.5,
+          "legs": 36.5
+        },
+        "strategy": "closer",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "러너-4",
+        "name": "러너-4",
+        "stats": {
+          "cardio": 41,
+          "tempo": 41,
+          "endurance": 41,
+          "sprint": 41,
+          "legs": 41
+        },
+        "strategy": "front",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "러너-5",
+        "name": "러너-5",
+        "stats": {
+          "cardio": 38.5,
+          "tempo": 38.5,
+          "endurance": 56,
+          "sprint": 38.5,
+          "legs": 38.5
+        },
+        "strategy": "even",
+        "condition": 50,
+        "gear": []
+      },
+      {
+        "id": "러너-6",
+        "name": "러너-6",
+        "stats": {
+          "cardio": 36.5,
+          "tempo": 36.5,
+          "endurance": 36.5,
+          "sprint": 54,
+          "legs": 36.5
+        },
+        "strategy": "closer",
+        "condition": 30,
+        "gear": []
+      },
+      {
+        "id": "러너-7",
+        "name": "러너-7",
+        "stats": {
+          "cardio": 55,
+          "tempo": 37.5,
+          "endurance": 37.5,
+          "sprint": 37.5,
+          "legs": 37.5
+        },
+        "strategy": "front",
+        "condition": 75,
+        "gear": []
+      },
+      {
+        "id": "러너-8",
+        "name": "러너-8",
+        "stats": {
+          "cardio": 38.5,
+          "tempo": 38.5,
+          "endurance": 38.5,
+          "sprint": 38.5,
+          "legs": 56
+        },
+        "strategy": "even",
+        "condition": 50,
+        "gear": []
+      }
+    ],
+    "course": "final-hill-10k",
+    "seed": 20261500,
+    "expect": {
+      "places": [
+        {
+          "id": "러너-0",
+          "timeSec": 2297.5711001765353
+        },
+        {
+          "id": "러너-5",
+          "timeSec": 2928.9557339668545
+        },
+        {
+          "id": "러너-4",
+          "timeSec": 2952.5678391494803
+        },
+        {
+          "id": "러너-1",
+          "timeSec": 2954.9218000552614
+        },
+        {
+          "id": "러너-6",
+          "timeSec": 2976.912948610932
+        },
+        {
+          "id": "러너-8",
+          "timeSec": 3009.530262290535
+        },
+        {
+          "id": "러너-2",
+          "timeSec": 3014.276018307877
+        },
+        {
+          "id": "러너-7",
+          "timeSec": 3037.4157947473814
+        },
+        {
+          "id": "러너-3",
+          "timeSec": 3039.232661089259
+        }
+      ]
+    }
+  }
+]

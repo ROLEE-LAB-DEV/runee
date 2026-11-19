@@ -1,0 +1,7 @@
+세 장을 생성했지만 지정 경로로 저장하는 명령이 완료되지 않아, 생성된 원본 경로를 적습니다.
+
+- [S12-어른 원본](C:/Users/user/.codex/generated_images/01a1ef74-e1bc-7763-9627-9c0f0e17aaca/exec-f45ea9d5-ce46-4800-968e-4349cc5907d6.png) — 다시 그린 횟수 0회; 여성의 턱에도 옅은 수염처럼 보이는 질감이 있습니다.
+- [S25-달리기 원본](C:/Users/user/.codex/generated_images/01a1ef74-e1bc-7763-9627-9c0f0e17aaca/exec-4fb81c6a-4071-4cea-82c0-6d45fe2139a7.png) — 다시 그린 횟수 0회; 얼굴이 측면보다 정면에 가깝습니다.
+- [S25-헤어 원본](C:/Users/user/.codex/generated_images/01a1ef74-e1bc-7763-9627-9c0f0e17aaca/exec-ffb07017-b68a-4f43-a8b9-721feb209e46.png) — 다시 그린 횟수 0회; 네 얼굴의 세부 형태가 조금씩 다릅니다.
+
+세 이미지 모두 로고·글자·숫자는 눈에 띄지 않았습니다. 정확한 픽셀 크기는 확인하지 못했습니다.

@@ -1,0 +1,2511 @@
+{
+ "engine": "runee-engine/1.4",
+ "generatedAt": "2026-11-18T14:00:54.591Z",
+ "running": {
+  "주 2회 × 30분": [
+   {
+    "week": 1,
+    "sweat": 34,
+    "settledLoad": 113,
+    "stampDays": 2
+   },
+   {
+    "week": 2,
+    "sweat": 35,
+    "settledLoad": 117,
+    "stampDays": 2
+   },
+   {
+    "week": 3,
+    "sweat": 34,
+    "settledLoad": 113,
+    "stampDays": 2
+   },
+   {
+    "week": 4,
+    "sweat": 34,
+    "settledLoad": 113,
+    "stampDays": 2
+   },
+   {
+    "week": 5,
+    "sweat": 35,
+    "settledLoad": 117,
+    "stampDays": 2
+   },
+   {
+    "week": 6,
+    "sweat": 34,
+    "settledLoad": 113,
+    "stampDays": 2
+   },
+   {
+    "week": 7,
+    "sweat": 34,
+    "settledLoad": 113,
+    "stampDays": 2
+   },
+   {
+    "week": 8,
+    "sweat": 35,
+    "settledLoad": 117,
+    "stampDays": 2
+   }
+  ],
+  "주 3회 × 35분": [
+   {
+    "week": 1,
+    "sweat": 60,
+    "settledLoad": 200,
+    "stampDays": 3
+   },
+   {
+    "week": 2,
+    "sweat": 61,
+    "settledLoad": 203,
+    "stampDays": 3
+   },
+   {
+    "week": 3,
+    "sweat": 60,
+    "settledLoad": 200,
+    "stampDays": 3
+   },
+   {
+    "week": 4,
+    "sweat": 61,
+    "settledLoad": 203,
+    "stampDays": 3
+   },
+   {
+    "week": 5,
+    "sweat": 60,
+    "settledLoad": 200,
+    "stampDays": 3
+   },
+   {
+    "week": 6,
+    "sweat": 61,
+    "settledLoad": 203,
+    "stampDays": 3
+   },
+   {
+    "week": 7,
+    "sweat": 60,
+    "settledLoad": 200,
+    "stampDays": 3
+   },
+   {
+    "week": 8,
+    "sweat": 61,
+    "settledLoad": 203,
+    "stampDays": 3
+   }
+  ],
+  "주 4회 × 45~60분(많이 달림)": [
+   {
+    "week": 1,
+    "sweat": 110,
+    "settledLoad": 367,
+    "stampDays": 4
+   },
+   {
+    "week": 2,
+    "sweat": 98,
+    "settledLoad": 327,
+    "stampDays": 4
+   },
+   {
+    "week": 3,
+    "sweat": 98,
+    "settledLoad": 327,
+    "stampDays": 4
+   },
+   {
+    "week": 4,
+    "sweat": 97,
+    "settledLoad": 323,
+    "stampDays": 4
+   },
+   {
+    "week": 5,
+    "sweat": 98,
+    "settledLoad": 327,
+    "stampDays": 4
+   },
+   {
+    "week": 6,
+    "sweat": 98,
+    "settledLoad": 327,
+    "stampDays": 4
+   },
+   {
+    "week": 7,
+    "sweat": 98,
+    "settledLoad": 327,
+    "stampDays": 4
+   },
+   {
+    "week": 8,
+    "sweat": 98,
+    "settledLoad": 327,
+    "stampDays": 4
+   }
+  ],
+  "주 6회 × 30분(매일에 가까움)": [
+   {
+    "week": 1,
+    "sweat": 95,
+    "settledLoad": 317,
+    "stampDays": 4
+   },
+   {
+    "week": 2,
+    "sweat": 94,
+    "settledLoad": 313,
+    "stampDays": 4
+   },
+   {
+    "week": 3,
+    "sweat": 95,
+    "settledLoad": 317,
+    "stampDays": 4
+   },
+   {
+    "week": 4,
+    "sweat": 94,
+    "settledLoad": 313,
+    "stampDays": 4
+   },
+   {
+    "week": 5,
+    "sweat": 95,
+    "settledLoad": 317,
+    "stampDays": 4
+   },
+   {
+    "week": 6,
+    "sweat": 94,
+    "settledLoad": 313,
+    "stampDays": 4
+   },
+   {
+    "week": 7,
+    "sweat": 95,
+    "settledLoad": 317,
+    "stampDays": 4
+   },
+   {
+    "week": 8,
+    "sweat": 94,
+    "settledLoad": 313,
+    "stampDays": 4
+   }
+  ]
+ },
+ "rankDistribution": [
+  7.2,
+  11,
+  11.7,
+  12.5,
+  13.3,
+  11.2,
+  14.3,
+  18.8
+ ],
+ "battleSweat": {
+  "고른 순위 가정·A2": {
+   "perGame": 13.13,
+   "perDay3": 39.4,
+   "perDay1": 13.1,
+   "perWeek4days": 157.5,
+   "perWeek7days": 275.6
+  },
+  "고른 순위 가정·B2": {
+   "perGame": 5.5,
+   "perDay3": 19.5,
+   "perDay1": 5.5,
+   "perWeek4days": 78,
+   "perWeek7days": 136.5
+  },
+  "연습 상대 실제 분포·A2": {
+   "perGame": 11.71,
+   "perDay3": 35.1,
+   "perDay1": 11.7,
+   "perWeek4days": 140.6,
+   "perWeek7days": 246
+  },
+  "연습 상대 실제 분포·B2": {
+   "perGame": 5.1,
+   "perDay3": 18.3,
+   "perDay1": 5.1,
+   "perWeek4days": 73.2,
+   "perWeek7days": 128.2
+  }
+ },
+ "timeline": {
+  "첫 버전": {
+   "무료·주 3회(매주 목표 달성)": [
+    {
+     "week": 1,
+     "total": 0.6,
+     "raw": 0.6,
+     "cut": {},
+     "weeklyGoals": 1,
+     "runSweat": 61,
+     "stampDays": 3,
+     "grades": {
+      "shoes": "좋음",
+      "top": "보통",
+      "accessory": "보통"
+     }
+    },
+    {
+     "week": 2,
+     "total": 0.7,
+     "raw": 0.7,
+     "cut": {},
+     "weeklyGoals": 2,
+     "runSweat": 122,
+     "stampDays": 6,
+     "grades": {
+      "shoes": "좋음",
+      "top": "좋음",
+      "accessory": "보통"
+     }
+    },
+    {
+     "week": 3,
+     "total": 0.75,
+     "raw": 0.75,
+     "cut": {},
+     "weeklyGoals": 3,
+     "runSweat": 183,
+     "stampDays": 9,
+     "grades": {
+      "shoes": "좋음",
+      "top": "좋음",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 4,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 4,
+     "runSweat": 244,
+     "stampDays": 12,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "좋음",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 6,
+     "total": 1.2,
+     "raw": 1.2,
+     "cut": {},
+     "weeklyGoals": 6,
+     "runSweat": 366,
+     "stampDays": 18,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 8,
+     "total": 1.25,
+     "raw": 1.25,
+     "cut": {},
+     "weeklyGoals": 8,
+     "runSweat": 488,
+     "stampDays": 24,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 12,
+     "total": 1.25,
+     "raw": 1.25,
+     "cut": {},
+     "weeklyGoals": 12,
+     "runSweat": 732,
+     "stampDays": 36,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 16,
+     "total": 1.3,
+     "raw": 1.3,
+     "cut": {},
+     "weeklyGoals": 16,
+     "runSweat": 976,
+     "stampDays": 48,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 26,
+     "total": 1.4,
+     "raw": 1.4,
+     "cut": {},
+     "weeklyGoals": 26,
+     "runSweat": 1586,
+     "stampDays": 78,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 52,
+     "total": 1.5,
+     "raw": 1.5,
+     "cut": {},
+     "weeklyGoals": 52,
+     "runSweat": 3172,
+     "stampDays": 156,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    }
+   ],
+   "무료·주 2회(매주 목표 달성)": [
+    {
+     "week": 1,
+     "total": 0.6,
+     "raw": 0.6,
+     "cut": {},
+     "weeklyGoals": 1,
+     "runSweat": 35,
+     "stampDays": 2,
+     "grades": {
+      "shoes": "좋음",
+      "top": "보통",
+      "accessory": "보통"
+     }
+    },
+    {
+     "week": 2,
+     "total": 0.7,
+     "raw": 0.7,
+     "cut": {},
+     "weeklyGoals": 2,
+     "runSweat": 70,
+     "stampDays": 4,
+     "grades": {
+      "shoes": "좋음",
+      "top": "좋음",
+      "accessory": "보통"
+     }
+    },
+    {
+     "week": 3,
+     "total": 0.75,
+     "raw": 0.75,
+     "cut": {},
+     "weeklyGoals": 3,
+     "runSweat": 105,
+     "stampDays": 6,
+     "grades": {
+      "shoes": "좋음",
+      "top": "좋음",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 4,
+     "total": 0.85,
+     "raw": 0.85,
+     "cut": {},
+     "weeklyGoals": 4,
+     "runSweat": 140,
+     "stampDays": 8,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "좋음",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 6,
+     "total": 1.05,
+     "raw": 1.05,
+     "cut": {},
+     "weeklyGoals": 6,
+     "runSweat": 210,
+     "stampDays": 12,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 8,
+     "total": 1.15,
+     "raw": 1.15,
+     "cut": {},
+     "weeklyGoals": 8,
+     "runSweat": 280,
+     "stampDays": 16,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 12,
+     "total": 1.25,
+     "raw": 1.25,
+     "cut": {},
+     "weeklyGoals": 12,
+     "runSweat": 420,
+     "stampDays": 24,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 16,
+     "total": 1.25,
+     "raw": 1.25,
+     "cut": {},
+     "weeklyGoals": 16,
+     "runSweat": 560,
+     "stampDays": 32,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 26,
+     "total": 1.3,
+     "raw": 1.3,
+     "cut": {},
+     "weeklyGoals": 26,
+     "runSweat": 910,
+     "stampDays": 52,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 52,
+     "total": 1.45,
+     "raw": 1.45,
+     "cut": {},
+     "weeklyGoals": 52,
+     "runSweat": 1820,
+     "stampDays": 104,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    }
+   ],
+   "무료·주 2회(4주 중 3주 달성)": [
+    {
+     "week": 1,
+     "total": 0.5,
+     "raw": 0.5,
+     "cut": {},
+     "weeklyGoals": 0,
+     "runSweat": 31,
+     "stampDays": 1.75,
+     "grades": {
+      "shoes": "보통",
+      "top": "보통",
+      "accessory": "보통"
+     }
+    },
+    {
+     "week": 2,
+     "total": 0.6,
+     "raw": 0.6,
+     "cut": {},
+     "weeklyGoals": 1,
+     "runSweat": 61,
+     "stampDays": 3.5,
+     "grades": {
+      "shoes": "좋음",
+      "top": "보통",
+      "accessory": "보통"
+     }
+    },
+    {
+     "week": 3,
+     "total": 0.7,
+     "raw": 0.7,
+     "cut": {},
+     "weeklyGoals": 2,
+     "runSweat": 92,
+     "stampDays": 5.25,
+     "grades": {
+      "shoes": "좋음",
+      "top": "좋음",
+      "accessory": "보통"
+     }
+    },
+    {
+     "week": 4,
+     "total": 0.75,
+     "raw": 0.75,
+     "cut": {},
+     "weeklyGoals": 3,
+     "runSweat": 123,
+     "stampDays": 7,
+     "grades": {
+      "shoes": "좋음",
+      "top": "좋음",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 6,
+     "total": 0.85,
+     "raw": 0.85,
+     "cut": {},
+     "weeklyGoals": 4,
+     "runSweat": 184,
+     "stampDays": 10.5,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "좋음",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 8,
+     "total": 1.1,
+     "raw": 1.1,
+     "cut": {},
+     "weeklyGoals": 6,
+     "runSweat": 245,
+     "stampDays": 14,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 12,
+     "total": 1.25,
+     "raw": 1.25,
+     "cut": {},
+     "weeklyGoals": 9,
+     "runSweat": 368,
+     "stampDays": 21,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 16,
+     "total": 1.25,
+     "raw": 1.25,
+     "cut": {},
+     "weeklyGoals": 12,
+     "runSweat": 490,
+     "stampDays": 28,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 26,
+     "total": 1.3,
+     "raw": 1.3,
+     "cut": {},
+     "weeklyGoals": 19,
+     "runSweat": 796,
+     "stampDays": 45.5,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 52,
+     "total": 1.4,
+     "raw": 1.4,
+     "cut": {},
+     "weeklyGoals": 39,
+     "runSweat": 1593,
+     "stampDays": 91,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    }
+   ],
+   "무료·주 6회(많이 달림)": [
+    {
+     "week": 1,
+     "total": 0.6,
+     "raw": 0.6,
+     "cut": {},
+     "weeklyGoals": 1,
+     "runSweat": 94,
+     "stampDays": 4,
+     "grades": {
+      "shoes": "좋음",
+      "top": "보통",
+      "accessory": "보통"
+     }
+    },
+    {
+     "week": 2,
+     "total": 0.7,
+     "raw": 0.7,
+     "cut": {},
+     "weeklyGoals": 2,
+     "runSweat": 188,
+     "stampDays": 8,
+     "grades": {
+      "shoes": "좋음",
+      "top": "좋음",
+      "accessory": "보통"
+     }
+    },
+    {
+     "week": 3,
+     "total": 0.9,
+     "raw": 0.9,
+     "cut": {},
+     "weeklyGoals": 3,
+     "runSweat": 282,
+     "stampDays": 12,
+     "grades": {
+      "shoes": "좋음",
+      "top": "좋음",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 4,
+     "total": 1.1,
+     "raw": 1.1,
+     "cut": {},
+     "weeklyGoals": 4,
+     "runSweat": 376,
+     "stampDays": 16,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "좋음",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 6,
+     "total": 1.2,
+     "raw": 1.2,
+     "cut": {},
+     "weeklyGoals": 6,
+     "runSweat": 564,
+     "stampDays": 24,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 8,
+     "total": 1.25,
+     "raw": 1.25,
+     "cut": {},
+     "weeklyGoals": 8,
+     "runSweat": 752,
+     "stampDays": 32,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 12,
+     "total": 1.4,
+     "raw": 1.4,
+     "cut": {},
+     "weeklyGoals": 12,
+     "runSweat": 1128,
+     "stampDays": 48,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 16,
+     "total": 1.4,
+     "raw": 1.4,
+     "cut": {},
+     "weeklyGoals": 16,
+     "runSweat": 1504,
+     "stampDays": 64,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 26,
+     "total": 1.45,
+     "raw": 1.45,
+     "cut": {},
+     "weeklyGoals": 26,
+     "runSweat": 2444,
+     "stampDays": 104,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 52,
+     "total": 1.5,
+     "raw": 1.5,
+     "cut": {},
+     "weeklyGoals": 52,
+     "runSweat": 4888,
+     "stampDays": 208,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    }
+   ],
+   "유료 3칸 구매·주 3회": [
+    {
+     "week": 1,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 1,
+     "runSweat": 61,
+     "stampDays": 3,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 2,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 2,
+     "runSweat": 122,
+     "stampDays": 6,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 3,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 3,
+     "runSweat": 183,
+     "stampDays": 9,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 4,
+     "total": 1.15,
+     "raw": 1.15,
+     "cut": {},
+     "weeklyGoals": 4,
+     "runSweat": 244,
+     "stampDays": 12,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 6,
+     "total": 1.25,
+     "raw": 1.25,
+     "cut": {},
+     "weeklyGoals": 6,
+     "runSweat": 366,
+     "stampDays": 18,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 8,
+     "total": 1.25,
+     "raw": 1.25,
+     "cut": {},
+     "weeklyGoals": 8,
+     "runSweat": 488,
+     "stampDays": 24,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 12,
+     "total": 1.25,
+     "raw": 1.25,
+     "cut": {},
+     "weeklyGoals": 12,
+     "runSweat": 732,
+     "stampDays": 36,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 16,
+     "total": 1.3,
+     "raw": 1.3,
+     "cut": {},
+     "weeklyGoals": 16,
+     "runSweat": 976,
+     "stampDays": 48,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 26,
+     "total": 1.4,
+     "raw": 1.4,
+     "cut": {},
+     "weeklyGoals": 26,
+     "runSweat": 1586,
+     "stampDays": 78,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 52,
+     "total": 1.5,
+     "raw": 1.5,
+     "cut": {},
+     "weeklyGoals": 52,
+     "runSweat": 3172,
+     "stampDays": 156,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    }
+   ],
+   "유료 3칸 구매·거의 안 달림": [
+    {
+     "week": 1,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 0,
+     "runSweat": 0,
+     "stampDays": 0,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 2,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 0,
+     "runSweat": 0,
+     "stampDays": 0,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 3,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 0,
+     "runSweat": 0,
+     "stampDays": 0,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 4,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 0,
+     "runSweat": 0,
+     "stampDays": 0,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 6,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 0,
+     "runSweat": 0,
+     "stampDays": 0,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 8,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 0,
+     "runSweat": 0,
+     "stampDays": 0,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 12,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 0,
+     "runSweat": 0,
+     "stampDays": 0,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 16,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 0,
+     "runSweat": 0,
+     "stampDays": 0,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 26,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 0,
+     "runSweat": 0,
+     "stampDays": 0,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 52,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 0,
+     "runSweat": 0,
+     "stampDays": 0,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    }
+   ]
+  },
+  "그다음(대장간 승급·계절 장신구)": {
+   "무료·주 3회(매주 목표 달성)": [
+    {
+     "week": 1,
+     "total": 0.7,
+     "raw": 0.7,
+     "cut": {},
+     "weeklyGoals": 1,
+     "runSweat": 61,
+     "stampDays": 3,
+     "grades": {
+      "shoes": "좋음",
+      "top": "좋음",
+      "accessory": "보통"
+     }
+    },
+    {
+     "week": 2,
+     "total": 0.75,
+     "raw": 0.75,
+     "cut": {},
+     "weeklyGoals": 2,
+     "runSweat": 122,
+     "stampDays": 6,
+     "grades": {
+      "shoes": "좋음",
+      "top": "좋음",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 3,
+     "total": 0.75,
+     "raw": 0.75,
+     "cut": {},
+     "weeklyGoals": 3,
+     "runSweat": 183,
+     "stampDays": 9,
+     "grades": {
+      "shoes": "좋음",
+      "top": "좋음",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 4,
+     "total": 1.1,
+     "raw": 1.1,
+     "cut": {},
+     "weeklyGoals": 4,
+     "runSweat": 244,
+     "stampDays": 12,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 6,
+     "total": 1.25,
+     "raw": 1.25,
+     "cut": {},
+     "weeklyGoals": 6,
+     "runSweat": 366,
+     "stampDays": 18,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 8,
+     "total": 1.25,
+     "raw": 1.25,
+     "cut": {},
+     "weeklyGoals": 8,
+     "runSweat": 488,
+     "stampDays": 24,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 12,
+     "total": 1.5,
+     "raw": 1.5,
+     "cut": {},
+     "weeklyGoals": 12,
+     "runSweat": 732,
+     "stampDays": 36,
+     "grades": {
+      "shoes": "최고",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 16,
+     "total": 1.55,
+     "raw": 1.55,
+     "cut": {},
+     "weeklyGoals": 16,
+     "runSweat": 976,
+     "stampDays": 48,
+     "grades": {
+      "shoes": "최고",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 26,
+     "total": 1.75,
+     "raw": 1.75,
+     "cut": {},
+     "weeklyGoals": 26,
+     "runSweat": 1586,
+     "stampDays": 78,
+     "grades": {
+      "shoes": "최고",
+      "top": "최고",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 52,
+     "total": 2,
+     "raw": 2,
+     "cut": {},
+     "weeklyGoals": 52,
+     "runSweat": 3172,
+     "stampDays": 156,
+     "grades": {
+      "shoes": "최고",
+      "top": "최고",
+      "accessory": "최고"
+     }
+    }
+   ],
+   "무료·주 2회(매주 목표 달성)": [
+    {
+     "week": 1,
+     "total": 0.6,
+     "raw": 0.6,
+     "cut": {},
+     "weeklyGoals": 1,
+     "runSweat": 35,
+     "stampDays": 2,
+     "grades": {
+      "shoes": "좋음",
+      "top": "보통",
+      "accessory": "보통"
+     }
+    },
+    {
+     "week": 2,
+     "total": 0.75,
+     "raw": 0.75,
+     "cut": {},
+     "weeklyGoals": 2,
+     "runSweat": 70,
+     "stampDays": 4,
+     "grades": {
+      "shoes": "좋음",
+      "top": "좋음",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 3,
+     "total": 0.75,
+     "raw": 0.75,
+     "cut": {},
+     "weeklyGoals": 3,
+     "runSweat": 105,
+     "stampDays": 6,
+     "grades": {
+      "shoes": "좋음",
+      "top": "좋음",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 4,
+     "total": 0.85,
+     "raw": 0.85,
+     "cut": {},
+     "weeklyGoals": 4,
+     "runSweat": 140,
+     "stampDays": 8,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "좋음",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 6,
+     "total": 1.1,
+     "raw": 1.1,
+     "cut": {},
+     "weeklyGoals": 6,
+     "runSweat": 210,
+     "stampDays": 12,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 8,
+     "total": 1.15,
+     "raw": 1.15,
+     "cut": {},
+     "weeklyGoals": 8,
+     "runSweat": 280,
+     "stampDays": 16,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 12,
+     "total": 1.4,
+     "raw": 1.4,
+     "cut": {},
+     "weeklyGoals": 12,
+     "runSweat": 420,
+     "stampDays": 24,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 16,
+     "total": 1.4,
+     "raw": 1.4,
+     "cut": {},
+     "weeklyGoals": 16,
+     "runSweat": 560,
+     "stampDays": 32,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 26,
+     "total": 1.55,
+     "raw": 1.55,
+     "cut": {},
+     "weeklyGoals": 26,
+     "runSweat": 910,
+     "stampDays": 52,
+     "grades": {
+      "shoes": "최고",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 52,
+     "total": 1.95,
+     "raw": 1.95,
+     "cut": {},
+     "weeklyGoals": 52,
+     "runSweat": 1820,
+     "stampDays": 104,
+     "grades": {
+      "shoes": "최고",
+      "top": "최고",
+      "accessory": "최고"
+     }
+    }
+   ],
+   "무료·주 2회(4주 중 3주 달성)": [
+    {
+     "week": 1,
+     "total": 0.5,
+     "raw": 0.5,
+     "cut": {},
+     "weeklyGoals": 0,
+     "runSweat": 31,
+     "stampDays": 1.75,
+     "grades": {
+      "shoes": "보통",
+      "top": "보통",
+      "accessory": "보통"
+     }
+    },
+    {
+     "week": 2,
+     "total": 0.7,
+     "raw": 0.7,
+     "cut": {},
+     "weeklyGoals": 1,
+     "runSweat": 61,
+     "stampDays": 3.5,
+     "grades": {
+      "shoes": "좋음",
+      "top": "좋음",
+      "accessory": "보통"
+     }
+    },
+    {
+     "week": 3,
+     "total": 0.75,
+     "raw": 0.75,
+     "cut": {},
+     "weeklyGoals": 2,
+     "runSweat": 92,
+     "stampDays": 5.25,
+     "grades": {
+      "shoes": "좋음",
+      "top": "좋음",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 4,
+     "total": 0.75,
+     "raw": 0.75,
+     "cut": {},
+     "weeklyGoals": 3,
+     "runSweat": 123,
+     "stampDays": 7,
+     "grades": {
+      "shoes": "좋음",
+      "top": "좋음",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 6,
+     "total": 0.85,
+     "raw": 0.85,
+     "cut": {},
+     "weeklyGoals": 4,
+     "runSweat": 184,
+     "stampDays": 10.5,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "좋음",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 8,
+     "total": 1.15,
+     "raw": 1.15,
+     "cut": {},
+     "weeklyGoals": 6,
+     "runSweat": 245,
+     "stampDays": 14,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 12,
+     "total": 1.4,
+     "raw": 1.4,
+     "cut": {},
+     "weeklyGoals": 9,
+     "runSweat": 368,
+     "stampDays": 21,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 16,
+     "total": 1.4,
+     "raw": 1.4,
+     "cut": {},
+     "weeklyGoals": 12,
+     "runSweat": 490,
+     "stampDays": 28,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 26,
+     "total": 1.55,
+     "raw": 1.55,
+     "cut": {},
+     "weeklyGoals": 19,
+     "runSweat": 796,
+     "stampDays": 45.5,
+     "grades": {
+      "shoes": "최고",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 52,
+     "total": 1.9,
+     "raw": 1.9,
+     "cut": {},
+     "weeklyGoals": 39,
+     "runSweat": 1593,
+     "stampDays": 91,
+     "grades": {
+      "shoes": "최고",
+      "top": "최고",
+      "accessory": "최고"
+     }
+    }
+   ],
+   "무료·주 6회(많이 달림)": [
+    {
+     "week": 1,
+     "total": 0.7,
+     "raw": 0.7,
+     "cut": {},
+     "weeklyGoals": 1,
+     "runSweat": 94,
+     "stampDays": 4,
+     "grades": {
+      "shoes": "좋음",
+      "top": "좋음",
+      "accessory": "보통"
+     }
+    },
+    {
+     "week": 2,
+     "total": 0.75,
+     "raw": 0.75,
+     "cut": {},
+     "weeklyGoals": 2,
+     "runSweat": 188,
+     "stampDays": 8,
+     "grades": {
+      "shoes": "좋음",
+      "top": "좋음",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 3,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 3,
+     "runSweat": 282,
+     "stampDays": 12,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "좋음",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 4,
+     "total": 1.2,
+     "raw": 1.2,
+     "cut": {},
+     "weeklyGoals": 4,
+     "runSweat": 376,
+     "stampDays": 16,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 6,
+     "total": 1.25,
+     "raw": 1.25,
+     "cut": {},
+     "weeklyGoals": 6,
+     "runSweat": 564,
+     "stampDays": 24,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 8,
+     "total": 1.25,
+     "raw": 1.25,
+     "cut": {},
+     "weeklyGoals": 8,
+     "runSweat": 752,
+     "stampDays": 32,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 12,
+     "total": 1.65,
+     "raw": 1.65,
+     "cut": {},
+     "weeklyGoals": 12,
+     "runSweat": 1128,
+     "stampDays": 48,
+     "grades": {
+      "shoes": "최고",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 16,
+     "total": 1.65,
+     "raw": 1.65,
+     "cut": {},
+     "weeklyGoals": 16,
+     "runSweat": 1504,
+     "stampDays": 64,
+     "grades": {
+      "shoes": "최고",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 26,
+     "total": 1.9,
+     "raw": 1.9,
+     "cut": {},
+     "weeklyGoals": 26,
+     "runSweat": 2444,
+     "stampDays": 104,
+     "grades": {
+      "shoes": "최고",
+      "top": "최고",
+      "accessory": "최고"
+     }
+    },
+    {
+     "week": 52,
+     "total": 2,
+     "raw": 2,
+     "cut": {},
+     "weeklyGoals": 52,
+     "runSweat": 4888,
+     "stampDays": 208,
+     "grades": {
+      "shoes": "최고",
+      "top": "최고",
+      "accessory": "최고"
+     }
+    }
+   ],
+   "유료 3칸 구매·주 3회": [
+    {
+     "week": 1,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 1,
+     "runSweat": 61,
+     "stampDays": 3,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 2,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 2,
+     "runSweat": 122,
+     "stampDays": 6,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 3,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 3,
+     "runSweat": 183,
+     "stampDays": 9,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 4,
+     "total": 1.15,
+     "raw": 1.15,
+     "cut": {},
+     "weeklyGoals": 4,
+     "runSweat": 244,
+     "stampDays": 12,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 6,
+     "total": 1.25,
+     "raw": 1.25,
+     "cut": {},
+     "weeklyGoals": 6,
+     "runSweat": 366,
+     "stampDays": 18,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 8,
+     "total": 1.35,
+     "raw": 1.35,
+     "cut": {},
+     "weeklyGoals": 8,
+     "runSweat": 488,
+     "stampDays": 24,
+     "grades": {
+      "shoes": "최고",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 12,
+     "total": 1.5,
+     "raw": 1.5,
+     "cut": {},
+     "weeklyGoals": 12,
+     "runSweat": 732,
+     "stampDays": 36,
+     "grades": {
+      "shoes": "최고",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 16,
+     "total": 1.65,
+     "raw": 1.65,
+     "cut": {},
+     "weeklyGoals": 16,
+     "runSweat": 976,
+     "stampDays": 48,
+     "grades": {
+      "shoes": "최고",
+      "top": "최고",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 26,
+     "total": 1.85,
+     "raw": 1.85,
+     "cut": {},
+     "weeklyGoals": 26,
+     "runSweat": 1586,
+     "stampDays": 78,
+     "grades": {
+      "shoes": "최고",
+      "top": "최고",
+      "accessory": "최고"
+     }
+    },
+    {
+     "week": 52,
+     "total": 2,
+     "raw": 2,
+     "cut": {},
+     "weeklyGoals": 52,
+     "runSweat": 3172,
+     "stampDays": 156,
+     "grades": {
+      "shoes": "최고",
+      "top": "최고",
+      "accessory": "최고"
+     }
+    }
+   ],
+   "유료 3칸 구매·거의 안 달림": [
+    {
+     "week": 1,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 0,
+     "runSweat": 0,
+     "stampDays": 0,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 2,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 0,
+     "runSweat": 0,
+     "stampDays": 0,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 3,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 0,
+     "runSweat": 0,
+     "stampDays": 0,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 4,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 0,
+     "runSweat": 0,
+     "stampDays": 0,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 6,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 0,
+     "runSweat": 0,
+     "stampDays": 0,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 8,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 0,
+     "runSweat": 0,
+     "stampDays": 0,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 12,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 0,
+     "runSweat": 0,
+     "stampDays": 0,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 16,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 0,
+     "runSweat": 0,
+     "stampDays": 0,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 26,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 0,
+     "runSweat": 0,
+     "stampDays": 0,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 52,
+     "total": 1,
+     "raw": 1,
+     "cut": {},
+     "weeklyGoals": 0,
+     "runSweat": 0,
+     "stampDays": 0,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    }
+   ],
+   "무료·주 3회(계절 이벤트 절반만)": [
+    {
+     "week": 1,
+     "total": 0.7,
+     "raw": 0.7,
+     "cut": {},
+     "weeklyGoals": 1,
+     "runSweat": 61,
+     "stampDays": 3,
+     "grades": {
+      "shoes": "좋음",
+      "top": "좋음",
+      "accessory": "보통"
+     }
+    },
+    {
+     "week": 2,
+     "total": 0.75,
+     "raw": 0.75,
+     "cut": {},
+     "weeklyGoals": 2,
+     "runSweat": 122,
+     "stampDays": 6,
+     "grades": {
+      "shoes": "좋음",
+      "top": "좋음",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 3,
+     "total": 0.75,
+     "raw": 0.75,
+     "cut": {},
+     "weeklyGoals": 3,
+     "runSweat": 183,
+     "stampDays": 9,
+     "grades": {
+      "shoes": "좋음",
+      "top": "좋음",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 4,
+     "total": 1.1,
+     "raw": 1.1,
+     "cut": {},
+     "weeklyGoals": 4,
+     "runSweat": 244,
+     "stampDays": 12,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "좋음"
+     }
+    },
+    {
+     "week": 6,
+     "total": 1.25,
+     "raw": 1.25,
+     "cut": {},
+     "weeklyGoals": 6,
+     "runSweat": 366,
+     "stampDays": 18,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 8,
+     "total": 1.25,
+     "raw": 1.25,
+     "cut": {},
+     "weeklyGoals": 8,
+     "runSweat": 488,
+     "stampDays": 24,
+     "grades": {
+      "shoes": "뛰어남",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 12,
+     "total": 1.35,
+     "raw": 1.35,
+     "cut": {},
+     "weeklyGoals": 12,
+     "runSweat": 732,
+     "stampDays": 36,
+     "grades": {
+      "shoes": "최고",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 16,
+     "total": 1.4,
+     "raw": 1.4,
+     "cut": {},
+     "weeklyGoals": 16,
+     "runSweat": 976,
+     "stampDays": 48,
+     "grades": {
+      "shoes": "최고",
+      "top": "뛰어남",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 26,
+     "total": 1.75,
+     "raw": 1.75,
+     "cut": {},
+     "weeklyGoals": 26,
+     "runSweat": 1586,
+     "stampDays": 78,
+     "grades": {
+      "shoes": "최고",
+      "top": "최고",
+      "accessory": "뛰어남"
+     }
+    },
+    {
+     "week": 52,
+     "total": 1.95,
+     "raw": 1.95,
+     "cut": {},
+     "weeklyGoals": 52,
+     "runSweat": 3172,
+     "stampDays": 156,
+     "grades": {
+      "shoes": "최고",
+      "top": "최고",
+      "accessory": "최고"
+     }
+    }
+   ]
+  }
+ },
+ "materials": {
+  "주 2회 × 30분": [
+   {
+    "week": 1,
+    "income": 10,
+    "spent": "-",
+    "balance": 10,
+    "gear": 0.5
+   },
+   {
+    "week": 2,
+    "income": 10,
+    "spent": "accessory 보통→좋음(15)",
+    "balance": 5,
+    "gear": 0.65
+   },
+   {
+    "week": 3,
+    "income": 10,
+    "spent": "-",
+    "balance": 15,
+    "gear": 0.65
+   },
+   {
+    "week": 4,
+    "income": 10,
+    "spent": "-",
+    "balance": 25,
+    "gear": 0.75
+   },
+   {
+    "week": 5,
+    "income": 10,
+    "spent": "-",
+    "balance": 35,
+    "gear": 0.75
+   },
+   {
+    "week": 6,
+    "income": 10,
+    "spent": "accessory 좋음→뛰어남(40)",
+    "balance": 5,
+    "gear": 0.9
+   },
+   {
+    "week": 7,
+    "income": 10,
+    "spent": "-",
+    "balance": 15,
+    "gear": 0.9
+   },
+   {
+    "week": 8,
+    "income": 10,
+    "spent": "-",
+    "balance": 25,
+    "gear": 0.9
+   }
+  ],
+  "주 3회 × 35분": [
+   {
+    "week": 1,
+    "income": 15,
+    "spent": "top 보통→좋음(15)",
+    "balance": 0,
+    "gear": 0.6
+   },
+   {
+    "week": 2,
+    "income": 15,
+    "spent": "-",
+    "balance": 15,
+    "gear": 0.65
+   },
+   {
+    "week": 3,
+    "income": 15,
+    "spent": "-",
+    "balance": 30,
+    "gear": 0.65
+   },
+   {
+    "week": 4,
+    "income": 15,
+    "spent": "top 좋음→뛰어남(40)",
+    "balance": 5,
+    "gear": 0.85
+   },
+   {
+    "week": 5,
+    "income": 15,
+    "spent": "-",
+    "balance": 20,
+    "gear": 0.85
+   },
+   {
+    "week": 6,
+    "income": 15,
+    "spent": "-",
+    "balance": 35,
+    "gear": 0.9
+   },
+   {
+    "week": 7,
+    "income": 15,
+    "spent": "-",
+    "balance": 50,
+    "gear": 0.9
+   },
+   {
+    "week": 8,
+    "income": 15,
+    "spent": "-",
+    "balance": 65,
+    "gear": 0.9
+   }
+  ],
+  "주 4회 × 45~60분(많이 달림)": [
+   {
+    "week": 1,
+    "income": 23,
+    "spent": "top 보통→좋음(15)",
+    "balance": 8,
+    "gear": 0.6
+   },
+   {
+    "week": 2,
+    "income": 21,
+    "spent": "-",
+    "balance": 29,
+    "gear": 0.65
+   },
+   {
+    "week": 3,
+    "income": 21,
+    "spent": "shoes 좋음→뛰어남(40)",
+    "balance": 10,
+    "gear": 0.75
+   },
+   {
+    "week": 4,
+    "income": 21,
+    "spent": "-",
+    "balance": 31,
+    "gear": 0.85
+   },
+   {
+    "week": 5,
+    "income": 21,
+    "spent": "accessory 좋음→뛰어남(40)",
+    "balance": 12,
+    "gear": 0.9
+   },
+   {
+    "week": 6,
+    "income": 21,
+    "spent": "-",
+    "balance": 33,
+    "gear": 0.9
+   },
+   {
+    "week": 7,
+    "income": 21,
+    "spent": "-",
+    "balance": 54,
+    "gear": 0.9
+   },
+   {
+    "week": 8,
+    "income": 21,
+    "spent": "-",
+    "balance": 75,
+    "gear": 0.9
+   }
+  ],
+  "주 6회 × 30분(매일에 가까움)": [
+   {
+    "week": 1,
+    "income": 20,
+    "spent": "top 보통→좋음(15)",
+    "balance": 5,
+    "gear": 0.6
+   },
+   {
+    "week": 2,
+    "income": 20,
+    "spent": "-",
+    "balance": 25,
+    "gear": 0.65
+   },
+   {
+    "week": 3,
+    "income": 20,
+    "spent": "shoes 좋음→뛰어남(40)",
+    "balance": 5,
+    "gear": 0.75
+   },
+   {
+    "week": 4,
+    "income": 20,
+    "spent": "-",
+    "balance": 25,
+    "gear": 0.85
+   },
+   {
+    "week": 5,
+    "income": 20,
+    "spent": "accessory 좋음→뛰어남(40)",
+    "balance": 5,
+    "gear": 0.9
+   },
+   {
+    "week": 6,
+    "income": 20,
+    "spent": "-",
+    "balance": 25,
+    "gear": 0.9
+   },
+   {
+    "week": 7,
+    "income": 20,
+    "spent": "-",
+    "balance": 45,
+    "gear": 0.9
+   },
+   {
+    "week": 8,
+    "income": 20,
+    "spent": "-",
+    "balance": 65,
+    "gear": 0.9
+   }
+  ]
+ },
+ "secondsPerPoint": {
+  "평균 15": {
+   "cardio": 0.16,
+   "tempo": 0.2,
+   "endurance": 0.28,
+   "sprint": 0.28,
+   "legs": 0.18,
+   "full2": 4.4,
+   "baseSec": 1711
+  },
+  "평균 25": {
+   "cardio": 0.14,
+   "tempo": 0.19,
+   "endurance": 0.24,
+   "sprint": 0.22,
+   "legs": 0.15,
+   "full2": 3.7,
+   "baseSec": 1610
+  },
+  "평균 40": {
+   "cardio": 0.12,
+   "tempo": 0.17,
+   "endurance": 0.2,
+   "sprint": 0.16,
+   "legs": 0.11,
+   "full2": 3,
+   "baseSec": 1483
+  }
+ },
+ "twins": {
+  "시작(0.5) 대 3칸 구매(1.0)": {
+   "river-5k": {
+    "rightAhead": 51.4,
+    "leftWin": 6.9,
+    "rightWin": 8.2,
+    "games": 1600
+   },
+   "hill-5k": {
+    "rightAhead": 51.9,
+    "leftWin": 6.4,
+    "rightWin": 7.6,
+    "games": 1600
+   },
+   "final-hill-10k": {
+    "rightAhead": 51.4,
+    "leftWin": 7.3,
+    "rightWin": 9.1,
+    "games": 1600
+   }
+  },
+  "무료 4주(1.0) 대 구매+달림 4주(1.15)": {
+   "river-5k": {
+    "rightAhead": 50.4,
+    "leftWin": 8.1,
+    "rightWin": 8.4,
+    "games": 1600
+   },
+   "hill-5k": {
+    "rightAhead": 50.2,
+    "leftWin": 7.4,
+    "rightWin": 7.8,
+    "games": 1600
+   },
+   "final-hill-10k": {
+    "rightAhead": 50.4,
+    "leftWin": 8.9,
+    "rightWin": 9,
+    "games": 1600
+   }
+  },
+  "구매만(1.0) 대 1년 무료 꾸준(2.0)": {
+   "river-5k": {
+    "rightAhead": 52.8,
+    "leftWin": 7.8,
+    "rightWin": 10.4,
+    "games": 1600
+   },
+   "hill-5k": {
+    "rightAhead": 52.9,
+    "leftWin": 7.1,
+    "rightWin": 9.1,
+    "games": 1600
+   },
+   "final-hill-10k": {
+    "rightAhead": 52.8,
+    "leftWin": 8.4,
+    "rightWin": 11,
+    "games": 1600
+   }
+  },
+  "시작(0.5) 대 몰아 낀 2.0(심폐 1·지구력 1)": {
+   "river-5k": {
+    "rightAhead": 53,
+    "leftWin": 6.7,
+    "rightWin": 9.4,
+    "games": 1600
+   },
+   "hill-5k": {
+    "rightAhead": 53.1,
+    "leftWin": 6.2,
+    "rightWin": 8.8,
+    "games": 1600
+   },
+   "final-hill-10k": {
+    "rightAhead": 53.1,
+    "leftWin": 6.9,
+    "rightWin": 10.1,
+    "games": 1600
+   }
+  }
+ },
+ "capCheck": {
+  "total": {
+   "cardio": 0.3,
+   "tempo": 1,
+   "endurance": 0.2,
+   "sprint": 0,
+   "legs": 0.2
+  },
+  "bySlot": {
+   "shoes": {
+    "cardio": 0,
+    "tempo": 0.4,
+    "endurance": 0,
+    "sprint": 0,
+    "legs": 0
+   },
+   "top": {
+    "cardio": 0,
+    "tempo": 0.3,
+    "endurance": 0,
+    "sprint": 0,
+    "legs": 0
+   },
+   "accessory": {
+    "cardio": 0.3,
+    "tempo": 0,
+    "endurance": 0,
+    "sprint": 0,
+    "legs": 0
+   },
+   "medal": {
+    "cardio": 0,
+    "tempo": 0.2,
+    "endurance": 0,
+    "sprint": 0,
+    "legs": 0
+   },
+   "tattoo": {
+    "cardio": 0,
+    "tempo": 0,
+    "endurance": 0.2,
+    "sprint": 0,
+    "legs": 0
+   },
+   "charm": {
+    "cardio": 0,
+    "tempo": 0,
+    "endurance": 0,
+    "sprint": 0,
+    "legs": 0.2
+   },
+   "pet": {
+    "cardio": 0,
+    "tempo": 0.10000000000000009,
+    "endurance": 0,
+    "sprint": 0,
+    "legs": 0
+   }
+  },
+  "cut": {
+   "tempo": 0.0999999999999999
+  },
+  "sum": 1.7,
+  "cap": {
+   "total": 2,
+   "perStat": 1
+  }
+ }
+}

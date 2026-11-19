@@ -1,0 +1,5 @@
+지정 폴더로 복사하는 명령이 지연되어 저장을 확인하지 못했습니다. 아래는 생성된 PNG 원본 경로입니다.
+
+- A1-몸-둥근-1: [원본 PNG](C:/Users/user/.codex/generated_images/01a1ee22-9753-75f1-9fff-5db930a625d9/exec-73d3d17e-c1bc-4918-b75a-1257c7583a62.png) · 다시 그린 횟수 0회 · 안경이 추가됨.
+- A2-몸-가는-1: [원본 PNG](C:/Users/user/.codex/generated_images/01a1ee22-9753-75f1-9fff-5db930a625d9/exec-c49e9d5f-21d0-48c7-8df3-01b82687f2ed.png) · 다시 그린 횟수 0회 · 안경이 추가됨.
+- A3-몸-둥근-5: [원본 PNG](C:/Users/user/.codex/generated_images/01a1ee22-9753-75f1-9fff-5db930a625d9/exec-ae7eb2b2-7c04-4ccc-9a94-fbe19f616dc7.png) · 다시 그린 횟수 0회 · 안경이 추가됨.

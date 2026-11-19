@@ -1,0 +1,14 @@
+.cert-sample-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.cert-sample-tabs button { grid-column: span 2; }
+.cert-sample-tabs button:nth-child(n + 4) { grid-column: span 3; }
+
+.race-kind-tabs button,
+.race-filters .race-filter { white-space: nowrap; }
+
+.race-filters.chips { flex-wrap: nowrap; gap: 4px; }
+.race-filters .race-filter { padding-inline: 6px; }
+.race-filters .race-filter[hidden] { display: none; }
+
+.cert-preview, .cert-sample { position: relative; }
+.ai-badge { position: absolute; right: 8px; bottom: 8px; z-index: 2; padding: 2px 7px; border-radius: 999px; background: #0008; color: #fff; font-size: 10px; letter-spacing: 0; pointer-events: none; }
+.cert-preview .ai-badge { top: 8px; bottom: auto; right: 10px; }

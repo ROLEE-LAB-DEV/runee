@@ -1,0 +1,86 @@
+{
+  "느리게": {
+    "stats": {
+      "cardio": 50.38741480784017,
+      "tempo": 53.23820608385976,
+      "endurance": 55.29063903803987,
+      "sprint": 36.77792167899616,
+      "legs": 47.145489081075915
+    },
+    "mean": 48.567934137962375,
+    "stage": 5,
+    "runningDays": 208,
+    "calendarDays": 364,
+    "counts": [
+      1,
+      0,
+      0
+    ],
+    "codes": {
+      "first-record": 1
+    }
+  },
+  "빠르게": {
+    "stats": {
+      "cardio": 69.23875894360312,
+      "tempo": 60.50539716238888,
+      "endurance": 47.66287346775944,
+      "sprint": 74.97903518183001,
+      "legs": 58.757880547797335
+    },
+    "mean": 62.22878906067576,
+    "stage": 5,
+    "runningDays": 208,
+    "calendarDays": 364,
+    "counts": [
+      1,
+      0,
+      0
+    ],
+    "codes": {
+      "first-record": 1
+    }
+  },
+  "80/20": {
+    "stats": {
+      "cardio": 61.53322920541086,
+      "tempo": 58.61471740643938,
+      "endurance": 53.96346831232372,
+      "sprint": 60.621894208844004,
+      "legs": 55.7545944859814
+    },
+    "mean": 58.09758072379987,
+    "stage": 5,
+    "runningDays": 208,
+    "calendarDays": 364,
+    "counts": [
+      1,
+      0,
+      0
+    ],
+    "codes": {
+      "first-record": 1
+    }
+  },
+  "오르막": {
+    "stats": {
+      "cardio": 61.53322920541086,
+      "tempo": 58.61471740643938,
+      "endurance": 53.96346831232372,
+      "sprint": 60.621894208844004,
+      "legs": 72.03602855447997
+    },
+    "mean": 61.35386753749959,
+    "stage": 5,
+    "runningDays": 208,
+    "calendarDays": 364,
+    "counts": [
+      1,
+      0,
+      0
+    ],
+    "codes": {
+      "first-record": 1
+    }
+  }
+}

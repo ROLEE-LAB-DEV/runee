@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>runee 캐릭터 고르기 (개발용)</title>
+<style>
+  :root { --bg:#fff8ef; --ink:#2b2420; --sub:#7a6d63; --line:#eadfd2; --acc:#ff7a45; --card:#fff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#e9e3da; font-family:"Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif; color:var(--ink); }
+  .phone { max-width:390px; min-height:100vh; margin:0 auto; background:var(--bg); padding:16px 16px 40px; }
+  h1 { font-size:18px; margin:4px 0 2px; }
+  .note { font-size:12px; color:var(--sub); margin:0 0 10px; }
+  .stage { background:linear-gradient(#fff4e3,#ffe9d2); border-radius:20px; height:330px; display:flex; align-items:flex-end; justify-content:center; gap:10px; padding:10px; position:relative; overflow:hidden; }
+  .poses { display:flex; gap:6px; margin:10px 0; }
+  .poses button, .chips button { border:1px solid var(--line); background:var(--card); border-radius:999px; padding:7px 12px; font:inherit; font-size:13px; cursor:pointer; color:var(--ink); }
+  .poses button[aria-pressed=true], .chips button[aria-pressed=true] { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .row { margin:12px 0; }
+  .row > b { display:block; font-size:13px; margin-bottom:6px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .dot { display:inline-block; width:12px; height:12px; border-radius:50%; vertical-align:-1px; margin-right:4px; border:1px solid #0002; }
+  .small { display:flex; gap:12px; align-items:flex-end; background:#6f9a72; border-radius:14px; padding:10px; min-height:150px; overflow-x:auto; }
+  .small span { font-size:11px; color:#fff; }
+  input[type=range] { width:100%; }
+  .items { display:flex; flex-wrap:wrap; gap:6px; }
+  .items button { width:52px; height:52px; padding:2px; border-radius:12px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  .items button[aria-pressed=true] { outline:3px solid var(--acc); }
+  .items img { width:100%; height:100%; }
+  .badge { position:absolute; top:8px; left:10px; font-size:11px; background:#0006; color:#fff; padding:3px 8px; border-radius:999px; }
+  .frames { display:flex; gap:4px; overflow-x:auto; background:#fff; border-radius:12px; padding:6px; }
+  .frames canvas { height:80px; }
+  pre { font-size:11px; background:#fff; padding:8px; border-radius:10px; overflow:auto; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <h1>캐릭터 고르기 (개발용)</h1>
+  <p class="note">고르면 바로 바뀝니다. 아래 작은 칸은 지도·대결 화면 크기(120픽셀)입니다.</p>
+  <div class="stage" id="stage"><span class="badge" id="badge"></span></div>
+  <div class="poses" id="poses"></div>
+  <div id="controls"></div>
+  <div class="row"><b>단계 <span id="stageLabel"></span></b><input type="range" id="stageRange" min="1" max="5" step="1" value="1"></div>
+  <div class="row"><b>지도·대결 크기 (120px)</b><div class="small" id="small"></div></div>
+  <div class="row"><b>달리기 컷 (runFrames)</b><div class="frames" id="frames"></div></div>
+  <div class="row"><b>펫</b><div class="items" id="pets"></div></div>
+  <div class="row"><b>장비 (신발·상의는 색으로, 훈장은 가슴에, 모자·헤어밴드·선글라스는 머리에. 시계·문신은 아이콘만)</b><div class="items" id="gear"></div></div>
+  <div class="row"><b>store 'character' 자료</b><pre id="json"></pre></div>
+</div>
+<script type="module">
+import * as character from './index.js';
+const O = character.options;
+let ch = JSON.parse(localStorage.getItem('rn-char-dev3') || 'null') || structuredClone(O.defaultCharacter);
+let pose = 'stand';
+
+const stageEl = document.getElementById('stage');
+const view = character.render(stageEl, ch, { pose, size: 300 });
+
+function chips(title, list, get, set, colorKey) {
+  const row = document.createElement('div'); row.className = 'row';
+  row.innerHTML = `<b>${title}</b>`;
+  const box = document.createElement('div'); box.className = 'chips';
+  for (const it of list) {
+    const b = document.createElement('button');
+    b.innerHTML = (it.hex ? `<i class="dot" style="background:${it.hex}"></i>` : '') + it.name;
+    b.onclick = () => { set(it.id); refresh(); };
+    b._id = it.id; b._get = get;
+    box.appendChild(b);
+  }
+  row.appendChild(box);
+  document.getElementById('controls').appendChild(row);
+}
+function picChips(title, list, preview, get, set, head) {
+  const row = document.createElement('div'); row.className = 'row';
+  row.innerHTML = `<b>${title}</b>`;
+  const box = document.createElement('div'); box.className = 'chips';
+  for (const it of list) {
+    const b = document.createElement('button');
+    b.setAttribute('aria-label', it.name); b.style.padding = '4px';
+    b._id = it.id; b._get = get;
+    b.onclick = () => { set(it.id); refresh(); };
+    (head ? character.headImage(preview(it.id), { size: 64 }) : character.image(preview(it.id), 'stand', { size: 96 })).then(c => b.appendChild(c));
+    box.appendChild(b);
+  }
+  row.appendChild(box);
+  document.getElementById('controls').appendChild(row);
+}
+// 그림 묶음(그림체) 바꾸기: 앱에서는 settings.artPack, 여기서는 setArtPack
+let pack = localStorage.getItem('rn-char-dev-pack') || 'default';
+character.setArtPack(pack === 'default' ? null : pack);
+chips('그림 묶음 (미리보기)', character.artPacks, () => pack, id => { pack = id; localStorage.setItem('rn-char-dev-pack', id); location.reload(); });
+const L = k => ({ get: () => ch.look[k], set: v => { ch.look[k] = v; delete ch._preset; } });
+chips('완성 캐릭터에서 시작', O.presets, () => ch._preset, id => { const p = O.presets.find(x => x.id === id); ch.look = { ...p.look }; ch.bodyType = p.bodyType; ch._preset = id; });
+chips('헤어스타일', O.hair, L('hair').get, L('hair').set);
+chips('머리색', O.hairColor, L('hairColor').get, L('hairColor').set);
+chips('피부색', O.skin, L('skin').get, L('skin').set);
+chips('얼굴', O.face, L('face').get, L('face').set);
+chips('안경', O.eyewear, L('eyewear').get, L('eyewear').set);
+chips('수염', O.beard, L('beard').get, L('beard').set);
+// 몸 모양·체형은 이름 없이 그림으로 고른다 (사용자 결정)
+picChips('몸 모양 (그림으로 고르기)', O.build, id => ({ ...ch, look: { ...ch.look, build: id }, stage: 1, equipped: {} }), () => ch.look.build, id => { ch.look.build = id; delete ch._preset; });
+picChips('체형 (그림으로 고르기)', O.bodyType, id => ({ ...ch, bodyType: id, stage: 1, equipped: {} }), () => ch.bodyType, id => ch.bodyType = id);
+picChips('헤어 (머리 그림, headImage)', O.hair, id => ({ ...ch, look: { ...ch.look, hair: id } }), () => ch.look.hair, id => { ch.look.hair = id; delete ch._preset; }, true);
+
+const poses = document.getElementById('poses');
+for (const p of O.pose) {
+  const b = document.createElement('button'); b.textContent = p.name; b._id = p.id;
+  b.onclick = () => { pose = p.id; refresh(); };
+  poses.appendChild(b);
+}
+const range = document.getElementById('stageRange');
+range.oninput = () => { ch.stage = +range.value; refresh(); };
+
+for (const [boxId, ids, slot] of [['pets', ['pet-dog','pet-cat','pet-rabbit','pet-bird','pet-turtle','pet-creature'], 'pet'],
+                                   ['gear', ['shoes-2','shoes-3','shoes-4','shoes-5','top-2','top-3','top-4','top-5','medal-5k','medal-full','medal-win','acc-cap','acc-headband','acc-sunglasses','acc-watch','tattoo-wing'], 'auto']]) {
+  const box = document.getElementById(boxId);
+  for (const id of ids) {
+    const b = document.createElement('button'); b._id = id;
+    b.innerHTML = `<img alt="" src="${character.itemSrc(id)}">`;
+    const sl = slot === 'auto' ? ({ shoes: 'shoes', top: 'top', medal: 'medal', acc: 'accessory', tattoo: 'tattoo' })[id.split('-')[0]] : slot;
+    b._slot = sl;
+    b.onclick = () => { ch.equipped[sl] = ch.equipped[sl] === id ? null : id; refresh(); };
+    box.appendChild(b);
+  }
+}
+
+const small = document.getElementById('small');
+const smallViews = ['stand', 'run', 'portrait'].map(p => character.render(small, ch, { pose: p, size: 120 }));
+
+async function refresh() {
+  localStorage.setItem('rn-char-dev3', JSON.stringify(ch));
+  document.querySelectorAll('.chips button').forEach(b => b.setAttribute('aria-pressed', String(b._get() === b._id)));
+  poses.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b._id === pose)));
+  document.querySelectorAll('.items button').forEach(b => b.setAttribute('aria-pressed', String(ch.equipped[b._slot] === b._id)));
+  range.value = ch.stage;
+  const st = character.stageOf(ch); document.getElementById('stageLabel').textContent = `${st.stage} · ${st.name}`;
+  const r = character.resolve(ch, pose, 300);
+  document.getElementById('badge').textContent = r.approx ? `임시: 견본 ${r.presetId}` : `[${r.pack}] 조립: ${r.bodyId} + ${r.headId}/${r.face}${r.patches.length ? ' + ' + r.patches.join('+') : ''}${r.missing.length ? ' (그림 없음: ' + r.missing.join(',') + ')' : ''}`;
+  view.update(ch, { pose });
+  smallViews.forEach(v => v.update(ch));
+  const fr = await character.runFrames(ch, { size: 80, count: 8 });
+  document.getElementById('frames').replaceChildren(...fr);
+  document.getElementById('json').textContent = JSON.stringify(ch, null, 1);
+}
+refresh();
+</script>
+</body>
+</html>

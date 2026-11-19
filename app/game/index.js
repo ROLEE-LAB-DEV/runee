@@ -1,0 +1,291 @@
+import { courseFor, DAILY_LIMIT, dayOf, officialCount, playerData, reconcileBattleRewards,
+  recordBattle, rewardHistory, seedOf } from './lib/data.js';
+import { badge, button, card, el, formatTime, hint, icon, localNotice, points, portrait, profile, runnerName, title } from './lib/ui.js';
+import { watch } from './lib/watch.js';
+import { resultScreen } from './lib/result.js';
+import { runnerTypeName } from './lib/runner-type.js';
+
+const plans = {
+  front: { name: '앞에서 끌기', stats: ['cardio', 'legs'], icon: 'flag' },
+  even: { name: '내 페이스', stats: ['endurance'], icon: 'stat-endurance' },
+  closer: { name: '막판 스퍼트', stats: ['sprint', 'legs'], icon: 'stat-sprint' },
+};
+
+const opponentSlots = [['shoes', '신발'], ['top', '의류'], ['accessory', '액세서리']];
+
+function opponentCard(ctx, { opponent, expected, gear }) {
+  const { STAT_KEYS, STAT_LABELS } = ctx.engine;
+  return el('li', { className: 'rn-card rn-card--tight rg-opponent-card' },
+    el('div', { className: 'rn-between rg-opponent-card-head' },
+      el('strong', { className: 'rn-row' }, icon('flag'), runnerName(opponent.name)), badge('연습 상대')),
+    hint(runnerTypeName(ctx, opponent.stats)),
+    el('dl', { className: 'rg-opponent-gear' }, opponentSlots.map(([slot, label]) => {
+      const bonuses = STAT_KEYS.filter((key) => gear.bySlot[slot]?.[key] > 0)
+        .map((key) => {
+          const value = gear.bySlot[slot][key];
+          const amount = value < 0.01 ? '+0.01 미만' : '+' + points(value);
+          return el('span', {}, STAT_LABELS[key] + ' ' + amount);
+        });
+      return el('div', {}, el('dt', {}, label), el('dd', {}, bonuses.length ? bonuses : '없음'));
+    })),
+    el('div', { className: 'rn-between rn-cap' },
+      el('span', {}, '예상 기록 ', el('strong', { className: 'rn-num' }, formatTime(expected))),
+      el('span', { 'aria-label': '작전 비공개' }, '작전 ?')));
+}
+
+function withBattleLock(action) {
+  return globalThis.navigator?.locks?.request
+    ? navigator.locks.request('runee-battle-start', action)
+    : action();
+}
+
+export function mount(container, ctx) {
+  const stylesheet = new URL('./game.css', import.meta.url).href;
+  if (!document.querySelector('link[data-runee-game]')) {
+    document.head.append(el('link', { rel: 'stylesheet', href: stylesheet, 'data-runee-game': '' }));
+  }
+  const root = el('div', { className: 'rg-root' });
+  container.append(root);
+  const { engine, store } = ctx;
+  async function recoverRewards() {
+    try {
+      await withBattleLock(() => reconcileBattleRewards(store));
+    } catch (error) {
+      console.error('[runee] 대결 보상 저장 오류', error);
+    }
+  }
+  recoverRewards();
+  const contestId = ctx.params?.contestId || 'daily';
+  const primary = 'rn-btn--primary rn-btn--block';
+  let course = engine.COURSES?.find(({ id }) => id === courseFor(contestId));
+  let screenCleanup = () => {};
+  let phase = '';
+  let disposed = false;
+  let starting = false;
+  let practiceNumber = 0;
+  let draft;
+  let selected;
+
+  function setImmersive(on) {
+    if (ctx.setImmersive) ctx.setImmersive?.(on);
+    else if (on) document.body.dataset.immersive = '1';
+    else delete document.body.dataset.immersive;
+  }
+
+  function show(name, screen, cleanup = () => {}, focus = true) {
+    screenCleanup();
+    phase = name;
+    screenCleanup = cleanup;
+    setImmersive(name === 'watch' || name === 'result');
+    root.replaceChildren(screen);
+    if (focus) {
+      const heading = screen.querySelector('h1');
+      screen.scrollIntoView({ block: 'start' });
+      heading?.focus({ preventScroll: true });
+    }
+  }
+
+  if (!course || !engine.makeOpponents || !engine.battleReward || !engine.describeStrategy || !engine.gearTimeDelta) {
+    show('unavailable', el('div', { className: 'rg-screen' },
+      title('캐릭터 대결', 1), hint('대결을 준비하고 있어요.'),
+      button('대회 목록으로', () => ctx.navigate('contests'))), undefined, false);
+    return { unmount() { setImmersive(false); root.remove(); } };
+  }
+
+  function currentSlot(at, meId, history) {
+    const day = dayOf(at);
+    const count = officialCount(history, day, meId);
+    return { day, count, official: count < DAILY_LIMIT };
+  }
+
+  function prepare() {
+    const { me, look, bonus } = playerData(ctx);
+    const at = new Date().toISOString();
+    const slot = currentSlot(at, me.id, store.get('battles') ?? []);
+    const seed = slot.official ? seedOf(slot.day, slot.count + 1, me.id)
+      : seedOf(slot.day, at, me.id, ++practiceNumber);
+    const opponents = engine.makeOpponents({ me, course, seed, count: 7 });
+    return { ...slot, me, look, bonus, seed, entrants: [me, ...opponents], retry: false };
+  }
+
+  function modeLabel() {
+    return draft.official ? '오늘 공식 대결 ' + (DAILY_LIMIT - draft.count) + '/' + DAILY_LIMIT + ' 남음'
+      : '연습 — 보상 없음';
+  }
+
+  function entry(focus = true, focusCourse = false) {
+    draft = prepare();
+    const { me, look, bonus } = draft;
+    const runner = el('div', { className: 'rg-hero-figure', role: 'img', 'aria-label': '서 있는 내 캐릭터' });
+    const stopPortrait = portrait(runner, ctx.character, look, 'stand', 104, 0);
+    const gear = me.gear.length ? el('ul', { className: 'rg-gear' }, me.gear.map((item) => {
+      const art = ctx.character?.itemSrc?.(item.id);
+      return el('li', {}, art ? el('img', { src: art, alt: '', loading: 'lazy' }) : null, item.name);
+    })) : hint('장착한 아이템이 없어요.');
+    const clipped = Object.values(bonus.cut).reduce((sum, value) => sum + value, 0);
+    const stats = el('dl', { className: 'rg-stats', 'aria-label': '출전 능력치와 장비 보정' },
+      engine.STAT_KEYS.map((key) => el('div', { className: 'rg-stat rg-stat--' + key },
+        el('dt', {}, icon('stat-' + key), engine.STAT_LABELS[key]),
+        el('dd', { className: 'rn-num' }, points(me.stats[key]),
+          el('span', { className: 'rg-bonus', 'aria-label': '장비 보정 ' + points(bonus.total[key]) },
+            '+' + points(bonus.total[key]))))));
+    // 화면에는 장비 보정을 더한 출전 예상 기록을 보여 준다(상대도 같은 기준). 상대 맺기는 엔진이 장비를 뺀 기록으로 한다.
+    const myExpected = engine.expectedTime(me.stats, bonus.total, course);
+    const opponents = draft.entrants.slice(1).map((opponent) => {
+      const gear = engine.gearBonus(opponent.gear);
+      return { opponent, gear, expected: engine.expectedTime(opponent.stats, gear.total, course) };
+    });
+    const closest = opponents.toSorted((a, b) => Math.abs(a.expected - myExpected) - Math.abs(b.expected - myExpected))
+      .slice(0, 3);
+    const previews = el('section', { className: 'rg-section', 'aria-label': '예상 기록이 가까운 연습 상대' },
+      el('ul', { className: 'rn-chips rg-opponent-cards', tabindex: '0', 'aria-label': '연습 상대 소개' },
+        closest.map((opponent) => opponentCard(ctx, opponent))),
+      hint('컴퓨터가 만든 연습 상대예요. 서버 대결은 준비 중이에요.'));
+    const opponentList = el('ul', { className: 'rg-opponents' },
+      el('li', { className: 'rg-opponents-me' }, el('strong', {}, '내 예상 기록'),
+        el('span', { className: 'rn-num' }, formatTime(myExpected)), el('span')),
+      opponents.map(({ opponent, expected }) => {
+        return el('li', {}, el('span', {}, runnerName(opponent.name)),
+          el('span', { className: 'rn-num' }, formatTime(expected)),
+          el('span', { 'aria-label': '작전 비공개' }, '?'));
+      }));
+    const courses = engine.COURSES.map((option) => button([
+      el('span', { className: 'rg-option-copy' },
+        el('strong', {}, option.name), el('span', { className: 'rn-cap' }, option.hint)),
+      profile(option),
+    ], () => {
+      if (course.id !== option.id) {
+        course = option;
+        entry(false, true);
+      }
+    }, '', { className: 'rn-choice rg-option rg-course-option', 'aria-pressed': String(option.id === course.id) }));
+    const details = el('details', { className: 'rg-opponent-panel' },
+      el('summary', {}, '연습 상대 7명 보기'),
+      el('div', { className: 'rg-opponent-head rn-cap', 'aria-hidden': 'true' }, el('span', {}, '이름'),
+        el('span', {}, '예상 기록'), el('span', {}, '작전')), opponentList);
+    const { seconds: gearSeconds } = engine.gearTimeDelta(me.stats, me.gear, course);
+    const gearEffect = gearSeconds < 0 ? '장비 덕분에 예상 기록 약 ' + points(-gearSeconds) + '초 빨라져요.'
+      : gearSeconds > 0 ? '장비를 끼면 예상 기록이 약 ' + points(gearSeconds) + '초 늦어져요.'
+        : '장비를 껴도 예상 기록은 같아요.';
+    const gearDetails = el('details', { className: 'rg-panel' },
+      el('summary', { className: 'rg-summary' }, icon('shoe'),
+        '장비 보정 +' + points(bonus.sum) + ' / 상한 ' + points(engine.GEAR_CAP.total), icon('chevron')),
+      el('div', { className: 'rg-panel-body' }, gear,
+        me.gear.length ? hint(gearEffect) : null,
+        clipped > 0 ? hint('상한 때문에 ' + points(clipped) + '점이 빠졌어요.') : null));
+    const content = el('div', { className: 'rg-screen rg-entry', 'data-theme': 'night' },
+      el('header', { className: 'rg-entry-cover' },
+        el('div', { className: 'rg-page-head' }, title('캐릭터 대결', 1), badge(modeLabel())),
+        title(course.name)),
+      el('p', { className: 'rn-card rn-card--tinted rn-card--tight rg-rule' },
+        el('strong', {}, '달려서 키운 능력치 + 장착 아이템의 수치'), ' (상한 총 +' + points(engine.GEAR_CAP.total) + '점)로 겨뤄요'),
+      el('section', { className: 'rn-card rg-hero' },
+        el('div', { className: 'rg-hero-top' }, el('div', {}, el('p', { className: 'rn-eyebrow' }, '내 러너'),
+          title(me.name), el('p', { className: 'rn-sub' }, runnerTypeName(ctx, me.stats)),
+          el('p', { className: 'rn-sub' }, '외형 ' + look.stage + '단계')), runner),
+        stats),
+      gearDetails,
+      el('section', { className: 'rg-section' }, title('코스 고르기'), el('div', { className: 'rn-chips rg-courses', role: 'group', 'aria-label': '코스' }, courses)),
+      button('작전 고르기', () => tactics(), primary),
+      previews,
+      details,
+      localNotice());
+    show('entry', content, stopPortrait, focus);
+    const activeCourse = courses.find((item) => item.getAttribute('aria-pressed') === 'true');
+    const courseStrip = activeCourse.parentElement;
+    courseStrip.scrollLeft = Math.max(0, activeCourse.offsetLeft + activeCourse.offsetWidth - courseStrip.clientWidth);
+    if (focusCourse) activeCourse.focus({ preventScroll: true });
+  }
+
+  function tactics(message = '', focus = true) {
+    const { suggested, why } = engine.describeStrategy(draft.me.stats, course);
+    selected = selected || suggested;
+    const choices = engine.STRATEGIES.map((plan) => {
+      const { name, stats, icon: planIcon } = plans[plan.id];
+      const evidence = stats.map((key) => engine.STAT_LABELS[key] + ' ' + points(draft.me.stats[key])).join(' · ');
+      return button([
+        el('span', { className: 'rg-plan-icon', 'data-stat': stats[0] }, icon(planIcon)),
+        el('span', { className: 'rg-option-copy' },
+          el('span', { className: 'rn-row rg-plan-name' }, el('strong', {}, name),
+            el('small', { className: 'rn-cap' }, plan.label), plan.id === suggested ? badge('추천') : null),
+          el('span', { className: 'rn-sub' }, plan.hint),
+          el('span', { className: 'rn-badge rg-plan-evidence', 'data-stat': stats[0] }, evidence),
+          plan.id === suggested ? el('span', { className: 'rn-cap' }, why) : null),
+      ], () => {
+        selected = plan.id;
+        choices.forEach((choice, index) => choice.setAttribute('aria-pressed',
+          String(engine.STRATEGIES[index].id === selected)));
+      }, '', { className: 'rn-choice rg-option rg-plan', 'aria-pressed': String(plan.id === selected) });
+    });
+    const warning = el('p', { className: 'rg-error rn-sub', role: 'status' }, message);
+    const depart = button([icon('play'), '출발'], async () => {
+      if (starting) return;
+      starting = true;
+      depart.disabled = true;
+      warning.textContent = '';
+      try {
+        const launch = () => {
+          if (disposed || phase !== 'tactics') return;
+          const at = new Date().toISOString();
+          const history = store.get('battles') ?? [];
+          const slot = currentSlot(at, draft.me.id, history);
+          if (!draft.retry && (slot.day !== draft.day || slot.count !== draft.count)) {
+            draft = prepare();
+            tactics('오늘 남은 판이 바뀌었어요. 확인하고 출발해 주세요.');
+            return;
+          }
+          const entrants = [{ ...draft.me, strategy: selected }, ...draft.entrants.slice(1)];
+          const result = engine.battle({ entrants, course, seed: draft.seed });
+          const rewards = engine.battleReward({
+            result, meId: draft.me.id, todayCount: draft.retry ? DAILY_LIMIT : slot.count,
+            history: rewardHistory(history, draft.me.id, engine.COURSES),
+          });
+          const newTitle = recordBattle({ store, engine, draft, result, rewards, history, at, contestId,
+            strategy: selected, todayCount: slot.count });
+          if (disposed) return;
+          const viewing = watch(ctx, draft, result, () => {
+            if (!disposed && phase === 'watch') results(result, rewards, newTitle, at);
+          }, () => entry());
+          show('watch', viewing.content, viewing.dispose);
+        };
+        await withBattleLock(launch);
+      } catch (error) {
+        console.error('[runee] 대결 시작 오류', error);
+        warning.textContent = '대결을 시작하는 중 문제가 생겼어요. 저장된 판은 지난 대결에서 볼 수 있어요.';
+      } finally {
+        starting = false;
+        depart.disabled = false;
+      }
+    }, primary);
+    show('tactics', el('div', { className: 'rg-screen', 'data-theme': 'night' },
+      el('header', { className: 'rg-page-head' }, title('작전 고르기', 1), badge(modeLabel())),
+      card(el('div', { className: 'rn-between' }, el('div', {}, title(course.name), hint(course.hint)), profile(course))),
+      el('div', { className: 'rg-options', role: 'group', 'aria-label': '작전' }, choices),
+      warning, depart,
+      button('출전 화면으로', () => entry(), 'rn-btn--block'), localNotice()), undefined, focus);
+  }
+
+  function results(result, rewards, newTitle, at) {
+    const screen = resultScreen(ctx, draft, result, rewards, newTitle, (id) => plans[id]?.name ?? id,
+      () => entry(), [
+      button('다시 하기', () => { selected = null; entry(); }, primary),
+      rewards.official ? null : button('작전 바꿔 다시', () => {
+        draft = { ...draft, official: false, retry: true };
+        tactics();
+      }, 'rn-btn--block'),
+      button('대회 목록으로', () => ctx.navigate('contests'), 'rn-btn--block'),
+    ], at);
+    show('result', screen.content, screen.dispose);
+  }
+
+  entry(false);
+  return {
+    unmount() {
+      if (disposed) return;
+      disposed = true;
+      screenCleanup();
+      setImmersive(false);
+      root.remove();
+    },
+  };
+}

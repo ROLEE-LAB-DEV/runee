@@ -1,0 +1,39 @@
+export function stepForProgress(kind, p) {
+  const progress = typeof p === 'number' ? p : p?.value ?? 0;
+  if (p?.stage === 'finish' || (kind === 'png' ? progress >= 1 : progress >= 0.9 && p?.stage !== 'frames')) {
+    return '저장할 준비 중';
+  }
+  if (kind !== 'png' && progress > 0) return '러너가 출발했어요';
+  return '오늘 길을 그리는 중';
+}
+
+export function shareCopy(distanceM) {
+  const km = Number.isFinite(distanceM) ? Math.max(0, distanceM) / 1000 : 0;
+  const text = `오늘 내 러너가 달린 길 · ${km.toFixed(1)}km #runee`;
+  return { title: text, text };
+}
+
+export function timeOfDay(startedAt) {
+  if (!Number.isFinite(Date.parse(startedAt))) return '';
+  // Keep the clock in the record's original offset, regardless of the viewing device.
+  const clock = /^\d{4}-\d{2}-\d{2}[T ](\d{2}):/.exec(startedAt);
+  if (!clock) return '';
+  const hour = Number(clock[1]);
+  if (hour >= 5 && hour < 11) return '아침';
+  if (hour >= 11 && hour < 17) return '낮';
+  if (hour >= 17 && hour < 21) return '저녁';
+  return '밤';
+}
+
+export function privacySummary(route, { hideEnds, hideNames }) {
+  let summary;
+  if (route?.hideAll || route?.allHidden) summary = '길 전체를 가렸어요';
+  else if (!route?.pts?.length) return '';
+  else if (!hideEnds || !route.hiddenM) summary = '출발·도착이 보여요';
+  else {
+    // 가린 길의 합계가 아니라, 출발·도착에서 실제로 가린 반경(큰 쪽)을 말한다.
+    const meters = Math.ceil((route.radiusM ?? route.hiddenM) / 10) * 10;
+    summary = `출발·도착 근처 ${meters}m${hideNames ? '와 동네 이름을' : '를'} 가렸어요`;
+  }
+  return `${summary} · 바꾸기 ›`;
+}

@@ -1,0 +1,75 @@
+﻿// 임시 계산, 게임 방 engine으로 교체
+const STATS = ['cardio', 'tempo', 'endurance', 'sprint', 'legs'];
+const DAY_LIMIT_SEC = 3600;
+const round = (value) => Math.round(value * 10) / 10;
+const duration = (run) => Number.isFinite(run.durationSec) ? Math.max(0, run.durationSec) : 0;
+function day(run) {
+  const timestamp = Date.parse(run.startedAt);
+  return Number.isFinite(timestamp) ? new Date(timestamp + 9 * 3600000).toISOString().slice(0, 10) : null;
+}
+
+function intensity(run) {
+  const pace = run.distanceM > 0 ? duration(run) * 1000 / run.distanceM : Infinity;
+  if (pace <= 300) return {
+    label: '힘듦', effort: 1.35, weights: [0.22, 0.24, 0.14, 0.23, 0.17],
+    reason: '빠르게 달려서 지속력과 스퍼트가 올랐어요.',
+  };
+  if (pace <= 420 || run.distanceM >= 10000) return {
+    label: '보통', effort: 1, weights: [0.24, 0.23, 0.24, 0.10, 0.19],
+    reason: '꾸준히 달려서 심폐력과 지속력이 올랐어요.',
+  };
+  return {
+    label: '쉬움', effort: 0.7, weights: [0.25, 0.13, 0.32, 0.08, 0.22],
+    reason: '편안한 페이스로 달려서 지구력과 각력이 올랐어요.',
+  };
+}
+
+export function applyRun(body = { condition: 50 }, run, recentRuns = []) {
+  const duplicate = Boolean(run.applied || recentRuns.some((record) => record.applied && record.id === run.id));
+  const counted = new Set();
+  let used = 0;
+  const startDay = day(run);
+  for (const record of recentRuns) {
+    if (!record.applied || record.id === run.id || !startDay || day(record) !== startDay || counted.has(record.id)) continue;
+    counted.add(record.id);
+    used += duration(record);
+  }
+  const seconds = duration(run);
+  const accepted = duplicate ? 0 : Math.min(seconds, Math.max(0, DAY_LIMIT_SEC - used));
+  const capped = { day: !duplicate && accepted < seconds, week: false, distance: false, duplicate, manual: false };
+  const effort = intensity(run);
+  const gains = Object.fromEntries(STATS.map((stat, i) =>
+    [stat, round(accepted / 60 * 0.09 * effort.effort * effort.weights[i])]));
+  const mastery = { ...body.mastery };
+  const training = { ...body.training };
+  for (const stat of STATS) {
+    if (!gains[stat]) continue;
+    const permanent = round(gains[stat] * 0.4);
+    mastery[stat] = (mastery[stat] ?? 0) + permanent;
+    training[stat] = (training[stat] ?? 0) + round(gains[stat] - permanent);
+  }
+  const reasons = [];
+  if (duplicate) reasons.push('이미 성장에 반영한 달리기예요.');
+  else {
+    if (Object.values(gains).some(Boolean)) {
+      reasons.push(`달리기 강도는 "${effort.label}"으로 봤어요.`);
+      const text = run.distanceM >= 8000 && effort.label !== '힘듦'
+        ? '오래 달려서 지구력이 올랐어요.' : effort.reason;
+      reasons.push(text);
+    }
+    if (capped.day) reasons.push('하루에 달린 시간은 60분까지 성장에 반영해요.');
+  }
+  return { body: { ...body, mastery, training }, gains, reasons, capped };
+}
+
+export function displayStats(body) {
+  const stats = Object.fromEntries(STATS.map((stat) => [stat, round(10 +
+    (body.mastery?.[stat] ?? 0) + (body.training?.[stat] ?? 0))]));
+  const average = STATS.reduce((sum, stat) => sum + stats[stat], 0) / STATS.length;
+  return { ...stats, average: round(average) };
+}
+
+export function stageOf(body) {
+  const average = STATS.reduce((sum, stat) => sum + (body.mastery?.[stat] ?? 0), 0) / STATS.length;
+  return 1 + [4, 10, 20, 30].filter((threshold) => average > threshold).length;
+}

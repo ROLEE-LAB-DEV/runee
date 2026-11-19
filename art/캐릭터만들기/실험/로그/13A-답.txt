@@ -1,0 +1,5 @@
+지정한 경로에 저장하지 못해 생성된 원본 경로를 적습니다.
+
+- `C:\Users\user\.codex\generated_images\01a1eea1-8763-75e2-88e5-845d854f3139\exec-bd49018b-7665-41d6-bd3c-1d0e29c966bd.png` — 다시 그린 횟수 0회, 눈에 띄는 문제 없음.
+- `C:\Users\user\.codex\generated_images\01a1eea1-8763-75e2-88e5-845d854f3139\exec-c978e850-6f00-4c2b-87bc-dc6ee60f984f.png` — 다시 그린 횟수 0회, 눈에 띄는 문제 없음.
+- `C:\Users\user\.codex\generated_images\01a1eea1-8763-75e2-88e5-845d854f3139\exec-d640762c-3b0a-443a-93ee-81ec71821356.png` — 다시 그린 횟수 0회, 헤어밴드가 앞머리 일부를 가림.

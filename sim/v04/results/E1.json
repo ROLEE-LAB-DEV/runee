@@ -1,0 +1,180 @@
+{
+  "midnight": {
+    "n": 1,
+    "ci95": null,
+    "beforeXp": {
+      "cardio": 39.6328125,
+      "tempo": 52.1953125,
+      "endurance": 57.890625,
+      "sprint": 20.625,
+      "legs": 30.46875
+    },
+    "afterXp": {
+      "cardio": 39.6328125,
+      "tempo": 52.1953125,
+      "endurance": 57.890625,
+      "sprint": 20.625,
+      "legs": 30.46875
+    },
+    "xpChangePercent": 0.0,
+    "statsDelta": {
+      "cardio": 0.0,
+      "tempo": 0.0,
+      "endurance": 0.0,
+      "sprint": 0.0,
+      "legs": 0.0
+    },
+    "meanDelta": 0.0,
+    "conditionDelta": 0.0,
+    "beforeSweat": 68,
+    "afterSweat": 68
+  },
+  "seventh": {
+    "n": 1,
+    "ci95": null,
+    "beforeXp": {
+      "cardio": 79.23190000000001,
+      "tempo": 84.18389375,
+      "endurance": 105.03439375000002,
+      "sprint": 45.87110000000001,
+      "legs": 67.76412499999999
+    },
+    "afterXp": {
+      "cardio": 79.2319,
+      "tempo": 84.18389375,
+      "endurance": 105.03439375,
+      "sprint": 45.87110000000001,
+      "legs": 67.764125
+    },
+    "xpChangePercent": 0.0,
+    "statsDelta": {
+      "cardio": 0.0012173876819137064,
+      "tempo": 0.001259179114546427,
+      "endurance": 0.001408323874148465,
+      "sprint": 0.0008532206922833296,
+      "legs": 0.0011096150399918514
+    },
+    "meanDelta": 0.0011695452805753348,
+    "conditionDelta": -2.0,
+    "beforeSweat": 114,
+    "afterSweat": 114
+  },
+  "tempo_early_vs_late": {
+    "n": 1,
+    "ci95": null,
+    "beforeXp": {
+      "cardio": 987.817040178573,
+      "tempo": 1114.4022901785702,
+      "endurance": 1187.1888089285712,
+      "sprint": 556.9751,
+      "legs": 822.8041249999999
+    },
+    "afterXp": {
+      "cardio": 987.817040178573,
+      "tempo": 1114.4022901785702,
+      "endurance": 1187.1888089285712,
+      "sprint": 556.9751,
+      "legs": 822.8041249999999
+    },
+    "xpChangePercent": 0.0,
+    "statsDelta": {
+      "cardio": -0.007113685394976699,
+      "tempo": -0.02185260266017508,
+      "endurance": 0.01923461696718931,
+      "sprint": 0.0,
+      "legs": 0.0
+    },
+    "meanDelta": -0.0019463342175924936,
+    "conditionDelta": 0.0,
+    "beforeSweat": 1379,
+    "afterSweat": 1379
+  },
+  "daily_sprint": {
+    "n": 1,
+    "ci95": null,
+    "beforeXp": {
+      "cardio": 43.996874999999996,
+      "tempo": 64.22812499999999,
+      "endurance": 44.85,
+      "sprint": 21.450000000000003,
+      "legs": 31.6875
+    },
+    "afterXp": {
+      "cardio": 43.996874999999996,
+      "tempo": 64.22812499999999,
+      "endurance": 44.85,
+      "sprint": 21.450000000000003,
+      "legs": 31.6875
+    },
+    "xpChangePercent": 0.0,
+    "statsDelta": {
+      "cardio": 0.0,
+      "tempo": 0.0,
+      "endurance": 0.0,
+      "sprint": 0.0,
+      "legs": 0.0
+    },
+    "meanDelta": 0.0,
+    "conditionDelta": 0.0,
+    "beforeSweat": 68,
+    "afterSweat": 68
+  },
+  "arrival_order": {
+    "n": 1,
+    "ci95": null,
+    "beforeXp": {
+      "cardio": 81.35418303571431,
+      "tempo": 91.77943303571426,
+      "endurance": 97.77395178571432,
+      "sprint": 45.87110000000001,
+      "legs": 67.764125
+    },
+    "afterXp": {
+      "cardio": 81.35418303571431,
+      "tempo": 91.77943303571426,
+      "endurance": 97.77395178571432,
+      "sprint": 45.87110000000001,
+      "legs": 67.764125
+    },
+    "xpChangePercent": 0.0,
+    "statsDelta": {
+      "cardio": 0.0,
+      "tempo": 0.0,
+      "endurance": 0.0,
+      "sprint": 0.0,
+      "legs": 0.0
+    },
+    "meanDelta": 0.0,
+    "conditionDelta": 0.0,
+    "beforeSweat": 114,
+    "afterSweat": 114
+  },
+  "seventh_z3": {
+    "n": 1,
+    "ci95": null,
+    "meanDelta": 0.005277992281859767,
+    "xpChangePercent": 0.0692622520726438,
+    "extraSweat": 0
+  },
+  "seventh_z4": {
+    "n": 1,
+    "ci95": null,
+    "meanDelta": 0.029162712068545815,
+    "xpChangePercent": 0.5136843277556702,
+    "extraSweat": 0
+  },
+  "seventh_z5": {
+    "n": 1,
+    "ci95": null,
+    "meanDelta": 0.08733794558208885,
+    "xpChangePercent": 1.6360690022922508,
+    "extraSweat": 0
+  },
+  "seventh_near_bonus_boundary": {
+    "n": 1,
+    "ci95": null,
+    "meanDelta": -0.01635229096128299,
+    "xpChangePercent": -0.6515094390434406,
+    "extraSweat": 0
+  }
+}

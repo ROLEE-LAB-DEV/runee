@@ -1,0 +1,6 @@
+{
+  "name": "runee-engine",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --preserve-symlinks --preserve-symlinks-main --test \"test/*.test.ts\"" }
+}

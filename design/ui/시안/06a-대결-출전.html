@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>runee 시안 6a — 캐릭터 대결: 출전·작전</title>
+<link rel="stylesheet" href="../../../app/design/tokens.css">
+<link rel="stylesheet" href="../../../app/design/components.css">
+<link rel="stylesheet" href="../../../app/design/icons.css">
+<link rel="stylesheet" href="시안.css">
+<style>
+  .cover { position: absolute; left: 0; right: 0; top: 0; height: 300px; background: url("../../../app/assets/ui/bg-arena-night.jpg") center 38% / cover; }
+  .cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(27,29,46,.55) 0%, rgba(27,29,46,.1) 35%, rgba(27,29,46,.7) 75%, var(--ink-900) 100%); }
+  .bar { position: absolute; left: 0; right: 0; top: 47px; height: 52px; z-index: 5; display: flex; align-items: center; padding: 0 8px; }
+  .bar h1 { flex: 1; text-align: center; font-size: 17px; font-weight: 800; margin-right: 44px; }
+  .course { position: absolute; left: var(--page-x); right: var(--page-x); top: 180px; z-index: 4; }
+  .course h2 { font-size: 30px; font-weight: 900; letter-spacing: -.045em; line-height: 1.15; }
+  .course p { margin-top: 6px; font-size: 13px; color: var(--c-text-2); display: flex; gap: 10px; }
+  .course p span { display: inline-flex; gap: 4px; align-items: center; }
+  .course p .rn-icon { width: 15px; height: 15px; }
+  .body { position: absolute; left: 0; right: 0; top: 290px; bottom: 0; overflow-y: auto; scrollbar-width: none; padding: 0 var(--page-x) 120px; }
+  .me { display: grid; grid-template-columns: 132px 1fr; gap: 12px; align-items: center; padding: 14px; }
+  .me svg { width: 132px; height: 126px; }
+  .me .rows { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+  .me .rows div { display: flex; align-items: center; gap: 6px; }
+  .me .rows i.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--s); }
+  .me .rows b { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .me .rows .fav { color: var(--gold-400); font-size: 10.5px; font-weight: 800; }
+  .plan { display: flex; flex-direction: column; gap: 8px; }
+  .plan .rn-choice { flex-direction: row; align-items: center; gap: 12px; padding: 12px 14px; background: var(--c-surface); border-color: transparent; }
+  .plan .rn-choice[aria-checked="true"] { border-color: var(--c-primary); background: linear-gradient(90deg, rgba(255,107,61,.16), var(--c-surface) 70%); box-shadow: none; }
+  .plan .ic { width: 42px; height: 42px; flex: none; border-radius: 14px; display: grid; place-items: center; background: var(--s-soft); color: var(--s); }
+  .plan b { font-size: 15px; display: block; }
+  .plan small { font-size: 12px; color: var(--c-text-3); }
+  .gear { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-top: 10px; }
+  .gear .rn-progress { flex: 1; background: rgba(255,255,255,.08); box-shadow: none; }
+  .cta { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px var(--page-x) 30px; background: linear-gradient(transparent, var(--ink-900) 35%); z-index: 6; }
+  .sec { margin: 18px 0 10px; display: flex; justify-content: space-between; align-items: baseline; font-size: 17px; font-weight: 800; }
+  .sec small { font-size: 12px; font-weight: 600; color: var(--c-text-3); }
+  .plan .rn-choice { padding-right: 40px; }
+  .plan b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+  .plan b .rn-badge { margin-left: 0 !important; }
+</style>
+</head>
+<body class="mock">
+<div class="rn-device rn-app">
+  <div class="rn-screen" data-theme="night">
+    <div class="cover"></div>
+    <div class="mock-status mock-status--light" style="background:none"><span>9:41</span><i></i></div>
+    <div class="bar"><a class="rn-back" href="02-홈.html" aria-label="뒤로"><i class="rn-icon rn-i-back"></i></a><h1>캐릭터 대결</h1></div>
+    <div class="course">
+      <div class="rn-row" style="gap:6px; margin-bottom:10px"><span class="rn-badge rn-badge--solid">오늘 20:00</span><span class="rn-badge rn-badge--glass">8명 출전</span></div>
+      <h2>오늘의 대결 · 강변 5km</h2>
+      <p><span><i class="rn-icon rn-i-distance"></i>평지</span><span><i class="rn-icon rn-i-flag"></i>마지막 1km 오르막</span></p>
+    </div>
+
+    <div class="body">
+      <div class="rn-card me" style="margin-top:24px">
+        <svg viewBox="-66 -62 132 126" aria-label="내 능력치 오각형">
+          <g fill="none" stroke="rgba(255,255,255,.12)">
+            <polygon points="0,-52 49.5,-16 30.6,42 -30.6,42 -49.5,-16"/>
+            <polygon points="0,-34.7 33,-10.7 20.4,28 -20.4,28 -33,-10.7"/>
+            <polygon points="0,-17.3 16.5,-5.3 10.2,14 -10.2,14 -16.5,-5.3"/>
+          </g>
+          <polygon points="0,-30 41,-13.3 22,30 -17.6,24.2 -34.6,-11.2" fill="rgba(255,107,61,.35)" stroke="#ff6b3d" stroke-width="2" stroke-linejoin="round"/>
+          <g font-size="9" font-weight="800" fill="#d3d5ea" text-anchor="middle" font-family="sans-serif">
+            <text x="0" y="-55">심폐</text><text x="57" y="-16">지속</text><text x="36" y="56">지구</text><text x="-36" y="56">스퍼트</text><text x="-57" y="-16">각력</text>
+          </g>
+        </svg>
+        <div class="rows">
+          <div data-stat="cardio"><i class="dot"></i>심폐력<b>28.5</b></div>
+          <div data-stat="tempo"><i class="dot"></i>지속력 <span class="fav">★ 유리</span><b>31.8</b></div>
+          <div data-stat="endurance"><i class="dot"></i>지구력 <span class="fav">★ 유리</span><b>25.4</b></div>
+          <div data-stat="sprint"><i class="dot"></i>스퍼트<b>20.3</b></div>
+          <div data-stat="legs"><i class="dot"></i>각력<b>22.1</b></div>
+        </div>
+      </div>
+
+      <div class="sec">작전 고르기 <small>경주 중에는 바꿀 수 없어요</small></div>
+      <div class="plan" role="radiogroup">
+        <button class="rn-choice" role="radio" aria-checked="false" data-stat="cardio"><span class="ic"><i class="rn-icon rn-i-flag"></i></span><span><b>앞에서 끌기</b><small>처음부터 앞으로 나가요. 심폐력이 중요해요</small></span></button>
+        <button class="rn-choice" role="radio" aria-checked="true" data-stat="tempo"><span class="ic"><i class="rn-icon rn-i-stat-tempo"></i></span><span><b>내 페이스 지키기 <span class="rn-badge" data-stat="tempo" style="margin-left:4px">지속력 31.8 · 유리</span></b><small>무리하지 않고 끝까지 같은 속도로 달려요</small></span></button>
+        <button class="rn-choice" role="radio" aria-checked="false" data-stat="sprint"><span class="ic"><i class="rn-icon rn-i-stat-sprint"></i></span><span><b>막판 스퍼트</b><small>힘을 아꼈다가 마지막에 치고 나가요</small></span></button>
+      </div>
+
+      <div class="rn-card gear">
+        <i class="rn-icon rn-i-shoe" style="color:var(--mint-400)"></i>
+        <div style="flex:1"><div class="rn-between" style="font-size:13px; font-weight:700"><span>장비 보정</span><span class="rn-num"><b style="color:var(--mint-400)">+2.2</b> / 상한 3.0</span></div><div class="rn-progress rn-progress--mint" style="margin-top:6px"><i style="--val:.73"></i></div></div>
+      </div>
+    </div>
+
+    <div class="cta"><a class="rn-btn rn-btn--primary rn-btn--lg rn-btn--block" href="06b-대결-관전.html">이 작전으로 출전하기</a></div>
+    <div class="mock-home-ind mock-home-ind--light"></div>
+  </div>
+</div>
+</body>
+</html>

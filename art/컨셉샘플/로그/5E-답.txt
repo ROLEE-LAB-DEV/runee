@@ -1,0 +1,5 @@
+세 이미지를 생성했지만, 파일 복사 명령이 응답하지 않아 지정 폴더에 저장하지 못했습니다. 아래는 생성된 원본 경로입니다.
+
+- S25: [원본 PNG](C:/Users/user/.codex/generated_images/01a1ef5d-fedc-7f61-9668-8809e40c2529/exec-e1f31166-ad57-4731-a800-5766340a3ae5.png) · 다시 그린 횟수 0회 · 눈에 띄는 문제 없음.
+- S26: [원본 PNG](C:/Users/user/.codex/generated_images/01a1ef5d-fedc-7f61-9668-8809e40c2529/exec-ea3f7e48-061c-4365-bae0-28b21cfe628a.png) · 다시 그린 횟수 0회 · 3단계와 5단계의 체형 차이가 작음.
+- S27: [원본 PNG](C:/Users/user/.codex/generated_images/01a1ef5d-fedc-7f61-9668-8809e40c2529/exec-2b86510a-6888-408d-ab8d-134f2e31ca17.png) · 다시 그린 횟수 0회 · 다리 근육이 다소 과장됨.

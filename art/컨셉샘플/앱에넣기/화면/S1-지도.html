@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>runee 시안 3 — 오늘의 훈련</title>
+<link rel="stylesheet" href="../../../../app/design/tokens.css">
+<link rel="stylesheet" href="../../../../app/design/components.css">
+<link rel="stylesheet" href="../../../../app/design/icons.css">
+<link rel="stylesheet" href="../../../../design/ui/시안/시안.css">
+<style>
+  .map { position: absolute; left: 0; right: 0; top: 0; height: 520px; overflow: hidden; background: #f6efe6; }
+  .map img, .map svg { position: absolute; inset: 0; width: 390px; height: 520px; }
+  .map::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 120px; background: linear-gradient(rgba(251,243,235,.95), rgba(251,243,235,0)); }
+  .map-top { position: absolute; left: 0; right: 0; top: 50px; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 0 16px; }
+  .map-top .title { flex: 1; text-align: center; font-weight: 800; font-size: 16px; letter-spacing: -.03em; }
+  .map-top .title small { display: block; font-size: 12px; font-weight: 600; color: var(--c-text-3); }
+  .runner { position: absolute; z-index: 4; transform: translate(-50%, -92%); text-align: center; }
+  .runner img { height: 78px; filter: drop-shadow(0 6px 6px rgba(80,40,20,.3)); margin: 0 auto; }
+  .runner::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--c-primary); box-shadow: 0 0 0 4px #fff, 0 0 0 10px rgba(255,107,61,.25); }
+  .map-chip { position: absolute; z-index: 4; left: 16px; top: 104px; display: inline-flex; gap: 6px; align-items: center; height: 30px; padding: 0 12px; border-radius: 999px; background: rgba(255,255,255,.9); box-shadow: var(--sh-1); font-size: 12px; font-weight: 700; color: var(--c-text-2); }
+  .map-chip .rn-icon { width: 14px; height: 14px; }
+  .map-ctrl { position: absolute; z-index: 4; right: 16px; top: 378px; display: flex; flex-direction: column; gap: 8px; }
+
+  .sheet { position: absolute; left: 0; right: 0; top: 430px; bottom: 0; z-index: 6; background: var(--c-bg); border-radius: 28px 28px 0 0; box-shadow: 0 -8px 30px rgba(80,45,20,.12); overflow-y: auto; scrollbar-width: none; padding: 10px var(--page-x) 120px; }
+  .sheet::before { content: ""; display: block; width: 40px; height: 5px; margin: 0 auto 16px; border-radius: 3px; background: var(--c-line-strong); }
+  .run-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .run-title h1 { font-size: 22px; font-weight: 900; letter-spacing: -.04em; }
+  .hero-num { display: flex; align-items: flex-end; gap: 10px; }
+  .hero-num .rn-metric__value { font-size: 64px; }
+  .stats3 { margin-top: 18px; padding: 16px 0 2px; border-top: 1px solid var(--c-line); }
+  .stats3 .rn-metric__value { font-size: 22px; }
+  .effort { display: inline-flex; gap: 3px; vertical-align: middle; margin-left: 4px; }
+  .effort b { width: 6px; height: 14px; border-radius: 2px; background: var(--c-line-strong); }
+  .effort b.on { background: var(--stat-tempo); }
+
+  .splits { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; align-items: end; height: 70px; margin-top: 10px; }
+  .splits div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; font-size: 11px; color: var(--c-text-3); font-weight: 700; }
+  .splits i { display: block; width: 100%; border-radius: 6px; background: var(--c-primary-soft); }
+  .splits i.best { background: var(--grad-sun); }
+
+  .grow-row { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; padding: 10px 0; }
+  .grow-row + .grow-row { border-top: 1px dashed var(--c-line); }
+  .grow-row .why { font-size: 12px; color: var(--c-text-3); }
+  .grow-row b { font-size: 14px; }
+  .grow-row .rn-gain { font-size: 18px; }
+
+  .cta2 { position: absolute; left: 0; right: 0; bottom: 0; z-index: 10; display: grid; grid-template-columns: auto 1fr; gap: 10px; padding: 12px var(--page-x) 30px; background: var(--c-bg); border-top: 1px solid var(--c-line); }
+</style>
+<style>.runner img{height:96px!important;width:auto}</style></head>
+<body class="mock">
+<div class="rn-device rn-app">
+  <div class="rn-screen">
+    <div class="mock-status" style="background:none"><span>9:41</span><i></i></div>
+
+    <div class="map">
+      <img src="../../../../app/assets/ui/map-day.svg" alt="">
+      <svg id="route" viewBox="0 0 390 520" aria-label="오늘 달린 길 (출발·도착 구간은 가려져 있어요)"></svg>
+    </div>
+    <div class="map-top">
+      <a class="rn-back rn-back--float" href="#" aria-label="뒤로"><i class="rn-icon rn-i-back"></i></a>
+      <div class="title">오늘의 훈련<small class="rn-num">11월 18일 (수) 오전 6:32</small></div>
+      <a class="rn-btn rn-btn--icon rn-btn--circle" href="#" aria-label="인증 만들기"><i class="rn-icon rn-i-share"></i></a>
+    </div>
+    <div class="runner" id="runner"><img src="../조각/S1-run.png" alt="내 캐릭터"></div>
+    <span class="map-chip"><i class="rn-icon rn-i-eye-off"></i>출발·도착 근처는 그리지 않았어요</span>
+    <div class="map-ctrl">
+      <button class="rn-btn rn-btn--icon rn-btn--circle" aria-label="다시 달리기 보기"><i class="rn-icon rn-i-play" style="width:18px;height:18px"></i></button>
+    </div>
+
+    <section class="sheet">
+      <div class="run-title">
+        <div>
+          <div class="rn-row" style="gap:6px; margin-bottom:6px"><span class="rn-badge rn-badge--accent"><i class="rn-icon rn-i-check"></i>건강 앱 기록</span><span class="rn-badge">강변 · 만든 견본 경로</span></div>
+          <h1>강변 아침 달리기</h1>
+        </div>
+      </div>
+
+      <div class="hero-num">
+        <div class="rn-metric rn-metric--hero"><span class="rn-metric__label">거리</span><span class="rn-metric__value rn-num">5.20<span class="rn-metric__unit">km</span></span></div>
+      </div>
+      <div class="rn-metrics stats3">
+        <div class="rn-metric"><span class="rn-metric__label">시간</span><span class="rn-metric__value rn-num">32:10</span></div>
+        <div class="rn-metric"><span class="rn-metric__label">평균 페이스</span><span class="rn-metric__value rn-num">6’11”</span></div>
+        <div class="rn-metric"><span class="rn-metric__label">힘든 정도 (추정)</span><span class="rn-metric__value" style="font-size:18px; line-height:1.4">보통<span class="effort"><b class="on"></b><b class="on"></b><b class="on"></b><b></b><b></b></span></span></div>
+      </div>
+
+      <div class="rn-card" style="margin-top:18px">
+        <div class="rn-card__head"><span class="rn-card__title">km별 페이스</span><span class="rn-cap">가장 빠른 구간 <b style="color:var(--c-primary-ink)">3km</b></span></div>
+        <div class="splits">
+          <div><i style="height:62%"></i>1</div><div><i style="height:70%"></i>2</div><div><i class="best" style="height:88%"></i>3</div><div><i style="height:74%"></i>4</div><div><i style="height:66%"></i>5</div><div><i style="height:18%"></i>0.2</div>
+        </div>
+      </div>
+
+      <div class="rn-card" style="margin-top:12px">
+        <div class="rn-card__head"><span class="rn-card__title">오늘의 성장</span><span class="rn-badge rn-badge--primary">성장 점수 64</span></div>
+        <div class="grow-row" data-stat="tempo"><span class="rn-stat__icon"><i class="rn-icon rn-i-stat-tempo"></i></span><div><b>지속력</b><div class="why">일정한 속도로 오래 달렸어요</div></div><span class="rn-gain">0.8</span></div>
+        <div class="grow-row" data-stat="cardio"><span class="rn-stat__icon"><i class="rn-icon rn-i-stat-cardio"></i></span><div><b>심폐력</b><div class="why">숨이 찬 구간이 있었어요</div></div><span class="rn-gain">0.5</span></div>
+        <div class="grow-row" data-stat="endurance"><span class="rn-stat__icon"><i class="rn-icon rn-i-stat-endurance"></i></span><div><b>지구력</b><div class="why">30분 넘게 이어서 달렸어요</div></div><span class="rn-gain">0.4</span></div>
+        <div class="rn-row" style="margin-top:8px; gap:6px"><span class="rn-badge" style="background:#e3f1ff;color:#1d6fd1"><i class="rn-icon rn-i-sweat"></i>땀방울 +24</span><span class="rn-badge" data-grade="2"><i class="rn-icon rn-i-material"></i>밑창 조각 +1</span></div>
+      </div>
+    </section>
+
+    <div class="cta2">
+      <a class="rn-btn rn-btn--lg" href="#" style="padding:0 18px"><i class="rn-icon rn-i-camera"></i>인증</a>
+      <a class="rn-btn rn-btn--primary rn-btn--lg" href="#">성장 확인하기</a>
+    </div>
+    <div class="mock-home-ind"></div>
+  </div>
+</div>
+<script type="module">
+  import { drawRoute, pointAt } from '../../../../design/ui/시안/시안.js';
+  const svg = document.getElementById('route');
+  drawRoute(svg, { hideEnds: true });
+  const p = pointAt(svg, 0.42);
+  const r = document.getElementById('runner');
+  r.style.left = p.x + 'px'; r.style.top = p.y + 'px';
+</script>
+</body>
+</html>

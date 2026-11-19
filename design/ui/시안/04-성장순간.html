@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>runee 시안 4 — 성장 순간</title>
+<link rel="stylesheet" href="../../../app/design/tokens.css">
+<link rel="stylesheet" href="../../../app/design/components.css">
+<link rel="stylesheet" href="../../../app/design/icons.css">
+<link rel="stylesheet" href="시안.css">
+<style>
+  .celebrate { background: linear-gradient(180deg, #ffb38a 0%, #ffc6a0 38%, #ffe2cf 62%, var(--c-bg) 78%); }
+  .rays { position: absolute; left: 50%; top: 300px; width: 900px; height: 900px; margin: -450px 0 0 -450px; border-radius: 50%;
+    background: repeating-conic-gradient(rgba(255,255,255,.22) 0 6deg, rgba(255,255,255,0) 6deg 18deg);
+    -webkit-mask: radial-gradient(closest-side, #000 20%, transparent 70%); mask: radial-gradient(closest-side, #000 20%, transparent 70%);
+    animation: rn-spin 40s linear infinite; }
+  .halo { position: absolute; left: 50%; top: 300px; width: 320px; height: 320px; margin: -160px 0 0 -160px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.95), rgba(255,240,220,.5) 45%, transparent 70%); }
+  .spark { position: absolute; color: #fff; animation: twinkle 2.2s ease-in-out infinite; }
+  .spark .rn-icon { width: var(--s, 18px); height: var(--s, 18px); }
+  @keyframes twinkle { 50% { opacity: .3; transform: scale(.7); } }
+  .top { position: absolute; left: 0; right: 0; top: 50px; z-index: 5; display: flex; align-items: center; padding: 0 12px 0 20px; color: var(--ink-900); }
+  .top span { flex: 1; font-weight: 800; font-size: 15px; }
+  .head { position: absolute; left: 0; right: 0; top: 96px; z-index: 5; text-align: center; color: var(--ink-900); }
+  .head .rn-badge { background: rgba(255,255,255,.7); color: var(--c-primary-ink); }
+  .head h1 { margin-top: 10px; font-size: 27px; font-weight: 900; letter-spacing: -.045em; line-height: 1.2; text-shadow: 0 0 24px rgba(255,255,255,.7); }
+  .char { position: absolute; left: 0; right: 0; margin: 0 auto; top: 168px; height: 262px; z-index: 3; filter: drop-shadow(0 18px 18px rgba(150,60,20,.28)); animation: rn-pop .7s var(--ease-bounce) both; }
+  .floor { position: absolute; left: 50%; top: 414px; width: 200px; height: 30px; margin-left: -100px; border-radius: 50%; background: radial-gradient(closest-side, rgba(150,70,30,.32), transparent); z-index: 2; }
+  .stages { position: absolute; left: 50%; top: 498px; white-space: nowrap; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 999px; background: rgba(255,255,255,.85); box-shadow: var(--sh-2); backdrop-filter: blur(10px); }
+  .stages b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-size: 12px; font-weight: 900; background: var(--c-surface-2); color: var(--c-text-3); }
+  .stages b.done { background: var(--c-primary-soft); color: var(--c-primary-ink); }
+  .stages b.now { width: auto; padding: 0 12px; border-radius: 999px; background: var(--grad-sun); color: #fff; box-shadow: var(--sh-primary); }
+  .stages i { width: 10px; height: 2px; background: var(--c-line-strong); }
+
+  .biggest { position: absolute; left: 0; right: 0; margin: 0 auto; width: fit-content; top: 440px; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 8px 18px 8px 8px; border-radius: 999px; background: #fff; box-shadow: var(--sh-3); white-space: nowrap; animation: rn-pop .6s .4s var(--ease-bounce) both; }
+  .biggest b { font-size: 16px; font-weight: 800; }
+  .biggest .rn-num { font-size: 26px; font-weight: 900; color: var(--s-ink); letter-spacing: -.03em; }
+  .panel { position: absolute; left: var(--page-x); right: var(--page-x); top: 548px; z-index: 5; padding: 16px 18px 12px; }
+  .panel .rn-stat { min-height: 34px; }
+  .panel .rn-stat__val { min-width: 76px; }
+  .rewards { display: flex; gap: 6px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--c-line); }
+  .cta { position: absolute; left: var(--page-x); right: var(--page-x); bottom: 30px; z-index: 6; display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; }
+  @media (max-height: 800px) {
+    .head { top: 80px; }
+    .char { top: 146px; height: 226px; }
+    .floor { top: 356px; }
+    .halo, .rays { top: 260px; }
+    .biggest { top: 376px; }
+    .stages { top: 432px; }
+    .panel { top: 478px; padding-top: 10px; padding-bottom: 10px; }
+    .panel .rn-stat { min-height: 30px; }
+    .rewards { margin-top: 6px; padding-top: 8px; }
+  }
+</style>
+</head>
+<body class="mock">
+<div class="rn-device rn-app">
+  <div class="rn-screen celebrate">
+    <div class="mock-status mock-status--light" style="background:none"><span>9:41</span><i></i></div>
+    <div class="rays"></div>
+    <div class="halo"></div>
+    <span class="spark" style="left:48px; top:230px; --s:22px"><i class="rn-icon rn-i-sparkle"></i></span>
+    <span class="spark" style="left:318px; top:250px; animation-delay:.6s"><i class="rn-icon rn-i-sparkle"></i></span>
+    <span class="spark" style="left:300px; top:404px; --s:14px; animation-delay:1.1s"><i class="rn-icon rn-i-sparkle"></i></span>
+    <span class="spark" style="left:70px; top:420px; --s:12px; animation-delay:.3s"><i class="rn-icon rn-i-sparkle"></i></span>
+
+    <div class="top"><span>오늘의 성장</span><button class="rn-btn rn-btn--icon" aria-label="닫기"><i class="rn-icon rn-i-close"></i></button></div>
+    <div class="head">
+      <span class="rn-badge"><i class="rn-icon rn-i-sparkle"></i>외형 단계가 올랐어요</span>
+      <h1>3단계 ‘리듬’ 달성!</h1>
+    </div>
+
+    <div class="floor"></div>
+    <img class="char" src="img/grow-f-3.png" alt="3단계가 된 내 캐릭터">
+
+    <div class="biggest" data-stat="tempo"><span class="rn-stat__icon"><i class="rn-icon rn-i-stat-tempo"></i></span><b>지속력</b><span class="rn-num">▲ 0.8</span></div>
+    <div class="stages" aria-label="외형 5단계 중 3단계">
+      <b class="done">1</b><i></i><b class="done">2</b><i></i><b class="now">3 리듬</b><i></i><b>4</b><i></i><b>5</b>
+    </div>
+
+    <section class="rn-card panel">
+      <div class="rn-stat" data-stat="tempo" style="--val:.62; --gain:.04">
+        <span class="rn-stat__icon"><i class="rn-icon rn-i-stat-tempo"></i></span><span class="rn-stat__name">지속력</span>
+        <span class="rn-stat__bar"></span><span class="rn-stat__val rn-num">31.8 <small>▲ 0.8</small></span>
+      </div>
+      <div class="rn-stat" data-stat="cardio" style="--val:.56; --gain:.025">
+        <span class="rn-stat__icon"><i class="rn-icon rn-i-stat-cardio"></i></span><span class="rn-stat__name">심폐력</span>
+        <span class="rn-stat__bar"></span><span class="rn-stat__val rn-num">28.5 <small>▲ 0.5</small></span>
+      </div>
+      <div class="rn-stat" data-stat="endurance" style="--val:.5; --gain:.02">
+        <span class="rn-stat__icon"><i class="rn-icon rn-i-stat-endurance"></i></span><span class="rn-stat__name">지구력</span>
+        <span class="rn-stat__bar"></span><span class="rn-stat__val rn-num">25.4 <small>▲ 0.4</small></span>
+      </div>
+      <div class="rewards">
+        <span class="rn-badge" style="background:#e3f1ff;color:#1d6fd1"><i class="rn-icon rn-i-sweat"></i>땀방울 +24</span>
+        <span class="rn-badge" data-grade="2"><i class="rn-icon rn-i-material"></i>밑창 조각 +1</span>
+        <span class="rn-badge rn-badge--primary"><i class="rn-icon rn-i-medal"></i>새 칭호</span>
+      </div>
+    </section>
+
+    <div class="cta">
+      <a class="rn-btn rn-btn--lg" href="02-홈.html">홈으로</a>
+      <a class="rn-btn rn-btn--primary rn-btn--lg" href="05-미니맵인증.html"><i class="rn-icon rn-i-camera"></i>인증으로 남기기</a>
+    </div>
+    <div class="mock-home-ind"></div>
+  </div>
+</div>
+</body>
+</html>

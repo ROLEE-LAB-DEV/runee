@@ -1,0 +1,3284 @@
+{
+  "rules": {
+    "merge_seconds": 900,
+    "history_days": 30,
+    "pace_history_count": 10,
+    "pace_min_count": 3,
+    "pace_hard_min_count": 5,
+    "pace_long_days": 90,
+    "pace_long_factor": 0.9,
+    "starting_pace": 2.5,
+    "pace_thresholds": [
+      0.92,
+      1.04,
+      1.1,
+      1.18
+    ],
+    "estimated_hard_max": 20,
+    "zone_weights": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "splits": [
+      [
+        0.1,
+        0.2,
+        0.6,
+        0,
+        0.1
+      ],
+      [
+        0.2,
+        0.25,
+        0.45,
+        0,
+        0.1
+      ],
+      [
+        0.25,
+        0.45,
+        0.2,
+        0,
+        0.1
+      ],
+      [
+        0.45,
+        0.25,
+        0.05,
+        0.15,
+        0.1
+      ],
+      [
+        0.2,
+        0.05,
+        0,
+        0.45,
+        0.3
+      ]
+    ],
+    "common_share": 0.2,
+    "speed_share": 0.6,
+    "phase_share": 0.2,
+    "phase_edges": [
+      0.3,
+      0.8
+    ],
+    "phases": [
+      [
+        0.6,
+        0.2,
+        0,
+        0,
+        0.2
+      ],
+      [
+        0.2,
+        0.6,
+        0.2,
+        0,
+        0
+      ],
+      [
+        0,
+        0.1,
+        0.7,
+        0,
+        0.2
+      ],
+      [
+        0,
+        0,
+        0.2,
+        0.5,
+        0.3
+      ]
+    ],
+    "typical_start": 30,
+    "typical_bounds": [
+      20,
+      60
+    ],
+    "warmup_minutes": 6,
+    "warmup_floor": 0.6,
+    "daily_width": 0.75,
+    "daily_power": 1.5,
+    "daily_floor": 0.1,
+    "overflow_minutes": [
+      15,
+      6
+    ],
+    "walking_speed": 1.4,
+    "spike_speed": 6.0,
+    "spike_pace_ratio": 1.5,
+    "k": 1.05,
+    "cap_total": 190,
+    "cap_stat": 57.9,
+    "notice_soft_ratio": 1.5,
+    "notice_time_ratio": 2,
+    "notice_time_min": 60,
+    "notice_distance_ratio": 1.3,
+    "notice_z5_minutes": 15,
+    "notice_week_count": 4,
+    "notice_week_ratio": 1.5,
+    "notice_week_min": 300,
+    "notice_day_ratio": 3,
+    "weekly_tiers": [
+      [
+        300,
+        1
+      ],
+      [
+        540,
+        0.35
+      ]
+    ],
+    "ramp_ratio": 1.3,
+    "ramp_factor": 0.3,
+    "ramp_floor": 200,
+    "first_week_base": 400,
+    "active_week_count": 4,
+    "starting_distance_m": 5000,
+    "hard_minutes": 10,
+    "hard_factor": 0.5,
+    "climb_metres_per_point": 10,
+    "climb_max": 20,
+    "catchup_threshold": 50,
+    "catchup_ratio": 0.5,
+    "catchup_bonus": 1.5,
+    "stat_factors": [
+      0.95,
+      0.85,
+      0.65,
+      2.2,
+      1.3
+    ],
+    "easy_bounds": [
+      0.6,
+      0.7
+    ],
+    "easy_bonus": 0.1,
+    "mastery_scale": 13,
+    "mastery_xp": 100,
+    "mastery_power": 0.4,
+    "training_days": 42,
+    "training_max": 8,
+    "training_half": 40,
+    "return_gap": 14,
+    "return_days": 28,
+    "return_speed": 3,
+    "stage_steps": [
+      4,
+      10,
+      20,
+      30
+    ],
+    "base_stat": 10,
+    "max_stat": 100,
+    "condition_start": 50,
+    "condition_bounds": [
+      30,
+      75
+    ],
+    "condition_days": [
+      7,
+      42,
+      15
+    ],
+    "condition_floor": 5,
+    "condition_balance": [
+      0.8,
+      1.3
+    ],
+    "condition_balance_bonus": 8,
+    "condition_rest_bonus": 10,
+    "condition_min_runs": 2,
+    "condition_overload": [
+      1.5,
+      40,
+      20
+    ],
+    "condition_step": 0.2,
+    "drops_per_load": 0.3
+  },
+  "candidates": [
+    {
+      "total": 100,
+      "stat": 35,
+      "normal": {
+        "상급": {
+          "hits": 4916,
+          "days": 5785,
+          "rate": 0.8497839239412273
+        },
+        "초보": {
+          "hits": 277,
+          "days": 8546,
+          "rate": 0.03241282471331617
+        },
+        "중급": {
+          "hits": 6202,
+          "days": 9753,
+          "rate": 0.6359069004408899
+        },
+        "주 1회 × 35분": {
+          "hits": 0,
+          "days": 2446,
+          "rate": 0.0
+        },
+        "주 1회 × 140분 · 5km": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        },
+        "주 4회 × 35분": {
+          "hits": 0,
+          "days": 11967,
+          "rate": 0.0
+        },
+        "매일 × 20분": {
+          "hits": 0,
+          "days": 25006,
+          "rate": 0.0
+        },
+        "매일 × 60분": {
+          "hits": 14335,
+          "days": 14335,
+          "rate": 1.0
+        },
+        "주 4회 × 35분 · 13~15주 휴식": {
+          "hits": 0,
+          "days": 11264,
+          "rate": 0.0
+        },
+        "주 2회 × 70분": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        }
+      },
+      "long": {
+        "1": {
+          "hits": 9,
+          "days": 20,
+          "rate": 0.45
+        },
+        "2.05": {
+          "hits": 16,
+          "days": 20,
+          "rate": 0.8
+        },
+        "2.25": {
+          "hits": 16,
+          "days": 20,
+          "rate": 0.8
+        },
+        "3": {
+          "hits": 16,
+          "days": 20,
+          "rate": 0.8
+        },
+        "4": {
+          "hits": 19,
+          "days": 20,
+          "rate": 0.95
+        }
+      },
+      "allLong": {
+        "hits": 67,
+        "days": 80,
+        "rate": 0.8375
+      },
+      "longByTypical": {
+        "20": {
+          "hits": 7,
+          "days": 20,
+          "rate": 0.35
+        },
+        "30": {
+          "hits": 20,
+          "days": 20,
+          "rate": 1.0
+        },
+        "45": {
+          "hits": 20,
+          "days": 20,
+          "rate": 1.0
+        },
+        "60": {
+          "hits": 20,
+          "days": 20,
+          "rate": 1.0
+        }
+      },
+      "upperBound": false
+    },
+    {
+      "total": 110,
+      "stat": 40,
+      "normal": {
+        "상급": {
+          "hits": 4056,
+          "days": 5785,
+          "rate": 0.701123595505618
+        },
+        "초보": {
+          "hits": 75,
+          "days": 8546,
+          "rate": 0.00877603557219752
+        },
+        "중급": {
+          "hits": 4479,
+          "days": 9753,
+          "rate": 0.4592433097508459
+        },
+        "주 1회 × 35분": {
+          "hits": 0,
+          "days": 2446,
+          "rate": 0.0
+        },
+        "주 1회 × 140분 · 5km": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        },
+        "주 4회 × 35분": {
+          "hits": 0,
+          "days": 11967,
+          "rate": 0.0
+        },
+        "매일 × 20분": {
+          "hits": 0,
+          "days": 25006,
+          "rate": 0.0
+        },
+        "매일 × 60분": {
+          "hits": 14335,
+          "days": 14335,
+          "rate": 1.0
+        },
+        "주 4회 × 35분 · 13~15주 휴식": {
+          "hits": 0,
+          "days": 11264,
+          "rate": 0.0
+        },
+        "주 2회 × 70분": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        }
+      },
+      "long": {
+        "1": {
+          "hits": 7,
+          "days": 20,
+          "rate": 0.35
+        },
+        "2.05": {
+          "hits": 15,
+          "days": 20,
+          "rate": 0.75
+        },
+        "2.25": {
+          "hits": 15,
+          "days": 20,
+          "rate": 0.75
+        },
+        "3": {
+          "hits": 16,
+          "days": 20,
+          "rate": 0.8
+        },
+        "4": {
+          "hits": 16,
+          "days": 20,
+          "rate": 0.8
+        }
+      },
+      "allLong": {
+        "hits": 62,
+        "days": 80,
+        "rate": 0.775
+      },
+      "longByTypical": {
+        "20": {
+          "hits": 4,
+          "days": 20,
+          "rate": 0.2
+        },
+        "30": {
+          "hits": 18,
+          "days": 20,
+          "rate": 0.9
+        },
+        "45": {
+          "hits": 20,
+          "days": 20,
+          "rate": 1.0
+        },
+        "60": {
+          "hits": 20,
+          "days": 20,
+          "rate": 1.0
+        }
+      },
+      "upperBound": false
+    },
+    {
+      "total": 120,
+      "stat": 45,
+      "normal": {
+        "상급": {
+          "hits": 3397,
+          "days": 5785,
+          "rate": 0.5872082973206568
+        },
+        "초보": {
+          "hits": 16,
+          "days": 8546,
+          "rate": 0.001872220922068804
+        },
+        "중급": {
+          "hits": 3829,
+          "days": 9753,
+          "rate": 0.3925971495949964
+        },
+        "주 1회 × 35분": {
+          "hits": 0,
+          "days": 2446,
+          "rate": 0.0
+        },
+        "주 1회 × 140분 · 5km": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        },
+        "주 4회 × 35분": {
+          "hits": 0,
+          "days": 11967,
+          "rate": 0.0
+        },
+        "매일 × 20분": {
+          "hits": 0,
+          "days": 25006,
+          "rate": 0.0
+        },
+        "매일 × 60분": {
+          "hits": 7800,
+          "days": 14335,
+          "rate": 0.5441227764213463
+        },
+        "주 4회 × 35분 · 13~15주 휴식": {
+          "hits": 0,
+          "days": 11264,
+          "rate": 0.0
+        },
+        "주 2회 × 70분": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        }
+      },
+      "long": {
+        "1": {
+          "hits": 5,
+          "days": 20,
+          "rate": 0.25
+        },
+        "2.05": {
+          "hits": 13,
+          "days": 20,
+          "rate": 0.65
+        },
+        "2.25": {
+          "hits": 14,
+          "days": 20,
+          "rate": 0.7
+        },
+        "3": {
+          "hits": 15,
+          "days": 20,
+          "rate": 0.75
+        },
+        "4": {
+          "hits": 16,
+          "days": 20,
+          "rate": 0.8
+        }
+      },
+      "allLong": {
+        "hits": 58,
+        "days": 80,
+        "rate": 0.725
+      },
+      "longByTypical": {
+        "20": {
+          "hits": 4,
+          "days": 20,
+          "rate": 0.2
+        },
+        "30": {
+          "hits": 14,
+          "days": 20,
+          "rate": 0.7
+        },
+        "45": {
+          "hits": 20,
+          "days": 20,
+          "rate": 1.0
+        },
+        "60": {
+          "hits": 20,
+          "days": 20,
+          "rate": 1.0
+        }
+      },
+      "upperBound": false
+    },
+    {
+      "total": 130,
+      "stat": 48,
+      "normal": {
+        "상급": {
+          "hits": 3205,
+          "days": 5785,
+          "rate": 0.554019014693172
+        },
+        "초보": {
+          "hits": 1,
+          "days": 8546,
+          "rate": 0.00011701380762930026
+        },
+        "중급": {
+          "hits": 3785,
+          "days": 9753,
+          "rate": 0.38808571721521584
+        },
+        "주 1회 × 35분": {
+          "hits": 0,
+          "days": 2446,
+          "rate": 0.0
+        },
+        "주 1회 × 140분 · 5km": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        },
+        "주 4회 × 35분": {
+          "hits": 0,
+          "days": 11967,
+          "rate": 0.0
+        },
+        "매일 × 20분": {
+          "hits": 0,
+          "days": 25006,
+          "rate": 0.0
+        },
+        "매일 × 60분": {
+          "hits": 66,
+          "days": 14335,
+          "rate": 0.004604115800488315
+        },
+        "주 4회 × 35분 · 13~15주 휴식": {
+          "hits": 0,
+          "days": 11264,
+          "rate": 0.0
+        },
+        "주 2회 × 70분": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        }
+      },
+      "long": {
+        "1": {
+          "hits": 4,
+          "days": 20,
+          "rate": 0.2
+        },
+        "2.05": {
+          "hits": 11,
+          "days": 20,
+          "rate": 0.55
+        },
+        "2.25": {
+          "hits": 12,
+          "days": 20,
+          "rate": 0.6
+        },
+        "3": {
+          "hits": 15,
+          "days": 20,
+          "rate": 0.75
+        },
+        "4": {
+          "hits": 15,
+          "days": 20,
+          "rate": 0.75
+        }
+      },
+      "allLong": {
+        "hits": 53,
+        "days": 80,
+        "rate": 0.6625
+      },
+      "longByTypical": {
+        "20": {
+          "hits": 2,
+          "days": 20,
+          "rate": 0.1
+        },
+        "30": {
+          "hits": 11,
+          "days": 20,
+          "rate": 0.55
+        },
+        "45": {
+          "hits": 20,
+          "days": 20,
+          "rate": 1.0
+        },
+        "60": {
+          "hits": 20,
+          "days": 20,
+          "rate": 1.0
+        }
+      },
+      "upperBound": false
+    },
+    {
+      "total": 140,
+      "stat": 55,
+      "normal": {
+        "상급": {
+          "hits": 1724,
+          "days": 5785,
+          "rate": 0.29801210025929126
+        },
+        "초보": {
+          "hits": 0,
+          "days": 8546,
+          "rate": 0.0
+        },
+        "중급": {
+          "hits": 1124,
+          "days": 9753,
+          "rate": 0.11524659079257664
+        },
+        "주 1회 × 35분": {
+          "hits": 0,
+          "days": 2446,
+          "rate": 0.0
+        },
+        "주 1회 × 140분 · 5km": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        },
+        "주 4회 × 35분": {
+          "hits": 0,
+          "days": 11967,
+          "rate": 0.0
+        },
+        "매일 × 20분": {
+          "hits": 0,
+          "days": 25006,
+          "rate": 0.0
+        },
+        "매일 × 60분": {
+          "hits": 0,
+          "days": 14335,
+          "rate": 0.0
+        },
+        "주 4회 × 35분 · 13~15주 휴식": {
+          "hits": 0,
+          "days": 11264,
+          "rate": 0.0
+        },
+        "주 2회 × 70분": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        }
+      },
+      "long": {
+        "1": {
+          "hits": 4,
+          "days": 20,
+          "rate": 0.2
+        },
+        "2.05": {
+          "hits": 11,
+          "days": 20,
+          "rate": 0.55
+        },
+        "2.25": {
+          "hits": 11,
+          "days": 20,
+          "rate": 0.55
+        },
+        "3": {
+          "hits": 12,
+          "days": 20,
+          "rate": 0.6
+        },
+        "4": {
+          "hits": 14,
+          "days": 20,
+          "rate": 0.7
+        }
+      },
+      "allLong": {
+        "hits": 48,
+        "days": 80,
+        "rate": 0.6
+      },
+      "longByTypical": {
+        "20": {
+          "hits": 1,
+          "days": 20,
+          "rate": 0.05
+        },
+        "30": {
+          "hits": 7,
+          "days": 20,
+          "rate": 0.35
+        },
+        "45": {
+          "hits": 20,
+          "days": 20,
+          "rate": 1.0
+        },
+        "60": {
+          "hits": 20,
+          "days": 20,
+          "rate": 1.0
+        }
+      },
+      "upperBound": false
+    },
+    {
+      "total": 150,
+      "stat": 60,
+      "normal": {
+        "상급": {
+          "hits": 1246,
+          "days": 5785,
+          "rate": 0.2153846153846154
+        },
+        "초보": {
+          "hits": 0,
+          "days": 8546,
+          "rate": 0.0
+        },
+        "중급": {
+          "hits": 233,
+          "days": 9753,
+          "rate": 0.02389008510201989
+        },
+        "주 1회 × 35분": {
+          "hits": 0,
+          "days": 2446,
+          "rate": 0.0
+        },
+        "주 1회 × 140분 · 5km": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        },
+        "주 4회 × 35분": {
+          "hits": 0,
+          "days": 11967,
+          "rate": 0.0
+        },
+        "매일 × 20분": {
+          "hits": 0,
+          "days": 25006,
+          "rate": 0.0
+        },
+        "매일 × 60분": {
+          "hits": 0,
+          "days": 14335,
+          "rate": 0.0
+        },
+        "주 4회 × 35분 · 13~15주 휴식": {
+          "hits": 0,
+          "days": 11264,
+          "rate": 0.0
+        },
+        "주 2회 × 70분": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        }
+      },
+      "long": {
+        "1": {
+          "hits": 2,
+          "days": 20,
+          "rate": 0.1
+        },
+        "2.05": {
+          "hits": 10,
+          "days": 20,
+          "rate": 0.5
+        },
+        "2.25": {
+          "hits": 10,
+          "days": 20,
+          "rate": 0.5
+        },
+        "3": {
+          "hits": 11,
+          "days": 20,
+          "rate": 0.55
+        },
+        "4": {
+          "hits": 12,
+          "days": 20,
+          "rate": 0.6
+        }
+      },
+      "allLong": {
+        "hits": 43,
+        "days": 80,
+        "rate": 0.5375
+      },
+      "longByTypical": {
+        "20": {
+          "hits": 0,
+          "days": 20,
+          "rate": 0.0
+        },
+        "30": {
+          "hits": 5,
+          "days": 20,
+          "rate": 0.25
+        },
+        "45": {
+          "hits": 18,
+          "days": 20,
+          "rate": 0.9
+        },
+        "60": {
+          "hits": 20,
+          "days": 20,
+          "rate": 1.0
+        }
+      },
+      "upperBound": false
+    },
+    {
+      "total": 160,
+      "stat": 70,
+      "normal": {
+        "상급": {
+          "hits": 1229,
+          "days": 5785,
+          "rate": 0.21244598098530681
+        },
+        "초보": {
+          "hits": 0,
+          "days": 8546,
+          "rate": 0.0
+        },
+        "중급": {
+          "hits": 192,
+          "days": 9753,
+          "rate": 0.01968625038449708
+        },
+        "주 1회 × 35분": {
+          "hits": 0,
+          "days": 2446,
+          "rate": 0.0
+        },
+        "주 1회 × 140분 · 5km": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        },
+        "주 4회 × 35분": {
+          "hits": 0,
+          "days": 11967,
+          "rate": 0.0
+        },
+        "매일 × 20분": {
+          "hits": 0,
+          "days": 25006,
+          "rate": 0.0
+        },
+        "매일 × 60분": {
+          "hits": 0,
+          "days": 14335,
+          "rate": 0.0
+        },
+        "주 4회 × 35분 · 13~15주 휴식": {
+          "hits": 0,
+          "days": 11264,
+          "rate": 0.0
+        },
+        "주 2회 × 70분": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        }
+      },
+      "long": {
+        "1": {
+          "hits": 2,
+          "days": 20,
+          "rate": 0.1
+        },
+        "2.05": {
+          "hits": 9,
+          "days": 20,
+          "rate": 0.45
+        },
+        "2.25": {
+          "hits": 10,
+          "days": 20,
+          "rate": 0.5
+        },
+        "3": {
+          "hits": 10,
+          "days": 20,
+          "rate": 0.5
+        },
+        "4": {
+          "hits": 11,
+          "days": 20,
+          "rate": 0.55
+        }
+      },
+      "allLong": {
+        "hits": 40,
+        "days": 80,
+        "rate": 0.5
+      },
+      "longByTypical": {
+        "20": {
+          "hits": 0,
+          "days": 20,
+          "rate": 0.0
+        },
+        "30": {
+          "hits": 4,
+          "days": 20,
+          "rate": 0.2
+        },
+        "45": {
+          "hits": 16,
+          "days": 20,
+          "rate": 0.8
+        },
+        "60": {
+          "hits": 20,
+          "days": 20,
+          "rate": 1.0
+        }
+      },
+      "upperBound": false
+    },
+    {
+      "total": 170,
+      "stat": 75,
+      "normal": {
+        "상급": {
+          "hits": 387,
+          "days": 5785,
+          "rate": 0.0668971477960242
+        },
+        "초보": {
+          "hits": 0,
+          "days": 8546,
+          "rate": 0.0
+        },
+        "중급": {
+          "hits": 48,
+          "days": 9753,
+          "rate": 0.00492156259612427
+        },
+        "주 1회 × 35분": {
+          "hits": 0,
+          "days": 2446,
+          "rate": 0.0
+        },
+        "주 1회 × 140분 · 5km": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        },
+        "주 4회 × 35분": {
+          "hits": 0,
+          "days": 11967,
+          "rate": 0.0
+        },
+        "매일 × 20분": {
+          "hits": 0,
+          "days": 25006,
+          "rate": 0.0
+        },
+        "매일 × 60분": {
+          "hits": 0,
+          "days": 14335,
+          "rate": 0.0
+        },
+        "주 4회 × 35분 · 13~15주 휴식": {
+          "hits": 0,
+          "days": 11264,
+          "rate": 0.0
+        },
+        "주 2회 × 70분": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        }
+      },
+      "long": {
+        "1": {
+          "hits": 1,
+          "days": 20,
+          "rate": 0.05
+        },
+        "2.05": {
+          "hits": 9,
+          "days": 20,
+          "rate": 0.45
+        },
+        "2.25": {
+          "hits": 9,
+          "days": 20,
+          "rate": 0.45
+        },
+        "3": {
+          "hits": 10,
+          "days": 20,
+          "rate": 0.5
+        },
+        "4": {
+          "hits": 10,
+          "days": 20,
+          "rate": 0.5
+        }
+      },
+      "allLong": {
+        "hits": 38,
+        "days": 80,
+        "rate": 0.475
+      },
+      "longByTypical": {
+        "20": {
+          "hits": 0,
+          "days": 20,
+          "rate": 0.0
+        },
+        "30": {
+          "hits": 4,
+          "days": 20,
+          "rate": 0.2
+        },
+        "45": {
+          "hits": 14,
+          "days": 20,
+          "rate": 0.7
+        },
+        "60": {
+          "hits": 20,
+          "days": 20,
+          "rate": 1.0
+        }
+      },
+      "upperBound": false
+    },
+    {
+      "total": 175,
+      "stat": 78,
+      "normal": {
+        "상급": {
+          "hits": 382,
+          "days": 5785,
+          "rate": 0.06603284356093345
+        },
+        "초보": {
+          "hits": 0,
+          "days": 8546,
+          "rate": 0.0
+        },
+        "중급": {
+          "hits": 0,
+          "days": 9753,
+          "rate": 0.0
+        },
+        "주 1회 × 35분": {
+          "hits": 0,
+          "days": 2446,
+          "rate": 0.0
+        },
+        "주 1회 × 140분 · 5km": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        },
+        "주 4회 × 35분": {
+          "hits": 0,
+          "days": 11967,
+          "rate": 0.0
+        },
+        "매일 × 20분": {
+          "hits": 0,
+          "days": 25006,
+          "rate": 0.0
+        },
+        "매일 × 60분": {
+          "hits": 0,
+          "days": 14335,
+          "rate": 0.0
+        },
+        "주 4회 × 35분 · 13~15주 휴식": {
+          "hits": 0,
+          "days": 11264,
+          "rate": 0.0
+        },
+        "주 2회 × 70분": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        }
+      },
+      "long": {
+        "1": {
+          "hits": 1,
+          "days": 20,
+          "rate": 0.05
+        },
+        "2.05": {
+          "hits": 9,
+          "days": 20,
+          "rate": 0.45
+        },
+        "2.25": {
+          "hits": 9,
+          "days": 20,
+          "rate": 0.45
+        },
+        "3": {
+          "hits": 10,
+          "days": 20,
+          "rate": 0.5
+        },
+        "4": {
+          "hits": 10,
+          "days": 20,
+          "rate": 0.5
+        }
+      },
+      "allLong": {
+        "hits": 38,
+        "days": 80,
+        "rate": 0.475
+      },
+      "longByTypical": {
+        "20": {
+          "hits": 0,
+          "days": 20,
+          "rate": 0.0
+        },
+        "30": {
+          "hits": 4,
+          "days": 20,
+          "rate": 0.2
+        },
+        "45": {
+          "hits": 14,
+          "days": 20,
+          "rate": 0.7
+        },
+        "60": {
+          "hits": 20,
+          "days": 20,
+          "rate": 1.0
+        }
+      },
+      "upperBound": false
+    },
+    {
+      "total": 177.93693862504435,
+      "stat": 55.77443662550498,
+      "normal": {
+        "상급": {
+          "hits": 101,
+          "days": 5785,
+          "rate": 0.01745894554883319
+        },
+        "초보": {
+          "hits": 0,
+          "days": 8546,
+          "rate": 0.0
+        },
+        "중급": {
+          "hits": 60,
+          "days": 9753,
+          "rate": 0.006151953245155337
+        },
+        "주 1회 × 35분": {
+          "hits": 0,
+          "days": 2446,
+          "rate": 0.0
+        },
+        "주 1회 × 140분 · 5km": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        },
+        "주 4회 × 35분": {
+          "hits": 0,
+          "days": 11967,
+          "rate": 0.0
+        },
+        "매일 × 20분": {
+          "hits": 0,
+          "days": 25006,
+          "rate": 0.0
+        },
+        "매일 × 60분": {
+          "hits": 0,
+          "days": 14335,
+          "rate": 0.0
+        },
+        "주 4회 × 35분 · 13~15주 휴식": {
+          "hits": 0,
+          "days": 11264,
+          "rate": 0.0
+        },
+        "주 2회 × 70분": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        }
+      },
+      "long": {
+        "1": {
+          "hits": 1,
+          "days": 20,
+          "rate": 0.05
+        },
+        "2.05": {
+          "hits": 9,
+          "days": 20,
+          "rate": 0.45
+        },
+        "2.25": {
+          "hits": 11,
+          "days": 20,
+          "rate": 0.55
+        },
+        "3": {
+          "hits": 11,
+          "days": 20,
+          "rate": 0.55
+        },
+        "4": {
+          "hits": 11,
+          "days": 20,
+          "rate": 0.55
+        }
+      },
+      "allLong": {
+        "hits": 42,
+        "days": 80,
+        "rate": 0.525
+      },
+      "longByTypical": {
+        "20": {
+          "hits": 0,
+          "days": 20,
+          "rate": 0.0
+        },
+        "30": {
+          "hits": 3,
+          "days": 20,
+          "rate": 0.15
+        },
+        "45": {
+          "hits": 19,
+          "days": 20,
+          "rate": 0.95
+        },
+        "60": {
+          "hits": 20,
+          "days": 20,
+          "rate": 1.0
+        }
+      },
+      "upperBound": true
+    },
+    {
+      "total": 178,
+      "stat": 79,
+      "normal": {
+        "상급": {
+          "hits": 54,
+          "days": 5785,
+          "rate": 0.00933448573898012
+        },
+        "초보": {
+          "hits": 0,
+          "days": 8546,
+          "rate": 0.0
+        },
+        "중급": {
+          "hits": 0,
+          "days": 9753,
+          "rate": 0.0
+        },
+        "주 1회 × 35분": {
+          "hits": 0,
+          "days": 2446,
+          "rate": 0.0
+        },
+        "주 1회 × 140분 · 5km": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        },
+        "주 4회 × 35분": {
+          "hits": 0,
+          "days": 11967,
+          "rate": 0.0
+        },
+        "매일 × 20분": {
+          "hits": 0,
+          "days": 25006,
+          "rate": 0.0
+        },
+        "매일 × 60분": {
+          "hits": 0,
+          "days": 14335,
+          "rate": 0.0
+        },
+        "주 4회 × 35분 · 13~15주 휴식": {
+          "hits": 0,
+          "days": 11264,
+          "rate": 0.0
+        },
+        "주 2회 × 70분": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        }
+      },
+      "long": {
+        "1": {
+          "hits": 1,
+          "days": 20,
+          "rate": 0.05
+        },
+        "2.05": {
+          "hits": 7,
+          "days": 20,
+          "rate": 0.35
+        },
+        "2.25": {
+          "hits": 9,
+          "days": 20,
+          "rate": 0.45
+        },
+        "3": {
+          "hits": 10,
+          "days": 20,
+          "rate": 0.5
+        },
+        "4": {
+          "hits": 10,
+          "days": 20,
+          "rate": 0.5
+        }
+      },
+      "allLong": {
+        "hits": 36,
+        "days": 80,
+        "rate": 0.45
+      },
+      "longByTypical": {
+        "20": {
+          "hits": 0,
+          "days": 20,
+          "rate": 0.0
+        },
+        "30": {
+          "hits": 3,
+          "days": 20,
+          "rate": 0.15
+        },
+        "45": {
+          "hits": 13,
+          "days": 20,
+          "rate": 0.65
+        },
+        "60": {
+          "hits": 20,
+          "days": 20,
+          "rate": 1.0
+        }
+      },
+      "upperBound": false
+    },
+    {
+      "total": 180,
+      "stat": 80,
+      "normal": {
+        "상급": {
+          "hits": 51,
+          "days": 5785,
+          "rate": 0.00881590319792567
+        },
+        "초보": {
+          "hits": 0,
+          "days": 8546,
+          "rate": 0.0
+        },
+        "중급": {
+          "hits": 0,
+          "days": 9753,
+          "rate": 0.0
+        },
+        "주 1회 × 35분": {
+          "hits": 0,
+          "days": 2446,
+          "rate": 0.0
+        },
+        "주 1회 × 140분 · 5km": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        },
+        "주 4회 × 35분": {
+          "hits": 0,
+          "days": 11967,
+          "rate": 0.0
+        },
+        "매일 × 20분": {
+          "hits": 0,
+          "days": 25006,
+          "rate": 0.0
+        },
+        "매일 × 60분": {
+          "hits": 0,
+          "days": 14335,
+          "rate": 0.0
+        },
+        "주 4회 × 35분 · 13~15주 휴식": {
+          "hits": 0,
+          "days": 11264,
+          "rate": 0.0
+        },
+        "주 2회 × 70분": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        }
+      },
+      "long": {
+        "1": {
+          "hits": 1,
+          "days": 20,
+          "rate": 0.05
+        },
+        "2.05": {
+          "hits": 7,
+          "days": 20,
+          "rate": 0.35
+        },
+        "2.25": {
+          "hits": 8,
+          "days": 20,
+          "rate": 0.4
+        },
+        "3": {
+          "hits": 10,
+          "days": 20,
+          "rate": 0.5
+        },
+        "4": {
+          "hits": 10,
+          "days": 20,
+          "rate": 0.5
+        }
+      },
+      "allLong": {
+        "hits": 35,
+        "days": 80,
+        "rate": 0.4375
+      },
+      "longByTypical": {
+        "20": {
+          "hits": 0,
+          "days": 20,
+          "rate": 0.0
+        },
+        "30": {
+          "hits": 2,
+          "days": 20,
+          "rate": 0.1
+        },
+        "45": {
+          "hits": 13,
+          "days": 20,
+          "rate": 0.65
+        },
+        "60": {
+          "hits": 20,
+          "days": 20,
+          "rate": 1.0
+        }
+      },
+      "upperBound": false
+    },
+    {
+      "total": 189,
+      "stat": 56,
+      "normal": {
+        "상급": {
+          "hits": 55,
+          "days": 5785,
+          "rate": 0.00950734658599827
+        },
+        "초보": {
+          "hits": 0,
+          "days": 8546,
+          "rate": 0.0
+        },
+        "중급": {
+          "hits": 58,
+          "days": 9753,
+          "rate": 0.005946888136983492
+        },
+        "주 1회 × 35분": {
+          "hits": 0,
+          "days": 2446,
+          "rate": 0.0
+        },
+        "주 1회 × 140분 · 5km": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        },
+        "주 4회 × 35분": {
+          "hits": 0,
+          "days": 11967,
+          "rate": 0.0
+        },
+        "매일 × 20분": {
+          "hits": 0,
+          "days": 25006,
+          "rate": 0.0
+        },
+        "매일 × 60분": {
+          "hits": 0,
+          "days": 14335,
+          "rate": 0.0
+        },
+        "주 4회 × 35분 · 13~15주 휴식": {
+          "hits": 0,
+          "days": 11264,
+          "rate": 0.0
+        },
+        "주 2회 × 70분": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        }
+      },
+      "long": {
+        "1": {
+          "hits": 1,
+          "days": 20,
+          "rate": 0.05
+        },
+        "2.05": {
+          "hits": 9,
+          "days": 20,
+          "rate": 0.45
+        },
+        "2.25": {
+          "hits": 10,
+          "days": 20,
+          "rate": 0.5
+        },
+        "3": {
+          "hits": 11,
+          "days": 20,
+          "rate": 0.55
+        },
+        "4": {
+          "hits": 11,
+          "days": 20,
+          "rate": 0.55
+        }
+      },
+      "allLong": {
+        "hits": 41,
+        "days": 80,
+        "rate": 0.5125
+      },
+      "longByTypical": {
+        "20": {
+          "hits": 0,
+          "days": 20,
+          "rate": 0.0
+        },
+        "30": {
+          "hits": 2,
+          "days": 20,
+          "rate": 0.1
+        },
+        "45": {
+          "hits": 19,
+          "days": 20,
+          "rate": 0.95
+        },
+        "60": {
+          "hits": 20,
+          "days": 20,
+          "rate": 1.0
+        }
+      },
+      "upperBound": false
+    },
+    {
+      "total": 190,
+      "stat": 57,
+      "normal": {
+        "상급": {
+          "hits": 46,
+          "days": 5785,
+          "rate": 0.007951598962834918
+        },
+        "초보": {
+          "hits": 0,
+          "days": 8546,
+          "rate": 0.0
+        },
+        "중급": {
+          "hits": 42,
+          "days": 9753,
+          "rate": 0.004306367271608736
+        },
+        "주 1회 × 35분": {
+          "hits": 0,
+          "days": 2446,
+          "rate": 0.0
+        },
+        "주 1회 × 140분 · 5km": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        },
+        "주 4회 × 35분": {
+          "hits": 0,
+          "days": 11967,
+          "rate": 0.0
+        },
+        "매일 × 20분": {
+          "hits": 0,
+          "days": 25006,
+          "rate": 0.0
+        },
+        "매일 × 60분": {
+          "hits": 0,
+          "days": 14335,
+          "rate": 0.0
+        },
+        "주 4회 × 35분 · 13~15주 휴식": {
+          "hits": 0,
+          "days": 11264,
+          "rate": 0.0
+        },
+        "주 2회 × 70분": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        }
+      },
+      "long": {
+        "1": {
+          "hits": 1,
+          "days": 20,
+          "rate": 0.05
+        },
+        "2.05": {
+          "hits": 9,
+          "days": 20,
+          "rate": 0.45
+        },
+        "2.25": {
+          "hits": 10,
+          "days": 20,
+          "rate": 0.5
+        },
+        "3": {
+          "hits": 11,
+          "days": 20,
+          "rate": 0.55
+        },
+        "4": {
+          "hits": 11,
+          "days": 20,
+          "rate": 0.55
+        }
+      },
+      "allLong": {
+        "hits": 41,
+        "days": 80,
+        "rate": 0.5125
+      },
+      "longByTypical": {
+        "20": {
+          "hits": 0,
+          "days": 20,
+          "rate": 0.0
+        },
+        "30": {
+          "hits": 2,
+          "days": 20,
+          "rate": 0.1
+        },
+        "45": {
+          "hits": 19,
+          "days": 20,
+          "rate": 0.95
+        },
+        "60": {
+          "hits": 20,
+          "days": 20,
+          "rate": 1.0
+        }
+      },
+      "upperBound": false
+    },
+    {
+      "total": 190,
+      "stat": 57.9,
+      "normal": {
+        "상급": {
+          "hits": 41,
+          "days": 5785,
+          "rate": 0.007087294727744166
+        },
+        "초보": {
+          "hits": 0,
+          "days": 8546,
+          "rate": 0.0
+        },
+        "중급": {
+          "hits": 25,
+          "days": 9753,
+          "rate": 0.002563313852148057
+        },
+        "주 1회 × 35분": {
+          "hits": 0,
+          "days": 2446,
+          "rate": 0.0
+        },
+        "주 1회 × 140분 · 5km": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        },
+        "주 4회 × 35분": {
+          "hits": 0,
+          "days": 11967,
+          "rate": 0.0
+        },
+        "매일 × 20분": {
+          "hits": 0,
+          "days": 25006,
+          "rate": 0.0
+        },
+        "매일 × 60분": {
+          "hits": 0,
+          "days": 14335,
+          "rate": 0.0
+        },
+        "주 4회 × 35분 · 13~15주 휴식": {
+          "hits": 0,
+          "days": 11264,
+          "rate": 0.0
+        },
+        "주 2회 × 70분": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        }
+      },
+      "long": {
+        "1": {
+          "hits": 1,
+          "days": 20,
+          "rate": 0.05
+        },
+        "2.05": {
+          "hits": 9,
+          "days": 20,
+          "rate": 0.45
+        },
+        "2.25": {
+          "hits": 9,
+          "days": 20,
+          "rate": 0.45
+        },
+        "3": {
+          "hits": 11,
+          "days": 20,
+          "rate": 0.55
+        },
+        "4": {
+          "hits": 11,
+          "days": 20,
+          "rate": 0.55
+        }
+      },
+      "allLong": {
+        "hits": 40,
+        "days": 80,
+        "rate": 0.5
+      },
+      "longByTypical": {
+        "20": {
+          "hits": 0,
+          "days": 20,
+          "rate": 0.0
+        },
+        "30": {
+          "hits": 2,
+          "days": 20,
+          "rate": 0.1
+        },
+        "45": {
+          "hits": 18,
+          "days": 20,
+          "rate": 0.9
+        },
+        "60": {
+          "hits": 20,
+          "days": 20,
+          "rate": 1.0
+        }
+      },
+      "upperBound": false
+    },
+    {
+      "total": 190,
+      "stat": 90,
+      "normal": {
+        "상급": {
+          "hits": 0,
+          "days": 5785,
+          "rate": 0.0
+        },
+        "초보": {
+          "hits": 0,
+          "days": 8546,
+          "rate": 0.0
+        },
+        "중급": {
+          "hits": 0,
+          "days": 9753,
+          "rate": 0.0
+        },
+        "주 1회 × 35분": {
+          "hits": 0,
+          "days": 2446,
+          "rate": 0.0
+        },
+        "주 1회 × 140분 · 5km": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        },
+        "주 4회 × 35분": {
+          "hits": 0,
+          "days": 11967,
+          "rate": 0.0
+        },
+        "매일 × 20분": {
+          "hits": 0,
+          "days": 25006,
+          "rate": 0.0
+        },
+        "매일 × 60분": {
+          "hits": 0,
+          "days": 14335,
+          "rate": 0.0
+        },
+        "주 4회 × 35분 · 13~15주 휴식": {
+          "hits": 0,
+          "days": 11264,
+          "rate": 0.0
+        },
+        "주 2회 × 70분": {
+          "hits": 0,
+          "days": 0,
+          "rate": null
+        }
+      },
+      "long": {
+        "1": {
+          "hits": 1,
+          "days": 20,
+          "rate": 0.05
+        },
+        "2.05": {
+          "hits": 6,
+          "days": 20,
+          "rate": 0.3
+        },
+        "2.25": {
+          "hits": 6,
+          "days": 20,
+          "rate": 0.3
+        },
+        "3": {
+          "hits": 9,
+          "days": 20,
+          "rate": 0.45
+        },
+        "4": {
+          "hits": 10,
+          "days": 20,
+          "rate": 0.5
+        }
+      },
+      "allLong": {
+        "hits": 31,
+        "days": 80,
+        "rate": 0.3875
+      },
+      "longByTypical": {
+        "20": {
+          "hits": 0,
+          "days": 20,
+          "rate": 0.0
+        },
+        "30": {
+          "hits": 2,
+          "days": 20,
+          "rate": 0.1
+        },
+        "45": {
+          "hits": 11,
+          "days": 20,
+          "rate": 0.55
+        },
+        "60": {
+          "hits": 18,
+          "days": 20,
+          "rate": 0.9
+        }
+      },
+      "upperBound": false
+    }
+  ],
+  "k": [
+    {
+      "k": 0.9,
+      "body": 39.182672931802735,
+      "stages": [
+        4,
+        11,
+        33,
+        53
+      ],
+      "passTarget": false
+    },
+    {
+      "k": 1.0,
+      "body": 40.95246352637298,
+      "stages": [
+        3,
+        10,
+        30,
+        53
+      ],
+      "passTarget": true
+    },
+    {
+      "k": 1.05,
+      "body": 41.79766566926454,
+      "stages": [
+        3,
+        10,
+        28,
+        53
+      ],
+      "passTarget": true
+    },
+    {
+      "k": 1.1,
+      "body": 42.619468628808114,
+      "stages": [
+        3,
+        9,
+        27,
+        53
+      ],
+      "passTarget": true
+    },
+    {
+      "k": 1.15,
+      "body": 43.4185732743056,
+      "stages": [
+        3,
+        9,
+        26,
+        53
+      ],
+      "passTarget": true
+    },
+    {
+      "k": 1.2,
+      "body": 44.19738516716729,
+      "stages": [
+        3,
+        9,
+        25,
+        51
+      ],
+      "passTarget": false
+    },
+    {
+      "k": 1.25,
+      "body": 44.95668406609678,
+      "stages": [
+        3,
+        8,
+        24,
+        49
+      ],
+      "passTarget": false
+    },
+    {
+      "k": 1.3,
+      "body": 45.69773508808579,
+      "stages": [
+        3,
+        8,
+        23,
+        47
+      ],
+      "passTarget": false
+    }
+  ],
+  "curve": {
+    "1": 1.0,
+    "1.5": 0.6475295549105753,
+    "2": 0.3937626859906232,
+    "3": 0.18675362402802587,
+    "4": 0.1111111111111111,
+    "6": 0.1
+  },
+  "probes": [
+    {
+      "typical": 20,
+      "style": "느림",
+      "ratio": 1,
+      "xp": [
+        6.6514000000000015,
+        8.754200000000003,
+        12.5734,
+        1.3300000000000003,
+        4.2056000000000004
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "느림",
+      "ratio": 2.05,
+      "xp": [
+        10.391337252173694,
+        13.893067537810769,
+        24.296142191658713,
+        2.334953511299667,
+        7.909722530846157
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "느림",
+      "ratio": 2.25,
+      "xp": [
+        10.78508349023897,
+        14.420019201229005,
+        25.47513972399205,
+        2.4373776788029278,
+        8.286895718843848
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "느림",
+      "ratio": 3,
+      "xp": [
+        11.773879341775137,
+        15.775357986706664,
+        28.561555125146285,
+        2.7022825587135655,
+        9.263221802268173
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "느림",
+      "ratio": 4,
+      "xp": [
+        12.549622809028847,
+        16.83843403447113,
+        30.981716668534606,
+        2.91003773229437,
+        10.02889045848227
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "Z2",
+      "ratio": 1,
+      "xp": [
+        8.248800000000005,
+        10.495800000000001,
+        14.124600000000003,
+        1.5624000000000002,
+        5.2584000000000035
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "Z2",
+      "ratio": 2.05,
+      "xp": [
+        12.993786785615654,
+        16.723595156120545,
+        27.469875334544017,
+        2.748646696403913,
+        9.85510594856517
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "Z2",
+      "ratio": 2.25,
+      "xp": [
+        13.468327322767141,
+        17.346429611131864,
+        28.804520595282572,
+        2.867281830691785,
+        10.314817093930671
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "Z2",
+      "ratio": 3,
+      "xp": [
+        14.715665949731914,
+        18.983561559023137,
+        32.312660483621,
+        3.179116487432978,
+        11.523176388802794
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "Z2",
+      "ratio": 4,
+      "xp": [
+        15.694092582907158,
+        20.26774651506564,
+        35.064485389426366,
+        3.423723145726789,
+        12.471027189691316
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "섞음",
+      "ratio": 1,
+      "xp": [
+        11.205600000000004,
+        11.610899999999999,
+        12.318600000000002,
+        4.710300000000001,
+        7.455
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "섞음",
+      "ratio": 2.05,
+      "xp": [
+        17.995755957413998,
+        18.16096067372598,
+        23.723080535295516,
+        9.196321332308111,
+        13.972686484462201
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "섞음",
+      "ratio": 2.25,
+      "xp": [
+        18.675779234309132,
+        18.8211716267963,
+        24.870669876644886,
+        9.623789580365838,
+        14.612778416836992
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "섞음",
+      "ratio": 3,
+      "xp": [
+        20.46561645409379,
+        20.54384913501282,
+        27.868400805140563,
+        10.81921246493304,
+        16.33654819468132
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "섞음",
+      "ratio": 4,
+      "xp": [
+        21.86884396140096,
+        21.89745463428415,
+        30.22228032989727,
+        11.74047230554626,
+        17.678622850310415
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "빠름",
+      "ratio": 1,
+      "xp": [
+        22.7458,
+        18.384800000000006,
+        8.999200000000002,
+        12.4768,
+        11.484200000000005
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "빠름",
+      "ratio": 2.05,
+      "xp": [
+        35.705832151994116,
+        27.59659081662779,
+        16.75015070593963,
+        24.465361494820396,
+        21.25521634183273
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "빠름",
+      "ratio": 2.25,
+      "xp": [
+        36.70805370765798,
+        28.233906192163012,
+        17.37502844285284,
+        25.36931325005002,
+        22.082520057648914
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "빠름",
+      "ratio": 3,
+      "xp": [
+        38.95092176612503,
+        29.921505141850087,
+        18.973702912983132,
+        27.542227726556284,
+        23.982780920685418
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "빠름",
+      "ratio": 4,
+      "xp": [
+        40.332815203775816,
+        31.028755879769022,
+        20.076644036348664,
+        28.802560200531353,
+        25.16595229542237
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "오르막",
+      "ratio": 1,
+      "xp": [
+        8.248800000000005,
+        10.495800000000001,
+        14.124600000000003,
+        1.5624000000000002,
+        10.2984
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "오르막",
+      "ratio": 2.05,
+      "xp": [
+        12.993786785615654,
+        16.723595156120545,
+        27.469875334544017,
+        2.748646696403913,
+        18.453846037776906
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "오르막",
+      "ratio": 2.25,
+      "xp": [
+        13.468327322767141,
+        17.346429611131864,
+        28.804520595282572,
+        2.867281830691785,
+        19.26946258600602
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "오르막",
+      "ratio": 3,
+      "xp": [
+        14.715665949731914,
+        18.983561559023137,
+        32.312660483621,
+        3.179116487432978,
+        21.413325851101725
+      ]
+    },
+    {
+      "typical": 20,
+      "style": "오르막",
+      "ratio": 4,
+      "xp": [
+        15.694092582907158,
+        20.26774651506564,
+        35.064485389426366,
+        3.423723145726789,
+        23.094996626871676
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "느림",
+      "ratio": 1,
+      "xp": [
+        10.326400000000003,
+        13.458199999999998,
+        19.20939999999999,
+        2.044000000000001,
+        6.458900000000002
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "느림",
+      "ratio": 2.05,
+      "xp": [
+        15.927265441917507,
+        21.133727091346433,
+        36.68360272610447,
+        3.5440290370423644,
+        11.981733366675266
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "느림",
+      "ratio": 2.25,
+      "xp": [
+        16.486071042178274,
+        21.899945672509887,
+        38.42926270196579,
+        3.693818508129464,
+        12.534101090344048
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "느림",
+      "ratio": 3,
+      "xp": [
+        17.96176519705447,
+        23.922047899287914,
+        43.03215264691734,
+        4.088973938695598,
+        13.99556788934058
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "느림",
+      "ratio": 4,
+      "xp": [
+        19.12071925200891,
+        25.510152422785147,
+        46.6472059664381,
+        4.399320860547913,
+        15.139317287423173
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "Z2",
+      "ratio": 1,
+      "xp": [
+        12.784800000000008,
+        16.081799999999994,
+        21.642599999999987,
+        2.402400000000001,
+        8.093400000000006
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "Z2",
+      "ratio": 2.05,
+      "xp": [
+        19.849670221454733,
+        25.35444216565933,
+        41.5125474978414,
+        4.168617555363683,
+        14.92453067555636
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "Z2",
+      "ratio": 2.25,
+      "xp": [
+        20.55653347795884,
+        26.28220018982097,
+        43.50060040675921,
+        4.345333369489711,
+        15.609960924319996
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "Z2",
+      "ratio": 3,
+      "xp": [
+        22.416777242056867,
+        28.723770130199625,
+        48.73253599328491,
+        4.8103943105142175,
+        17.42437795324259
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "Z2",
+      "ratio": 4,
+      "xp": [
+        23.87798794934562,
+        30.64160918351612,
+        52.84219110753457,
+        5.175696987336406,
+        18.839925825928585
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "섞음",
+      "ratio": 1,
+      "xp": [
+        17.63160000000001,
+        17.779649999999997,
+        18.765599999999992,
+        7.025550000000001,
+        11.428200000000002
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "섞음",
+      "ratio": 2.05,
+      "xp": [
+        27.825768928061482,
+        27.55888382166171,
+        35.70779155009572,
+        13.830102756756457,
+        21.17206165029601
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "섞음",
+      "ratio": 2.25,
+      "xp": [
+        28.858182629290617,
+        28.546983603209156,
+        37.40337205905438,
+        14.495289545671474,
+        22.14019981771922
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "섞음",
+      "ratio": 3,
+      "xp": [
+        31.447058539882306,
+        31.09517816128272,
+        41.92066213566863,
+        16.145989044306642,
+        24.6681961812265
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "섞음",
+      "ratio": 4,
+      "xp": [
+        33.51636343910784,
+        33.09812838557853,
+        45.42403131133178,
+        17.517304479754536,
+        26.6681012200496
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "빠름",
+      "ratio": 1,
+      "xp": [
+        34.86974852941175,
+        28.05329264705882,
+        13.79847205882353,
+        18.84952794117647,
+        17.50354117647059
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "빠름",
+      "ratio": 2.05,
+      "xp": [
+        49.795419165959615,
+        38.94263348369383,
+        23.67545813462024,
+        33.1156381593753,
+        29.617996521335275
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "빠름",
+      "ratio": 2.25,
+      "xp": [
+        50.84668766712002,
+        39.765468413798104,
+        24.48467958104329,
+        34.09548258856251,
+        30.517426550560575
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "빠름",
+      "ratio": 3,
+      "xp": [
+        53.20484988717956,
+        41.74483370470967,
+        26.4714548828902,
+        36.16745937227799,
+        32.5552334250614
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "빠름",
+      "ratio": 4,
+      "xp": [
+        54.73685471129661,
+        43.094999378802534,
+        27.91353465924576,
+        37.45142075785218,
+        33.91057539235948
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "오르막",
+      "ratio": 1,
+      "xp": [
+        12.784800000000008,
+        16.081799999999994,
+        21.642599999999987,
+        2.402400000000001,
+        15.653399999999998
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "오르막",
+      "ratio": 2.05,
+      "xp": [
+        19.849670221454733,
+        25.35444216565933,
+        41.5125474978414,
+        4.168617555363683,
+        27.679484529824084
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "오르막",
+      "ratio": 2.25,
+      "xp": [
+        20.55653347795884,
+        26.28220018982097,
+        43.50060040675921,
+        4.345333369489711,
+        28.900313973168018
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "오르막",
+      "ratio": 3,
+      "xp": [
+        22.416777242056867,
+        28.723770130199625,
+        48.73253599328491,
+        4.8103943105142175,
+        32.20836088478523
+      ]
+    },
+    {
+      "typical": 30,
+      "style": "오르막",
+      "ratio": 4,
+      "xp": [
+        23.87798794934562,
+        30.64160918351612,
+        52.84219110753457,
+        5.175696987336406,
+        34.7198167879378
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "느림",
+      "ratio": 1,
+      "xp": [
+        15.922900000000011,
+        20.283199999999997,
+        29.20539999999998,
+        3.1150000000000015,
+        9.943850000000003
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "느림",
+      "ratio": 2.05,
+      "xp": [
+        24.27877937024882,
+        31.735387175714653,
+        55.281048394682664,
+        5.353229997104691,
+        18.184715797951707
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "느림",
+      "ratio": 2.25,
+      "xp": [
+        25.114347355977582,
+        32.88080648259486,
+        57.889760775096676,
+        5.577117786032642,
+        19.01029711598621
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "느림",
+      "ratio": 3,
+      "xp": [
+        27.327909909306314,
+        35.91138409781063,
+        64.78033597279949,
+        6.169055120971535,
+        21.199233715284272
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "느림",
+      "ratio": 4,
+      "xp": [
+        29.061760632242326,
+        38.28717291125972,
+        70.1881428258334,
+        6.633320798504168,
+        22.91022268951531
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "Z2",
+      "ratio": 1,
+      "xp": [
+        19.672800000000013,
+        24.376800000000014,
+        32.87759999999997,
+        3.662400000000002,
+        12.387900000000002
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "Z2",
+      "ratio": 2.05,
+      "xp": [
+        30.218392352600038,
+        38.21788996278756,
+        62.537078491687545,
+        6.29879808815001,
+        22.584538161879212
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "Z2",
+      "ratio": 2.25,
+      "xp": [
+        31.273551685169824,
+        39.60278658678539,
+        65.50471411454006,
+        6.562587921292456,
+        23.60770855919586
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "Z2",
+      "ratio": 3,
+      "xp": [
+        34.052464785959906,
+        43.25011003157239,
+        73.32040721051219,
+        7.257316196489977,
+        26.318200261398655
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "Z2",
+      "ratio": 4,
+      "xp": [
+        36.23787669208164,
+        46.118463158357194,
+        79.46687819647957,
+        7.803669173020408,
+        28.435318045454082
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "섞음",
+      "ratio": 1,
+      "xp": [
+        27.018599999999996,
+        26.78077500000001,
+        28.49909999999999,
+        10.813424999999999,
+        17.513999999999996
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "섞음",
+      "ratio": 2.05,
+      "xp": [
+        42.21660071558573,
+        41.382501225182544,
+        53.810045355268414,
+        20.885029693672767,
+        32.00969858960128
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "섞음",
+      "ratio": 2.25,
+      "xp": [
+        43.74225593024235,
+        42.842037303107375,
+        56.33929987759022,
+        21.924159672029898,
+        33.48575613957428
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "섞음",
+      "ratio": 3,
+      "xp": [
+        47.47030720569952,
+        46.560574867003915,
+        63.017517933422205,
+        24.26762090651249,
+        37.17275652134287
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "섞음",
+      "ratio": 4,
+      "xp": [
+        50.135591776104754,
+        49.30358678168599,
+        68.10085071042015,
+        25.899712515441664,
+        39.87529561702654
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "빠름",
+      "ratio": 1,
+      "xp": [
+        49.7943353359434,
+        39.74103532224955,
+        19.513337196505244,
+        26.6078537736666,
+        25.237394703501014
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "빠름",
+      "ratio": 2.05,
+      "xp": [
+        65.94923699541236,
+        52.53594076962999,
+        31.99982522041066,
+        41.73997321832801,
+        39.01121107865399
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "빠름",
+      "ratio": 2.25,
+      "xp": [
+        67.1153681197896,
+        53.549455956716805,
+        33.061063235831966,
+        42.732519581594936,
+        40.036813447832124
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "빠름",
+      "ratio": 3,
+      "xp": [
+        69.83276872528249,
+        55.87362102662858,
+        35.60889737582876,
+        44.883568602606324,
+        42.45884123956313
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "빠름",
+      "ratio": 4,
+      "xp": [
+        71.59593806331172,
+        57.587705502660604,
+        37.557724425482874,
+        46.21153220295466,
+        44.0762393338134
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "오르막",
+      "ratio": 1,
+      "xp": [
+        19.672800000000013,
+        24.376800000000014,
+        32.87759999999997,
+        3.662400000000002,
+        23.72789999999999
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "오르막",
+      "ratio": 2.05,
+      "xp": [
+        30.218392352600038,
+        38.21788996278756,
+        62.537078491687545,
+        6.29879808815001,
+        40.19779330852502
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "오르막",
+      "ratio": 2.25,
+      "xp": [
+        31.273551685169824,
+        39.60278658678539,
+        65.50471411454006,
+        6.562587921292456,
+        41.12105772452358
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "오르막",
+      "ratio": 3,
+      "xp": [
+        34.052464785959906,
+        43.25011003157239,
+        73.32040721051219,
+        7.257316196489977,
+        43.55260668771491
+      ]
+    },
+    {
+      "typical": 45,
+      "style": "오르막",
+      "ratio": 4,
+      "xp": [
+        36.23787669208164,
+        46.118463158357194,
+        79.46687819647957,
+        7.803669173020408,
+        45.46484210557143
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "느림",
+      "ratio": 1,
+      "xp": [
+        21.393400000000014,
+        27.381200000000014,
+        39.18039999999998,
+        4.186000000000003,
+        13.302799999999994
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "느림",
+      "ratio": 2.05,
+      "xp": [
+        32.519401800723074,
+        42.62671345180765,
+        73.88319468736005,
+        7.165234631214186,
+        24.282399019699906
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "느림",
+      "ratio": 2.25,
+      "xp": [
+        33.63257686993596,
+        44.15203898783494,
+        77.35519532185134,
+        7.4633078624205975,
+        25.38090923767669
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "느림",
+      "ratio": 3,
+      "xp": [
+        36.56613886433973,
+        48.17172696492732,
+        86.50489706966455,
+        8.24881770238691,
+        28.275801600726936
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "느림",
+      "ratio": 4,
+      "xp": [
+        38.874773351340856,
+        51.33498335134401,
+        93.70477617464088,
+        8.866952823284183,
+        30.55384093505047
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "Z2",
+      "ratio": 1,
+      "xp": [
+        26.392799999999998,
+        32.83980000000003,
+        44.19659999999996,
+        4.922400000000002,
+        16.59839999999999
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "Z2",
+      "ratio": 2.05,
+      "xp": [
+        40.41907794554455,
+        51.2492898035273,
+        83.64550672184406,
+        8.428969486386144,
+        30.186356759746296
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "Z2",
+      "ratio": 2.25,
+      "xp": [
+        41.822546604743735,
+        53.09134241872622,
+        87.59276232584175,
+        8.77983665118594,
+        31.545967023345494
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "Z2",
+      "ratio": 3,
+      "xp": [
+        45.52015599676865,
+        57.94445474575895,
+        97.99228874091189,
+        9.704238999192171,
+        35.12802612186966
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "Z2",
+      "ratio": 4,
+      "xp": [
+        48.4297791379257,
+        61.763335118527564,
+        106.17560382541609,
+        10.431644784481431,
+        37.946723539865566
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "섞음",
+      "ratio": 1,
+      "xp": [
+        36.15359999999998,
+        36.012900000000016,
+        38.253599999999985,
+        14.7063,
+        23.49479999999999
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "섞음",
+      "ratio": 2.05,
+      "xp": [
+        56.14694431763839,
+        55.33887202038223,
+        71.94234557980486,
+        27.826505842787633,
+        42.6705648429315
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "섞음",
+      "ratio": 2.25,
+      "xp": [
+        58.00240277198859,
+        57.18451126359307,
+        75.25939711509619,
+        29.019999797775775,
+        44.506191148056935
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "섞음",
+      "ratio": 3,
+      "xp": [
+        62.51233962084063,
+        61.82573490753233,
+        83.86029131306663,
+        31.78226321191942,
+        49.07931587296617
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "섞음",
+      "ratio": 4,
+      "xp": [
+        65.69528750520966,
+        65.26971360169215,
+        90.48605113784785,
+        33.520304448131675,
+        52.37806480791031
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "빠름",
+      "ratio": 1,
+      "xp": [
+        61.25796283089522,
+        49.51979940245533,
+        24.593068310709924,
+        32.44256476152075,
+        31.375307519054434
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "빠름",
+      "ratio": 2.05,
+      "xp": [
+        78.52782633206736,
+        63.919099189612474,
+        39.380187191752526,
+        47.63080923343542,
+        46.34919689027567
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "빠름",
+      "ratio": 2.25,
+      "xp": [
+        79.73024342562421,
+        65.07158968162514,
+        40.66600488487402,
+        48.6156897409537,
+        47.473849039232846
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "빠름",
+      "ratio": 3,
+      "xp": [
+        82.71396063099138,
+        67.97217082093532,
+        43.96381943075978,
+        50.86288287582776,
+        50.210743560266565
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "빠름",
+      "ratio": 4,
+      "xp": [
+        84.70982742086277,
+        70.04764400315605,
+        46.41782554600669,
+        52.24147384025563,
+        52.09327492884055
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "오르막",
+      "ratio": 1,
+      "xp": [
+        26.392799999999998,
+        32.83980000000003,
+        44.19659999999996,
+        4.922400000000002,
+        31.718399999999967
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "오르막",
+      "ratio": 2.05,
+      "xp": [
+        40.41907794554455,
+        51.2492898035273,
+        83.64550672184406,
+        8.428969486386144,
+        46.98139320235149
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "오르막",
+      "ratio": 2.25,
+      "xp": [
+        41.822546604743735,
+        53.09134241872622,
+        87.59276232584175,
+        8.77983665118594,
+        48.20942827915077
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "오르막",
+      "ratio": 3,
+      "xp": [
+        45.52015599676865,
+        57.94445474575895,
+        97.99228874091189,
+        9.704238999192171,
+        51.44483649717259
+      ]
+    },
+    {
+      "typical": 60,
+      "style": "오르막",
+      "ratio": 4,
+      "xp": [
+        48.4297791379257,
+        61.763335118527564,
+        106.17560382541609,
+        10.431644784481431,
+        53.990756745685026
+      ]
+    }
+  ]
+}

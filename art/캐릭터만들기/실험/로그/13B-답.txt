@@ -1,0 +1,5 @@
+지정 경로에 저장하지 못해 생성된 원본 경로를 적습니다.
+
+- [side-part 원본](C:/Users/user/.codex/generated_images/01a1eea1-872f-7053-afc3-622ff721b368/exec-827e4232-6f39-499b-9527-bd6030cb7ba7.png) — 다시 그린 횟수 0회; 렌즈에 주변 풍경이 반사되어 보임.
+- [short-curly 원본](C:/Users/user/.codex/generated_images/01a1eea1-872f-7053-afc3-622ff721b368/exec-8a8fcdae-f61f-4c6f-b5d3-3bfbe9c6a5ac.png) — 다시 그린 횟수 0회; 렌즈에 석양이 반사되어 보임.
+- [buzz 원본](C:/Users/user/.codex/generated_images/01a1eea1-872f-7053-afc3-622ff721b368/exec-96da197c-11d0-46e2-99fc-397f440516a9.png) — 다시 그린 횟수 0회; 눈에 띄는 문제 없음.

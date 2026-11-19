@@ -1,0 +1,3 @@
+# 미리보기판 Codex 실행(한 번에 한 묶음 = 2장): source art/컨셉샘플/미리보기판/run.sh; prun 01
+prun(){ L=art/컨셉샘플/미리보기판/로그; mkdir -p $L; for n in "$@"; do start=$(date +%s); { cat briefs/codex-미리보기판-$n.md; } | codex exec -p write --skip-git-repo-check -s workspace-write --color never -o $L/$n-답.txt - > $L/$n-log.txt 2>&1; echo "$n $(( $(date +%s)-start ))초 저장실패표시:$(grep -c generated_images $L/$n-답.txt)"; done; }
+qrun(){ L=art/컨셉샘플/미리보기판/로그; mkdir -p $L; for n in "$@"; do start=$(date +%s); cat briefs/codex-미리보기판-s25-$n.md | codex exec -p write --skip-git-repo-check -s workspace-write --color never -o $L/s25-$n-답.txt - > $L/s25-$n-log.txt 2>&1; echo "s25-$n $(( $(date +%s)-start ))초 저장실패표시:$(grep -c generated_images $L/s25-$n-답.txt)"; done; }

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>runee 시안 2 — 홈</title>
+<link rel="stylesheet" href="../../../../app/design/tokens.css">
+<link rel="stylesheet" href="../../../../app/design/components.css">
+<link rel="stylesheet" href="../../../../app/design/icons.css">
+<link rel="stylesheet" href="../../../../design/ui/시안/시안.css">
+<style>
+  .home-top { display: flex; align-items: center; gap: var(--sp-2); padding: 52px 0 var(--sp-3); }
+  .home-top .rn-wordmark { margin-right: auto; }
+  .hero {
+    position: relative; height: 430px; margin: 0;
+    border-radius: var(--r-xl); overflow: hidden;
+    background: url("../../../../app/assets/ui/bg-home-dawn.jpg") center 62% / cover, var(--grad-dawn);
+    box-shadow: var(--sh-3);
+  }
+  .hero::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(27,29,46,0) 62%, rgba(27,29,46,.62) 100%); z-index: 2; pointer-events: none; }
+  .hero__char { position: absolute; left: 40%; bottom: 112px; height: 262px; transform: translateX(-50%); z-index: 1; filter: drop-shadow(0 14px 14px rgba(90,40,20,.25)); }
+  .hero__floor { position: absolute; left: 40%; bottom: 102px; width: 150px; height: 24px; margin-left: -75px; border-radius: 50%; background: radial-gradient(closest-side, rgba(70,30,10,.4), transparent); z-index: 1; }
+  .hero__bubble { position: absolute; right: 14px; top: 92px; z-index: 3; max-width: 150px; }
+  .hero__chips { position: absolute; left: 16px; top: 16px; z-index: 3; display: flex; gap: 6px; }
+  .hero__info { position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 3; color: #fff; display: flex; align-items: flex-end; gap: 12px; }
+  .hero__name { text-shadow: 0 2px 10px rgba(0,0,0,.25); font-size: 28px; font-weight: 900; letter-spacing: -.04em; line-height: 1.1; }
+  .hero__stage { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 10px; margin-bottom: 6px; text-shadow: 0 1px 6px rgba(0,0,0,.25); }
+  .stage-dots { display: inline-flex; gap: 3px; }
+  .stage-dots b { width: 14px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.35); }
+  .stage-dots b.on { background: #fff; }
+  .hero__next { flex: 1; }
+  .hero__next .rn-progress { background: rgba(255,255,255,.25); box-shadow: none; height: 6px; }
+  .hero__next small { display: block; margin-top: 6px; font-size: 12px; font-weight: 600; opacity: .85; }
+  .hero__btn { position: absolute; right: 16px; top: 14px; z-index: 3; }
+
+  .arrival { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-top: var(--sp-4); }
+  .arrival__icon { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 14px; background: rgba(255,255,255,.22); }
+  .arrival b { display: block; font-size: 16px; font-weight: 800; letter-spacing: -.03em; }
+  .arrival span { font-size: 12.5px; opacity: .9; }
+
+  .mini { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .mini__top { display: flex; align-items: center; justify-content: space-between; }
+  .mini__label { font-size: 13px; font-weight: 700; color: var(--c-text-2); }
+  .mini__big { font-size: 28px; font-weight: 900; letter-spacing: -.03em; line-height: 1; }
+  .mini__big small { font-size: 14px; font-weight: 700; color: var(--c-text-2); margin-left: 2px; }
+  .flame { color: var(--sun-500); }
+
+  .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; height: 96px; margin-top: 6px; }
+  .week__col { display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+  .week__bar { width: 100%; max-width: 26px; border-radius: 8px; background: var(--c-surface-2); box-shadow: inset 0 0 0 1px var(--c-line); }
+  .week__bar.on { background: linear-gradient(180deg, #ffb37a, #ff6b3d); box-shadow: none; }
+  .week__bar.today { background: var(--grad-sun); box-shadow: 0 6px 14px rgba(255,90,50,.35); }
+  .week__bar.rest { height: 8px !important; }
+  .week__d { font-size: 11px; font-weight: 700; color: var(--c-text-3); }
+  .week__d.today { color: var(--c-primary-ink); }
+
+  .battle { overflow: hidden; }
+  .battle__bg { position: absolute; inset: 0; background: radial-gradient(80% 90% at 85% 0%, rgba(139,92,246,.45), transparent 60%), radial-gradient(70% 80% at 0% 100%, rgba(255,107,61,.35), transparent 60%); }
+  .battle > * { position: relative; }
+  .battle__time { font-size: 30px; font-weight: 900; letter-spacing: -.03em; line-height: 1.1; }
+  .battle__runners { display: flex; margin: 14px 0 16px; }
+  .battle__runners img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; object-position: 50% 6%; background: #3a3f6e; border: 2.5px solid #262a4a; margin-right: -10px; }
+  .battle__runners span { margin-left: 18px; align-self: center; font-size: 13px; color: var(--c-text-2); }
+</style>
+<style>.hero__char{object-fit:contain}</style></head>
+<body class="mock">
+<div class="rn-device rn-app">
+  <div class="rn-screen">
+    <div class="mock-status"><span>9:41</span><i></i></div>
+    <div class="rn-scroll" style="padding-top:0">
+      <header class="home-top">
+        <span class="rn-wordmark">runee</span>
+        <span class="rn-coin rn-num"><span class="rn-coin__dot"><i class="rn-icon rn-i-sweat"></i></span>318</span>
+        <button class="rn-btn rn-btn--icon rn-btn--circle" aria-label="알림"><i class="rn-icon rn-i-bell"></i></button>
+      </header>
+
+      <section class="hero">
+        <div class="hero__chips">
+          <span class="rn-badge rn-badge--glass"><i class="rn-icon rn-i-fire"></i>4일 연속</span>
+        </div>
+        <button class="rn-btn rn-btn--sm rn-btn--glass hero__btn"><i class="rn-icon rn-i-shirt"></i>꾸미기</button>
+        <div class="rn-bubble hero__bubble rn-anim-pop" style="--tail-x:22%">오늘 5.2km 함께 달렸어요! 얼마나 컸는지 볼래요?</div>
+        <div class="hero__floor"></div>
+        <img class="hero__char" src="../조각/S1-stand.png" alt="내 캐릭터 새벽바람">
+        <div class="hero__info">
+          <div class="hero__next">
+            <div class="hero__stage">3단계 · 리듬 <span class="stage-dots"><b class="on"></b><b class="on"></b><b class="on"></b><b></b><b></b></span></div>
+            <div class="hero__name">새벽바람</div>
+            <div style="margin-top:10px" class="rn-progress"><i style="--val:.62; --bar:#fff"></i></div>
+            <small>4단계 ‘탄탄’까지 62%</small>
+          </div>
+        </div>
+      </section>
+
+      <a class="rn-card rn-card--sun rn-card--press arrival" href="#" style="text-decoration:none">
+        <span class="arrival__icon"><i class="rn-icon rn-i-run"></i></span>
+        <span style="flex:1"><b>오늘 5.2km 기록이 도착했어요</b><span>지속력이 조금 올랐어요 · 성장 보러 가기</span></span>
+        <i class="rn-icon rn-i-chevron"></i>
+      </a>
+
+      <div class="rn-grid-2" style="margin-top:var(--sp-3)">
+        <div class="rn-card mini">
+          <div class="mini__top"><span class="mini__label">컨디션</span><span class="rn-badge" data-stat="condition">좋음</span></div>
+          <div class="rn-row" style="gap:12px">
+            <div class="rn-ring" style="--val:.64; --ring:var(--stat-condition); --size:52px; --thick:7px"><i class="rn-icon rn-i-stat-condition" style="width:20px;height:20px;color:var(--stat-condition)"></i></div>
+            <div class="mini__big rn-num">64<small>/75</small></div>
+          </div>
+        </div>
+        <div class="rn-card mini">
+          <div class="mini__top"><span class="mini__label">오늘 성장 한도</span><i class="rn-icon rn-i-info" style="width:16px;height:16px;color:var(--c-text-3)"></i></div>
+          <div class="mini__big rn-num">68<small>%</small></div>
+          <div class="rn-progress rn-progress--mint"><i style="--val:.68"></i></div>
+        </div>
+      </div>
+
+      <div class="rn-section-title">이번 주 <span class="rn-cap rn-num" style="font-weight:700">11.16 – 11.22</span></div>
+      <div class="rn-card">
+        <div class="rn-between">
+          <div class="rn-metric rn-metric--xl"><span class="rn-metric__value rn-num">12.4<span class="rn-metric__unit">km</span></span></div>
+          <div style="text-align:right"><div class="rn-sub">3번 달렸어요</div><div class="rn-cap">지난주보다 2.1km 더</div></div>
+        </div>
+        <div class="week">
+          <div class="week__col"><div class="week__bar on" style="height:42%"></div><span class="week__d">월</span></div>
+          <div class="week__col"><div class="week__bar rest"></div><span class="week__d">화</span></div>
+          <div class="week__col"><div class="week__bar on" style="height:58%"></div><span class="week__d">수</span></div>
+          <div class="week__col"><div class="week__bar rest"></div><span class="week__d">목</span></div>
+          <div class="week__col"><div class="week__bar today" style="height:72%"></div><span class="week__d today">오늘</span></div>
+          <div class="week__col"><div class="week__bar rest"></div><span class="week__d">토</span></div>
+          <div class="week__col"><div class="week__bar rest"></div><span class="week__d">일</span></div>
+        </div>
+      </div>
+
+      <div class="rn-section-title">다가오는 대결 <button class="rn-card__more">전체 <i class="rn-icon rn-i-chevron" style="width:14px;height:14px"></i></button></div>
+      <div class="rn-card battle" data-theme="night" style="background:var(--grad-night); color:#fff">
+        <div class="battle__bg"></div>
+        <div class="rn-between"><span class="rn-badge rn-badge--glass"><i class="rn-icon rn-i-swords"></i>캐릭터 대결</span><span class="rn-badge rn-badge--live" style="background:rgba(255,107,61,.2); color:#ff9a6e">오늘 20:00</span></div>
+        <div style="margin-top:14px" class="rn-sub">오늘의 대결 · 강변 5km · 8명</div>
+        <div class="battle__time rn-num">2시간 14분 남음</div>
+        <div class="battle__runners">
+          <img src="../조각/S1-standA-portrait.png" alt="">
+          <img src="../조각/S1-stand-portrait.png" alt="">
+          <img src="../조각/S1-standA-portrait.png" alt="">
+          <img src="../조각/S1-stand-portrait.png" alt="">
+          <span>외 3명이 출전했어요</span>
+        </div>
+        <a class="rn-btn rn-btn--primary rn-btn--block" href="#">작전 고르고 출전하기</a>
+      </div>
+    </div>
+
+    <nav class="rn-tabbar" aria-label="아래 탭">
+      <a class="rn-tab" aria-current="page" href="#"><i class="rn-icon rn-i-home-fill"></i>홈</a>
+      <a class="rn-tab" href="#"><i class="rn-icon rn-i-trophy"></i>대회</a>
+      <a class="rn-tab rn-tab--center" href="#"><span class="rn-tab__bubble"><i class="rn-icon rn-i-run"></i></span>오늘 훈련</a>
+      <a class="rn-tab" href="#"><i class="rn-icon rn-i-shirt"></i>꾸미기</a>
+      <a class="rn-tab" href="#"><i class="rn-icon rn-i-records"></i>기록</a>
+    </nav>
+    <div class="mock-home-ind"></div>
+  </div>
+</div>
+</body>
+</html>

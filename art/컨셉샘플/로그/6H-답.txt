@@ -1,0 +1,5 @@
+지정 경로로 복사하는 명령이 응답하지 않아 저장을 확인하지 못했습니다. 아래는 생성된 원본 경로입니다.
+
+- S20 달리기: [원본 PNG](C:/Users/user/.codex/generated_images/01a1ef74-e183-7522-b64b-8f63bf7483a5/exec-70018095-bfeb-4dde-8da9-44eee3debfab.png) · 다시 그린 횟수 0회 · 눈에 띄는 문제 없음.
+- S20 헤어: [원본 PNG](C:/Users/user/.codex/generated_images/01a1ef74-e183-7522-b64b-8f63bf7483a5/exec-ea58fc5a-8bfc-4ed8-9e5b-6f94b6ca6517.png) · 다시 그린 횟수 0회 · 얼굴과 표정이 네 버전에서 미세하게 다름.
+- S21 달리기: [원본 PNG](C:/Users/user/.codex/generated_images/01a1ef74-e183-7522-b64b-8f63bf7483a5/exec-c48cf687-8972-416b-b688-cf56dc50e87e.png) · 다시 그린 횟수 0회 · 눈에 띄는 문제 없음.

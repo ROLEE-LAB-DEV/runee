@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>runee 훈련·인증 개발 화면</title>
+  <link rel="stylesheet" href="../design/tokens.css">
+  <link rel="stylesheet" href="../design/components.css">
+  <link rel="stylesheet" href="../design/icons.css">
+  <link rel="stylesheet" href="../core/shell.css">
+</head>
+<body class="rn-app">
+  <div id="frame">
+    <div id="device" class="rn-device j4-dev-device">
+      <nav class="j4-dev-nav" aria-label="개발 화면 전환">
+        <div class="rn-seg">
+          <button type="button" class="rn-seg__item" data-route="run">오늘의 훈련</button>
+          <button type="button" class="rn-seg__item" data-route="share">인증</button>
+        </div>
+      </nav>
+      <main id="screen" class="rn-screen rn-scroll" tabindex="-1">
+        <div id="mount" class="rn-mount"></div>
+      </main>
+    </div>
+  </div>
+  <script type="module">
+    import { mount } from './index.js';
+    import * as labels from '../core/labels.js';
+    import { button, card, h, header } from '../core/ui.js';
+    import * as engine from './lib/engine-lite.js';
+
+    const preset = new URL('../assets/character/preset/p01/', import.meta.url);
+    const frame = document.querySelector('#frame');
+    const screen = document.querySelector('#screen');
+    const container = document.querySelector('#mount');
+    const tabs = document.querySelectorAll('[data-route]');
+    const values = new Map();
+    const listeners = new Map();
+    const prefix = 'runee.run-dev.';
+    const store = {
+      get(key, fallback = null) {
+        if (values.has(key)) return structuredClone(values.get(key));
+        try {
+          const raw = localStorage.getItem(prefix + key);
+          return raw === null ? fallback : JSON.parse(raw);
+        } catch { return fallback; }
+      },
+      set(key, value) {
+        values.set(key, structuredClone(value));
+        try { localStorage.setItem(prefix + key, JSON.stringify(value)); } catch { /* Use memory for this tab. */ }
+        for (const fn of listeners.get(key) ?? []) fn(store.get(key));
+      },
+      subscribe(key, fn) {
+        if (!listeners.has(key)) listeners.set(key, new Set());
+        listeners.get(key).add(fn);
+        return () => listeners.get(key).delete(fn);
+      },
+    };
+    if (!store.get('character')) store.set('character', { name: '새벽바람', stage: 1 });
+    const character = {
+      async image(_character, pose) {
+        const image = new Image();
+        image.src = new URL(`${pose}.png`, preset).href;
+        await image.decode();
+        return image;
+      },
+    };
+    let current;
+    let runId;
+
+    function navigate(route, params = {}) {
+      current?.unmount();
+      current = null;
+      runId = params.runId ?? runId;
+      for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.route === route));
+      if (route === 'run' || route === 'share') {
+        current = mount(container, { route, params: { runId }, store, navigate, character, engine, labels });
+      } else {
+        container.replaceChildren(h('div', { class: 'j4-stack' },
+          header(labels.ROUTES[route]),
+          card(h('p', {}, '앱에서 볼 수 있는 화면이에요.'),
+            button('오늘의 훈련으로', () => navigate('run'), 'primary block'))));
+      }
+      screen.scrollTop = 0;
+    }
+
+    function fitPhone() {
+      const scale = Math.min(1, (innerHeight - 28) / 864, (innerWidth - 8) / 410);
+      frame.style.setProperty('--scale', String(Math.max(0.5, scale)));
+    }
+    for (const tab of tabs) tab.addEventListener('click', () => navigate(tab.dataset.route));
+    addEventListener('resize', fitPhone);
+    fitPhone();
+    const query = new URLSearchParams(location.search);
+    navigate(query.get('route') === 'share' ? 'share' : 'run', { runId: query.get('runId') });
+  </script>
+</body>
+</html>

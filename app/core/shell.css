@@ -1,0 +1,51 @@
+/* 뼈대 스타일: 화면 틀과 공통 여백만. 색·글자 크기·간격은 design/tokens.css의 값을 쓴다. */
+html, body { margin: 0; min-height: 100%; }
+body { background: radial-gradient(120% 90% at 50% 0%, #fff3e8 0%, #f1e4d6 100%); }
+@media (min-width: 431px) { body { padding: 14px 0; } }
+#frame { --scale: 1; width: calc(390px * var(--scale)); height: calc(844px * var(--scale)); margin: 0 auto; }
+#frame .rn-device { transform: scale(var(--scale)); transform-origin: top left; margin: 0; }
+@media (max-width: 430px) { #frame { width: 100vw; height: 100dvh; } #frame .rn-device { transform: none; } }
+
+#screen { padding-top: calc(var(--sp-5) + 6px); outline: none; }
+#tabs[hidden] { display: none; }
+body[data-route="onboarding"] #screen { padding-bottom: var(--sp-6); }
+
+.rn-page { display: flex; flex-direction: column; gap: var(--sp-4); }
+.rn-pagehead { align-items: flex-start; gap: var(--sp-3); margin-bottom: var(--sp-1); }
+.rn-pagehead .rn-sub { margin-top: 2px; }
+.rn-subnav { margin: 0 0 var(--sp-4); }
+.rn-sec { display: flex; flex-direction: column; gap: var(--sp-3); }
+.rn-sec > .rn-section-title { margin: var(--sp-4) 0 0; }
+.rn-muted { color: var(--c-text-3); font-size: var(--fs-12); }
+.rn-err { white-space: pre-wrap; font-size: var(--fs-11); color: var(--c-danger); }
+
+/* 아이템 그림 상자 */
+.rn-item-img { display: inline-grid; place-items: center; width: 100%; height: 100%; }
+.rn-item-img img { width: 100%; height: 100%; object-fit: contain; }
+.rn-item-img.is-empty { background: var(--c-surface-2); color: var(--c-text-3); font-weight: var(--fw-bold); border-radius: var(--r-sm); }
+
+/* 임시 캐릭터 그림 */
+.rn-char-lite svg { display: block; width: 100%; height: 100%; }
+.rn-char-lite.is-run { animation: rn-float .5s var(--ease-in-out) infinite; }
+@media (prefers-reduced-motion: reduce) { .rn-char-lite.is-run { animation: none; } }
+.rn-char-wrap { display: grid; place-items: center; }
+
+.rn-soon-text { color: var(--c-text-3); }
+/* 화면 아래 고정 단추가 탭 위에 오도록 */
+.rn-footer-cta { position: sticky; bottom: 0; padding: var(--sp-3) 0 var(--sp-2); background: linear-gradient(transparent, var(--c-bg) 30%); }
+
+
+/* 폰(안드로이드 크롬·웹뷰): 위쪽·옆 안전 영역만 여기서 더한다(아래 안전 영역과 48px 누름 크기는 공통 스타일 v1.1이 처리) */
+@media (max-width: 430px) {
+  #screen { padding-top: calc(env(safe-area-inset-top, 0px) + var(--sp-5)); padding-left: calc(var(--page-x) + env(safe-area-inset-left, 0px)); padding-right: calc(var(--page-x) + env(safe-area-inset-right, 0px)); -webkit-overflow-scrolling: touch; }
+}
+/* S1: 몰입 화면(관전·성장 순간·인증 만들기)에서는 아래 탭을 숨긴다 */
+body[data-immersive="1"] #tabs { display: none; }
+body[data-immersive="1"] #screen { padding-bottom: var(--sp-6); }
+/* S16: 화면을 옮길 때 내용이 아래에서 살짝 떠오른다(탭 사이 이동·다시 그리기에는 없음) */
+.rn-enter { animation: rn-rise var(--dur-3) var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .rn-enter { animation: none; } }
+
+/* 접근성: 설정 "글자 크게" */
+body[data-large="1"] #screen { zoom: 1.15; }
+body[data-large="1"] .rn-tabbar { zoom: 1.05; }

@@ -1,0 +1,5 @@
+이미지 세 장을 생성했지만, 지정된 폴더에 저장하는 데 실패했습니다. 아래는 생성된 원본 경로입니다.
+
+- `round-1-stand.png` — 원본: `C:\Users\user\.codex\generated_images\01a1ee2e-3f36-7b82-9b05-33e2e169b8da\exec-8ff65754-04fe-4a9a-bbe3-33e4e90912b2.png` — 다시 그린 횟수: 0회 — 눈에 띄는 문제 없음.
+- `round-3-stand.png` — 원본: `C:\Users\user\.codex\generated_images\01a1ee2e-3f36-7b82-9b05-33e2e169b8da\exec-439e9dea-0d4a-4671-9e9e-c30babb9ccee.png` — 다시 그린 횟수: 0회 — 배가 참고 이미지보다 상당히 평평해졌음.
+- `round-4-stand.png` — 원본: `C:\Users\user\.codex\generated_images\01a1ee2e-3f36-7b82-9b05-33e2e169b8da\exec-7fed7f1a-7a40-4a52-a4a9-4b50ecac5cdd.png` — 다시 그린 횟수: 0회 — 체형 변화가 미묘함.

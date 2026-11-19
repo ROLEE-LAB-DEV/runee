@@ -1,0 +1,5 @@
+# `app/run/` 고침 9차: 견본 길 대체 조건 넓히기
+
+`app/run/lib/sample-route.js`(`needsSampleRoute`, `loadSampleRoute`), `app/run/index.js`의 사용처(1312행 근처와 다른 호출), `mapdata/index.json`을 읽는다. `app/run/` 밖은 고치지 않는다. 끝나면 `node --preserve-symlinks --preserve-symlinks-main --test 'app/run/test/*.test.js'` 통과, 마지막 답변에 적는다.
+문제: `source === 'sample'`인 기록 중 서비스 화면 방의 견본 자료가 넣은 **임시 길**(예 `run-s01`: `route:[{lat:37.5,lon:…}]`, 미리 넣어 둔 동네 지도 범위 밖)은 `route == null` 조건에 걸리지 않아 대체가 안 된다.
+고칠 것: 견본 길 대체 조건을 **"`source==='sample'` 이고 id가 `sample-`로 시작하지 않으며, 길이 없거나(`null`·점 2개 미만) 길의 점들이 `mapdata/index.json`의 어떤 bbox에도 완전히 들지 않을 때"**로 넓힌다. (`sample-<슬러그>` id 견본은 이미 지도가 있어 대체 안 함, 실제로 가져온 기록 `gpx`·`gps`·`health`는 절대 대체 안 함.) bbox 목록은 `mapdata/index.json`을 한 번 읽어 쓴다(이미 `mapstore`가 읽으니 가능하면 재사용, 아니면 별도 fetch 후 메모리 캐시). `needsSampleRoute(run, bboxes)` 순수 함수로 두고(`bboxes`가 없으면 길이 없을 때만 true), `index.js`는 대체 판단 전에 bbox를 먼저 불러온다(실패하면 길이 없을 때만 대체). 대체된 기록은 기존처럼 메모리에서만 쓰고 저장 기록은 바꾸지 않는다. 시험: 길 없음→true, 지도 범위 밖의 임시 길(위도 37.5, 경도 127.0 근처)→true, 지도 범위 안의 길→false, source gpx·gps에는 항상 false, `sample-` id에는 false, bbox 불러오기 실패 시 동작, 일부 점만 범위 밖인 길→true.

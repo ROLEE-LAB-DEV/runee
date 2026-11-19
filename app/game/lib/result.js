@@ -1,0 +1,83 @@
+import { runnerLooks } from './data.js';
+import { resultShare } from './share.js';
+import { badge, card, closeButton, distance, el, formatGap, formatTime, hint, icon,
+  localNotice, points, portrait, profile, runnerName, title } from './ui.js';
+
+export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabel, onClose, actions, at) {
+  const { places, decisive, course, withoutGear } = result;
+  const me = places.find(({ id }) => id === draft.me.id);
+  const tip = ctx.engine.nextTip?.({ result, meId: me.id, stats: draft.me.stats, course, strategy: me.strategy });
+  const looks = runnerLooks(ctx.character, draft);
+  const cleanups = [];
+  const nameOf = ({ id, name }) => id === me.id ? name : runnerName(name);
+  const share = resultShare(ctx.character, { course, places, decisive, me, at }, looks.get(me.id));
+  cleanups.push(share.dispose);
+
+  function figure(place, size) {
+    const { look, sample } = looks.get(place.id);
+    const holder = el('div', { className: 'rg-result-figure', 'aria-hidden': 'true' });
+    holder.style.height = size + 'px';
+    cleanups.push(portrait(holder, ctx.character, look, 'stand', size, sample));
+    return holder;
+  }
+
+  const finalists = [2, 1, 3].map((rank) => places.find((place) => place.rank === rank)).filter(Boolean);
+  const stage = me.rank <= 3
+    ? el('section', { className: 'rg-podium', 'aria-label': '시상대' }, finalists.map((place) =>
+      el('div', { className: 'rg-podium-place rg-podium-place--' + place.rank },
+        figure(place, place.rank === 1 ? 152 : 134),
+        el('div', { className: 'rg-podium-block' },
+          el('strong', { className: 'rn-num' }, place.rank + '위'),
+          el('span', { className: 'rg-podium-name' }, nameOf(place), place.id === me.id ? badge('나') : null)))))
+    : el('section', { className: 'rg-solo', 'aria-label': draft.me.name + ' (나)' },
+      figure(me, 204));
+
+  const lossNote = me.rank > 1 ? el('section', { className: 'rg-section', 'aria-label': '승부 구간과 다음 한 수' },
+    el('p', { className: 'rn-sub' }, decisive.text),
+    tip ? el('p', { className: 'rn-cap' }, el('strong', {}, '다음 한 수'), ' · ' + tip.text) : null) : null;
+
+  const table = el('table', { className: 'rg-table' },
+    el('thead', {}, el('tr', {}, ['순위', '선수', '기록', '작전'].map((label) => el('th', { scope: 'col' }, label)))),
+    el('tbody', {}, places.map((place) => el('tr', { className: place.id === me.id ? 'is-me' : '' },
+      el('td', { className: 'rn-num' }, place.rank + '위'),
+      el('th', { scope: 'row' }, nameOf(place), place.id === me.id ? ' (나)' : ''),
+      el('td', { className: 'rn-num' }, formatTime(place.timeSec, true)),
+      el('td', {}, strategyLabel(place.strategy))))));
+  const details = el('details', { className: 'rg-panel' },
+    el('summary', { className: 'rg-summary' }, '자세히 보기', icon('chevron')),
+    el('div', { className: 'rg-panel-body rg-result-detail-body' },
+      title('승부가 갈린 구간'), profile(course, decisive),
+      hint(distance(decisive.fromM) + ' ~ ' + distance(decisive.toM)),
+      el('p', {}, decisive.text),
+      el('div', { className: 'rn-row' }, title('전체 순위'), badge('연습 상대')), table));
+  const { place: placeSweat, threeBattles } = rewards.breakdown ?? { place: rewards.sweat, threeBattles: 0 };
+  const rewardTiles = rewards.official
+    ? el('div', { className: 'rg-rewards' },
+      el('div', { className: 'rg-reward-tile' }, icon('sweat'), el('strong', { className: 'rn-num' }, '+' + rewards.sweat),
+        hint('땀방울 · 순위 몫 +' + placeSweat), threeBattles ? hint('세 판 보너스 +' + threeBattles) : null),
+      rewards.title ? el('div', { className: 'rg-reward-tile' + (newTitle ? ' rn-shine' : '') },
+        icon('medal'), el('strong', {}, rewards.title), hint(newTitle ? '새 칭호' : '칭호')) : null,
+      rewards.keepsake ? el('div', { className: 'rg-reward-tile' },
+        icon('medal'), el('strong', {}, rewards.keepsake.name), badge('기념')) : null)
+    : el('p', { className: 'rn-sub' }, '연습 — 보상 없음');
+  // 장비를 빼면 대개 1~3초 늦어진다. 아주 드물게(약 0.7%) 경주 흐름 때문에 장비 없이 더 빨랐던 판은 "차이가 거의 없었어요"로 쓴다.
+  const gearComparison = withoutGear && '장비가 없었다면 ' + withoutGear.rank + '위 (' +
+    (withoutGear.gapSec > 0.05 ? '약 ' + points(withoutGear.gapSec) + '초 늦게' : '이번 판은 장비의 차이가 거의 없었어요') + ')';
+  const gap = me.rank === 1 ? '1위 기록' : '1위와 ' + formatGap(me.gapSec) + ' 차이';
+  const content = el('div', { className: 'rg-screen rg-result', 'data-theme': 'night' },
+    el('header', { className: 'rg-immersive-head' }, closeButton(onClose), title('대결 결과', 1),
+      badge(rewards.official ? '공식 대결' : '연습 대결')),
+    el('section', { className: 'rg-result-hero' },
+      el('p', { className: 'rn-sub' }, course.name + ' · ' + places.length + '명'),
+      el('strong', { className: 'rn-num rg-result-rank' }, String(me.rank), el('small', {}, '위')),
+      el('p', { className: 'rn-row rg-result-time' }, icon('flag'),
+        el('strong', { className: 'rn-num' }, formatTime(me.timeSec, true)), el('span', { className: 'rn-cap' }, gap))),
+    stage,
+    lossNote,
+    card(title('받은 보상'), rewardTiles, gearComparison ? hint(gearComparison) : null),
+    details,
+    el('div', { className: 'rg-result-actions' }, share.open, actions),
+    share.dialog,
+    localNotice());
+  return { content, dispose() { cleanups.forEach((cleanup) => cleanup()); } };
+}

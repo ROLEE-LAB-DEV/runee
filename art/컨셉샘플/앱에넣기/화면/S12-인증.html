@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>runee 공유 그림 (9:16) — 미니맵 인증</title>
+<link rel="stylesheet" href="../../../../app/design/tokens.css">
+<link rel="stylesheet" href="../../../../design/ui/시안/share-card.css">
+<style>html,body{margin:0;background:#111} .story{margin:0}</style>
+<!-- 주소 끝 ?r=feed 는 4:5, ?r=square 는 1:1 -->
+</head>
+<body>
+<div class="story" id="story">
+        <div class="story__map"><img src="../../../../app/assets/ui/map-night.svg" alt=""><svg id="route" viewBox="0 0 390 520"></svg></div>
+        <div class="story__runner" id="runner"><img src="../조각/S12-run.png" alt=""></div>
+        <div class="story__shade"></div>
+        <div class="story__top">
+          <div class="story__date"><b>11월 18일 수요일</b>아침 달리기</div>
+          <span class="story__mark">runee</span>
+        </div>
+        <div class="story__bottom">
+          <div class="story__dist">5.20<small>km</small></div>
+          <div class="story__row"><span><small>시간</small>32:10</span><span><small>평균 페이스</small>6’11”</span><span class="row-streak"><small>연속 달리기</small>4일째</span><span class="row-grow"><small>지속력</small><b class="up">▲0.8</b></span></div>
+          <div class="story__grow">
+            <img src="../조각/S12-stand-portrait.png" alt="">
+            <div><b>새벽바람 · 3단계 리듬</b><span>오늘 지속력이 자랐어요</span></div>
+            <span class="up">▲0.8</span>
+          </div>
+        </div>
+      </div>
+<script type="module">
+  import { drawRoute, pointAt } from '../../../../design/ui/시안/시안.js';
+  // 공유 그림 비율: 주소 끝 ?r=feed (4:5) 또는 ?r=square (1:1). 없으면 스토리 9:16
+  const story = document.getElementById('story');
+  const r = new URLSearchParams(location.search).get('r');
+  if (r === 'feed' || r === 'square') story.classList.add('story--' + r);
+  const svg = document.getElementById('route');
+  drawRoute(svg, { hideEnds: true, night: true, progress: 1, width: 8 });
+  const cs = getComputedStyle(story);
+  const s = parseFloat(cs.getPropertyValue('--map-s')), mx = parseFloat(cs.getPropertyValue('--map-x')), my = parseFloat(cs.getPropertyValue('--map-y'));
+  const p = pointAt(svg, parseFloat(cs.getPropertyValue('--runner-t')) || .42);
+  const runner = document.getElementById('runner');
+  runner.style.left = (p.x * s + mx) + 'px'; runner.style.top = (p.y * s + my) + 'px';
+</script>
+</body>
+</html>

@@ -1,0 +1,1278 @@
+{
+ "bodies": {
+  "round-1-run": {
+   "w": 613,
+   "h": 900,
+   "collar": [
+    373.5,
+    248
+   ],
+   "faceH": 245,
+   "faceW": 124,
+   "neckW": 54.0,
+   "cut": 213,
+   "waist": 565,
+   "top": 1,
+   "collarPart": {
+    "x": 322,
+    "y": 246
+   }
+  },
+  "round-1-stand": {
+   "w": 380,
+   "h": 900,
+   "collar": [
+    213.9,
+    228
+   ],
+   "faceH": 188,
+   "faceW": 111,
+   "neckW": 107.0,
+   "cut": 201,
+   "waist": 587,
+   "top": 1,
+   "collarPart": {
+    "x": 112,
+    "y": 226
+   }
+  },
+  "round-2-run": {
+   "w": 602,
+   "h": 900,
+   "collar": [
+    364.5,
+    240
+   ],
+   "faceH": 197,
+   "faceW": 123,
+   "neckW": 42.0,
+   "cut": 212,
+   "waist": 477,
+   "top": 1,
+   "collarPart": {
+    "x": 325,
+    "y": 238
+   }
+  },
+  "round-2-stand": {
+   "w": 372,
+   "h": 900,
+   "collar": [
+    210.4,
+    231
+   ],
+   "faceH": 191,
+   "faceW": 120,
+   "neckW": 100.0,
+   "cut": 204,
+   "waist": 485,
+   "top": 1,
+   "collarPart": {
+    "x": 115,
+    "y": 229
+   }
+  },
+  "round-3-run": {
+   "w": 622,
+   "h": 900,
+   "collar": [
+    358.1,
+    252
+   ],
+   "faceH": 207,
+   "faceW": 119,
+   "neckW": 47.0,
+   "cut": 223,
+   "waist": 497,
+   "top": 1,
+   "collarPart": {
+    "x": 313,
+    "y": 250
+   }
+  },
+  "round-3-stand": {
+   "w": 375,
+   "h": 900,
+   "collar": [
+    213.4,
+    231
+   ],
+   "faceH": 192,
+   "faceW": 115,
+   "neckW": 74.0,
+   "cut": 204,
+   "waist": 484,
+   "top": 1,
+   "collarPart": {
+    "x": 143,
+    "y": 229
+   }
+  },
+  "round-4-run": {
+   "w": 611,
+   "h": 900,
+   "collar": [
+    362.7,
+    226
+   ],
+   "faceH": 184,
+   "faceW": 106,
+   "neckW": 46.0,
+   "cut": 200,
+   "waist": 442,
+   "top": 1,
+   "collarPart": {
+    "x": 319,
+    "y": 224
+   }
+  },
+  "round-4-stand": {
+   "w": 341,
+   "h": 900,
+   "collar": [
+    181.7,
+    212
+   ],
+   "faceH": 174,
+   "faceW": 107,
+   "neckW": 83.0,
+   "cut": 187,
+   "waist": 464,
+   "top": 1,
+   "collarPart": {
+    "x": 103,
+    "y": 210
+   }
+  },
+  "round-5-run": {
+   "w": 610,
+   "h": 900,
+   "collar": [
+    358.5,
+    227
+   ],
+   "faceH": 187,
+   "faceW": 136,
+   "neckW": 45.0,
+   "cut": 200,
+   "waist": 468,
+   "top": 1,
+   "collarPart": {
+    "x": 315,
+    "y": 225
+   }
+  },
+  "round-5-stand": {
+   "w": 340,
+   "h": 900,
+   "collar": [
+    181.7,
+    213
+   ],
+   "faceH": 175,
+   "faceW": 111,
+   "neckW": 79.0,
+   "cut": 188,
+   "waist": 464,
+   "top": 1,
+   "collarPart": {
+    "x": 106,
+    "y": 211
+   }
+  },
+  "slim-1-run": {
+   "w": 577,
+   "h": 900,
+   "collar": [
+    330.9,
+    250
+   ],
+   "faceH": 205,
+   "faceW": 122,
+   "neckW": 38.0,
+   "cut": 221,
+   "waist": 488,
+   "top": 1,
+   "collarPart": {
+    "x": 294,
+    "y": 248
+   }
+  },
+  "slim-1-stand": {
+   "w": 340,
+   "h": 900,
+   "collar": [
+    164.2,
+    234
+   ],
+   "faceH": 192,
+   "faceW": 128,
+   "neckW": 58.0,
+   "cut": 207,
+   "waist": 487,
+   "top": 1,
+   "collarPart": {
+    "x": 109,
+    "y": 232
+   }
+  },
+  "slim-2-run": {
+   "w": 612,
+   "h": 900,
+   "collar": [
+    338.4,
+    251
+   ],
+   "faceH": 206,
+   "faceW": 124,
+   "neckW": 41.0,
+   "cut": 222,
+   "waist": 491,
+   "top": 1,
+   "collarPart": {
+    "x": 299,
+    "y": 249
+   }
+  },
+  "slim-2-stand": {
+   "w": 352,
+   "h": 900,
+   "collar": [
+    177.1,
+    234
+   ],
+   "faceH": 221,
+   "faceW": 129,
+   "neckW": 67.0,
+   "cut": 203,
+   "waist": 485,
+   "top": 1,
+   "collarPart": {
+    "x": 113,
+    "y": 232
+   }
+  },
+  "slim-3-run": {
+   "w": 588,
+   "h": 900,
+   "collar": [
+    359.1,
+    247
+   ],
+   "faceH": 236,
+   "faceW": 118,
+   "neckW": 41.0,
+   "cut": 213,
+   "waist": 477,
+   "top": 1,
+   "collarPart": {
+    "x": 320,
+    "y": 245
+   }
+  },
+  "slim-3-stand": {
+   "w": 357,
+   "h": 900,
+   "collar": [
+    181.3,
+    234
+   ],
+   "faceH": 220,
+   "faceW": 129,
+   "neckW": 67.0,
+   "cut": 203,
+   "waist": 486,
+   "top": 1,
+   "collarPart": {
+    "x": 117,
+    "y": 232
+   }
+  },
+  "slim-4-run": {
+   "w": 617,
+   "h": 900,
+   "collar": [
+    344.3,
+    249
+   ],
+   "faceH": 202,
+   "faceW": 131,
+   "neckW": 41.0,
+   "cut": 220,
+   "waist": 482,
+   "top": 1,
+   "collarPart": {
+    "x": 305,
+    "y": 247
+   }
+  },
+  "slim-4-stand": {
+   "w": 348,
+   "h": 900,
+   "collar": [
+    171.3,
+    233
+   ],
+   "faceH": 221,
+   "faceW": 125,
+   "neckW": 66.0,
+   "cut": 202,
+   "waist": 484,
+   "top": 0,
+   "collarPart": {
+    "x": 108,
+    "y": 231
+   }
+  },
+  "slim-5-run": {
+   "w": 601,
+   "h": 900,
+   "collar": [
+    341.2,
+    246
+   ],
+   "faceH": 231,
+   "faceW": 114,
+   "neckW": 50.0,
+   "cut": 213,
+   "waist": 475,
+   "top": 1,
+   "collarPart": {
+    "x": 293,
+    "y": 244
+   }
+  },
+  "slim-5-stand": {
+   "w": 354,
+   "h": 900,
+   "collar": [
+    179.0,
+    232
+   ],
+   "faceH": 190,
+   "faceW": 119,
+   "neckW": 57.0,
+   "cut": 205,
+   "waist": 480,
+   "top": 1,
+   "collarPart": {
+    "x": 124,
+    "y": 230
+   }
+  },
+  "f-round-1-run": {
+   "w": 580,
+   "h": 900,
+   "collar": [
+    357.3,
+    251
+   ],
+   "faceH": 206,
+   "faceW": 145,
+   "neckW": 45.0,
+   "cut": 222,
+   "waist": 571,
+   "top": 1,
+   "collarPart": {
+    "x": 314,
+    "y": 249
+   }
+  },
+  "f-round-1-stand": {
+   "w": 385,
+   "h": 900,
+   "collar": [
+    204.0,
+    230
+   ],
+   "faceH": 191,
+   "faceW": 112,
+   "neckW": 107.0,
+   "cut": 203,
+   "waist": 578,
+   "top": 1,
+   "collarPart": {
+    "x": 102,
+    "y": 228
+   }
+  },
+  "f-round-2-run": {
+   "w": 585,
+   "h": 900,
+   "collar": [
+    357.8,
+    254
+   ],
+   "faceH": 211,
+   "faceW": 140,
+   "neckW": 37.0,
+   "cut": 224,
+   "waist": 477,
+   "top": 1,
+   "collarPart": {
+    "x": 322,
+    "y": 252
+   }
+  },
+  "f-round-2-stand": {
+   "w": 350,
+   "h": 900,
+   "collar": [
+    201.2,
+    239
+   ],
+   "faceH": 200,
+   "faceW": 119,
+   "neckW": 74.0,
+   "cut": 211,
+   "waist": 479,
+   "top": 1,
+   "collarPart": {
+    "x": 131,
+    "y": 237
+   }
+  },
+  "f-round-3-run": {
+   "w": 601,
+   "h": 900,
+   "collar": [
+    352.2,
+    262
+   ],
+   "faceH": 216,
+   "faceW": 122,
+   "neckW": 45.0,
+   "cut": 231,
+   "waist": 489,
+   "top": 1,
+   "collarPart": {
+    "x": 309,
+    "y": 260
+   }
+  },
+  "f-round-3-stand": {
+   "w": 331,
+   "h": 900,
+   "collar": [
+    183.2,
+    238
+   ],
+   "faceH": 199,
+   "faceW": 115,
+   "neckW": 107.0,
+   "cut": 210,
+   "waist": 468,
+   "top": 1,
+   "collarPart": {
+    "x": 81,
+    "y": 236
+   }
+  },
+  "f-round-4-run": {
+   "w": 590,
+   "h": 900,
+   "collar": [
+    342.7,
+    237
+   ],
+   "faceH": 194,
+   "faceW": 103,
+   "neckW": 48.0,
+   "cut": 209,
+   "waist": 448,
+   "top": 1,
+   "collarPart": {
+    "x": 297,
+    "y": 235
+   }
+  },
+  "f-round-4-stand": {
+   "w": 318,
+   "h": 900,
+   "collar": [
+    178.7,
+    215
+   ],
+   "faceH": 177,
+   "faceW": 104,
+   "neckW": 77.0,
+   "cut": 190,
+   "waist": 453,
+   "top": 1,
+   "collarPart": {
+    "x": 105,
+    "y": 213
+   }
+  },
+  "f-round-5-run": {
+   "w": 597,
+   "h": 900,
+   "collar": [
+    351.1,
+    237
+   ],
+   "faceH": 196,
+   "faceW": 135,
+   "neckW": 45.0,
+   "cut": 209,
+   "waist": 463,
+   "top": 1,
+   "collarPart": {
+    "x": 308,
+    "y": 235
+   }
+  },
+  "f-round-5-stand": {
+   "w": 313,
+   "h": 900,
+   "collar": [
+    170.4,
+    221
+   ],
+   "faceH": 182,
+   "faceW": 106,
+   "neckW": 85.0,
+   "cut": 195,
+   "waist": 450,
+   "top": 1,
+   "collarPart": {
+    "x": 89,
+    "y": 219
+   }
+  },
+  "f-slim-1-run": {
+   "w": 557,
+   "h": 900,
+   "collar": [
+    322.1,
+    252
+   ],
+   "faceH": 207,
+   "faceW": 134,
+   "neckW": 34.0,
+   "cut": 223,
+   "waist": 487,
+   "top": 1,
+   "collarPart": {
+    "x": 290,
+    "y": 250
+   }
+  },
+  "f-slim-1-stand": {
+   "w": 314,
+   "h": 900,
+   "collar": [
+    148.4,
+    236
+   ],
+   "faceH": 194,
+   "faceW": 121,
+   "neckW": 59.0,
+   "cut": 208,
+   "waist": 482,
+   "top": 1,
+   "collarPart": {
+    "x": 92,
+    "y": 234
+   }
+  },
+  "f-slim-2-run": {
+   "w": 609,
+   "h": 900,
+   "collar": [
+    330.6,
+    256
+   ],
+   "faceH": 211,
+   "faceW": 126,
+   "neckW": 36.0,
+   "cut": 226,
+   "waist": 493,
+   "top": 1,
+   "collarPart": {
+    "x": 296,
+    "y": 254
+   }
+  },
+  "f-slim-2-stand": {
+   "w": 295,
+   "h": 900,
+   "collar": [
+    152.8,
+    236
+   ],
+   "faceH": 222,
+   "faceW": 127,
+   "neckW": 63.0,
+   "cut": 204,
+   "waist": 470,
+   "top": 1,
+   "collarPart": {
+    "x": 93,
+    "y": 234
+   }
+  },
+  "f-slim-3-run": {
+   "w": 562,
+   "h": 900,
+   "collar": [
+    344.9,
+    248
+   ],
+   "faceH": 204,
+   "faceW": 131,
+   "neckW": 35.0,
+   "cut": 219,
+   "waist": 469,
+   "top": 1,
+   "collarPart": {
+    "x": 311,
+    "y": 246
+   }
+  },
+  "f-slim-3-stand": {
+   "w": 308,
+   "h": 900,
+   "collar": [
+    154.6,
+    235
+   ],
+   "faceH": 194,
+   "faceW": 127,
+   "neckW": 57.0,
+   "cut": 207,
+   "waist": 475,
+   "top": 1,
+   "collarPart": {
+    "x": 100,
+    "y": 233
+   }
+  },
+  "f-slim-4-run": {
+   "w": 609,
+   "h": 900,
+   "collar": [
+    335.9,
+    258
+   ],
+   "faceH": 211,
+   "faceW": 148,
+   "neckW": 40.0,
+   "cut": 228,
+   "waist": 479,
+   "top": 1,
+   "collarPart": {
+    "x": 297,
+    "y": 256
+   }
+  },
+  "f-slim-4-stand": {
+   "w": 314,
+   "h": 900,
+   "collar": [
+    165.2,
+    237
+   ],
+   "faceH": 195,
+   "faceW": 117,
+   "neckW": 71.0,
+   "cut": 209,
+   "waist": 467,
+   "top": 1,
+   "collarPart": {
+    "x": 98,
+    "y": 235
+   }
+  },
+  "f-slim-5-run": {
+   "w": 581,
+   "h": 900,
+   "collar": [
+    335.0,
+    250
+   ],
+   "faceH": 237,
+   "faceW": 124,
+   "neckW": 45.0,
+   "cut": 216,
+   "waist": 477,
+   "top": 0,
+   "collarPart": {
+    "x": 292,
+    "y": 248
+   }
+  },
+  "f-slim-5-stand": {
+   "w": 319,
+   "h": 900,
+   "collar": [
+    164.7,
+    233
+   ],
+   "faceH": 191,
+   "faceW": 119,
+   "neckW": 64.0,
+   "cut": 206,
+   "waist": 464,
+   "top": 0,
+   "collarPart": {
+    "x": 104,
+    "y": 231
+   }
+  },
+  "f-round-1-rest": {
+   "w": 389,
+   "h": 900,
+   "collar": [
+    220.9,
+    231
+   ],
+   "faceH": 191,
+   "faceW": 111,
+   "neckW": 106.0,
+   "cut": 204,
+   "waist": 538,
+   "top": 1,
+   "collarPart": {
+    "x": 120,
+    "y": 229
+   }
+  },
+  "f-round-2-rest": {
+   "w": 390,
+   "h": 900,
+   "collar": [
+    227.0,
+    239
+   ],
+   "faceH": 200,
+   "faceW": 117,
+   "neckW": 90.0,
+   "cut": 211,
+   "waist": 478,
+   "top": 1,
+   "collarPart": {
+    "x": 141,
+    "y": 237
+   }
+  },
+  "f-round-3-rest": {
+   "w": 329,
+   "h": 900,
+   "collar": [
+    174.6,
+    237
+   ],
+   "faceH": 198,
+   "faceW": 112,
+   "neckW": 105.0,
+   "cut": 209,
+   "waist": 473,
+   "top": 1,
+   "collarPart": {
+    "x": 75,
+    "y": 235
+   }
+  },
+  "f-round-4-rest": {
+   "w": 310,
+   "h": 900,
+   "collar": [
+    164.6,
+    214
+   ],
+   "faceH": 176,
+   "faceW": 110,
+   "neckW": 77.0,
+   "cut": 189,
+   "waist": 454,
+   "top": 1,
+   "collarPart": {
+    "x": 91,
+    "y": 212
+   }
+  },
+  "f-round-5-rest": {
+   "w": 342,
+   "h": 900,
+   "collar": [
+    196.8,
+    221
+   ],
+   "faceH": 182,
+   "faceW": 104,
+   "neckW": 69.0,
+   "cut": 195,
+   "waist": 458,
+   "top": 1,
+   "collarPart": {
+    "x": 131,
+    "y": 219
+   }
+  },
+  "f-slim-1-rest": {
+   "w": 273,
+   "h": 900,
+   "collar": [
+    145.9,
+    236
+   ],
+   "faceH": 194,
+   "faceW": 118,
+   "neckW": 59.0,
+   "cut": 208,
+   "waist": 469,
+   "top": 1,
+   "collarPart": {
+    "x": 89,
+    "y": 234
+   }
+  },
+  "f-slim-2-rest": {
+   "w": 289,
+   "h": 900,
+   "collar": [
+    146.1,
+    234
+   ],
+   "faceH": 193,
+   "faceW": 111,
+   "neckW": 66.0,
+   "cut": 206,
+   "waist": 469,
+   "top": 1,
+   "collarPart": {
+    "x": 83,
+    "y": 232
+   }
+  },
+  "f-slim-3-rest": {
+   "w": 300,
+   "h": 900,
+   "collar": [
+    159.0,
+    234
+   ],
+   "faceH": 193,
+   "faceW": 127,
+   "neckW": 61.0,
+   "cut": 206,
+   "waist": 476,
+   "top": 0,
+   "collarPart": {
+    "x": 101,
+    "y": 232
+   }
+  },
+  "f-slim-4-rest": {
+   "w": 284,
+   "h": 900,
+   "collar": [
+    151.0,
+    238
+   ],
+   "faceH": 197,
+   "faceW": 127,
+   "neckW": 73.0,
+   "cut": 210,
+   "waist": 467,
+   "top": 1,
+   "collarPart": {
+    "x": 82,
+    "y": 236
+   }
+  },
+  "f-slim-5-rest": {
+   "w": 310,
+   "h": 900,
+   "collar": [
+    161.3,
+    232
+   ],
+   "faceH": 190,
+   "faceW": 123,
+   "neckW": 67.0,
+   "cut": 205,
+   "waist": 462,
+   "top": 1,
+   "collarPart": {
+    "x": 97,
+    "y": 230
+   }
+  },
+  "round-1-rest": {
+   "w": 404,
+   "h": 900,
+   "collar": [
+    212.5,
+    229
+   ],
+   "faceH": 189,
+   "faceW": 106,
+   "neckW": 109.0,
+   "cut": 202,
+   "waist": 526,
+   "top": 1,
+   "collarPart": {
+    "x": 109,
+    "y": 227
+   }
+  },
+  "round-2-rest": {
+   "w": 361,
+   "h": 900,
+   "collar": [
+    199.5,
+    229
+   ],
+   "faceH": 190,
+   "faceW": 112,
+   "neckW": 100.0,
+   "cut": 202,
+   "waist": 485,
+   "top": 1,
+   "collarPart": {
+    "x": 104,
+    "y": 227
+   }
+  },
+  "round-3-rest": {
+   "w": 346,
+   "h": 900,
+   "collar": [
+    189.2,
+    230
+   ],
+   "faceH": 191,
+   "faceW": 111,
+   "neckW": 79.0,
+   "cut": 203,
+   "waist": 484,
+   "top": 1,
+   "collarPart": {
+    "x": 114,
+    "y": 228
+   }
+  },
+  "round-4-rest": {
+   "w": 326,
+   "h": 900,
+   "collar": [
+    176.0,
+    212
+   ],
+   "faceH": 174,
+   "faceW": 106,
+   "neckW": 77.0,
+   "cut": 187,
+   "waist": 453,
+   "top": 1,
+   "collarPart": {
+    "x": 103,
+    "y": 210
+   }
+  },
+  "round-5-rest": {
+   "w": 332,
+   "h": 900,
+   "collar": [
+    173.6,
+    212
+   ],
+   "faceH": 174,
+   "faceW": 108,
+   "neckW": 69.0,
+   "cut": 187,
+   "waist": 460,
+   "top": 1,
+   "collarPart": {
+    "x": 108,
+    "y": 210
+   }
+  },
+  "slim-1-rest": {
+   "w": 277,
+   "h": 900,
+   "collar": [
+    148.4,
+    238
+   ],
+   "faceH": 197,
+   "faceW": 119,
+   "neckW": 63.0,
+   "cut": 210,
+   "waist": 470,
+   "top": 0,
+   "collarPart": {
+    "x": 88,
+    "y": 236
+   }
+  },
+  "slim-2-rest": {
+   "w": 289,
+   "h": 900,
+   "collar": [
+    152.8,
+    234
+   ],
+   "faceH": 193,
+   "faceW": 121,
+   "neckW": 69.0,
+   "cut": 206,
+   "waist": 472,
+   "top": 1,
+   "collarPart": {
+    "x": 87,
+    "y": 232
+   }
+  },
+  "slim-3-rest": {
+   "w": 305,
+   "h": 900,
+   "collar": [
+    160.5,
+    234
+   ],
+   "faceH": 193,
+   "faceW": 130,
+   "neckW": 60.0,
+   "cut": 206,
+   "waist": 478,
+   "top": 0,
+   "collarPart": {
+    "x": 103,
+    "y": 232
+   }
+  },
+  "slim-4-rest": {
+   "w": 304,
+   "h": 900,
+   "collar": [
+    155.8,
+    234
+   ],
+   "faceH": 193,
+   "faceW": 117,
+   "neckW": 70.0,
+   "cut": 206,
+   "waist": 473,
+   "top": 1,
+   "collarPart": {
+    "x": 89,
+    "y": 232
+   }
+  },
+  "slim-5-rest": {
+   "w": 309,
+   "h": 900,
+   "collar": [
+    167.1,
+    231
+   ],
+   "faceH": 190,
+   "faceW": 120,
+   "neckW": 62.0,
+   "cut": 204,
+   "waist": 467,
+   "top": 1,
+   "collarPart": {
+    "x": 108,
+    "y": 229
+   }
+  }
+ },
+ "heads": {
+  "bob": {
+   "w": 487,
+   "h": 560,
+   "neck": [
+    252.0,
+    559
+   ],
+   "faceH": 428,
+   "faceW": 260,
+   "neckW": 122.0,
+   "faces": [
+    "f1",
+    "f2",
+    "f3"
+   ],
+   "patches": [
+    "glasses",
+    "cap",
+    "headband",
+    "sunglasses"
+   ]
+  },
+  "buzz": {
+   "w": 446,
+   "h": 560,
+   "neck": [
+    230.5,
+    559
+   ],
+   "faceH": 522,
+   "faceW": 309,
+   "neckW": 159.0,
+   "faces": [
+    "f1",
+    "f2",
+    "f3"
+   ],
+   "patches": [
+    "stubble",
+    "glasses",
+    "cap",
+    "headband",
+    "sunglasses"
+   ]
+  },
+  "long-straight": {
+   "w": 488,
+   "h": 560,
+   "neck": [
+    249.5,
+    559
+   ],
+   "faceH": 435,
+   "faceW": 278,
+   "neckW": 127.0,
+   "faces": [
+    "f1",
+    "f2",
+    "f3"
+   ],
+   "patches": [
+    "glasses",
+    "cap",
+    "headband",
+    "sunglasses"
+   ]
+  },
+  "ponytail": {
+   "w": 435,
+   "h": 560,
+   "neck": [
+    228.0,
+    489
+   ],
+   "faceH": 452,
+   "faceW": 236,
+   "neckW": 142.0,
+   "faces": [
+    "f1",
+    "f2",
+    "f3"
+   ],
+   "patches": [
+    "glasses",
+    "cap",
+    "headband",
+    "sunglasses"
+   ]
+  },
+  "short-curly": {
+   "w": 471,
+   "h": 560,
+   "neck": [
+    250.0,
+    559
+   ],
+   "faceH": 420,
+   "faceW": 284,
+   "neckW": 148.0,
+   "faces": [
+    "f1",
+    "f2",
+    "f3"
+   ],
+   "patches": [
+    "stubble",
+    "glasses",
+    "cap",
+    "headband",
+    "sunglasses"
+   ]
+  },
+  "short-up": {
+   "w": 438,
+   "h": 560,
+   "neck": [
+    240.0,
+    559
+   ],
+   "faceH": 421,
+   "faceW": 228,
+   "neckW": 126.0,
+   "faces": [
+    "f1",
+    "f2",
+    "f3"
+   ],
+   "patches": [
+    "stubble",
+    "glasses",
+    "cap",
+    "headband",
+    "sunglasses"
+   ]
+  },
+  "side-part": {
+   "w": 446,
+   "h": 560,
+   "neck": [
+    245.5,
+    559
+   ],
+   "faceH": 431,
+   "faceW": 257,
+   "neckW": 137.0,
+   "faces": [
+    "f1",
+    "f2",
+    "f3"
+   ],
+   "patches": [
+    "stubble",
+    "glasses",
+    "cap",
+    "headband",
+    "sunglasses"
+   ]
+  },
+  "wavy-short": {
+   "w": 488,
+   "h": 560,
+   "neck": [
+    252.0,
+    559
+   ],
+   "faceH": 429,
+   "faceW": 299,
+   "neckW": 130.0,
+   "faces": [
+    "f1",
+    "f2",
+    "f3"
+   ],
+   "patches": [
+    "glasses",
+    "cap",
+    "headband",
+    "sunglasses"
+   ]
+  }
+ },
+ "tints": {
+  "shoes-1": "#e2bf9f",
+  "shoes-2": "#6f98b7",
+  "shoes-3": "#dc432e",
+  "shoes-4": "#769896",
+  "shoes-5": "#bc9370",
+  "top-1": "#cfad98",
+  "top-2": "#659acb",
+  "top-3": "#7cc591",
+  "top-4": "#334065",
+  "top-5": "#b2876c"
+ }
+}

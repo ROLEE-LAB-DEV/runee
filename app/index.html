@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fbf3eb">
+  <title>runee</title>
+  <!-- 디자인 방의 공통 스타일(색·글자·간격은 여기 값만 쓴다) -->
+  <link rel="stylesheet" href="design/tokens.css">
+  <link rel="stylesheet" href="design/components.css">
+  <link rel="stylesheet" href="design/icons.css">
+  <!-- 이 방의 뼈대 스타일(화면 틀·여백만) -->
+  <link rel="stylesheet" href="core/shell.css">
+</head>
+<body class="rn-app">
+  <div id="frame">
+    <div id="device" class="rn-device">
+      <div class="rn-screen">
+        <main id="screen" class="rn-scroll" tabindex="-1"></main>
+        <nav id="tabs" class="rn-tabbar" aria-label="아래 메뉴" hidden></nav>
+      </div>
+    </div>
+  </div>
+  <noscript>이 앱은 자바스크립트가 필요해요.</noscript>
+  <script type="module">
+    import { start } from './core/app.js';
+    start().catch(e => {
+      console.error(e);
+      document.getElementById('screen').textContent = '앱을 시작하지 못했어요. 시작하기.bat으로 열었는지 확인해 주세요. (' + e.message + ')';
+    });
+  </script>
+</body>
+</html>

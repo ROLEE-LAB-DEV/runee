@@ -1,0 +1,192 @@
+import { badge, button, card, h, icon, note } from '../../core/ui.js';
+import { STATS, STAT_BAR_MAX } from '../../core/labels.js';
+
+const standUrl = new URL('../../assets/character/preset/p01/stand.png', import.meta.url);
+
+export function biggestGain(gains, stats = STATS) {
+  let biggest = null;
+  for (const [stat, value] of Object.entries(gains ?? {})) {
+    if (stats[stat] && Number.isFinite(value) && value > (biggest?.value ?? 0)) {
+      biggest = { stat, label: stats[stat].name, value };
+    }
+  }
+  return biggest;
+}
+
+export function growthMoment(result, { stats = STATS, stages, bodyChangeVisible = true } = {}) {
+  const biggest = biggestGain(result.gains, stats);
+  const stage = bodyChangeVisible ? result.stageUp?.to : null;
+  const stageName = stages?.find(entry => entry.n === stage)?.name;
+  if (stage) return {
+    stage, biggest, title: stageName ? `${stage}단계 ‘${stageName}’ 달성!` : `${stage}단계 달성!`,
+  };
+  const last = biggest?.label.charCodeAt(biggest.label.length - 1);
+  const subject = last >= 0xac00 && last <= 0xd7a3 && (last - 0xac00) % 28 !== 0 ? '이' : '가';
+  return {
+    stage: null, biggest, title: biggest ? `${biggest.label}${subject} ${biggest.value.toFixed(1)} 자랐어요` : '달리기를 성장에 반영했어요',
+  };
+}
+
+export function enterImmersive(ctx, signal, open) {
+  if (signal.aborted) return () => {};
+  const set = ctx.setImmersive
+    ? on => ctx.setImmersive?.(on)
+    : on => {
+      if (on) document.body.dataset.immersive = '1';
+      else delete document.body.dataset.immersive;
+    };
+  let active = true;
+  const leave = () => {
+    if (!active) return;
+    active = false;
+    signal.removeEventListener('abort', leave);
+    set(false);
+  };
+  signal.addEventListener('abort', leave, { once: true });
+  try {
+    set(true);
+    open?.();
+    return leave;
+  } catch (error) {
+    leave();
+    throw error;
+  }
+}
+
+export function noticeText({ level, text }) {
+  return h('p', { class: 'j4-notice', 'data-level': level }, text);
+}
+
+export function growthBatteryLine(summary, visibleNotices = summary.notices) {
+  return summary.batteryLine && !visibleNotices.some(({ text }) => text === summary.batteryLine) &&
+    h('p', { class: 'j4-caption' }, summary.batteryLine);
+}
+
+export function createGrowthSequence(notices) {
+  const prominent = notices.filter(({ level }) => level >= 2);
+  const quiet = notices.filter(({ level }) => level === 1);
+  let phase = prominent.length ? 'notice' : 'celebration';
+  return {
+    prominent, quiet,
+    get phase() { return phase; },
+    confirm() { if (phase === 'notice') phase = 'celebration'; },
+    finish() { if (phase === 'celebration') phase = 'finished'; },
+  };
+}
+
+export function showGrowthMoment({ ctx, result, summary, runId, signal, returnFocus }) {
+  const stats = ctx.labels?.STATS ?? STATS;
+  const max = ctx.labels?.STAT_BAR_MAX ?? STAT_BAR_MAX;
+  const bodyChangeVisible = ctx.store.get('settings')?.bodyChangeVisible !== false;
+  const { stage, biggest, title } = growthMoment(result, { stats, stages: ctx.labels?.STAGES, bodyChangeVisible });
+  const heading = !stage && !biggest && summary.exclusionLine ? '이번 달리기 성장 요약' : title;
+  const body = ctx.store.get('body');
+  const stand = h('div', { class: 'j4-moment-character rn-anim-pop' },
+    h('img', { src: standUrl.href, alt: '내 캐릭터' }));
+  const bars = summary.gains.map(({ stat, label, value }, index) => {
+    const gain = result.gains[stat];
+    const total = 10 + (body?.mastery?.[stat] ?? 0) + (body?.training?.[stat] ?? 0);
+    const before = Math.min(1, Math.max(0, (total - gain) / max));
+    return h('div', { class: 'rn-stat', 'data-stat': stat,
+      style: { '--val': before, '--gain': Math.min(1 - before, gain / max), '--delay': `${700 + index * 60}ms` } },
+      h('span', { class: 'rn-stat__icon' }, icon('stat-' + stat)), h('span', { class: 'rn-stat__name' }, label),
+      h('span', { class: 'rn-stat__bar' }), h('span', { class: 'rn-stat__val' }, total.toFixed(1), h('small', {}, value)));
+  });
+  const reward = badge([icon('sweat'), `땀방울 +${summary.sweat}`], 'accent');
+  const reasons = summary.reasons.map(reason => /[.!?…]$/.test(reason) ? reason : reason + '.').join(' ');
+  const sequence = createGrowthSequence(summary.notices);
+  let leave;
+  const cleanup = () => {
+    dialog.remove();
+    signal.removeEventListener('abort', cleanup);
+    leave?.();
+  };
+  function close() {
+    cleanup();
+    if (!signal.aborted) returnFocus.focus();
+  }
+  function go(route, params) {
+    cleanup();
+    ctx.navigate(route, params);
+  }
+  const dialog = h('dialog', { class: 'j4-moment', 'aria-labelledby': 'j4-moment-title', onclick: finish });
+  const quiet = h('div', { class: 'j4-notice-stack', hidden: true }, sequence.quiet.map(noticeText));
+  function finish() {
+    if (sequence.phase !== 'celebration') return;
+    sequence.finish();
+    dialog.classList.add('is-finished');
+    quiet.hidden = !sequence.quiet.length;
+  }
+
+  function celebrate() {
+    dialog.replaceChildren(h('div', { class: 'j4-moment-inner' },
+      h('h1', { class: 'rn-h1', id: 'j4-moment-title', tabindex: '-1' }, heading),
+      summary.distanceLine && h('p', { class: 'j4-caption' }, summary.distanceLine),
+      growthBatteryLine(summary, sequence.quiet),
+      summary.activityLine && h('p', { class: 'j4-caption' }, summary.activityLine),
+      h('div', { class: 'j4-moment-stage' },
+        stage && h('div', { class: 'j4-moment-rays', 'aria-hidden': 'true' }),
+        h('div', { class: 'rn-stage__floor', 'aria-hidden': 'true' }), stand),
+      biggest && h('div', { class: 'j4-moment-biggest rn-anim-pop', 'data-stat': biggest.stat },
+        h('span', { class: 'rn-stat__icon' }, icon('stat-' + biggest.stat)),
+        h('b', {}, biggest.label), h('strong', { class: 'rn-num' }, `▲ ${biggest.value.toFixed(1)}`)),
+      card(bars, reasons && h('p', { class: 'j4-caption' }, reasons),
+        summary.capMessage && note(summary.capMessage),
+        summary.exclusionLine && h('p', { class: 'j4-caption' }, summary.exclusionLine),
+        h('div', { class: 'j4-moment-reward rn-anim-pop' }, reward),
+        quiet, !sequence.prominent.length && summary.capSaved && h('p', { class: 'j4-caption' }, summary.capSaved)),
+      h('div', { class: 'j4-moment-actions' },
+        button([icon('camera'), '인증으로 남기기'], () => go('share', { runId }), 'primary lg block'),
+        button('성장 화면으로', () => go('growth')),
+        button('닫기', close))));
+    dialog.querySelector('h1').focus();
+    const animations = (dialog.getAnimations?.({ subtree: true }) ?? [])
+      .filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime));
+    void Promise.allSettled(animations.map(animation => animation.finished)).then(() => {
+      if (dialog.open && !signal.aborted) finish();
+    });
+  }
+
+  function showNotice() {
+    dialog.replaceChildren(h('div', { class: 'j4-moment-inner j4-moment-notice' },
+      h('h1', { class: 'rn-h2', id: 'j4-moment-title' }, '이번 달리기 알림'),
+      h('div', { class: 'j4-notice-stack', role: 'status', 'aria-live': 'polite' }, sequence.prominent.map(noticeText)),
+      growthBatteryLine(summary),
+      summary.capSaved && h('p', { class: 'j4-caption' }, summary.capSaved),
+      button('확인', event => {
+        event.stopPropagation();
+        sequence.confirm();
+        celebrate();
+      }, 'primary lg block')));
+    dialog.querySelector('button').focus();
+  }
+  const character = ctx.store.get('character');
+  dialog.addEventListener('close', close);
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    close();
+  });
+  try {
+    signal.addEventListener('abort', cleanup, { once: true });
+    leave = enterImmersive(ctx, signal, () => {
+      document.body.append(dialog);
+      dialog.showModal();
+      if (sequence.phase === 'notice') showNotice();
+      else celebrate();
+    });
+  } catch (error) {
+    cleanup();
+    throw error;
+  }
+
+  if (character && ctx.character?.image) {
+    Promise.resolve().then(() => ctx.character.image({
+      ...character, ...(stage && { stage }), bodyChangeVisible,
+    }, 'stand')).then(image => {
+      if (!image?.nodeType || !dialog.open || !dialog.isConnected) return;
+      image.setAttribute('role', 'img');
+      image.setAttribute('aria-label', '내 캐릭터');
+      stand.replaceChildren(image);
+    }).catch(() => { /* The preset stays on the stage. */ });
+  }
+}

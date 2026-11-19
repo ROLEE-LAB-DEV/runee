@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>runee 시안 8b — 기록 대회 상세</title>
+<link rel="stylesheet" href="../../../app/design/tokens.css">
+<link rel="stylesheet" href="../../../app/design/components.css">
+<link rel="stylesheet" href="../../../app/design/icons.css">
+<link rel="stylesheet" href="시안.css">
+<style>
+  .poster { position: absolute; left: 0; right: 0; top: 0; height: 410px; background: url("../../../app/assets/ui/poster-autumn-river.jpg") center top / cover; }
+  .poster::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,0) 55%, var(--c-bg) 100%); }
+  .poster__title { position: absolute; left: var(--page-x); right: var(--page-x); top: 100px; text-shadow: 0 0 18px rgba(255,255,255,.9); z-index: 2; color: var(--ink-900); }
+  .poster__title .kicker { display: inline-block; padding: 4px 10px; border-radius: 8px; background: var(--ink-900); color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .02em; }
+  .poster__title h1 { margin-top: 8px; font-size: clamp(28px, 8.4vw, 34px); white-space: nowrap; font-weight: 900; letter-spacing: -.055em; line-height: 1.02; }
+  .poster__title h1 em { font-style: normal; color: var(--sun-600); }
+  .poster__title p { margin-top: 4px; font-size: 14px; font-weight: 700; color: var(--ink-700); }
+  .bar { position: absolute; left: 0; right: 0; top: 47px; height: 52px; z-index: 5; display: flex; justify-content: space-between; align-items: center; padding: 0 12px; }
+  .body { position: absolute; left: 0; right: 0; top: 340px; bottom: 0; z-index: 3; overflow-y: auto; scrollbar-width: none; padding: 0 var(--page-x) 130px; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); padding: 14px 6px; }
+  .facts div { text-align: center; }
+  .facts div + div { border-left: 1px solid var(--c-line); }
+  .facts small { display: block; font-size: 11.5px; font-weight: 700; color: var(--c-text-3); }
+  .facts b { font-size: 16px; font-weight: 900; letter-spacing: -.03em; }
+  .steps { display: flex; flex-direction: column; gap: 10px; }
+  .step { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; font-size: 14px; font-weight: 600; }
+  .step i { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--c-primary-soft); color: var(--c-primary-ink); font-style: normal; font-weight: 900; font-size: 13px; }
+  .rw { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cta { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; padding: 12px var(--page-x) 30px; background: var(--c-bg); border-top: 1px solid var(--c-line); }
+</style>
+</head>
+<body class="mock">
+<div class="rn-device rn-app">
+  <div class="rn-screen">
+    <div class="poster"></div>
+    <div class="mock-status" style="background:none"><span>9:41</span><i></i></div>
+    <div class="bar"><a class="rn-back rn-back--float" href="08a-대회.html" aria-label="뒤로"><i class="rn-icon rn-i-back"></i></a><button class="rn-btn rn-btn--icon rn-btn--circle" aria-label="공유"><i class="rn-icon rn-i-share"></i></button></div>
+    <div class="poster__title">
+      <span class="kicker">runee 기록 대회 · 11월</span>
+      <h1>가을 강변 <em>그랑프리</em></h1>
+      <p>주말 이틀, 각자의 길에서 함께 달려요</p>
+    </div>
+
+    <div class="body">
+      <div class="rn-card facts">
+        <div><small>기간 · <span style="color:var(--c-primary-ink)">접수 준비 중</span></small><b class="rn-num">11.29–30</b></div>
+        <div><small>거리</small><b>5km · 10km</b></div>
+        <div><small>참가비</small><b>무료</b></div>
+      </div>
+
+      <div class="rn-card" style="margin-top:12px">
+        <div class="rn-card__head"><span class="rn-card__title">참가하는 법</span></div>
+        <div class="steps">
+          <div class="step"><i>1</i><span>앱에서 참가를 신청해요</span></div>
+          <div class="step"><i>2</i><span>기간 안에 편한 곳에서 직접 달려요</span></div>
+          <div class="step"><i>3</i><span>건강 앱에 남은 기록이 자동으로 올라가요</span></div>
+        </div>
+        <div class="rn-note" style="margin-top:14px"><i class="rn-icon rn-i-info"></i><span>실제로 달린 기록만 써요. 직접 입력한 기록은 쓰지 않고, 캐릭터 능력치와 장비는 반영되지 않아요.</span></div>
+      </div>
+
+      <div class="rn-card" style="margin-top:12px">
+        <div class="rn-card__head"><span class="rn-card__title">완주하면</span></div>
+        <div class="rw">
+          <span class="rn-badge" data-grade="3"><i class="rn-icon rn-i-medal"></i>완주 훈장</span>
+          <span class="rn-badge rn-badge--primary"><i class="rn-icon rn-i-star"></i>순위 칭호</span>
+          <span class="rn-badge rn-badge--soon">순위 상품 · 검토 중</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="cta">
+      <button class="rn-btn rn-btn--soon rn-btn--block" aria-disabled="true"><i class="rn-icon rn-i-lock"></i>참가 신청 · 준비 중</button>
+    </div>
+    <div class="mock-home-ind"></div>
+  </div>
+</div>
+</body>
+</html>

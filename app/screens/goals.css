@@ -1,0 +1,61 @@
+.rn-goals__choices {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.rn-goals__choices .rn-choice {
+  min-height: var(--tap-min);
+  justify-content: center;
+  align-items: center;
+  padding: var(--sp-2);
+  font-size: var(--fs-13);
+  font-weight: var(--fw-bold);
+  text-align: center;
+}
+
+.rn-goals__choices .rn-choice[aria-pressed="true"]::after {
+  content: none;
+}
+
+.rn-goals__stamp {
+  align-self: flex-start;
+  padding: var(--sp-1) var(--sp-3);
+  color: var(--c-accent-ink);
+  background: var(--c-accent-soft);
+  border: 1px dashed currentColor;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-13);
+  font-weight: var(--fw-bold);
+}
+
+.rn-goals__rewards {
+  display: grid;
+  gap: var(--sp-1);
+}
+
+.rn-goals__reward {
+  width: 100%;
+  min-height: var(--tap-min);
+  border: 0;
+  text-align: left;
+}
+
+.rn-goals__reward .rn-card__title {
+  flex: 1;
+}
+
+.rn-goals__option {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.rn-goals__option .rn-item__title,
+.rn-goals__option .rn-item__sub {
+  display: block;
+}
+
+.rn-goals__option .rn-item__title,
+.rn-goals__pick .rn-item__title {
+  white-space: normal;
+}
