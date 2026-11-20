@@ -66,7 +66,7 @@ test('가져오기에서 읽기 전 파일 크기와 파싱 중 점 수를 확�
   const bytes = 5 * 1024 * 1024;
   for (const name of ['run.GPX', 'run.csv']) {
     const file = { name, size: bytes + 1, text: () => assert.fail('큰 파일을 열면 안 돼요') };
-    assert.deepEqual(await readRouteFile(file), { ok: false, message: '파일이 너무 커요(5MB 이하)' });
+    assert.deepEqual(await readRouteFile(file), { ok: false, message: '파일이 너무 커요. 5MB 이하 파일만 읽을 수 있어요.' });
   }
   const csv = '37,127\n'.repeat(19_999) + '37.001,127\n';
   const open = await readRouteFile({ name: 'run.csv', size: bytes, text: async () => csv });
@@ -75,7 +75,7 @@ test('가져오기에서 읽기 전 파일 크기와 파싱 중 점 수를 확�
     '<rtept lat="37.001" lon="127"/></rte></gpx>';
   assert.equal(parseRouteFile('run.gpx', track(20_000)).points.length, 20_000);
   for (const [name, text] of [['run.csv', csv + '37,127\n'], ['run.gpx', track(20_001)]]) {
-    assert.deepEqual(parseRouteFile(name, text), { ok: false, message: '점이 너무 많아요' });
+    assert.deepEqual(parseRouteFile(name, text), { ok: false, message: '기록된 위치가 너무 많아요. 더 짧은 기록으로 시도해 주세요.' });
   }
   const prepareCsv = text => prepareRoute(parseRouteFile('run.csv', text).points);
   const spike = prepareCsv('37,127\n38,127\n37.001,127');
@@ -90,7 +90,7 @@ for (const [description, name, contents, message] of [
   ['KML', 'run.kml', '<kml/>', unsupported],
   ['FIT', 'run.fit', '', unsupported],
   ['GPX 내용 없음', 'run.gpx', '<gpx><trk/></gpx>', '이 파일에서 달린 길을 찾지 못했어요. GPX 파일(.gpx)인지 확인해 주세요.'],
-  ['점 부족', 'run.csv', '37,127,0', '점이 너무 적어요(2개 미만).'],
+  ['점 부족', 'run.csv', '37,127,0', '기록된 위치가 너무 적어요.'],
   ['좌표 뒤바뀜', 'run.csv', '127,37,0\n127,38,60', '위도와 경도가 바뀐 것 같아요.'],
   ['시간 역행', 'run.csv', '37,127,60\n38,127,0', '시간이 거꾸로 가는 곳이 있어요.'],
   ['좌표 숫자 오류', 'run.gpx', '<gpx><rte><rtept lat="x" lon="127"/><rtept lat="38" lon="127"/></rte></gpx>', /^위도와 경도를 (?:숫자로 )?읽을 수 없어요\./],

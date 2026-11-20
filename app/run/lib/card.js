@@ -278,7 +278,7 @@ function hideNote(route) {
   if (route?.hideAll || route?.allHidden) return "달린 길 전체 가림";
   const ends = [route?.startHidden && "출발", route?.endHidden && "도착"].filter(Boolean);
   if (ends.length) return ends.join("·") + " 가림";
-  return route?.hiddenM > 0 ? "경로 일부 가림" : "";
+  return route?.hiddenM > 0 ? "길 일부 가림" : "";
 }
 
 function record(ctx, stats, growth, runnerType, layout, moving) {
@@ -384,7 +384,7 @@ export function renderCard(ctx, spec, t) {
     const zoom = animated ? Math.min(clamp((time - INTRO_END) / 0.1), clamp((RUN_END - time) / 0.08)) : 0;
     paintMap(ctx, spec, route, mapBox, progress === 1 ? null : progressM, runnerDistance, character, showPlace, moving, zoom);
   } else {
-    text(ctx, "경로 기록 없음", width / 2, height * .38, 42, night.sub, { align: "center" });
+    text(ctx, "달린 길 기록 없음", width / 2, height * .38, 42, night.sub, { align: "center" });
   }
   shade(ctx, layout, mapBox);
   header(ctx, spec, layout, showPlace);

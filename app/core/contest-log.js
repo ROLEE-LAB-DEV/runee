@@ -50,9 +50,9 @@ export function sync(store) {
 }
 
 export const MEDALS = {
-  'first-podium': { name: '첫 시상대 메달', how: '공식 판에서 처음 1~3위' },
-  'first-win': { name: '첫 우승 메달', how: '공식 판에서 처음 1위' },
-  'course-master': { name: '코스의 주인 메달', how: '같은 코스 공식 판 1위 5번' },
+  'first-podium': { name: '첫 시상대 메달', how: '공식 경기에서 처음 1~3위' },
+  'first-win': { name: '첫 우승 메달', how: '공식 경기에서 처음 1위' },
+  'course-master': { name: '코스의 주인 메달', how: '같은 코스 공식 경기 1위 5번' },
 };
 
 /** 기록장에서 다시 센 요약(저장하지 않음). rewardEligible 판만 센다. */

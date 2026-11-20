@@ -6,7 +6,7 @@ import * as gifts from '../core/gifts.js';
 import { NAME, QUALITY, RARITY, STAT, CATEGORY, TEXT, guaranteeLines, pct } from '../core/gift-copy.js';
 
 const dateText = key => { const [, m, d] = key.split('-').map(Number); return `${m}월 ${d}일`; };
-const keyText = e => (e.kind === 'weekly' ? `${dateText(e.key)}이 든 주` : e.kind === 'collection' ? `배지 ${String(e.key).replace('badges-', '')}개` : dateText(e.key));
+const keyText = e => (e.kind === 'weekly' ? `${dateText(e.key)} 시작 주` : e.kind === 'collection' ? `배지 ${String(e.key).replace('badges-', '')}개` : dateText(e.key));
 
 /** 이 선물을 열 때의 확률: 원장에 남긴 odds, 없으면 바로 앞 줄의 pity로 엔진에 다시 묻는다 */
 function oddsOf(ctx, entry) {
@@ -60,7 +60,7 @@ function itemView(ctx, item) {
         h('p', { class: 'rn-sub' }, TEXT.converted));
     }
     return h('div', { class: 'gift-item', 'data-rarity': item.rarity },
-      h('p', { class: 'gift-item__mark' }, `${RARITY[item.rarity]} ${CATEGORY.look}`),
+      h('p', { class: 'gift-item__mark' }, item.rarity === 'rare' ? `${RARITY.rare} ${CATEGORY.look}` : CATEGORY.look), // '기본 스킨'은 꾸미기의 기본 모습과 헷갈려서 희귀만 붙인다
       h('span', { class: 'gift-item__swatch', style: { '--swatch': item.color || '#ccc' }, 'aria-hidden': 'true' }),
       h('p', { class: 'gift-item__name' }, item.name, item.first ? badge(TEXT.first, 'accent') : null),
       h('p', { class: 'rn-sub' }, TEXT.wearHint));
@@ -83,7 +83,7 @@ export function openGifts(ctx, list) {
 
   function draw(opened = false) {
     const entry = entries[i];
-    const title = h('p', { class: 'gift-sheet__count rn-sub' }, entries.length > 1 ? `${i + 1} / ${entries.length}` : TEXT.handOver);
+    const title = h('p', { class: 'gift-sheet__count rn-sub' }, entries.length > 1 ? `${i + 1} / ${entries.length}` : ''); // 하나뿐이면 창 제목과 겹치지 않게 비운다
     if (!opened) {
       const wrap = h('button', { type: 'button', class: 'gift-wrap', 'data-kind': entry.kind, 'aria-label': `${NAME[entry.kind]} ${TEXT.open}`,
         onclick: () => { gifts.markSeen(ctx.store, [entry]); draw(true); } },
@@ -111,7 +111,7 @@ export function openGifts(ctx, list) {
       ...entry.items.map(item => itemView(ctx, item)),
       h('p', { class: 'rn-sub' }, TEXT.saved));
     const nextBtn = i < entries.length - 1 ? button(TEXT.next, () => { i += 1; draw(false); }, 'primary block') : null;
-    body.replaceChildren(title, result, nextBtn, oddsBtn, odds);
+    body.replaceChildren(...[title, result, nextBtn, oddsBtn, odds].filter(Boolean));
     (nextBtn || oddsBtn).focus({ preventScroll: true });
   }
 

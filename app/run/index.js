@@ -17,6 +17,9 @@ import { exportReady, privacySummary, shareCopy, stepForProgress } from './lib/s
 import { pickScene, sceneIsVisible, sceneLines } from './lib/scenes.js';
 import { describeDistance, runExclusionLine } from './lib/run-descriptions.js';
 import { resolveRunnerType } from './lib/runner-type.js';
+import { GROWTH, LIMITS } from '../copy/ko.js';
+import { josa } from '../copy/josa.js';
+import { reasonText } from '../copy/engine-text.js';
 import { ensure as ensurePermission } from '../core/permissions.js';
 import { FRAMES, MAP_THEMES, ownedSkinIds, resolveSkins, themeName, visibleSkins, preloadFrameSkin, watchMapTheme } from './lib/skins.js';
 import { fixFutureSampleRun, isSampleRouteCandidate, loadSampleRoute, sampleStartMs } from './lib/sample-route.js';
@@ -31,17 +34,16 @@ const noRoute = '이 기록에는 길이 없어요. 실내 달리기이거나 �
 const sampleRouteNotice = '견본 길이에요. 실제로 달린 길이 아니에요.';
 const restArt = new URL('../assets/ui/empty-rest-day.png', import.meta.url);
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const mapConsent = '지도를 그리려고 이 길 주변의 범위를 공개 지도 서버(오픈스트리트맵 오버패스)에 보내요. 가리기가 켜져 있으면 가린 뒤 남은 길 주변만 보내요.';
+const mapConsent = '지도를 그리려고 이 길 주변 범위를 공개 지도 서비스(오픈스트리트맵)에 보내요. 출발·도착 가리기가 켜져 있으면 가린 부분은 보내지 않아요.';
 const sharePrivacyNotice = '공유하는 그림만 출발·도착이 가려져요. 이 화면에서는 전체 길이 보여요.';
 const mapLabels = { bundled: '미리 넣어 둔 지도', cache: '저장해 둔 지도', network: '새로 받은 지도', none: '지도 없음' };
-const sourceLabels = { sample: '견본 기록', gpx: '파일로 가져온 기록', gps: '위치로 기록', health: '건강 앱 기록' };
-const walkingMessage = '걷기 기록이에요(성장은 달리기만 올라요)';
+const sourceLabels = { sample: '견본 기록', gpx: '파일로 가져온 기록', gps: '위치 기록', health: '헬스 커넥트 기록' };
+const walkingMessage = '걷기 기록이에요. 성장에는 달리기만 반영돼요.';
 
 function growthCapMessage(capped = {}) {
-  const saved = '기록과 인증은 그대로 남아요.';
-  if (capped.manual) return '이 기록은 성장에 반영할 수 없어요.';
-  if (capped.week) return `이번 주는 여기까지 올랐어요. 다음 주에 또 오를 수 있어요. ${saved}`;
-  if (capped.dayCap ?? (capped.day || capped.daily)) return `오늘은 여기까지 올랐어요, 내일 또 오를 수 있어요. ${saved}`;
+  if (capped.manual) return LIMITS.manual;
+  if (capped.week) return LIMITS.week;
+  if (capped.dayCap ?? (capped.day || capped.daily)) return LIMITS.day;
   return '';
 }
 
@@ -71,9 +73,9 @@ export function growthSummary(result, {
   const reasons = (result.reasons ?? [])
     .filter(reason => !feedback.hasCap || reason?.code !== 'day-cap')
     .filter(reason => !exclusionLine || reason?.code !== 'check-record')
-    .map(reason => typeof reason === 'string' ? reason : reason?.text).filter(Boolean);
+    .map(reason => typeof reason === 'string' ? reason : reasonText(reason)).filter(Boolean);
   const stage = bodyChangeVisible && result.stageUp?.to
-    ? `축하해요! 외형이 ${result.stageUp.to}단계로 올랐어요.` : '';
+    ? GROWTH.stageUpCheer(result.stageUp.to) : '';
   return { gains, reasons, ...feedback,
     notices: exclusionLine ? feedback.notices.filter(notice => notice.code !== 'check-record') : feedback.notices,
     capMessage: feedback.hasCap ? '' : growthCapMessage(result.capped ?? {}),
@@ -349,16 +351,16 @@ function importPanel(ctx, signal, openRun, empty = false) {
       if (!signal.aborted) updateButtons();
     }
   });
-  const pause = button('멈춤', () => {
+  const pause = button('일시 정지', () => {
     if (recorder.state.status === 'paused') recorder.resume();
     else recorder.pause();
   });
-  const stop = button('끝', () => {
+  const stop = button('종료', () => {
     const { points, durationSec, notices } = recorder.stop();
     const { startedAt } = recorder.state;
     try {
       const route = prepareRoute(points);
-      if (!route.ok || route.totalM <= 0) throw new Error('저장할 만큼 달린 길이 모이지 않았어요.');
+      if (!route.ok || route.totalM <= 0) throw new Error('저장하기엔 달린 거리가 너무 짧아요.');
       save(buildRun({ source: 'gps', startedAt, points, durationSec, key: startedAt, title: '지금 달린 길', recordingMethod: 'active' }), notices);
     } catch (error) {
       noticeStrip.show(notices);
@@ -376,7 +378,7 @@ function importPanel(ctx, signal, openRun, empty = false) {
     const paused = recorder.state.status === 'paused';
     begin.disabled = busy || askingLocation || Boolean(unsavedGps) || recording || paused;
     pause.disabled = !recording && !paused;
-    pause.textContent = paused ? '이어서 기록' : '멈춤';
+    pause.textContent = paused ? '이어서 기록' : '일시 정지';
     stop.disabled = !recording && !paused && !recorder.state.points.length;
     if (recorder.state.status === 'stopped') stop.disabled = true;
     for (const control of [file, ...samples.querySelectorAll('button')]) control.disabled = begin.disabled;
@@ -516,13 +518,13 @@ function importPanel(ctx, signal, openRun, empty = false) {
         h('p', { class: 'rn-item__sub' }, 'GPX와 CSV 파일을 읽을 수 있어요.'), file)),
       h('div', { class: 'rn-item' }, h('div', { class: 'rn-item__body j4-stack' },
         h('div', { class: 'j4-row' }, h('h3', { class: 'rn-item__title' }, '지금 달리며 기록하기'), badge('실험 기능', 'primary')),
-        h('p', { class: 'rn-item__sub' }, '화면을 켜 둔 상태에서만 기록돼요. 다른 앱으로 가거나 화면이 꺼지면 끊길 수 있어요.'),
+        h('p', { class: 'rn-item__sub' }, '화면을 켜 둔 상태에서만 기록돼요. 다른 앱으로 가거나 화면이 꺼지면 기록이 멈출 수 있어요.'),
         noticeStrip.element, recorded, recorderMessage, h('div', { class: 'j4-actions' }, begin, pause, stop))),
-      h('div', { class: 'rn-item' }, h('div', { class: 'rn-item__body' }, h('h3', { class: 'rn-item__title' }, '건강 저장소 연결')), soon()))));
+      h('div', { class: 'rn-item' }, h('div', { class: 'rn-item__body' }, h('h3', { class: 'rn-item__title' }, '헬스 커넥트 연결')), soon()))));
 }
 
 function routePrivacyMessage(route) {
-  if (route?.allHidden && !route.hideAll) return '가리기를 켜서 보이는 길이 없어요.';
+  if (route?.allHidden && !route.hideAll) return '출발·도착을 가리고 나니 보이는 길이 없어요.';
   if (route?.adjusted) return `보이는 길을 남기려고 가릴 범위를 줄였어요. 총 ${Math.round(route.hiddenM)}m를 가렸어요.`;
   return '';
 }
@@ -873,7 +875,7 @@ function runRecord(run, stats) {
 
 function runDistanceLine(run) {
   const comparison = describeDistance(run.distanceM);
-  return comparison && `오늘 ${formatKm(run.distanceM).replace(/\.?0+$/, '')}km는 ${comparison}`;
+  return comparison && `오늘 ${formatKm(run.distanceM).replace(/\.?0+$/, '')}km는 ${josa(comparison, '이에요/예요')}`;
 }
 
 function applyLocalRun(ctx, runId) {
@@ -944,10 +946,10 @@ function growthCard(run, ctx, signal, share, pauseMap) {
     } catch {
       if (!signal.aborted) {
         if (apply.isConnected) {
-          error.textContent = '성장에 반영하지 못했어요. 다시 시도해 주세요.';
+          error.textContent = '성장에 반영하지 못했어요. 기록은 그대로 있어요. 다시 시도해 주세요.';
           apply.disabled = false;
         } else {
-          error.textContent = '성장 순간을 열지 못했어요.';
+          error.textContent = '성장 결과 화면을 열지 못했어요. 다시 시도해 주세요.';
           content.append(error);
         }
       }
@@ -1058,7 +1060,7 @@ function logCard(store, run, kind) {
   store.set('certs', [...(store.get('certs') ?? []), record]);
 }
 
-const destinations = { story: '스토리 9:16', feed: '피드 4:5', square: '카톡 1:1' };
+const destinations = { story: '스토리 9:16', feed: '피드 4:5', square: '정사각 1:1' };
 
 function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) {
   const back = actionIcon('back', '오늘의 훈련으로', () => ctx.navigate('run', { runId: run.id }));
@@ -1072,13 +1074,13 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   const nickname = h('input', {
     type: 'text', class: 'j4-input', maxlength: 24, value: '', autocomplete: 'off', oninput: changed,
   });
-  const ends = switchRow('출발·도착 가리기 (기본 200m에 기록마다 조금 더)', defaultHideEnds, routeChanged);
+  const ends = switchRow('출발·도착 가리기(약 200m, 기록마다 조금씩 달라요)', defaultHideEnds, routeChanged);
   const sheetEnds = switchRow('출발·도착 가리기', defaultHideEnds, () => {
     ends.input.checked = sheetEnds.input.checked;
     routeChanged();
   });
-  const hideAll = switchRow('길 전체 숨기기', false, routeChanged);
-  const hideNames = switchRow('장소 이름 숨기기', true, routeChanged);
+  const hideAll = switchRow('길 전체 가리기', false, routeChanged);
+  const hideNames = switchRow('장소 이름 가리기', true, routeChanged);
   // 6차: 낀 메달 이름을 닉네임 옆에 작게 넣는다(기본 켬, 끌 수 있음). 메달이 없으면 이 줄은 없다.
   const equippedMedal = ctx.medals?.earned?.().find(medal => medal.id === ctx.store.get('character')?.equipped?.charm) ?? null;
   const medalMark = equippedMedal ? switchRow('메달 표지 넣기', ctx.store.get('settings')?.showMedalMark !== false, changed) : null;
@@ -1155,7 +1157,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     fadeFrame = undefined;
     mapOpacity = 1;
     const distance = Number(meters.value);
-    ends.label.textContent = `출발·도착 가리기 (기본 ${distance}m에 기록마다 조금 더)`;
+    ends.label.textContent = `출발·도착 가리기(약 ${distance}m, 기록마다 조금씩 달라요)`;
     ends.input.disabled = !hasRoute || hideAll.input.checked;
     sheetEnds.input.disabled = ends.input.disabled;
     sheetEnds.input.checked = ends.input.checked;
@@ -1282,7 +1284,8 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
       stopExport('인증을 만들었어요.');
       return ready;
     } catch (error) {
-      if (job === controller) stopExport(error.name === 'AbortError' ? '만들기를 취소했어요.' : error.message);
+      if (job === controller) stopExport(error.name === 'AbortError' ? '만들기를 취소했어요.'
+        : key === 'gif' && /GIF/.test(error.message ?? '') ? 'GIF를 만들지 못했어요. 그림이나 영상으로 저장해 주세요.' : error.message);
       return null;
     }
   }
@@ -1385,13 +1388,13 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   }
   const hasLockedSkin = [...FRAMES, ...MAP_THEMES].some(item => !item.owned && !item.reward && !owned.has(item.id));
   const skinPanel = h('div', { class: 'j4-stack j4-skins' },
-    skinGroup('인증 틀', FRAMES, 'frame'), skinGroup('지도 모습', MAP_THEMES, 'theme'),
-    hasLockedSkin ? button('상점에서 틀·모습 더 보기', () => ctx.navigate('shop'), 'sm') : null);
+    skinGroup('인증 틀', FRAMES, 'frame'), skinGroup('지도 테마', MAP_THEMES, 'theme'),
+    hasLockedSkin ? button('상점에서 인증 틀·지도 테마 더 보기', () => ctx.navigate('shop'), 'sm') : null);
   const sheet = h('dialog', { class: 'rn-sheet j4-share-sheet', 'aria-labelledby': 'j4-options-title' },
     h('div', { class: 'j4-row' }, h('h2', { class: 'rn-h2', id: 'j4-options-title' }, '더 보기'),
       actionIcon('close', '닫기', () => sheet.close())),
     sheetEnds.row, h('label', { class: 'j4-option' }, '가릴 거리', meters), hideAll.row, hideNames.row, medalMark?.row ?? null,
-    h('label', { class: 'j4-option' }, '닉네임', nickname));
+    h('label', { class: 'j4-option' }, '캐릭터 이름', nickname));
   sheet.addEventListener('click', event => {
     if (event.target !== sheet) return;
     const box = sheet.getBoundingClientRect();

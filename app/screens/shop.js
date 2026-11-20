@@ -36,14 +36,14 @@ export function mount(container, ctx) {
 
             if (!wallet.spend(product.price)) {
               const missing = formatAmount(product.price - wallet.total());
-              toast(`땀방울이 ${missing} 모자라요, 달리면 쌓여요`);
+              toast(`땀방울이 ${missing} 부족해요`);
               return;
             }
 
             store.set('inventory', [...currentItems, {
               id: product.id, got: new Date().toISOString(), paid: false,
             }]);
-            toast(`${product.name} 상품을 샀어요`);
+            toast(`구매했어요 · ${product.name}`);
           },
         },
         { label: '취소' },
@@ -62,13 +62,13 @@ export function mount(container, ctx) {
     const kind = skins.isFrameId(skinId) ? 'frame' : skins.isThemeId(skinId) ? 'theme' : null;
     if (!kind) return;
     const lastRun = preview.lastRunWithRoute(store.get('runs'));
-    const canvas = h('canvas', { width: 216, height: 384, class: 'rn-shop__preview-canvas', role: 'img', 'aria-label': `${product.name}을 씌운 인증 그림 미리보기` });
+    const canvas = h('canvas', { width: 216, height: 384, class: 'rn-shop__preview-canvas', role: 'img', 'aria-label': `${product.name} 적용 미리보기` });
     let useMine = false;
     const caption = h('p', { class: 'rn-sub', role: 'status' });
     const draw = async () => {
       try {
         await preview.drawSkinPreview(canvas, { skin: kind === 'frame' ? { frame: skinId } : { theme: skinId }, run: useMine ? lastRun : null });
-        caption.textContent = useMine ? '내 마지막 기록의 길이에 씌운 모습이에요' : '견본 길에 씌운 모습이에요';
+        caption.textContent = useMine ? '내 마지막 기록에 입혀 본 모습이에요' : '견본 길에 입혀 본 모습이에요';
       } catch { caption.textContent = '미리보기를 그리지 못했어요'; }
     };
     const toggle = lastRun ? button('내 마지막 기록으로 보기', event => {
@@ -80,7 +80,7 @@ export function mount(container, ctx) {
     closeSheet = sheet({
       title: `${product.name} 미리보기`,
       body: h('div', { class: 'rn-stack rn-shop__preview' }, canvas, caption, toggle,
-        h('p', { class: 'rn-sub' }, kind === 'frame' ? '산 틀은 인증 만들기에서 고르면 그림·영상·GIF에 들어가요.' : '산 모습은 인증 만들기와 오늘의 훈련 지도에서 고를 수 있어요.')),
+        h('p', { class: 'rn-sub' }, kind === 'frame' ? '산 틀은 인증 만들기에서 고르면 그림·영상·GIF에 들어가요.' : '산 지도 테마는 인증 만들기와 오늘의 훈련 지도에서 고를 수 있어요.')),
       actions: owned || product.later ? [{ label: '닫기' }] : [{ label: '사기', cls: 'primary', onclick: () => { setTimeout(() => buyWithSweat(product), 0); } }, { label: '닫기' }],
     });
     draw();
@@ -90,7 +90,7 @@ export function mount(container, ctx) {
     const item = catalog.itemById(product.id) ?? product;
     const isMoney = currency === 'money';
     const buy = isMoney
-      ? button('폰 앱에서 열려요', null, 'ghost block')
+      ? button('폰 앱에서 살 수 있어요', null, 'ghost block')
       : button(product.later ? '준비 중' : '사기', () => buyWithSweat(product), 'soft block');
     buy.setAttribute('aria-label', `${product.name} ${buy.textContent}`);
     buy.disabled = isMoney || owned || Boolean(product.later);
@@ -118,7 +118,7 @@ export function mount(container, ctx) {
 
   function updateBalance() {
     balance.replaceChildren(coin(wallet.total()));
-    fullNotice.textContent = wallet.isFull() ? '땀방울이 가득 찼어요. 쓰면 다시 쌓여요.' : '';
+    fullNotice.textContent = wallet.isFull() ? '땀방울이 가득 찼어요. 쓰고 나면 다시 모여요.' : '';
     fullNotice.hidden = !fullNotice.textContent;
   }
 
@@ -136,9 +136,9 @@ export function mount(container, ctx) {
       h('p', { class: 'rn-sub' }, `땀방울은 ${wallet.cap}까지 모여요`),
       fullNotice),
     h('div', { class: 'rn-card rn-card--tinted rn-card--tight rn-row' },
-      h('p', { style: { flex: '1', minWidth: '0' } }, '몸 능력치는 달려서만 키워요. 상점에서는 팔지 않아요.'),
+      h('p', { style: { flex: '1', minWidth: '0' } }, '능력치는 달리기로만 올라요. 상점에서는 꾸미기 아이템만 팔아요.'),
       info('상점 안내', INFO.shop)),
-    section('외형', moneyGrid),
+    section('러닝복·꾸미기', moneyGrid),
     section('땀방울로 사기', sweatGrid),
     h('section', {}, card(h('div', { class: 'rn-stack' },
       h('h2', { class: 'rn-h2' }, performance.name),
@@ -150,11 +150,11 @@ export function mount(container, ctx) {
         h('div', { class: 'rn-item__body' },
           h('div', { class: 'rn-item__title' }, name),
           h('div', { class: 'rn-item__sub' }, '이건 팔지 않아요'))))))),
-    section('나중에 열릴 것', card(h('ul', { class: 'rn-list rn-shop__list' }, later.filter(name => !(name === '펫 러닝 조끼' && features.petsPhase2(store))).map(name =>
+    section('준비 중인 것', card(h('ul', { class: 'rn-list rn-shop__list' }, later.filter(name => !(name === '펫 러닝 조끼' && features.petsPhase2(store))).map(name =>
       h('li', { class: 'rn-item' },
         h('div', { class: 'rn-item__body' }, h('div', { class: 'rn-item__title' }, name)),
         soon()))))),
-    note('돈으로 사는 상품은 폰 앱에서 열려요. 가격은 시안이에요.'));
+    note('돈으로 사는 상품은 폰 앱에서 살 수 있어요. 가격은 아직 정해지지 않았어요.'));
 
   updateBalance();
   updateProducts();

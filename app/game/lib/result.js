@@ -1,4 +1,5 @@
 import { runnerLooks } from './data.js';
+import { memorialName } from '../../copy/engine-text.js';
 import { resultShare } from './share.js';
 import { badge, card, closeButton, distance, el, formatGap, formatTime, hint, icon,
   localNotice, portrait, profile, runnerName, title, titleWithMatchInfo } from './ui.js';
@@ -49,16 +50,16 @@ export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabe
       title('승부가 갈린 구간'), profile(course, decisive),
       hint(distance(decisive.fromM) + ' ~ ' + distance(decisive.toM)),
       el('p', {}, decisive.text),
-      el('div', { className: 'rn-row' }, title('전체 순위'), badge(rewards.official ? '칸 러너' : '연습 상대')), table));
+      el('div', { className: 'rn-row' }, title('전체 순위'), badge(rewards.official ? '리그 러너' : '연습 상대')), table));
   const { place: placeSweat, threeBattles } = rewards.breakdown ?? { place: rewards.sweat, threeBattles: 0 };
   const rewardTiles = rewards.official
     ? el('div', { className: 'rg-rewards' },
       el('div', { className: 'rg-reward-tile' }, icon('sweat'), el('strong', { className: 'rn-num' }, '+' + rewards.sweat),
-        hint('땀방울 · 순위 몫 +' + placeSweat), threeBattles ? hint('세 판 보너스 +' + threeBattles) : null),
+        hint('땀방울 · 순위 보상 +' + placeSweat), threeBattles ? hint('세 경기 보너스 +' + threeBattles) : null),
       rewards.title ? el('div', { className: 'rg-reward-tile' + (newTitle ? ' rn-shine' : '') },
         icon('medal'), el('strong', {}, rewards.title), hint(newTitle ? '새 칭호' : '칭호')) : null,
       rewards.keepsake ? el('div', { className: 'rg-reward-tile' },
-        icon('medal'), el('strong', {}, rewards.keepsake.name), badge('기념')) : null)
+        icon('medal'), el('strong', {}, memorialName(rewards.keepsake.name)), badge('기념')) : null)
     : el('p', { className: 'rn-sub' }, '연습 — 보상 없음');
   const gap = me.rank === 1 ? '1위 기록' : '1위와 ' + formatGap(me.gapSec) + ' 차이';
   const content = el('div', { className: 'rg-screen rg-result', 'data-theme': 'night' },
@@ -69,7 +70,7 @@ export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabe
       el('strong', { className: 'rn-num rg-result-rank' }, String(me.rank), el('small', {}, '위')),
       el('p', { className: 'rn-row rg-result-time' }, icon('flag'),
         el('strong', { className: 'rn-num' }, formatTime(me.timeSec, true)), el('span', { className: 'rn-cap' }, gap)),
-      hint('이 칸의 러너 ' + draft.standing.of + '명과 비교한 예상 기록은 ' + draft.standing.rank + '번째예요.'),
+      hint('같은 리그 러너 ' + draft.standing.of + '명 가운데 내 예상 기록은 ' + draft.standing.rank + '번째였어요.'),
       comparison ? hint(comparison) : null),
     stage,
     lossNote,

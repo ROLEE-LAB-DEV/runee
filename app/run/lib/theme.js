@@ -1,5 +1,5 @@
 const game = {
-  "name": "어두운 게임 화면풍",
+  "name": "어두운 테마",
   "bg_top": [12, 16, 36],
   "bg_bottom": [34, 22, 62],
   "bg_glow": [70, 60, 160],
@@ -64,7 +64,7 @@ const game = {
 };
 
 const light = {
-  "name": "밝은 풍",
+  "name": "밝은 테마",
   "bg_top": [255, 247, 234],
   "bg_bottom": [255, 222, 204],
   "bg_glow": [255, 255, 255],

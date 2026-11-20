@@ -1,4 +1,6 @@
 const REWARD_COUNTS = [1, 2, 3, 4, 6, 8];
+import { josa } from '../copy/josa.js';
+
 const EXAMPLE = { days: '하루에 10분 넘게 달린 날을 1회로 세요', minutes: '그 주에 달린 시간을 모두 더해요' };
 
 export function mount(container, ctx) {
@@ -28,7 +30,7 @@ export function mount(container, ctx) {
     const current = target ? `현재 목표 · 주 ${target.n}${unit(target)}` : null;
     const nextLabel = nextTarget ? labelOf(nextTarget) : null;
     const scheduled = nextLabel ? h('div', { class: 'rn-goals__scheduled rn-stack', role: 'status' },
-      h('p', { class: 'rn-body' }, `다음 주 월요일부터 ${nextLabel}로 바뀌어요`),
+      h('p', { class: 'rn-body' }, `다음 주 월요일부터 ${josa(nextLabel, '으로/로')} 바뀌어요`),
       h('p', { class: 'rn-sub' }, '이번 주는 지금 목표로 세요.'),
       button('바꾸기 취소', () => {
         goals.setTarget(target);
@@ -62,7 +64,7 @@ export function mount(container, ctx) {
       return h('section', { class: 'rn-stack rn-goals__group', 'aria-label': question },
         h('div', { class: 'rn-info-row' }, h('h3', { class: 'rn-body rn-goals__question' }, question), info(question, INFO[type === 'days' ? 'goalCount' : 'goalMinutes'])),
         sub(EXAMPLE[type]),
-        avg ? sub(avgText) : hinted ? sub('아직 지난 4주 기록이 없어서, 처음 설정의 답으로 추천했어요.') : sub('아직 지난 4주 기록이 없어서 추천은 없어요.'),
+        avg ? sub(avgText) : hinted ? sub('아직 지난 4주 기록이 없어서, 처음 설정의 답으로 추천했어요.') : sub('지난 4주 기록이 쌓이면 추천해 드려요.'),
         h('div', { class: 'rn-grid-3 rn-goals__choices' }, TARGET_CHOICES.filter(choice => choice.type === type).map(choice => {
           const isRec = recommended && recommended.n === choice.n;
           const isNow = sameChoice(choice, target);
@@ -82,7 +84,7 @@ export function mount(container, ctx) {
       changingTarget = false;
       picked = null;
       goals.setTarget(choice);
-      toast(firstPick ? `이번 주부터 ${choice.label}로 세요.` : sameChoice(choice, target) ? '목표를 바꾸지 않기로 했어요.' : changeNow ? `이번 주부터 ${choice.label}로 세요.` : `다음 주 월요일부터 ${choice.label}로 바뀌어요.`);
+      toast(firstPick ? `이번 주부터 ${josa(choice.label, '으로/로')} 세요.` : sameChoice(choice, target) ? '목표를 바꾸지 않기로 했어요.' : changeNow ? `이번 주부터 ${josa(choice.label, '으로/로')} 세요.` : `다음 주 월요일부터 ${josa(choice.label, '으로/로')} 바뀌어요.`);
       page.querySelector('button')?.focus();
     }, 'primary');
     commit.disabled = unchanged;
@@ -96,8 +98,8 @@ export function mount(container, ctx) {
         }, 'ghost') : null),
       scheduled,
       sub((target ? (changeNow ? '이번 주 안에는 바로 바뀌어요. ' : '바꾸면 다음 주 월요일부터 적용돼요. ') : '이번 주부터 적용돼요. ') + '어떤 목표를 골라도 보상은 같아요.'),
-      group('days', '몇 번 달릴래요', avg ? `지난 4주 평균은 주 ${fmt(avg.days)}회예요` : ''),
-      group('minutes', '얼마나 달릴래요', avg ? `지난 4주 평균은 주 ${fmt(avg.minutes)}분이에요` : ''),
+      group('days', '횟수로 정하기', avg ? `지난 4주 평균은 주 ${fmt(avg.days)}회예요` : ''),
+      group('minutes', '시간으로 정하기', avg ? `지난 4주 평균은 주 ${fmt(avg.minutes)}분이에요` : ''),
       h('p', { class: 'rn-sub', role: 'status' }, picked ? `고른 목표 · ${picked.label}` : target ? '바꿀 목표를 골라 주세요.' : '목표를 하나 골라 주세요.'),
       commit));
   }
@@ -112,20 +114,20 @@ export function mount(container, ctx) {
         'aria-valuemin': 0, 'aria-valuemax': target.n, 'aria-valuenow': Math.min(value, target.n),
         'aria-valuetext': progress, style: { '--val': Math.min(value / target.n, 1) },
       }, h('i', {})),
-      met ? h('span', { class: 'rn-goals__stamp rn-row' }, icon('check'), '이번 주 목표를 채웠어요') : null));
+      met ? h('span', { class: 'rn-goals__stamp rn-row' }, icon('check'), '이번 주 목표를 달성했어요') : null));
   }
 
   function rewardsCard(achieved) {
     const upcoming = REWARD_COUNTS.filter(no => no > achieved);
     return card(h('div', { class: 'rn-stack' },
       heading(`지금까지 ${achieved}번 달성`),
-      sub('한 주 쉬어도 잃는 것은 없어요'),
+      sub('쉬는 주가 있어도 달성 횟수는 그대로예요'),
       upcoming.length ? h('div', { class: 'rn-stack' },
         h('h3', { class: 'rn-body' }, '앞으로 받을 장비'),
         h('ul', { class: 'rn-goals__rewards rn-sub' }, upcoming.map(no =>
           h('li', {}, rewardLabel({ no, grade: gradeForAchievement(no) })))),
         sub(`다음 장비 보상까지 ${upcoming[0] - achieved}번 남았어요.`))
-        : sub(`주간 목표를 달성하면 땀방울 ${GOAL_SWEAT}개를 계속 받을 수 있어요.`)));
+        : sub(`목표를 달성할 때마다 땀방울 ${GOAL_SWEAT}개를 받아요.`)));
   }
 
   function gearOptions(title, items, select, hint) {
@@ -185,7 +187,7 @@ export function mount(container, ctx) {
   function picksCard(picks) {
     const canSwap = goals.canSwap();
     return card(h('div', { class: 'rn-stack' }, heading('지금까지 고른 장비'),
-      picks.length ? sub(canSwap ? '같은 칸과 등급에서 주 1번 무료로 바꿀 수 있어요.' : '이번 주에는 이미 바꿨어요') : null,
+      picks.length ? sub(canSwap ? '같은 종류·등급 안에서 일주일에 한 번 바꿀 수 있어요.' : '이번 주에는 이미 바꿨어요') : null,
       picks.length ? h('ul', { class: 'rn-list' }, picks.map(pick => {
         const item = itemById(pick.itemId);
         const alternatives = ITEMS.filter(option => option.slot === pick.slot && option.grade === pick.grade
@@ -203,7 +205,7 @@ export function mount(container, ctx) {
           h('div', { class: 'rn-item__body' },
             h('div', { class: 'rn-item__title' }, item?.name ?? '장비 이름을 찾을 수 없어요'),
             h('div', { class: 'rn-item__sub' }, `${pick.no}번째 · ${GRADES[pick.grade]}`),
-            canSwap && !alternatives.length ? h('div', { class: 'rn-item__sub' }, '같은 칸에서 바꿀 장비가 없어요.') : null),
+            canSwap && !alternatives.length ? h('div', { class: 'rn-item__sub' }, '같은 종류에서 바꿀 장비가 없어요.') : null),
           change);
       })) : sub('아직 고른 장비가 없어요.')));
   }

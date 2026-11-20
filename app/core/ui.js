@@ -1,5 +1,6 @@
 // 화면 공통 도우미. 색·글자 크기는 여기서 정하지 않고 theme.css(와 디자인 방의 tokens.css)의 값을 쓴다.
 import { STATS, STAT_KEYS, STAT_BAR_MAX } from './labels.js';
+import { INFO as COPY_INFO, CURVE, COMMON } from '../copy/ko.js';
 import * as sfx from './sfx.js';
 
 /** 요소 만들기: h('div', {class:'x', onclick:fn}, '글', child ...) */
@@ -64,7 +65,7 @@ export function itemImg(item, cls = '') {
 
 /** 아이템 칸(design .rn-slot). selected면 강조. */
 export function slotBox(item, { label, selected, onclick } = {}) {
-  const el = h('button', { type: 'button', class: 'rn-slot' + (item ? '' : ' rn-slot--empty'), 'data-grade': item ? String((item.grade ?? 0) + 1) : null, 'aria-selected': selected ? 'true' : null, 'aria-label': item ? item.name : (label || '빈 칸'), onclick });
+  const el = h('button', { type: 'button', class: 'rn-slot' + (item ? '' : ' rn-slot--empty'), 'data-grade': item ? String((item.grade ?? 0) + 1) : null, 'aria-selected': selected ? 'true' : null, 'aria-label': item ? item.name : (label || '빈 자리'), onclick });
   if (item) el.append(h('i', { class: 'rn-slot__grade' }), itemImg(item));
   if (label) el.append(h('span', { class: 'rn-slot__label' }, label));
   return el;
@@ -77,7 +78,7 @@ export function statBar(key, value, bonus = 0, max = STAT_BAR_MAX, parts = null)
   const frac = v => Math.max(0, Math.min(1, v / max));
   const bar = h('span', { class: 'rn-stat__bar' });
   const el = h('div', { class: 'rn-stat' + (parts ? ' rn-stat--parts' : ''), 'data-stat': key, style: { '--val': Math.max(0.02, frac(value)).toFixed(3) }, role: 'img',
-    'aria-label': `${STATS[key].name} ${value.toFixed(1)}${parts ? `, 기본기 ${(parts.floor + parts.start + parts.base).toFixed(1)}, 폼 ${parts.form.toFixed(1)}${parts.toRegain > 0 ? `, 되찾을 몫 ${parts.toRegain.toFixed(1)}` : ''}` : ''}${bonus ? `, 장비 보정 ${bonus.toFixed(2)}` : ''}` },
+    'aria-label': `${STATS[key].name} ${value.toFixed(1)}${parts ? `, 기본기 ${(parts.floor + parts.start + parts.base).toFixed(1)}, 폼 ${parts.form.toFixed(1)}${parts.toRegain > 0 ? `, 되찾을 기본기 ${parts.toRegain.toFixed(1)}` : ''}` : ''}${bonus ? `, 장비 보정 ${bonus.toFixed(2)}` : ''}` },
     h('span', { class: 'rn-stat__icon' }, icon('stat-' + key)),
     h('span', { class: 'rn-stat__name' }, STATS[key].name),
     bar,
@@ -152,7 +153,7 @@ export function placeholder(title, text, ctx, backTo = 'home') {
     header(title),
     card(h('div', { class: 'rn-empty' },
       h('div', { class: 'rn-empty__title' }, '준비 중이에요'),
-      h('p', { class: 'rn-empty__text' }, text || '이 화면은 다른 개발 방이 만들고 있어요. 만들어지면 여기에 자동으로 들어와요.'),
+      h('p', { class: 'rn-empty__text' }, text || COMMON.screenSoon),
       button('홈으로', () => ctx.navigate(backTo), 'primary'))));
 }
 
@@ -213,7 +214,7 @@ export function titleWithInfo(titleEl, title, lines, opts) {
   return h('div', { class: 'rn-info-row' }, titleEl, info(title, lines, opts));
 }
 
-/** 성장 곡선 세 칸 그림: 몸 푸는 시간 → 가장 잘 크는 시간 → 오늘은 여기까지. curve({warmupMinutes, softFrom})가 있으면 분 수를 함께 적는다. */
+/** 성장 곡선 세 칸 그림: 몸 푸는 시간 → 가장 잘 붙는 시간 → 점점 덜 붙는 시간. curve({warmupMinutes, softFrom})가 있으면 분 수를 함께 적는다. */
 export function curveFigure(curve) {
   const warm = Number.isFinite(curve?.warmupMinutes) ? Math.round(curve.warmupMinutes) : 6;
   const usual = Number.isFinite(curve?.softFrom) ? Math.round(curve.softFrom) : null;
@@ -223,23 +224,11 @@ export function curveFigure(curve) {
   const cell = (n, name, sub) => h('li', { class: 'rn-curvefig__cell', 'data-n': n }, h('b', {}, name), h('span', {}, sub));
   return h('div', { class: 'rn-curvefig' },
     h('div', { class: 'rn-curvefig__art', html: svg, 'aria-hidden': 'true' }),
-    h('ol', { class: 'rn-curvefig__cells', 'aria-label': '한 번 달릴 때의 성장 세 단계' },
-      cell(1, '몸 푸는 시간', `처음 ${warm}분은 조금만 자라요`),
-      cell(2, '가장 잘 크는 시간', usual ? `평소 시간(약 ${usual}분)까지 가장 많이 자라요` : '평소 시간까지 가장 많이 자라요'),
-      cell(3, '오늘은 여기까지', '평소 시간을 넘으면 점점 덜 자라요')));
+    h('ol', { class: 'rn-curvefig__cells', 'aria-label': CURVE.label },
+      cell(1, CURVE.warmTitle, CURVE.warm(warm)),
+      cell(2, CURVE.bestTitle, CURVE.best(usual)),
+      cell(3, CURVE.softTitle, CURVE.soft)));
 }
 
 /** 화면 곳곳에서 같이 쓰는 ⓘ 설명 문구(문구는 한 곳에서만 고친다). 다른 방도 ctx.ui.INFO로 쓴다. */
-export const INFO = {
-  runnerType: ['달려서 키운 능력치 가운데 가장 높은 두 가지로 붙인 이름이에요.', '몸을 판단하는 말이 아니에요. 키운 방식에 붙인 이름이에요.'],
-  mastery: ['기본기는 지금까지 달려서 쌓은 힘이에요. 달릴수록 쌓여요.', '4주(28일) 넘게 한 번도 안 달리면 아주 조금씩 줄지만, 쌓은 만큼은 기억해 두고 다시 달리면 빠진 몫을 3배 빠르게 되찾아요. 모습은 내려가지 않아요.', '폼은 요즘 6주의 달리기로 올라온 힘이에요. 요즘 달린 만큼 올라오고, 쉬면 몇 주에 걸쳐 내려가요. 다시 달린 만큼 돌아와요.', '게임 규칙이에요. 몸 상태를 재는 것이 아니에요.'],
-  league: ['내 리그는 지금까지 가장 높이 오른 자리예요. 달려서 몸이 자라면 올라가요. 한번 오른 리그는 내려가지 않아요.', '오늘의 상대는 지금 내 캐릭터에 맞는 러너들이에요. 쉬다 돌아와도 지금 캐릭터 힘에 맞는 러너들과 뛰어요. 다시 자라면 원래 러너들을 만나요.', '게임 규칙이에요. 몸 상태를 재는 것이 아니에요.'],
-  curve: ['한 번 달릴 때 처음 6분은 조금만 자라요. 그다음부터 가장 잘 자라요.',
-    '오늘 달린 시간이 내 평소 시간을 넘으면 1분당 성장이 점점 줄어요. 평소의 1.5배에서 0.65배, 2배에서 0.39배, 3배에서 0.19배예요.',
-    '하루에 오를 수 있는 양에도 한도가 있어요. 한도에 닿아도 달린 기록과 인증은 그대로 저장돼요.',
-    '게임 규칙이에요. 몸 상태를 재는 것이 아니에요.'],
-  match: ['대결 상대는 장비를 뺀 예상 기록이 비슷한 사람끼리 맺어요.', '장비 보정은 최대 +2점이에요. 5km에서 몇 초 차이예요.', '오래 달린 사람은 오래 달린 사람과 붙어요.'],
-  goalCount: ['하루에 10분 넘게 달린 날을 1회로 세요. 하루에 여러 번 달려도 1회예요.', '직접 입력한 기록은 세지 않아요.', '어떤 목표를 골라도 보상은 같아요.'],
-  goalMinutes: ['그 주에 달린 시간을 모두 더해요. 한 번에 달려도 나눠 달려도 같아요.', '직접 입력한 기록은 세지 않아요.', '어떤 목표를 골라도 보상은 같아요.'],
-  shop: ['돈으로 사는 것은 모두 확정 상품이에요. 무작위로 뽑는 상품은 없어요.', '몸 능력치는 달려서만 키워요. 상점에서는 팔지 않아요.'],
-};
+export const INFO = COPY_INFO; // 문장은 app/copy/ko.js

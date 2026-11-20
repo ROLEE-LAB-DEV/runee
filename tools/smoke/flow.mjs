@@ -109,7 +109,7 @@ export async function flow(page, url, only, step) {
     await step('홈 (첫 설정 직후)', requested('home') || requested('onboarding'), async () => {
       await control('홈으로', '#screen');
       await route('home');
-      await heading('안녕하세요, 점검러너');
+      await heading('점검러너 님, 안녕하세요');
     });
     if (!only) {
       await check('run', '오늘의 훈련 (기록 없음)', async () => {
@@ -133,7 +133,7 @@ export async function flow(page, url, only, step) {
       await page.send('Page.reload');
       await wait(`performance.timeOrigin !== ${previous} && window.runee?.store.get('app')?.sample === 'active'`, 'active 견본 다시 읽기');
       await route('home');
-      await heading('안녕하세요, 새벽바람');
+      await heading('새벽바람 님, 안녕하세요');
     });
 
     if (has('growth', 'wardrobe', 'goals', 'shop')) await group(async () => {

@@ -5,8 +5,8 @@ import { BACKUP_WARNING, backupImporter } from './backup-transfer.js';
 
 // 지금 앱에서 쓰는 선택 권한(경로·사진)과 폰 앱에서 열릴 것(심박·알림). 쓰는 곳이 없는 권한은 묻지 않는다.
 const COMING = [
-  ['heartRate', '심박', '달리기 강도를 추정할 때 써요. 폰 앱에서 열려요.'],
-  ['notifications', '알림', '앱 소식 알림이에요. 폰 앱에서 열려요. 지금은 알림을 보내지 않아요.'],
+  ['heartRate', '심박', '달리기 강도를 추정할 때 써요. 폰 앱에서 쓸 수 있어요.'],
+  ['notifications', '알림', '앱 소식 알림이에요. 폰 앱에서 쓸 수 있어요.'],
 ];
 const ASKED_TEXT = { granted: '허락했어요', denied: '허락하지 않았어요', informed: '안내를 봤어요' };
 const EXPLAIN = {
@@ -80,7 +80,7 @@ export function mount(container, ctx) {
       h('p', { class: 'rn-cap' }, description));
   }
 
-  const requiredStatus = ui.soon('폰 앱에서 열려요');
+  const requiredStatus = ui.soon('폰 앱에서 쓸 수 있어요');
   const optionalPermissions = h('ul', { class: 'rn-settings__permissions' });
   let routeBrowser = 'unknown';
   function permissionStatus(key) {
@@ -99,7 +99,7 @@ export function mount(container, ctx) {
   function showPermissions() {
     optionalPermissions.replaceChildren(
       ...Object.keys(ASKABLE).map(key => permissionRow(ASKABLE[key].title, EXPLAIN[key], permissionStatus(key))),
-      ...COMING.map(([, title, description]) => permissionRow(title, description, ui.soon('폰 앱에서 열려요'))));
+      ...COMING.map(([, title, description]) => permissionRow(title, description, ui.soon('폰 앱에서 쓸 수 있어요'))));
   }
   browserState('route').then(state => { routeBrowser = state; if (mounted) showPermissions(); });
 
@@ -144,10 +144,10 @@ export function mount(container, ctx) {
   const warning = sub('집 근처가 보일 수 있어요');
   warning.id = 'rn-settings-route-warning';
   warning.classList.add('rn-settings__warning');
-  const BODY_INFO = ['지금까지 열린 단계 가운데 원하는 모습으로 그림을 고정해요.', '성장과 단계 이름은 그대로 올라요. 몸 모양을 바꾸는 것이 아니라 그림만 고정해요.'];
-  const LOAD_NOTICE_INFO = ['내 최근 기록만 기준으로 해요.', '건강을 판단하지 않아요.', '최근 기록이 쌓인 뒤부터 보여요.'];
+  const BODY_INFO = ['지금까지 열린 단계 가운데 원하는 모습으로 그림을 고정해요.', '그림만 고정돼요. 성장과 단계 이름은 그대로 올라가요.'];
+  const LOAD_NOTICE_INFO = ['내 최근 기록만 기준으로 해요.', '참고용 알림이에요.', '최근 기록이 쌓인 뒤부터 보여요.'];
   const SOUND_INFO = ['성장 반영, 단계가 오를 때, 선물을 받을 때, 메달을 땄을 때 짧은 소리가 나요.', '달리기를 기록하는 중에는 나지 않아요.'];
-  const VIBRATION_INFO = ['성장 반영, 외형 단계가 오를 때, 배지를 얻을 때 짧게 울려요.', '달리는 중에는 울리지 않아요.'];
+  const VIBRATION_INFO = ['성장 반영, 단계가 오를 때, 배지를 받을 때 짧게 울려요.', '달리는 중에는 울리지 않아요.'];
   const largeTextExplanation = sub('화면 글자를 조금 키워요.');
   largeTextExplanation.id = 'rn-settings-large-text-explanation';
 
@@ -241,9 +241,9 @@ export function mount(container, ctx) {
         h('th', { scope: 'col' }, '쓰지 않는 것'))),
       h('tbody', {}, h('tr', {},
         h('td', {},
-          h('p', {}, '내 자료(캐릭터, 달린 기록, 장비)는 이 기기 안에만 저장돼요. 서버로 보내지 않아요.'),
-          h('p', {}, '경로는 이 기기 안에서 다뤄요. 공유할 때 출발·도착 근처는 기본으로 가려져요.'),
-          h('p', {}, '동의했을 때만 지도 조각을 바깥에서 받아 와요. 이 근처 범위가 지도 서버에 전달돼요.')),
+          h('p', {}, '내 자료(캐릭터, 달린 기록, 장비)는 이 기기에만 저장돼요. 다른 곳으로 보내지 않아요.'),
+          h('p', {}, '달린 길도 이 기기에만 있어요. 공유할 때는 출발·도착 근처가 자동으로 가려져요.'),
+          h('p', {}, '지도는 동의했을 때만 공개 지도 서비스에서 받아 와요. 이때 이 근처 범위가 그 서비스로 전달돼요.')),
         h('td', {}, '건강 기록은 광고·분석·협찬에 쓰지 않아요.')))),
     h('div', { class: 'rn-settings__data-actions' },
       button('기록 요약 내려받기', () => goToControl(downloadButton), 'ghost'),
@@ -261,7 +261,7 @@ export function mount(container, ctx) {
       wrap.replaceChildren(...[null, ...[1, 2, 3, 4, 5].filter(n => n <= stage)].map(n => h('button', {
         type: 'button', class: 'rn-chip', 'aria-pressed': String((lock ?? null) === n),
         onclick: () => { ctx.appearance.setLock(store, n); toast('저장했어요'); draw(); },
-      }, n ? `${n}단계 모습` : '자라는 대로')));
+      }, n ? `${n}단계 모습` : '성장에 맞춰')));
     };
     draw();
     unsubscribers.push(store.subscribe('character', draw), store.subscribe('appearance', draw));
@@ -273,15 +273,15 @@ export function mount(container, ctx) {
   function renameSheet() {
     const character = store.get('character');
     const pet = store.get('pets');
-    const name = h('input', { type: 'text', class: 'rn-input', maxlength: 10, value: character?.name ?? '', 'aria-label': '러너 이름' });
+    const name = h('input', { type: 'text', class: 'rn-input', maxlength: 10, value: character?.name ?? '', 'aria-label': '캐릭터 이름' });
     const petName = pet ? h('input', { type: 'text', class: 'rn-input', maxlength: 8, value: pet.name ?? '', 'aria-label': '펫 이름' }) : null;
     closeSheet?.();
     closeSheet = ui.sheet({
       title: '이름 바꾸기',
-      body: [h('label', { class: 'rn-stack' }, h('span', {}, '러너 이름(1~10자)'), name), petName ? h('label', { class: 'rn-stack' }, h('span', {}, '펫 이름(1~8자)'), petName) : null].filter(Boolean),
+      body: [h('label', { class: 'rn-stack' }, h('span', {}, '캐릭터 이름(1~10자)'), name), petName ? h('label', { class: 'rn-stack' }, h('span', {}, '펫 이름(1~8자)'), petName) : null].filter(Boolean),
       actions: [{ label: '저장', cls: 'primary', onclick: () => {
         const n = name.value.trim();
-        if (!n || n.length > 10) { toast('러너 이름은 1~10자로 적어 주세요.'); return false; }
+        if (!n || n.length > 10) { toast('캐릭터 이름은 1~10자로 적어 주세요.'); return false; }
         if (petName) { const bad = ctx.pet.validName(petName.value); if (bad) { toast(bad); return false; } }
         if (character) store.set('character', { ...store.get('character'), name: n });
         if (petName) ctx.pet.rename(store, petName.value);
@@ -296,17 +296,17 @@ export function mount(container, ctx) {
     section('권한 안내',
       h('h3', { class: 'rn-settings__subhead' }, '필수'),
       h('ul', { class: 'rn-settings__permissions' },
-        permissionRow('달린 기록 읽기', '안드로이드의 헬스 커넥트에서 달린 기록을 읽어요. 폰 앱에서 열려요. 지금은 견본 기록·파일 가져오기·위치로 기록을 쓸 수 있어요.', requiredStatus)),
+        permissionRow('달린 기록 읽기', '안드로이드의 헬스 커넥트에서 달린 기록을 읽어요. 폰 앱에서 쓸 수 있고, 지금은 견본 기록·파일 가져오기·위치 기록을 쓸 수 있어요.', requiredStatus)),
       h('h3', { class: 'rn-settings__subhead' }, '선택'),
       optionalPermissions,
       h('div', { class: 'rn-info-row' }, sub('선택 권한을 거부해도 앱을 계속 쓸 수 있어요.'),
-        ui.info('권한 안내', ['경로(위치)는 처음 위치로 기록을 시작할 때, 사진은 처음 인증을 저장·공유할 때 짧게 안내하고 물어요.', '심박·알림은 폰 앱에서 열려서 지금은 묻지 않아요.', '필수 권한은 달린 기록 읽기 하나예요. 폰 앱에서 열려요.'])),
+        ui.info('권한 안내', ['위치는 처음 위치 기록을 시작할 때, 사진은 처음 인증을 저장·공유할 때 짧게 안내하고 물어요.', '심박·알림은 폰 앱에서 쓸 수 있어서 지금은 묻지 않아요.', '필수 권한은 달린 기록 읽기 하나예요. 폰 앱에서 물어요.'])),
       note('건강 기록은 광고, 구매 권유, 협찬사 제공에 쓰지 않아요.', 'shield')),
     section('알림·성장 안내',
       settingSwitch('loadNotices', '평소보다 많이 달렸을 때 알려 줘요(내 최근 기록과 견줘요)', true, null, LOAD_NOTICE_INFO),
       settingSwitch('vibration', '진동', true, null, VIBRATION_INFO),
       settingSwitch('sound', '효과음', true, null, SOUND_INFO)),
-    section('인증·경로',
+    section('인증·달린 길',
       settingSwitch('hideRouteEnds', '공유할 때 출발·도착 구간 가리기', true, warning),
       settingSwitch('showPlaceName', '인증 그림에 장소 이름 넣기', false)),
     section('화면', settingSwitch('largeText', '글자 크게', false, largeTextExplanation),
@@ -321,22 +321,22 @@ export function mount(container, ctx) {
     section('견본 자료(시연용)', sampleStatus, sampleButton('empty'), sampleButton('active')),
     section('기록 요약 내려받기',
       sub('달린 기록과 캐릭터를 읽기 쉽게 정리한 파일이에요. 모든 자료를 옮기려면 아래 "자료 옮기기"를 써요.'),
-      h('label', { class: 'rn-settings__export-option' }, includeRoute, '달린 길 좌표도 포함'),
+      h('label', { class: 'rn-settings__export-option' }, includeRoute, '달린 길(위치 좌표)도 넣기'),
       downloadButton, exportStatus,
-      sub('달린 길은 이 기기 안에서만 다뤄요.')),
+      sub('달린 길은 이 기기에만 저장돼요.')),
     section('자료 옮기기',
       sub(BACKUP_WARNING),
-      h('label', { class: 'rn-settings__export-option' }, backupRoute, '경로도 포함'),
+      h('label', { class: 'rn-settings__export-option' }, backupRoute, '달린 길도 넣기'),
       backupButton, backupStatus, importer.element),
     section('자료 지우기', sub('이 브라우저에 저장한 runee 자료를 모두 지워요.'), erase),
     section('계정',
       sub('지금은 계정이 없고 자료가 이 기기에만 있어요.'),
       h('h3', { class: 'rn-settings__subhead' }, '계정 삭제'),
-      button('앱 안에서 자료 지우기로 가기', () => goToControl(erase), 'block'),
-      sub('웹에서 계정 삭제 요청은 계정이 생기면 열려요. 지금은 위의 자료 지우기로 모두 지워요.')),
-    section('설명용 시안 안내',
-      sub('지금 앱은 개발 중인 설명용 시안이에요. 결제, 서버 대회, 헬스 커넥트 연결, 알림, 계정은 폰 앱·서버가 생긴 뒤에 열리고 견본 기록이 들어 있어요.')),
-    section('개발 연결 상태', status, h('p', { class: 'rn-cap' }, `runee 시안 ${APP_VERSION}`)),
+      button('자료 지우기로 가기', () => goToControl(erase), 'block'),
+      sub('계정이 생기면 웹에서도 삭제를 요청할 수 있어요. 지금은 위의 자료 지우기로 모두 지워요.')),
+    section('시험판 안내',
+      sub('지금 앱은 개발 중인 시험판이에요. 결제, 온라인 대회, 헬스 커넥트 연결, 알림, 계정은 준비 중이고, 견본 기록이 들어 있어요.')),
+    section('개발 연결 상태', status, h('p', { class: 'rn-cap' }, `runee 시험판 ${APP_VERSION}`)),
     // 개발용 칸: 기본으로는 보이지 않는다(주소에 ?dev=1 이 있거나 2차 펫이 이미 켜져 있을 때만). 2차 펫 스위치는 core/features.js.
     ctx.features?.showDevPanel(store) ? section('개발용', sub('2차 펫(웰시코기·코리안 숏헤어, 러닝 조끼, 한정 겉모습)은 지인 시험 1차 뒤에 열려요. 확인용 스위치예요.'),
       button(ctx.features.petsPhase2(store) ? '2차 펫 끄기' : '2차 펫 켜기', () => { ctx.features.setPetsPhase2(store, !ctx.features.petsPhase2(store)); toast(ctx.features.petsPhase2(store) ? '2차 펫을 켰어요' : '2차 펫을 껐어요'); ctx.reload(); }, 'block'),

@@ -2,6 +2,7 @@
 import { store } from './store.js';
 import { EMPTY_STATE } from './sample.js';
 import { ROUTES } from './labels.js';
+import { withNoticeText, withReasonText } from '../copy/engine-text.js';
 import { h, placeholder, toast, header, card, button } from './ui.js';
 import * as modules from './modules.js';
 import { ITEMS } from './catalog.js';
@@ -225,9 +226,11 @@ function applyRunDraft(store, engine, runId) {
   const stageUp = after > before ? { from: before, to: after } : null;
   hist.push({ at: run.startedAt, runId, gains: result.gains || {}, stageUp, km: (run.distanceM || 0) / 1000 });
   store.set('history', hist);
-  const notices = Array.isArray(result.notices) ? result.notices : [];
+  // 엔진 문장은 이유 코드로 앱 문장(app/copy/engine-text.js)을 골라 바꿔 둔다(D1 본기지 결정 5)
+  const notices = withNoticeText(Array.isArray(result.notices) ? result.notices : []);
+  const reasons = withReasonText(result.reasons || []);
   if (notices.length) { const a = store.get('app', {}) || {}; store.set('app', { ...a, lastNotice: { at: new Date().toISOString(), items: notices } }); }
-  { const a = store.get('app', {}) || {}; store.set('app', { ...a, lastRun: { at: new Date().toISOString(), runId, curve: result.curve || null, reasons: result.reasons || [] } }); }
+  { const a = store.get('app', {}) || {}; store.set('app', { ...a, lastRun: { at: new Date().toISOString(), runId, curve: result.curve || null, reasons } }); }
   const newItems = milestones.grant(store);
   badges.sync(store);
   // 배지 수집(3·6·10개): 새 단계의 칭호·테두리·수집 선물을 한 번씩
@@ -237,7 +240,7 @@ function applyRunDraft(store, engine, runId) {
   let gifts = [], giftWeekFull = false;
   try { gifts = grantGifts(store, engine); giftWeekFull = !gifts.some(g => g.kind === 'daily') && weekFullFor(store, engine, run); }
   catch (e) { console.warn('[gifts] 선물을 정하지 못했어요', e); gifts = []; }
-  return { gifts, giftWeekFull, collection, newItems, notices, curve: result.curve || null, gains: result.gains || {}, reasons: result.reasons || [], capped: result.capped || {}, stageUp, sweat: gained, sweatFull: sweat > gained };
+  return { gifts, giftWeekFull, collection, newItems, notices, curve: result.curve || null, gains: result.gains || {}, reasons, capped: result.capped || {}, stageUp, sweat: gained, sweatFull: sweat > gained };
 }
 
 /** 반영 대기 기록을 다시 계산해 본다. 반영된 개수를 돌려준다 */
@@ -320,7 +323,7 @@ async function render() {
       const mod = await modules.slotModule(route);
       if (token !== renderToken) return;
       if (mod?.mount) current = mod.mount(holder, ctx) || null;
-      else holder.append(placeholder(SLOTS[route], `${SLOTS[route]} 화면은 다른 개발 방이 만들고 있어요. 파일이 생기면 이 자리에 자동으로 들어와요.`, ctx));
+      else holder.append(placeholder(SLOTS[route], '이 화면은 준비 중이에요.', ctx));
     } else {
       const file = SCREENS[route];
       const mod = await import(`../screens/${file}.js`);

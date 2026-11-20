@@ -60,33 +60,33 @@ export const BADGES = [
   { id: 'badge-steady-1', name: '꾸준함 배지 Ⅰ', group: '꾸준함', kind: 'item', phase: 1, how: '달린 날 누적 12일' },
   { id: 'badge-steady-2', name: '꾸준함 배지 Ⅱ', group: '꾸준함', kind: 'item', phase: 1, how: '달린 날 누적 40일' },
   { id: 'badge-steady-3', name: '100일 배지', group: '꾸준함', kind: 'item', phase: 1, how: '달린 날 누적 100일' },
-  { id: 'badge-volume-1', name: '훈련량 배지 Ⅰ', group: '훈련량', kind: 'item', phase: 1, how: '달리기 땀방울 누적 360' },
-  { id: 'badge-volume-2', name: '훈련량 배지 Ⅱ', group: '훈련량', kind: 'item', phase: 1, how: '달리기 땀방울 누적 1,100' },
-  { id: 'badge-volume-3', name: '훈련량 배지 Ⅲ', group: '훈련량', kind: 'item', phase: 1, how: '달리기 땀방울 누적 3,000' },
+  { id: 'badge-volume-1', name: '훈련량 배지 Ⅰ', group: '훈련량', kind: 'item', phase: 1, how: '달려서 모은 땀방울 360' },
+  { id: 'badge-volume-2', name: '훈련량 배지 Ⅱ', group: '훈련량', kind: 'item', phase: 1, how: '달려서 모은 땀방울 1,100' },
+  { id: 'badge-volume-3', name: '훈련량 배지 Ⅲ', group: '훈련량', kind: 'item', phase: 1, how: '달려서 모은 땀방울 3,000' },
   { id: 'badge-week-4', name: '4주 이어 달리기', group: '주 단위', kind: 'plain', phase: 1, how: '주에 한 번 이상 달린 주가 4주 이어짐', reward: '칭호 "4주 러너"',
     measure: runs => ({ now: longestWeekStreak(runs), goal: 4, unit: '주' }) },
   { id: 'badge-km-50', name: '누적 50km', group: '거리', kind: 'plain', phase: 1, how: '실제로 달린 거리 누적 50km', reward: '칭호 "50km 러너"',
     measure: runs => ({ now: Math.floor(totalKm(runs)), goal: 50, unit: 'km' }) },
-  { id: 'hidden-seven-days', name: '일곱 요일', hidden: true, group: '숨은 배지', kind: 'plain', phase: 1, how: '월~일 서로 다른 요일 7개에 달린 날이 있어요(몇 달에 걸쳐도 돼요)', reward: '한정 겉모습 "일곱 요일 손목 밴드"(준비 중)',
+  { id: 'hidden-seven-days', name: '일곱 요일', hidden: true, group: '숨은 배지', kind: 'plain', phase: 1, how: '월~일 서로 다른 요일 7개에 달린 날이 있어요(몇 달에 걸쳐도 돼요)', reward: '한정 스킨 "일곱 요일 손목 밴드"(준비 중)',
     hint: ['일주일을 한 바퀴', '월요일부터 일요일까지, 요일마다 한 번씩이에요.'],
     measure: runs => ({ now: weekdaysCovered(runs), goal: 7, unit: '요일' }) },
-  { id: 'hidden-first-goal', name: '약속한 한 주', hidden: true, group: '숨은 배지', kind: 'plain', phase: 1, how: '주간 목표를 처음 채웠어요', reward: '칭호 "약속 지킨 러너"',
+  { id: 'hidden-first-goal', name: '약속한 한 주', hidden: true, group: '숨은 배지', kind: 'plain', phase: 1, how: '주간 목표를 처음 달성했어요', reward: '칭호 "약속 지킨 러너"',
     hint: ['약속한 한 주', '내가 고른 주간 목표와 관련 있어요.'],
     measure: (runs, store) => ({ now: (store?.get('goals')?.achieved || 0) >= 1 ? 1 : 0, goal: 1, unit: '' }) },
 ];
 export const PHASE2 = [
-  { id: 'hidden-morning', name: '해가 뜬 뒤의 길', hidden: true, group: '숨은 배지', kind: 'plain', phase: 2, how: '해가 뜬 뒤 오전 10시 전에 시작한 10분 이상 달리기', reward: '한정 겉모습 "새벽빛 러닝 캡"', rewardItem: 'acc-dawn-cap',
+  { id: 'hidden-morning', name: '해가 뜬 뒤의 길', hidden: true, group: '숨은 배지', kind: 'plain', phase: 2, how: '해가 뜬 뒤 오전 10시 전에 시작한 10분 이상 달리기', reward: '한정 스킨 "새벽빛 러닝 캡"', rewardItem: 'acc-dawn-cap',
     hint: ['해가 뜬 뒤의 길', '아침 햇살이 비친 뒤에 시작한 달리기와 관련 있어요.'], measure: runs => ({ now: Math.min(1, morningRuns(runs)), goal: 1, unit: '' }) },
-  { id: 'hidden-pet-30', name: '늘 곁에 있던 친구', hidden: true, group: '숨은 배지', kind: 'plain', phase: 2, how: '펫과 함께한 달린 날 30일', reward: '한정 펫 꾸미기 "단짝 반다나"', rewardItem: 'pet-bandana-buddy',
+  { id: 'hidden-pet-30', name: '늘 곁에 있던 친구', hidden: true, group: '숨은 배지', kind: 'plain', phase: 2, how: '펫과 함께 달린 날 30일', reward: '한정 펫 꾸미기 "단짝 반다나"', rewardItem: 'pet-bandana-buddy',
     hint: ['늘 곁에 있던 친구', '함께 지낸 날이 쌓이면 열려요.'], measure: (runs, store) => ({ now: petStampDays(runs, store?.get('pets')), goal: 30, unit: '일' }) },
   { id: 'hidden-share-10', name: '열 장의 길', hidden: true, group: '숨은 배지', kind: 'plain', phase: 2, how: '인증 그림·영상을 서로 다른 날 10번 저장', reward: '한정 인증 틀 "새벽빛 틀"', rewardItem: 'frame-dawn',
     hint: ['열 장의 길', '달린 길을 남기는 일과 관련 있어요.'], measure: (runs, store) => ({ now: shareDays(store?.get('certs')), goal: 10, unit: '번' }) },
-  { id: 'hidden-new-year', name: '새해 첫 발', hidden: true, group: '숨은 배지', kind: 'plain', phase: 2, how: '1월 1~7일에 달린 날이 있어요', reward: '한정 겉모습 "새해 머리띠"', rewardItem: 'acc-newyear-band',
+  { id: 'hidden-new-year', name: '새해 첫 발', hidden: true, group: '숨은 배지', kind: 'plain', phase: 2, how: '1월 1~7일에 달린 날이 있어요', reward: '한정 스킨 "새해 머리띠"', rewardItem: 'acc-newyear-band',
     hint: ['새해 첫 발', '한 해가 막 시작된 때와 관련 있어요.'], measure: runs => ({ now: Math.min(1, newYearDays(runs)), goal: 1, unit: '' }) },
 ];
 export const PHASE1 = BADGES.filter(b => b.phase === 1);
 // 2차에서 일곱 요일 배지도 보상을 실제로 준다(한정 겉모습 "일곱 요일 손목 밴드" 아이콘, 몸에는 그리지 않는다)
-const SEVEN = { rewardItem: 'acc-seven-band', reward: '한정 겉모습 "일곱 요일 손목 밴드"' };
+const SEVEN = { rewardItem: 'acc-seven-band', reward: '한정 스킨 "일곱 요일 손목 밴드"' };
 /** 지금 셀 배지 정의: 1차 + (2차 스위치가 켜졌으면) 2차 숨은 배지 */
 export const activeBadges = store => petsPhase2(store) ? [...PHASE1.map(b => b.id === 'hidden-seven-days' ? { ...b, ...SEVEN } : b), ...PHASE2] : PHASE1;
 export const allBadges = () => [...BADGES, ...PHASE2];

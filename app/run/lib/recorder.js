@@ -1,7 +1,7 @@
 ﻿import { haversineM, localIsoTime, makeRunId } from './geo.js';
 import { checkRunQuietly, selectNotices } from './notices.js';
 
-const HIDDEN_WARNING = '화면을 끄거나 다른 앱으로 가면 위치 기록이 끊길 수 있어요.';
+const HIDDEN_WARNING = '화면을 끄거나 다른 앱으로 가면 위치 기록이 멈출 수 있어요.';
 const CHECK_EVERY_MS = 60_000;
 
 export function createRecorder({
@@ -108,7 +108,7 @@ export function createRecorder({
         lastStamp = stamp;
         firstStamp = null;
         breakPending = true;
-        state.warning = '위치 기록이 잠시 끊겼어요.';
+        state.warning = '위치 신호가 잠시 잡히지 않았어요.';
         publish();
         return;
       }

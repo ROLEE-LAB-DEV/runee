@@ -9,3 +9,4 @@ import './timezone.test.js';
 import './run-detection.test.js';
 import './gift.test.js';
 import './medal.test.js';
+import './pet.test.js';

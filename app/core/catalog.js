@@ -19,18 +19,18 @@ export const MEDAL_ITEMS = [
 export const ITEMS = [
   // 성능 장비(B3 1-2, 3-2). 이름에는 등급 말을 넣지 않고 grade(0 입문·1 데일리·2 템포·3 레이스)를 따로 둔다. 코드 id는 그림 이름과 같아 그대로 둔다.
   // 아이템 하나는 능력치 하나만 올린다. 칸 몫 = 신발 0.5 · 의류 0.4 · 액세서리 0.3. 돈으로 파는 성능 장비는 없다.
-  it('shoes-1', 'shoes', '기본 러닝화', 0, { tempo: 0.2 }, 'item-shoe-1', '처음 지급', { source: 'start' }),
-  it('shoes-2', 'shoes', '쿠션 러닝화', 1, { tempo: 0.3 }, 'item-shoe-2', '주간 목표 달성 고르기(1·2·3번째)', { source: 'weekly-goal' }),
-  it('shoes-3', 'shoes', '반발 러닝화', 2, { sprint: 0.4 }, 'item-shoe-3', '주간 목표 달성 고르기(4·6·8번째)', { source: 'weekly-goal' }),
-  it('shoes-4', 'shoes', '안정 러닝화', 2, { tempo: 0.4 }, 'item-shoe-4', '주간 목표 달성 고르기(4·6·8번째)', { source: 'weekly-goal' }),
-  it('top-1', 'top', '기본 러닝 티', 0, { endurance: 0.1 }, 'item-top-1', '처음 지급', { source: 'start' }),
-  it('top-2', 'top', '통풍 러닝 티', 1, { endurance: 0.2 }, 'item-top-2', '주간 목표 달성 고르기(1·2·3번째)', { source: 'weekly-goal' }),
-  it('top-3', 'top', '러닝 싱글렛', 2, { tempo: 0.3 }, 'item-top-3', '주간 목표 달성 고르기(4·6·8번째)', { source: 'weekly-goal' }),
-  it('top-4', 'top', '롱런 싱글렛', 2, { endurance: 0.3 }, 'item-top-4', '주간 목표 달성 고르기(4·6·8번째)', { source: 'weekly-goal' }),
-  it('acc-headband', 'accessory', '헤어밴드', 0, { cardio: 0.1 }, 'item-acc-band', '처음 지급', { source: 'start' }),
-  it('acc-cap', 'accessory', '러닝 캡', 1, { cardio: 0.15 }, 'item-acc-visor', '주간 목표 달성 고르기(1·2·3번째)', { source: 'weekly-goal' }),
-  it('acc-sunglasses', 'accessory', '스포츠 선글라스', 1, { cardio: 0.15 }, 'item-acc-glasses', '주간 목표 달성 고르기(1·2·3번째)', { source: 'weekly-goal' }),
-  it('acc-watch', 'accessory', '러닝 시계', 2, { cardio: 0.2 }, 'item-acc-watch', '주간 목표 달성 고르기(4·6·8번째)', { source: 'weekly-goal' }),
+  it('shoes-1', 'shoes', '기본 러닝화', 0, { tempo: 0.2 }, 'item-shoe-1', '처음 설정 선물', { source: 'start' }),
+  it('shoes-2', 'shoes', '쿠션 러닝화', 1, { tempo: 0.3 }, 'item-shoe-2', '주간 목표 1·2·3번째 달성 때 고르기', { source: 'weekly-goal' }),
+  it('shoes-3', 'shoes', '반발 러닝화', 2, { sprint: 0.4 }, 'item-shoe-3', '주간 목표 4·6·8번째 달성 때 고르기', { source: 'weekly-goal' }),
+  it('shoes-4', 'shoes', '안정 러닝화', 2, { tempo: 0.4 }, 'item-shoe-4', '주간 목표 4·6·8번째 달성 때 고르기', { source: 'weekly-goal' }),
+  it('top-1', 'top', '기본 러닝 티', 0, { endurance: 0.1 }, 'item-top-1', '처음 설정 선물', { source: 'start' }),
+  it('top-2', 'top', '통풍 러닝 티', 1, { endurance: 0.2 }, 'item-top-2', '주간 목표 1·2·3번째 달성 때 고르기', { source: 'weekly-goal' }),
+  it('top-3', 'top', '러닝 싱글렛', 2, { tempo: 0.3 }, 'item-top-3', '주간 목표 4·6·8번째 달성 때 고르기', { source: 'weekly-goal' }),
+  it('top-4', 'top', '롱런 싱글렛', 2, { endurance: 0.3 }, 'item-top-4', '주간 목표 4·6·8번째 달성 때 고르기', { source: 'weekly-goal' }),
+  it('acc-headband', 'accessory', '헤어밴드', 0, { cardio: 0.1 }, 'item-acc-band', '처음 설정 선물', { source: 'start' }),
+  it('acc-cap', 'accessory', '러닝 캡', 1, { cardio: 0.15 }, 'item-acc-visor', '주간 목표 1·2·3번째 달성 때 고르기', { source: 'weekly-goal' }),
+  it('acc-sunglasses', 'accessory', '스포츠 선글라스', 1, { cardio: 0.15 }, 'item-acc-glasses', '주간 목표 1·2·3번째 달성 때 고르기', { source: 'weekly-goal' }),
+  it('acc-watch', 'accessory', '러닝 시계', 2, { cardio: 0.2 }, 'item-acc-watch', '주간 목표 4·6·8번째 달성 때 고르기', { source: 'weekly-goal' }),
   // 배지(B3 4-2): 꾸준함 배지 칸(slot medal)·훈련량 배지 칸(slot tattoo). 성능은 늘 기록 전체로 다시 센 값을 따른다(core/badges.js).
   // 예전 id(medal-steady-*, medal-100days, tattoo-wave/wing/mountain)는 core/app.js migrateIds가 새 id로 옮긴다.
   it('badge-steady-1', 'medal', '꾸준함 배지 Ⅰ', 0, { tempo: 0.1 }, 'medal-5k', '달린 날 누적 12일', { source: 'badge', badge: true, unlock: { stampDays: 12 } }),
@@ -48,12 +48,12 @@ export const ITEMS = [
   // 펫(B3 5): 1차는 믹스견 하나. 능력치는 이용자가 고른 역할이 정하고(core/pet.js) 모습 단계(아기·어린·다 큰)에서 0.1 / 0.15 / 0.2.
   it('pet-dog', 'pet', '믹스견', 1, { tempo: 0.1 }, 'pet-dog', '처음 설정에서 만나요', { source: 'start', bondBonus: [0.1, 0.15, 0.2], bondAt: [0, 220, 1000] }),
   // 고양이·새는 1차 목록에서 숨긴다(이미 고른 사람은 한 번 다시 고르게 한다). 그림은 그대로 둔다.
-  it('pet-cat', 'pet', '고양이', 1, { sprint: 0.1 }, 'pet-cat', '(2차에서 코리안 숏헤어로)', { source: 'start', hidden: true, bondBonus: [0.1, 0.15, 0.2], bondAt: [0, 220, 1000] }),
+  it('pet-cat', 'pet', '고양이', 1, { sprint: 0.1 }, 'pet-cat', '준비 중', { source: 'start', hidden: true, bondBonus: [0.1, 0.15, 0.2], bondAt: [0, 220, 1000] }),
   // 2차 펫(기능 스위치 core/features.js petsPhase2가 켜졌을 때만 보인다). 코리안 숏헤어는 pet-cat id를 그대로 쓴다(이름은 petLabel).
   it('pet-corgi', 'pet', '웰시코기', 1, { tempo: 0.1 }, 'pet-dog', '처음 설정에서 만나요', { source: 'start', phase: 2, bondBonus: [0.1, 0.15, 0.2], bondAt: [0, 220, 1000] }),
   it('pet-bird', 'pet', '작은 새', 1, { cardio: 0.1 }, 'pet-bird', '(보관)', { source: 'start', hidden: true, bondBonus: [0.1, 0.15, 0.2], bondAt: [0, 220, 1000] }),
   // 겉모습(수치 0, B3 1-4): 의류 세트는 outfit 슬롯, 신발·액세서리는 색 바꾸기(코드). 고른 값은 store 'appearance'.skin
-  it('outfit-basic', 'outfit', '기본 러닝복', 0, {}, 'item-top-1', '처음 지급', { source: 'start', color: '#6bb7ff', key: 'basic' }),
+  it('outfit-basic', 'outfit', '기본 러닝복', 0, {}, 'item-top-1', '처음 설정 선물', { source: 'start', color: '#6bb7ff', key: 'basic' }),
   it('outfit-dawn', 'outfit', '새벽 러닝복 세트', 0, {}, 'item-top-2', '땀방울 400 또는 상점(4,400원)', { source: 'shop', color: '#5fd3b0', price: 4400, sweat: 400, key: 'dawn' }),
   it('outfit-sunset', 'outfit', '노을 러닝복 세트', 0, {}, 'item-jacket', '땀방울 400 또는 상점(6,600원)', { source: 'shop', color: '#ff7a59', price: 6600, sweat: 400, key: 'sunset' }),
   it('outfit-winter', 'outfit', '겨울 러닝복 세트', 0, {}, 'item-top-4', '땀방울 400 또는 상점(9,900원)', { source: 'shop', color: '#4a6fd8', price: 9900, sweat: 400, key: 'winter' }),
@@ -106,33 +106,33 @@ export const visibleItem = (item, phase2, owned = false) => !(item.phase === 2 &
 
 // 상점. 돈으로 사는 것은 외형 중심이고 확정 상품이다. 결제는 아직 "준비 중"이다. 땀방울(달려서 모음)로 사는 것도 있다.
 export const SHOP = {
-  notSold: ['몸 능력치', '성장 속도', '하루·주간 한도 풀기', '능력치가 붙은 장비(모든 등급)', '배지·펫의 능력치', '땀방울·재료', '한정 겉모습', '확률 상품', '대결 판 수·결과'],
+  notSold: ['능력치', '성장 속도', '성장 한도 늘리기', '능력치가 붙은 장비(모든 등급)', '배지·펫의 능력치', '땀방울·재료', '한정 스킨', '뽑기 상품', '대결 횟수·결과'],
   money: [  // 돈으로 사는 것은 겉모습·인증 틀·지도 모습·펫 꾸미기뿐이다(B3 2장). 능력치가 붙은 장비는 어떤 등급도 팔지 않는다.
-    { id: 'outfit-dawn', name: '새벽 러닝복 세트', price: 4400, cat: '겉모습' },
-    { id: 'outfit-sunset', name: '노을 러닝복 세트', price: 6600, cat: '겉모습' },
-    { id: 'outfit-winter', name: '겨울 러닝복 세트', price: 9900, cat: '겉모습' },
-    { id: 'frame-night', name: '야경 미니맵 테마', price: 2200, cat: '꾸미기', later: true },
+    { id: 'outfit-dawn', name: '새벽 러닝복 세트', price: 4400, cat: '러닝복' },
+    { id: 'outfit-sunset', name: '노을 러닝복 세트', price: 6600, cat: '러닝복' },
+    { id: 'outfit-winter', name: '겨울 러닝복 세트', price: 9900, cat: '러닝복' },
+    { id: 'frame-night', name: '야경 지도 테마', price: 2200, cat: '꾸미기', later: true },
     { id: 'frame-cherry', name: '벚꽃 인증 틀', price: 1200, cat: '꾸미기', later: true },
   ],
   // 땀방울 상점(B2 4-2): 겉모습 3벌 각 400, 인증 틀 2개 각 100, 미니맵 테마 1개 200. 보유 상한 800
   sweat: [
-    { id: 'outfit-dawn', name: '새벽 러닝복 세트', price: 400, cat: '겉모습' },
-    { id: 'outfit-sunset', name: '노을 러닝복 세트', price: 400, cat: '겉모습' },
-    { id: 'outfit-winter', name: '겨울 러닝복 세트', price: 400, cat: '겉모습' },
+    { id: 'outfit-dawn', name: '새벽 러닝복 세트', price: 400, cat: '러닝복' },
+    { id: 'outfit-sunset', name: '노을 러닝복 세트', price: 400, cat: '러닝복' },
+    { id: 'outfit-winter', name: '겨울 러닝복 세트', price: 400, cat: '러닝복' },
     { id: 'frame-cloud', name: '구름 인증 틀', price: 100, cat: '꾸미기' },
     { id: 'frame-cherry-s', name: '벚꽃 인증 틀', price: 100, cat: '꾸미기' },
-    { id: 'frame-night-s', name: '야경 미니맵 테마', price: 200, cat: '꾸미기' },
-    { id: 'skin-shoes-white', name: '흰 신발', price: 150, cat: '겉모습' },
-    { id: 'skin-shoes-neon', name: '형광 신발', price: 150, cat: '겉모습' },
-    { id: 'skin-shoes-black', name: '검정 신발', price: 150, cat: '겉모습' },
-    { id: 'skin-acc-red', name: '빨강 액세서리', price: 100, cat: '겉모습' },
-    { id: 'skin-acc-blue', name: '파랑 액세서리', price: 100, cat: '겉모습' },
+    { id: 'frame-night-s', name: '야경 지도 테마', price: 200, cat: '꾸미기' },
+    { id: 'skin-shoes-white', name: '흰 신발', price: 150, cat: '스킨' },
+    { id: 'skin-shoes-neon', name: '형광 신발', price: 150, cat: '스킨' },
+    { id: 'skin-shoes-black', name: '검정 신발', price: 150, cat: '스킨' },
+    { id: 'skin-acc-red', name: '빨강 액세서리', price: 100, cat: '스킨' },
+    { id: 'skin-acc-blue', name: '파랑 액세서리', price: 100, cat: '스킨' },
     { id: 'pet-bandana-red', name: '펫 빨간 반다나', price: 100, cat: '펫 꾸미기' },
     { id: 'pet-bandana-yellow', name: '펫 노란 반다나', price: 100, cat: '펫 꾸미기' },
     { id: 'pet-vest', name: '펫 러닝 조끼', price: 150, cat: '펫 꾸미기', phase: 2 },
   ],
-  performance: { name: '성능 장비', note: '성능 장비는 달려서만 얻어요. 돈으로는 팔지 않아요.' },
-  later: ['펫 러닝 조끼', '시즌 패스(보류)', '편의 기능'],
+  performance: { name: '장비', note: '능력치가 붙은 장비는 달리기로만 받아요.' },
+  later: ['펫 러닝 조끼', '시즌 패스(검토 중)', '편의 기능'],
 };
 
 // 대회: 두 종류만 있다. battle = 캐릭터 대결, record = 기록 대회. 합산 대회는 없다.
@@ -140,39 +140,39 @@ export const SHOP = {
 // reviewing: 실물·쿠폰·상금은 "검토 중" 표시만 한다(확정 아님).
 const c = (o) => ({ status: 'soon', reviewing: [], rewards: [], gear: false, ...o });
 export const CONTESTS = [
-  c({ id: 'daily', kind: 'battle', name: '오늘의 대결', when: '상시 · 하루 공식 3판', status: 'open',
-      desc: '매일 한 판 열리는 캐릭터 대결이에요. 달려서 키운 능력치와 장착 아이템의 수치로 겨뤄요.', rewards: ['땀방울(1위 10 · 2위 8 · 3위 6 · 그 밖 4, 세 판을 다 하면 +3)'], who: '누구나' }),
-  c({ id: 'rookie', kind: 'battle', name: '신인전', when: '상시', status: 'soon',
+  c({ id: 'daily', kind: 'battle', name: '오늘의 대결', when: '언제든 · 하루 공식 경기 3번', status: 'open',
+      desc: '매일 열리는 캐릭터 대결이에요. 달리기로 올린 능력치와 장착한 장비로 겨뤄요.', rewards: ['땀방울(1위 10 · 2위 8 · 3위 6 · 그 밖 4, 세 경기를 모두 하면 +3)'], who: '누구나' }),
+  c({ id: 'rookie', kind: 'battle', name: '신인전', when: '언제든', status: 'soon',
       desc: '시작한 지 8주 안의 러너끼리 겨뤄요.', rewards: ['신인 칭호(기념)'], who: '시작 8주 이내' }),
-  c({ id: 'start-cup', kind: 'battle', name: '스타트 컵', when: '서버가 열린 뒤', status: 'soon',
-      desc: '처음 나가기 좋은 컵이에요. ' + '달려서 키운 능력치와 장착 아이템의 수치로 겨뤄요.', rewards: ['메달(첫 우승)', '칭호'], who: '누구나' }),
+  c({ id: 'start-cup', kind: 'battle', name: '스타트 컵', when: '준비 중', status: 'soon',
+      desc: '처음 나가기 좋은 컵이에요. ' + '달리기로 올린 능력치와 장착한 장비로 겨뤄요.', rewards: ['메달(첫 우승)', '칭호'], who: '누구나' }),
   c({ id: 'weekly-league', kind: 'battle', name: '주간 리그', when: '매주', status: 'soon',
-      desc: '한 주 동안 겨루고 조가 오르내려요.', rewards: ['리그 칭호'], who: '누구나' }),
+      desc: '한 주 동안 같은 리그 러너들과 겨뤄요.', rewards: ['리그 칭호'], who: '누구나' }),
   c({ id: 'hill-cup', kind: 'battle', name: '언덕왕 컵', when: '다음 달', status: 'soon', gear: true,
       desc: '오르막이 많은 가상 코스예요. 각력이 빛나요.', rewards: ['언덕 메달'], who: '누구나' }),
   c({ id: 'long-cup', kind: 'battle', name: '장거리왕 컵', when: '다음 달', status: 'soon', gear: true,
       desc: '긴 가상 코스예요. 지구력이 빛나요.', rewards: ['장거리 메달'], who: '누구나' }),
-  c({ id: 'comeback', kind: 'battle', name: '복귀전', when: '상시', status: 'soon',
-      desc: '4주 넘게 쉬다 돌아온 사람끼리 겨뤄요.', rewards: ['복귀 칭호(기념)'], who: '4주 이상 쉬고 돌아온 사람' }),
+  c({ id: 'comeback', kind: 'battle', name: '복귀전', when: '언제든', status: 'soon',
+      desc: '오랜만에 돌아온 러너끼리 겨뤄요.', rewards: ['복귀 칭호(기념)'], who: '오랜만에 돌아온 러너' }),
   c({ id: 'pet-cup', kind: 'battle', name: '펫 동행 대회', when: '5월', status: 'later', gear: true,
-      desc: '펫과 함께 나가는 대결이에요.', rewards: ['펫 겉모습'], who: '누구나' }),
+      desc: '펫과 함께 나가는 대결이에요.', rewards: ['펫 꾸미기 아이템'], who: '누구나' }),
   c({ id: 'friend', kind: 'battle', name: '친구 1:1 겨루기', when: '나중', status: 'later',
-      desc: '친구와 한 판. 자랑용이고 보상은 없어요.', rewards: [], who: '친구' }),
+      desc: '친구와 겨루는 친선 경기예요. 보상은 없어요.', rewards: [], who: '친구' }),
   // 기록 대회: 실제로 달린 기록으로 참가한다. 직접 입력한 기록은 쓰지 않는다.
   c({ id: 'grandprix', kind: 'record', name: '월간 그랑프리 5km·10km', status: 'soon', period: '매월 마지막 주말', distance: '5km 또는 10km',
       desc: '주말 안에 각자 달려서 기록을 내요. 나이·성별 보정표를 공개해요.',
       how: '앱에서 참가 신청 → 기간 안에 직접 달리기 → 달린 기록이 자동으로 올라가요',
       rewards: ['완주 메달', '순위 칭호'], reviewing: ['순위 상품'] }),
   c({ id: 'town', kind: 'record', name: '동네 대회', status: 'later', period: '4주 누적', distance: '구 안에서 달린 거리',
-      desc: '내가 사는 구 안에서 달린 기록을 모아요. 달린 경로로 구를 확인해요. 인증 그림을 공유하지 않아도 같아요.', how: '경로로 구를 확인해요(경로는 이 기기에서 다뤄요)',
+      desc: '내가 사는 구 안에서 달린 기록을 모아요. 달린 길로 구를 확인해요. 인증을 공유하지 않아도 참가할 수 있어요.', how: '달린 길로 구를 확인해요(달린 길은 이 기기에만 있어요)',
       rewards: ['동네 메달'], reviewing: ['동네 가게 쿠폰'] }),
   c({ id: 'base', kind: 'record', name: '거점 대회', status: 'later', period: '수시', distance: '거점 주변 코스',
-      desc: '러닝숍·카페 같은 거점 주변을 달려요. 경로 없이도 참가할 수 있어요.', how: '거점에서 받은 QR로 참가',
+      desc: '러닝숍·카페 같은 거점 주변을 달려요. 달린 길 없이도 참가할 수 있어요.', how: '거점에서 받은 QR로 참가',
       rewards: ['거점 메달'], reviewing: ['가게 혜택'] }),
   c({ id: 'sunrise', kind: 'record', name: '해맞이 첫 달리기', status: 'later', period: '1월 1~3일', distance: '한 번 달리면 완주',
       desc: '새해 첫 달리기를 인증해요.', how: '기간 안에 한 번 달리기', rewards: ['해맞이 메달'] }),
   c({ id: 'cherry', kind: 'record', name: '벚꽃 완주', status: 'later', period: '4월 2주', distance: '정한 거리 완주',
-      desc: '봄에 열리는 완주형 이벤트예요.', how: '기간 안에 정한 거리 달리기', rewards: ['벚꽃 장신구'] }),
+      desc: '봄에 열리는 완주 행사예요.', how: '기간 안에 정한 거리 달리기', rewards: ['벚꽃 장신구'] }),
   c({ id: 'minimap', kind: 'record', name: '미니맵 그림 대회', status: 'later', period: '10월', distance: '자유',
       desc: '달린 길로 그림을 그려요. 출발·도착 가리기는 항상 켜져요.', how: '인증 그림을 올려 참가', rewards: ['인증 틀'] }),
   c({ id: 'brand-cup', kind: 'record', name: '브랜드 컵', status: 'later', period: '나중에 열릴 예정', distance: '미정',
@@ -181,8 +181,4 @@ export const CONTESTS = [
 export const contestById = id => CONTESTS.find(x => x.id === id);
 
 // 처음 설정 소개 장면
-export const INTRO = [
-  { title: '달린 만큼 자라요', body: '실제로 달린 기록으로 내 러너 캐릭터가 자라요. 앱을 열기만 해서는 자라지 않아요.' },
-  { title: '오늘 달린 길을 자랑해요', body: '캐릭터가 오늘 달린 길을 지도 위에서 달려요. 그림이나 영상으로 저장해서 바로 공유할 수 있어요.' },
-  { title: '키운 캐릭터로 겨뤄요', body: '장비로 꾸미고, 대결과 기록 대회에 나가요. 쉬는 날에도 벌은 없어요.' },
-];
+export { INTRO } from '../copy/ko.js'; // 소개 3장 문장은 app/copy/ko.js

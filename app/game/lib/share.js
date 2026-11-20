@@ -36,7 +36,7 @@ export function drawBattleCard(data, { hideNames = true, runner } = {}) {
   if (!g) return null;
 
   const { course, places, decisive, me, at, official } = data;
-  const opponentLabel = official ? '칸 러너' : '연습 상대';
+  const opponentLabel = official ? '리그 러너' : '연습 상대';
   const bg = g.createLinearGradient(0, 0, WIDTH, HEIGHT);
   bg.addColorStop(0, '#28214d');
   bg.addColorStop(1, '#15152b');

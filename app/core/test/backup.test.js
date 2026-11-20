@@ -110,8 +110,8 @@ test('더 새 판, 깨진 파일, 다른 JSON, 잘못된 기록을 거절한다'
   const before = dump();
   const backup = makeBackup(store, { now });
   const newer = { ...backup, storeVersion: STORE_VERSION + 1 };
-  assert.throws(() => readBackup(JSON.stringify(newer)), /더 새 앱에서 만든 백업이에요/);
-  assert.throws(() => restoreBackup(store, engine, newer, { now }), /더 새 앱에서 만든 백업이에요/);
+  assert.throws(() => readBackup(JSON.stringify(newer)), /더 새로운 버전의 앱에서 만든 백업이에요/);
+  assert.throws(() => restoreBackup(store, engine, newer, { now }), /더 새로운 버전의 앱에서 만든 백업이에요/);
   for (const json of ['{', '[]', '{"runs":[]}', JSON.stringify({
     ...backup, data: { ...backup.data, runs: [null] },
   })]) {

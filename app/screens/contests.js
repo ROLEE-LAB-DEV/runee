@@ -1,7 +1,7 @@
 const TABS = [['battle', '캐릭터 대결'], ['record', '기록 대회']];
-const BATTLE_NOTE = '캐릭터 대결의 보상은 게임 안의 것만 있어요.';
-const BATTLE_INFO = ['보상은 땀방울·칭호·메달·외형 같은 게임 안의 것만 있어요.', '대결에는 달려서 키운 능력치와 장착 아이템의 수치가 쓰여요.'];
-const RECORD_NOTE = '직접 입력한 기록은 대회에 쓰지 않아요. 실제 달리기 기록만 써요.';
+const BATTLE_NOTE = '캐릭터 대결 보상은 게임 안에서 쓰는 것만 있어요.';
+const BATTLE_INFO = ['보상은 땀방울, 칭호, 메달, 스킨처럼 게임 안에서 쓰는 것만 있어요.', '대결에는 달리기로 올린 능력치와 장착한 장비가 쓰여요.'];
+const RECORD_NOTE = '기록 대회에는 실제로 달린 기록만 써요.';
 
 export function mount(container, ctx) {
   const { catalog, navigate, store, ui } = ctx;
@@ -66,10 +66,10 @@ export function mount(container, ctx) {
     const soonList = battles.filter(contest => contest.status !== 'open');
     const featured = daily && h('section', { class: 'rn-card rn-card--tinted rn-stack rn-contests__daily' },
       h('div', { class: 'rn-between' },
-        titleWithInfo(h('h2', { class: 'rn-h2' }, '오늘의 한 판'), '비슷한 실력끼리 붙어요', INFO.match),
+        titleWithInfo(h('h2', { class: 'rn-h2' }, '오늘의 대결'), '비슷한 실력끼리 붙어요', INFO.match),
         h('span', { class: 'rn-item__thumb' }, icon('swords'))),
       h('p', { class: 'rn-row' }, icon('clock'), daily.when),
-      h('p', { class: 'rn-sub' }, '달려서 키운 능력치와 장착 아이템의 수치로 겨뤄요'),
+      h('p', { class: 'rn-sub' }, '달리기로 올린 능력치와 장착한 장비로 겨뤄요'),
       h('p', { class: 'rn-row rn-contests__reward' }, icon('gift'), '보상 ', rewardsText(daily)),
       button('대결 보기', () => goToBattle(daily.id), 'primary block'));
 
@@ -136,7 +136,7 @@ export function mount(container, ctx) {
 
       updateCount();
       panel.replaceChildren(
-        h('p', { class: 'rn-sub' }, '실제로 달린 기록으로 나가는 이벤트예요.'),
+        h('p', { class: 'rn-sub' }, '실제로 달린 기록으로 참가하는 대회예요.'),
         count,
         ...recordList(),
         note(RECORD_NOTE));
@@ -178,8 +178,8 @@ export function mount(container, ctx) {
     const rules = [
       '직접 입력한 기록은 쓰지 않아요.',
       '참가는 무료예요.',
-      contest.id === 'town' ? '경로로 구를 확인해요. 인증 그림을 공유하지 않아도 같아요.' : null,
-      '능력치와 기록을 합쳐 점수를 내는 일은 없어요.',
+      contest.id === 'town' ? '달린 길로 어느 구인지 확인해요. 인증을 공유하지 않아도 참가할 수 있어요.' : null,
+      '기록 대회 순위는 실제 기록만으로 정해요.',
       '승부 예측이나 참가비 상금은 없어요.',
     ];
 
@@ -212,13 +212,13 @@ export function mount(container, ctx) {
 
       updateInterest();
       unsubscribe = store.subscribe('entries', updateInterest);
-      page.append(interest, note('관심 등록은 이 기기에 저장돼요. 알림은 폰 앱에서 열려요.', 'bell'));
+      page.append(interest, note('관심 등록은 이 기기에 저장돼요. 알림은 폰 앱에서 받을 수 있어요.', 'bell'));
     } else if (contest.status === 'later') {
-      const later = button('나중에 열려요', null, 'block');
+      const later = button('나중에 열 예정이에요', null, 'block');
       later.disabled = true;
       page.append(later);
     } else {
-      { const wait = button('참가는 서버가 열리면 가능해요', null, 'block'); wait.disabled = true; page.append(wait); }
+      { const wait = button('참가 신청은 준비 중이에요', null, 'block'); wait.disabled = true; page.append(wait); }
     }
   }
 

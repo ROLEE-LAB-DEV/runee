@@ -28,7 +28,7 @@ test('설문 성향: 합 1, 각 칸 0.15~0.3, 모두 모르면 고른 배분', (
 });
 
 test('펫: 모습 단계와 역할 능력치', () => {
-  assert.equal(formOf(0).name, '아기'); assert.equal(formOf(220).name, '어린'); assert.equal(formOf(1000).name, '다 큰');
+  assert.equal(formOf(0).name, '아기'); assert.equal(formOf(220).name, '어린'); assert.equal(formOf(1000).name, '어른');
   assert.deepEqual(bonusOf({ role: 'hill', togetherSweat: 300 }), { legs: 0.15 });
   assert.equal(progress(110).next.name, '어린');
   assert.equal(validName('콩이'), null); assert.ok(validName('')); assert.ok(validName('이름이너무길어요아주'));

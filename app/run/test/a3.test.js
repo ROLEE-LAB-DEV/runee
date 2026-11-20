@@ -11,6 +11,8 @@ const medium = { level: 2, code: 'usual', text: '평소보다 길게 달렸어�
 const high = { level: 3, code: 'long', text: '오늘 달린 시간이 평소보다 길어요.' };
 const cap = { level: 2, code: 'day_limit', key: 'day-cap', text: '오늘 성장 한도에 닿았어요.' };
 const saved = '달린 기록과 인증은 그대로 저장돼요.';
+// 엔진 글은 이유 코드(day-cap)로 앱 문장을 골라 바꿔 읽는다(app/copy/engine-text.js). 앱 한도 문장에는 저장 안내가 들어 있다.
+const capText = '오늘 성장은 여기까지예요. 달린 기록과 인증은 그대로 저장돼요. 성장 배터리는 내일 다시 채워져요.';
 
 test('notices preserve text, sort by level, deduplicate by code, and filter by settings and content', () => {
   const blocked = ['상점', '결제', '구매', '충전'].map(text => ({ level: 3, code: text, text }));
@@ -22,15 +24,15 @@ test('notices preserve text, sort by level, deduplicate by code, and filter by s
 
 test('growth uses the preview battery and applied notices first, and adds the saved line once', () => {
   const preview = { notices: [cap], curve: { battery: { before: 100, after: 72 } } };
-  assert.equal(growthFeedback({ notices: [low] }, preview).batteryLine, '이번 달리기로 100% → 72%');
+  assert.equal(growthFeedback({ notices: [low] }, preview).batteryLine, '성장 배터리 100% → 72%');
   assert.deepEqual(growthFeedback({ notices: [] }, preview).notices, [
-    { level: cap.level, code: cap.code, text: cap.text },
+    { level: cap.level, code: cap.code, text: capText },
   ]);
-  assert.equal(growthFeedback({}, preview).batteryLine, cap.text);
-  assert.equal(growthFeedback({}, preview).capSaved, saved);
+  assert.equal(growthFeedback({}, preview).batteryLine, capText);
+  assert.equal(growthFeedback({}, preview).capSaved, '');
   const quietCap = { ...preview, notices: [{ ...cap, level: 1 }] };
-  assert.equal(growthFeedback({}, quietCap).batteryLine, cap.text);
-  assert.equal(growthFeedback({}, quietCap, { hideLevel1Notices: true }).batteryLine, '이번 달리기로 100% → 72%');
+  assert.equal(growthFeedback({}, quietCap).batteryLine, capText);
+  assert.equal(growthFeedback({}, quietCap, { hideLevel1Notices: true }).batteryLine, '성장 배터리 100% → 72%');
   assert.equal(growthFeedback({ notices: [{ ...cap, text: cap.text + ' ' + saved }] }, preview).capSaved, '');
   assert.equal(growthFeedback({}, { curve: { battery: { before: 72, after: 72 } } }).batteryLine, '성장 배터리는 72% 그대로예요');
   assert.equal(growthFeedback({}, undefined).batteryLine, '');

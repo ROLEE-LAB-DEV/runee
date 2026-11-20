@@ -118,7 +118,7 @@ export function mount(container, ctx) {
   function entry(focus = true, focusCourse = false) {
     draft = prepare();
     const { me, look, realStage, bonus, cell, peakCell, standing, official } = draft;
-    const opponentLabel = official ? '칸 러너' : '연습 상대';
+    const opponentLabel = official ? '리그 러너' : '연습 상대';
     const runner = el('div', { className: 'rg-hero-figure', role: 'img', 'aria-label': '서 있는 내 캐릭터' });
     const stopPortrait = portrait(runner, ctx.character, look, 'stand', 104, 0);
     const gear = me.gear.length ? el('ul', { className: 'rg-gear' }, me.gear.map((item) => {
@@ -142,7 +142,7 @@ export function mount(container, ctx) {
     const previews = el('section', { className: 'rg-section', 'aria-label': '예상 기록이 가까운 상대' },
       el('ul', { className: 'rn-chips rg-opponent-cards', tabindex: '0', 'aria-label': opponentLabel + ' 소개' },
         closest.map((opponent) => opponentCard(ctx, opponent, opponentLabel))),
-      hint(official ? '이 칸의 러너 일곱 명과 달려요.' : '컴퓨터가 만든 연습 상대예요.'));
+      hint(official ? '같은 리그 러너 7명과 달려요.' : '컴퓨터가 만든 연습 상대예요.'));
     const opponentList = el('ul', { className: 'rg-opponents' },
       el('li', { className: 'rg-opponents-me' }, el('strong', {}, '내 예상 기록'),
         el('span', { className: 'rn-num' }, formatTime(myExpected)), el('span')),
@@ -168,8 +168,8 @@ export function mount(container, ctx) {
         el('span', {}, '예상 기록'), el('span', {}, '작전')), opponentList);
     const { seconds: gearSeconds } = engine.gearTimeDelta(me.stats, me.gear, course);
     const gearEffect = gearSeconds < 0 ? '장비 덕분에 예상 기록 약 ' + points(-gearSeconds) + '초 빨라져요.'
-      : gearSeconds > 0 ? '장비를 끼면 예상 기록이 약 ' + points(gearSeconds) + '초 늦어져요.'
-        : '장비를 껴도 예상 기록은 같아요.';
+      : gearSeconds > 0 ? '장비를 장착하면 예상 기록이 약 ' + points(gearSeconds) + '초 늦어져요.'
+        : '장비를 장착해도 예상 기록은 같아요.';
     const gearDetails = el('details', { className: 'rg-panel' },
       el('summary', { className: 'rg-summary' }, icon('shoe'),
         '장비 보정 +' + points(bonus.sum) + ' / 상한 ' + points(engine.GEAR_CAP.total), icon('chevron')),
@@ -187,20 +187,20 @@ export function mount(container, ctx) {
         el('div', { className: 'rg-page-head' }, titleWithMatchInfo(ctx, title('캐릭터 대결', 1), official), badge(modeLabel())),
         title(course.name)),
       promotion ? el('p', { className: 'rn-card rn-card--tinted rn-card--tight rg-promotion', role: 'status' },
-        promotion.leagueUp ? '새 리그에 올랐어요. ' : '다음 칸에 올랐어요. ',
+        promotion.leagueUp ? '새 리그로 승급했어요. ' : '승급했어요. ',
         promotion.from ? leagueLabel(promotion.from) + ' → ' + leagueLabel(promotion.to) : leagueLabel(promotion.league)) : null,
       el('p', { className: 'rn-card rn-card--tinted rn-card--tight rg-rule' },
-        el('strong', {}, '달려서 키운 능력치 + 장착 아이템의 수치'), ' (상한 총 +' + points(engine.GEAR_CAP.total) + '점)로 겨뤄요'),
+        el('strong', {}, '달리기로 올린 능력치 + 장착한 장비'), '(장비 보정은 최대 +' + points(engine.GEAR_CAP.total) + ')로 겨뤄요'),
       el('section', { className: 'rn-card rg-hero' },
-        el('div', { className: 'rg-hero-top' }, el('div', {}, el('p', { className: 'rn-eyebrow' }, '내 러너'),
+        el('div', { className: 'rg-hero-top' }, el('div', {}, el('p', { className: 'rn-eyebrow' }, '내 캐릭터'),
           title(me.name), el('p', { className: 'rn-sub' }, runnerTypeName(ctx, me.stats)),
-          el('p', { className: 'rn-sub' }, '외형 ' + (realStage ?? look.stage) + '단계')), runner),
+          el('p', { className: 'rn-sub' }, (realStage ?? look.stage) + '단계')), runner),
         stats),
       gearDetails,
       el('section', { className: 'rg-section' }, title('코스 고르기'), el('div', { className: 'rn-chips rg-courses', role: 'group', 'aria-label': '코스' }, courses)),
-      card(title('칸 안의 내 자리'), hint('내 리그 · ' + leagueLabel(engine.leagueOf(peakCell))),
-        peakCell !== cell ? hint('오늘의 칸 · ' + leagueLabel(engine.leagueOf(cell))) : null,
-        hint('이 칸의 러너 ' + standing.of + '명과 비교하면 예상 기록은 ' + standing.rank + '번째예요.')),
+      card(title('리그 안 내 위치'), hint('내 리그 · ' + leagueLabel(engine.leagueOf(peakCell))),
+        peakCell !== cell ? hint('오늘 달릴 리그 · ' + leagueLabel(engine.leagueOf(cell))) : null,
+        hint('같은 리그 러너 ' + standing.of + '명 가운데 내 예상 기록은 ' + standing.rank + '번째예요.')),
       button('작전 고르기', () => tactics(), primary),
       previews,
       details,
@@ -246,7 +246,7 @@ export function mount(container, ctx) {
           const slot = currentSlot(at, draft.me.id, history);
           if (!draft.retry && (slot.day !== draft.day || slot.count !== draft.count)) {
             draft = prepare();
-            tactics('오늘 남은 판이 바뀌었어요. 확인하고 출발해 주세요.');
+            tactics('오늘 남은 공식 경기 수가 바뀌었어요. 확인하고 출발해 주세요.');
             return;
           }
           const entrants = [{ ...draft.me, strategy: selected }, ...draft.entrants.slice(1)];
@@ -276,7 +276,7 @@ export function mount(container, ctx) {
         await withBattleLock(launch);
       } catch (error) {
         console.error('[runee] 대결 시작 오류', error);
-        warning.textContent = '대결을 시작하는 중 문제가 생겼어요. 저장된 판은 지난 대결에서 볼 수 있어요.';
+        warning.textContent = '대결을 시작하지 못했어요. 저장된 경기는 지난 대결에서 볼 수 있어요. 다시 시도해 주세요.';
       } finally {
         starting = false;
         depart.disabled = false;

@@ -1,4 +1,6 @@
 import { equippedBonuses } from './wardrobe.js';
+import { josa } from '../copy/josa.js';
+import { reasonText } from '../copy/engine-text.js';
 
 const HISTORY_PAGE_SIZE = 20;
 export function mount(container, ctx) {
@@ -76,7 +78,7 @@ export function mount(container, ctx) {
       character ? stageView : null,
       h('div', { class: 'rn-growth__identity' },
         h('div', { class: 'rn-growth__name' },
-          h('h1', { class: 'rn-h1' }, character?.name || '내 러너', showMark && medal ? h('span', { class: 'rn-growth__medalmark', title: medal.name }, ctx.medalImg(medal, { small: true }), h('span', { class: 'rn-sr' }, medal.name)) : null),
+          h('h1', { class: 'rn-h1' }, character?.name || '내 캐릭터', showMark && medal ? h('span', { class: 'rn-growth__medalmark', title: medal.name }, ctx.medalImg(medal, { small: true }), h('span', { class: 'rn-sr' }, medal.name)) : null),
           showMark && collection.title ? h('p', { class: 'rn-cap rn-growth__title' }, `칭호 · ${collection.title}`) : null,
           h('div', { class: 'rn-info-row' }, h('p', { class: 'rn-body' }, `내 유형 · ${name}`), info('내 유형', INFO.runnerType)),
           badge(`${shown}단계`, 'accent')),
@@ -85,12 +87,12 @@ export function mount(container, ctx) {
         h('p', { class: 'rn-sub' }, stageLabel?.note)));
 
     const nextStep = h('section', { class: 'rn-card rn-stack' },
-      titleWithInfo(heading('다음 문턱'), '기본기와 폼', INFO.mastery),
+      titleWithInfo(heading('다음 단계'), '기본기와 폼', INFO.mastery),
       next == null
         ? h('p', { class: 'rn-body' }, '가장 높은 단계예요')
         : h('div', { class: 'rn-stack' },
-          h('p', { class: 'rn-sub rn-num' }, `쌓은 기본기 평균 ${average.toFixed(1)} / 다음 단계 문턱 ${next}`),
-          progress('다음 단계까지의 쌓은 기본기 평균', average, 0, next)),
+          h('p', { class: 'rn-sub rn-num' }, `기본기 평균 ${average.toFixed(1)} / 다음 단계 ${next}`),
+          progress('다음 단계까지 진행', average, 0, next)),
       null);
 
     const ladderView = ladderCard(body);
@@ -114,7 +116,7 @@ export function mount(container, ctx) {
     const sameCell = (body.cell ?? mine.cell) === mine.cell;
     return h('section', { class: 'rn-card rn-stack', 'aria-label': '내 리그' },
       h('div', { class: 'rn-between' }, titleWithInfo(heading('내 리그'), '내 리그와 오늘의 상대', INFO.league), badge(labels.leagueLabel(mine), 'accent')),
-      h('p', { class: 'rn-sub rn-num' }, mine.summit ? '가장 높은 리그에 올랐어요' : `다음 칸까지 힘 ${Math.max(0.1, mine.toNext).toFixed(1)}`),
+      h('p', { class: 'rn-sub rn-num' }, mine.summit ? '가장 높은 리그에 올랐어요' : mine.toNextSeconds > 0 ? `다음 승급까지 강변 5km 약 ${Math.max(1, Math.round(mine.toNextSeconds))}초` : '다음 승급이 가까워요'),
       h('p', { class: 'rn-sub' }, sameCell ? `오늘의 상대 · ${labels.leagueLabel(today)} 러너들` : `오늘은 ${labels.leagueLabel(today)} 러너들과 달려요`),
       restNote ? h('p', { class: 'rn-sub', 'data-rest': 'true' }, restNote) : null);
   }
@@ -130,12 +132,12 @@ export function mount(container, ctx) {
     const curve = lastRun?.curve;
     const lines = [...INFO.curve];
     if (curve) {
-      lines.splice(1, 0, `이번 달리기는 ${Math.round(curve.warmupMinutes)}분까지 몸 푸는 시간이었고, ${Math.round(curve.softFrom)}분부터 조금씩 덜 자랐어요.`);
+      lines.splice(1, 0, `이번 달리기는 처음 ${Math.round(curve.warmupMinutes)}분이 몸 푸는 시간이었고, ${Math.round(curve.softFrom)}분부터는 성장이 조금씩 줄었어요.`);
     }
     curveSection.replaceChildren(
       titleWithInfo(heading('성장 곡선'), '성장 곡선', lines),
       curveFigure(curve),
-      ...(lastRun?.reasons ?? []).slice(0, 1).map(({ text }) => h('p', { class: 'rn-sub' }, text)));
+      ...(lastRun?.reasons ?? []).slice(0, 1).map(reason => h('p', { class: 'rn-sub' }, reasonText(reason))));
   }
 
   function showStat(key, trigger) {
@@ -147,13 +149,13 @@ export function mount(container, ctx) {
       body: h('div', { class: 'rn-stack' },
         h('p', {}, STATS[key].desc),
         h('dl', { class: 'rn-stack' },
-          h('div', { class: 'rn-between' }, h('dt', {}, '바닥'), h('dd', { class: 'rn-num' }, p.floor.toFixed(1))),
-          p.start > 0 ? h('div', { class: 'rn-between' }, h('dt', {}, '시작 몫'), h('dd', { class: 'rn-num' }, p.start.toFixed(1))) : null,
-          h('div', { class: 'rn-between' }, h('dt', {}, '기본기 — 쌓은 실력, 쉬어도 천천히'), h('dd', { class: 'rn-num' }, p.base.toFixed(1))),
-          h('div', { class: 'rn-between' }, h('dt', {}, '폼 — 요즘 6주에 달린 양'), h('dd', { class: 'rn-num' }, p.form.toFixed(1))),
-          p.toRegain > 0 ? h('div', { class: 'rn-between' }, h('dt', {}, '되찾을 몫'), h('dd', { class: 'rn-num' }, p.toRegain.toFixed(1))) : null,
+          h('div', { class: 'rn-between' }, h('dt', {}, '기본값'), h('dd', { class: 'rn-num' }, p.floor.toFixed(1))),
+          p.start > 0 ? h('div', { class: 'rn-between' }, h('dt', {}, '시작 성향'), h('dd', { class: 'rn-num' }, p.start.toFixed(1))) : null,
+          h('div', { class: 'rn-between' }, h('dt', {}, '기본기 — 오래 남는 능력치'), h('dd', { class: 'rn-num' }, p.base.toFixed(1))),
+          h('div', { class: 'rn-between' }, h('dt', {}, '폼 — 최근 6주 달리기로 오른 능력치'), h('dd', { class: 'rn-num' }, p.form.toFixed(1))),
+          p.toRegain > 0 ? h('div', { class: 'rn-between' }, h('dt', {}, '되찾을 기본기'), h('dd', { class: 'rn-num' }, p.toRegain.toFixed(1))) : null,
           h('div', { class: 'rn-between' }, h('dt', {}, '지금 능력치'), h('dd', { class: 'rn-num' }, (p.floor + p.start + p.base + p.form).toFixed(1)))),
-        h('p', { class: 'rn-sub' }, '폼은 쉬면 몇 주에 걸쳐 내려가고, 다시 달리면 돌아와요. 기본기는 4주 넘게 쉬어야 천천히 줄고, 쌓은 만큼은 기억해요.')),
+        h('p', { class: 'rn-sub' }, '폼은 최근 6주 달리기를 따라 오르내려요. 기본기는 4주 동안 그대로이고, 그 뒤 조금씩 줄어도 80%는 남아요. 다시 달리면 3배 빠르게 되찾아요.')),
       actions: [{ label: '닫기', onclick: () => trigger.focus() }],
     });
   }
@@ -177,9 +179,9 @@ export function mount(container, ctx) {
         return row;
       })),
       h('p', { class: 'rn-cap rn-stat-legend' },
-        h('span', {}, h('i', {}), '기본기 — 쌓은 실력, 쉬어도 천천히'),
-        h('span', {}, h('i', { class: 'is-form' }), '폼 — 요즘 6주에 달린 양'),
-        regainAny ? h('span', {}, h('i', { class: 'is-regain' }), '되찾을 몫') : null),
+        h('span', {}, h('i', {}), '기본기 — 오래 남는 능력치'),
+        h('span', {}, h('i', { class: 'is-form' }), '폼 — 최근 6주 달리기로 오른 능력치'),
+        regainAny ? h('span', {}, h('i', { class: 'is-regain' }), '되찾을 기본기') : null),
       note('장비 보정은 캐릭터 대결에서만 반영돼요'),
       Object.values(gear.cut ?? {}).some(value => value > 0)
         ? h('p', { class: 'rn-sub' }, '상한을 넘은 장비 보정은 일부만 반영돼요.') : null];
@@ -198,14 +200,14 @@ export function mount(container, ctx) {
       if (art) artHosts.push([art, n]);
       return h('li', {}, h('button', {
         type: 'button', class: 'rn-choice rn-growth__lookchoice', 'aria-pressed': String(active), 'data-control': 'look-' + (n ?? 'auto'),
-        onclick: () => { if (!active) { ctx.appearance.setLock(store, n); ctx.toast(n ? `${n}단계 모습으로 고정했어요` : '자라는 대로 보여요'); } },
+        onclick: () => { if (!active) { ctx.appearance.setLock(store, n); ctx.toast(n ? `${n}단계 모습으로 고정했어요` : '성장에 맞춰 보여요'); } },
       }, art, h('strong', {}, label)));
     };
-    const options = [option(null, '자라는 대로'), ...STAGES.filter(entry => entry.n <= stage).map(entry => option(entry.n, `${entry.n}단계`))];
+    const options = [option(null, '성장에 맞춰'), ...STAGES.filter(entry => entry.n <= stage).map(entry => option(entry.n, `${entry.n}단계`))];
     bodyDisplay.replaceChildren(
-      titleWithInfo(heading('내 모습'), '내 모습 고정', ['지금까지 열린 단계 가운데 원하는 모습을 골라 그림을 고정할 수 있어요.', '성장과 단계 이름은 그대로 올라요. 인증 그림과 대결 관전도 고른 모습으로 보여요.', '새 단계가 열리면 목록에 모습이 더해져요.']),
+      titleWithInfo(heading('내 모습'), '내 모습 고정', ['지금까지 열린 단계 가운데 원하는 모습을 골라 그림을 고정할 수 있어요.', '그림만 고정돼요. 성장과 단계 이름은 그대로 올라가요. 인증 그림과 대결 관전도 고른 모습으로 보여요.', '새 단계가 열리면 목록에 모습이 더해져요.']),
       h('ol', { class: 'rn-growth__stages', 'aria-label': '내 모습 고르기' }, options),
-      h('p', { class: 'rn-cap' }, lock ? `그림은 ${lock}단계 모습으로 고정했어요. 단계 이름은 ${STAGES[stage - 1].name}이에요.` : '캐릭터의 몸은 게임 속 표현이에요.'));
+      h('p', { class: 'rn-cap' }, lock ? `그림은 ${lock}단계 모습으로 고정했어요. 단계 이름은 ${josa(STAGES[stage - 1].name, '이에요/예요')}.` : '캐릭터의 몸은 게임 속 표현이에요.'));
     thumbnails = artHosts.map(([host, n]) => drawCharacter(host, { ...character, stage: n, bodyChangeVisible: true }, 96));
   }
 
@@ -214,7 +216,7 @@ export function mount(container, ctx) {
     const rows = history.slice(0, historyLimit).map(entry => {
       const gains = STAT_KEYS.filter(key => entry.gains?.[key] > 0).map(key =>
         h('span', { class: 'rn-gain', 'data-stat': key }, `${STATS[key].name} +${entry.gains[key].toFixed(2)}`));
-      if (entry.stageUp?.to) gains.push(badge(`외형 ${entry.stageUp.to}단계`, 'accent'));
+      if (entry.stageUp?.to) gains.push(badge(`${entry.stageUp.to}단계로 성장`, 'accent'));
       return h('li', { class: 'rn-item', tabindex: '-1' },
         h('div', { class: 'rn-growth__run' },
           h('strong', {}, entry.at ? labels.dateKo(entry.at) : '날짜 정보 없음'),
@@ -223,7 +225,7 @@ export function mount(container, ctx) {
     });
     const sections = [heading('지금까지의 변화'),
       history.length ? h('ol', { class: 'rn-list' }, rows)
-        : empty('아직 쌓인 변화가 없어요', '달리면 여기에 하루씩 쌓여요'),
+        : empty('아직 쌓인 변화가 없어요', '달린 날마다 여기에 남아요'),
       history.length > historyLimit ? button('더 보기', () => {
         const nextIndex = historyLimit;
         historyLimit += HISTORY_PAGE_SIZE;
@@ -261,10 +263,10 @@ export function mount(container, ctx) {
     const sub = got ? labels.dateKo(got.at) : secret ? b.hint[0] : `${Math.min(b.now, b.goal).toLocaleString('ko-KR')}${b.unit} / ${b.goal.toLocaleString('ko-KR')}${b.unit}`;
     const tile = h('button', {
       type: 'button', class: 'rn-growth__badge' + (got ? ' is-earned' : ''), 'aria-haspopup': 'dialog',
-      'aria-label': secret ? `숨은 배지, 힌트 ${b.hint[0]}` : `${b.name}${got ? ', 얻었어요' : ''}`,
+      'aria-label': secret ? `숨은 배지, 힌트 ${b.hint[0]}` : `${b.name}${got ? ', 받았어요' : ''}`,
       onclick: () => {
-        const lines = secret ? [`힌트 · ${b.hint[0]}`, b.hint[1], '조건 전체는 얻으면 알려 드려요.']
-          : [b.how, got ? `얻은 날 · ${labels.dateKo(got.at)}` : `지금까지 ${Math.min(b.now, b.goal)}${b.unit} / ${b.goal}${b.unit}`, b.reward ? `보상 · ${b.reward}` : null];
+        const lines = secret ? [`힌트 · ${b.hint[0]}`, b.hint[1], '받으면 조건을 모두 알려 드려요.']
+          : [b.how, got ? `받은 날 · ${labels.dateKo(got.at)}` : `지금까지 ${Math.min(b.now, b.goal)}${b.unit} / ${b.goal}${b.unit}`, b.reward ? `보상 · ${b.reward}` : null];
         sheet({ title: secret ? '숨은 배지' : b.name, body: lines.filter(Boolean).map(t => h('p', { class: 'rn-info__line' }, t)) });
       },
     }, looks, h('strong', {}, secret ? '숨은 배지' : b.name), h('span', { class: 'rn-cap' }, sub));
@@ -295,7 +297,7 @@ export function mount(container, ctx) {
     const keepsakes = ctx.catalog.ITEMS.filter(item => item.keepsake && !item.contestMedal && owned.has(item.id) && ctx.catalog.visibleItem(item, ctx.petsPhase2(), true));
 
     const boardSection = h('section', { class: 'rn-card rn-stack' },
-      titleWithInfo(heading('배지 보드'), '배지', ['혼자 달려서 조건을 알고 얻는 것이 배지, 조건을 모르고 얻는 것이 숨은 배지예요.', '달린 날은 하루 10분 이상이고 한 주에 최대 4일까지 세어요. 직접 입력한 기록은 세지 않아요.', '한 번 얻은 배지는 보드에 계속 남아요.', '나머지 배지는 앞으로 더해져요.']),
+      titleWithInfo(heading('배지 보드'), '배지', ['조건이 보이는 배지와, 받은 뒤에 조건을 알게 되는 숨은 배지가 있어요.', '달린 날은 하루 10분 이상이고 한 주에 최대 4일까지 세어요. 직접 입력한 기록은 세지 않아요.', '한 번 받은 배지는 보드에 계속 남아요.', '배지는 앞으로 더 늘어나요.']),
       h('p', { class: 'rn-sub rn-num' }, `배지 ${earnedOpen} / ${open.length} · 숨은 배지 ${earnedSecret} / ${secret.length}`),
       collectionBlock(),
       h('div', { class: 'rn-growth__badges' }, [...open, ...secret].map(b => badgeTile(b, state))),
@@ -318,11 +320,11 @@ export function mount(container, ctx) {
         ctx.medalImg(item),
         h('span', { class: 'rn-item__body' }, h('span', { class: 'rn-item__title' }, item.name),
           h('span', { class: 'rn-item__sub' }, got ? `${labels.dateKo(got.earnedAt)} · ${item.how}` : `${item.how}${progress}`),
-          h('span', { class: 'rn-cap rn-num' }, ctx.medals.lib.bonusText(item, STATS) + (wearing === item.id ? ' · 끼는 중' : ''))));
+          h('span', { class: 'rn-cap rn-num' }, ctx.medals.lib.bonusText(item, STATS) + (wearing === item.id ? ' · 장착 중' : ''))));
     });
     const recent = [...log].sort((a, b) => Date.parse(b.endedAt) - Date.parse(a.endedAt)).slice(0, 8);
     const logSection = h('section', { class: 'rn-card rn-stack' },
-      titleWithInfo(heading('메달 진열장과 대회 기록장'), '내 대회 기록장', ['캐릭터 대결의 경기마다 순위가 이 기기에 남아요.', '공식 경기의 순위로 메달을 따요. 연습 경기는 세지 않아요.', '순위는 늘 그 경기의 인원과 함께 적어요. 전체 순위는 없어요.']),
+      titleWithInfo(heading('메달 진열장과 대회 기록장'), '내 대회 기록장', ['캐릭터 대결의 경기마다 순위가 이 기기에 남아요.', '공식 경기의 순위로 메달을 따요. 연습 경기는 세지 않아요.', '순위는 "8명 중 3위"처럼 그 경기 인원과 함께 적어요.']),
       sum.races ? h('p', { class: 'rn-sub rn-num' }, `공식 경기 ${sum.races}번 · 우승 ${sum.wins}번 · 시상대 ${sum.podiums}번`) : null,
       h('ul', { class: 'rn-list' }, medalLines),
       ownedMedals.size ? null : h('p', { class: 'rn-sub' }, '아직 딴 메달이 없어요. 공식 경기에 나가면 기록장에 남아요.'),
@@ -331,7 +333,7 @@ export function mount(container, ctx) {
           h('span', { class: 'rn-item__body' }, h('span', { class: 'rn-item__title' }, ctx.catalog.contestById(e.contestId)?.name ?? e.contestId),
             h('span', { class: 'rn-item__sub' }, `${labels.dateKo(e.endedAt)}${e.rewardEligible ? '' : ' · 연습'}`)),
           h('span', { class: 'rn-item__end rn-num' }, ctx.contestLog.rankText(e)))))) : null,
-      h('p', { class: 'rn-sub' }, '리그·컵 순위권 메달은 서버가 열리면 더해져요.'));
+      h('p', { class: 'rn-sub' }, '리그·컵 메달은 온라인 대회가 열리면 여기에 더해져요.'));
     medalSection.replaceChildren(boardSection, logSection);
     medalSection.className = 'rn-stack-4';
   }

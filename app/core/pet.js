@@ -16,7 +16,7 @@ export const ROLES = {
 export const FORMS = [
   { n: 1, name: '아기',  at: 0,    bonus: 0.1 },
   { n: 2, name: '어린',  at: 220,  bonus: 0.15 },
-  { n: 3, name: '다 큰', at: 1000, bonus: 0.2 },
+  { n: 3, name: '어른', at: 1000, bonus: 0.2 },
 ];
 export const NAME_EXAMPLES = ['콩이', '보리', '두부', '모찌'];
 const DAY = 86400000;

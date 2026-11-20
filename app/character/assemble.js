@@ -5,6 +5,7 @@
 
 import { parts } from './parts.js';
 import { manifest } from './manifest.js';
+import { full as FULL } from './full.js';
 
 // ---- 그림 묶음(그림체) 갈아 끼우기 ----
 // setArtPack()·ch.artPack: 없거나 'default' = 지금 그림체(T5), 's4'·'s25' = 옛 미리보기(개발 확인용). 묶음에 없는 그림은 지금 그림체로 물러선다.
@@ -143,7 +144,7 @@ function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255
 
 // 그림 + 마스크 → 색을 바꾼 캔버스
 function recolor(img, mask, o) {
-  const w = img.naturalWidth, h = img.naturalHeight;
+  const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;   // 캔버스도 받는다(한 장 완성 그림의 머리색 두 번째 칠)
   const c = canvas(w, h), g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(img, 0, 0);
   if (!o.hair && !o.skin && !o.shirt && !o.shoes && !o.tint) return c;
@@ -213,7 +214,61 @@ function onlyMaskBand(src, mask, ch, y0, y1) {
 const fullCache = new Map();
 
 // 몸 그림 크기(높이 900)의 조립 캔버스. 결과는 { canvas, frame } — frame은 몸 좌표계에서의 틀
-export async function assemble(ch, pose, tints = {}, frame = 0) {
+// ---- 큰 화면용 한 장 완성 그림 (방식 나, 2026-11-20 밤) ----
+// 머리·몸을 한 장으로 그린 그림(full.js 목록)이 있는 조합만, 서 있기·상반신에서, 덧그림(얼굴 2·3, 안경, 수염, 모자류)과 옷 그림이 없을 때 쓴다.
+// 머리색·피부·상의·신발 색과 훈장은 그대로 반영한다. 없거나 조건이 안 맞으면 조립(v2)으로 그린다. 작은 화면은 index.js가 조립을 고른다.
+let fullOn = true;
+export function setFullMode(on) { fullOn = !!on; fullCache.clear(); }
+export function fullFor(ch, pose, frame = 0) {
+  if (!fullOn || frame || !(pose === 'stand' || pose === 'portrait') || artPackOf(ch) !== 'default') return null;
+  const L = ch.look || {};
+  if ((L.face && L.face !== 'f1') || L.eyewear === 'glasses' || L.beard === 'stubble' || accessoryPatchOf(ch)) return null;
+  if (ch.outfit && ch.outfit !== 'basic') return null;
+  const id = `${L.build === 'b' ? 'f-' : ''}${ch.bodyType}-${ch.stage}-${L.hair}`;
+  const F = FULL[id];
+  return F && parts.bodies[F.body] ? { id, ...F } : null;
+}
+
+async function assembleFull(ch, pose, tints, F) {
+  const eq = ch.equipped || {};
+  const shirtHex = eq.top && tints[eq.top] ? tints[eq.top] : null;
+  const shoeHex = ch.skinColors?.shoes ?? tints[eq.shoes] ?? null;
+  const key = ['full', F.id, ch.look.hairColor, ch.look.skin, shirtHex, shoeHex, pose, eq.medal || ''].join('|');
+  if (fullCache.has(key)) return fullCache.get(key);
+  const job = (async () => {
+    const [img, mask, hairMask] = await Promise.all([
+      load(url(`full/${F.id}.webp`)), load(url(`full/${F.id}-mask.webp`)), load(url(`full/${F.id}-hair.webp`))]);
+    const skin = SKIN_MUL[ch.look.skin] && ch.look.skin !== 's2' ? SKIN_MUL[ch.look.skin] : null;
+    const hairRamp = HAIR_RAMP[ch.look.hairColor] || null;
+    let pic = recolor(img, mask, { skin, shirt: shirtHex && hexRgb(shirtHex), shoes: shoeHex && hexRgb(shoeHex) });
+    if (hairRamp) pic = recolor(pic, hairMask, { hair: hairRamp });
+    const B = parts.bodies[F.body];
+    const W = B.w, Hh = B.h, padT = Math.round(Hh * PAD_TOP), padS = Math.round(W * PAD_SIDE);
+    const out = canvas(W + padS * 2, Hh + padT), g = out.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    const sx = STAGE_SX[ch.bodyType]?.[ch.stage - 1] ?? 1, sy = STAGE_SY[ch.stage - 1] ?? 1, cx = B.collar[0];
+    const tx = x => padS + cx + (x - cx) * sx, ty = y => padT + Hh - (Hh - y) * sy;
+    g.drawImage(pic, tx(-F.ox), ty(-F.oy), F.w * sx, F.h * sy);
+    if (eq.medal && manifest.items[eq.medal]) {
+      try {
+        const m = await load(new URL(`../assets/items/${eq.medal}.png`, import.meta.url).href);
+        const mw = W * 0.2 * sx, mh = mw * m.naturalHeight / m.naturalWidth;
+        g.drawImage(m, tx(B.collar[0]) - mw / 2, ty(B.collar[1]) + Hh * 0.01, mw, mh);
+      } catch (e) { /* 그림이 없으면 건너뜀 */ }
+    }
+    let frame = { x: 0, y: 0, w: out.width, h: out.height };
+    if (pose === 'portrait') frame = { x: 0, y: 0, w: out.width, h: ty(B.waist) + Hh * 0.04 };
+    return { canvas: out, frame, parts: { pack: 'default', full: F.id, bodyId: F.body, headId: ch.look.hair }, edge: false, full: true };
+  })();
+  fullCache.set(key, job);
+  job.catch(() => fullCache.delete(key));
+  return job;
+}
+
+// o.full: true면 한 장 완성 그림이 있는 조합은 그것으로 그린다(큰 화면). 기본은 조립
+export async function assemble(ch, pose, tints = {}, frame = 0, o = {}) {
+  const F = o.full ? fullFor(ch, pose, frame) : null;
+  if (F) { try { return await assembleFull(ch, pose, tints, F); } catch (e) { /* 그림을 못 받으면 조립으로 */ } }
   const P = partsFor(ch, pose, frame);
   if (!P) return null;
   const eq = ch.equipped || {};

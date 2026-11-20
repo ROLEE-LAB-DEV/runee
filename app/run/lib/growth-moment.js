@@ -1,5 +1,6 @@
 import { badge, button, card, h, icon, note } from '../../core/ui.js';
 import { STATS, STAT_BAR_MAX } from '../../core/labels.js';
+import { GROWTH } from '../../copy/ko.js';
 
 const standUrl = new URL('../../assets/character/preset/p01/stand.png', import.meta.url);
 
@@ -18,12 +19,10 @@ export function growthMoment(result, { stats = STATS, stages, bodyChangeVisible 
   const stage = bodyChangeVisible ? result.stageUp?.to : null;
   const stageName = stages?.find(entry => entry.n === stage)?.name;
   if (stage) return {
-    stage, biggest, title: stageName ? `${stage}단계 ‘${stageName}’ 달성!` : `${stage}단계 달성!`,
+    stage, biggest, title: GROWTH.stageUp(stage, stageName),
   };
-  const last = biggest?.label.charCodeAt(biggest.label.length - 1);
-  const subject = last >= 0xac00 && last <= 0xd7a3 && (last - 0xac00) % 28 !== 0 ? '이' : '가';
   return {
-    stage: null, biggest, title: biggest ? `${biggest.label}${subject} ${biggest.value.toFixed(1)} 자랐어요` : '달리기를 성장에 반영했어요',
+    stage: null, biggest, title: biggest ? GROWTH.statUp(biggest.label, biggest.value) : GROWTH.applied,
   };
 }
 

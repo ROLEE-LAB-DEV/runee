@@ -2,7 +2,8 @@
 """펫을 T5 결로 다시 그리기 (캐릭터 방, 2026-11-20 밤). 옛 B3 프롬프트(품질올리기/펫2/프롬프트-옛/)를 고쳐 새 프롬프트를 만든다.
 python art/캐릭터만들기/도구/t5pet_jobs.py prompt <이름>   → 표준 출력에 프롬프트
 python art/캐릭터만들기/도구/t5pet_jobs.py list            → 순서대로 이름
-새 그림은 art/캐릭터만들기/품질올리기/펫2/원본/<이름>.png. 옛 이름 그대로(dog-<모습>-plain|bandana, mixvest-<모습>, corgi-*, cat-*, *-nap).
+새 그림은 처음에 art/캐릭터만들기/품질올리기/펫2/원본/<이름>.png로 그렸고, 지금은 옛 자리(dog-* → B3/원본, 나머지 → B3-2차/원본)로 옮겼다.
+다시 그릴 때는 그 두 폴더의 그림을 펫2/원본에 복사해 두고 실행한다(이어 그리는 그림이 펫2/원본의 그림을 참고한다). 옛 이름 그대로(dog-<모습>-plain|bandana, mixvest-<모습>, corgi-*, cat-*, *-nap).
 """
 import sys, re
 from pathlib import Path

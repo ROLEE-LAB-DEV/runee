@@ -1,4 +1,5 @@
 import { backupImporter } from './backup-transfer.js';
+import { josa } from '../copy/josa.js';
 
 const DEFAULT_ORDER = ['hair', 'hairColor', 'face', 'skin', 'eyewear', 'beard', 'build', 'height', 'bodyType'];
 const GROUPS = [
@@ -6,7 +7,7 @@ const GROUPS = [
   { title: '얼굴과 소품', keys: ['face', 'skin', 'eyewear', 'beard'] },
   { title: '체격을 골라요', keys: ['build'] },
   { title: '키를 골라요', keys: ['height'] },
-  { title: '어떤 몸으로 시작할까요?', keys: ['bodyType'] },
+  { title: '어떤 체형으로 시작할까요?', keys: ['bodyType'] },
 ];
 const NAMES = { hair: '헤어스타일', hairColor: '머리색', face: '얼굴', skin: '피부색', eyewear: '안경', beard: '수염' };
 const DEFAULT_LOOK = { hair: 'short-up', hairColor: 'black', face: 'f1', skin: 's2', eyewear: null, beard: null, build: 'a' };
@@ -59,7 +60,7 @@ export function mount(container, ctx) {
     ...(savedDraft?.look ? { look: { ...look, ...savedDraft.look } } : {}),
     bodyChangeVisible: true,
     // 임시 렌더러에도 사용자 입력이 그림의 마크업으로 넘어가지 않게 한다.
-    name: '내 러너',
+    name: '내 캐릭터',
   };
   let runnerName = existing?.name ?? savedDraft?.name ?? '';
 
@@ -71,11 +72,11 @@ export function mount(container, ctx) {
     ...intro.map((slide, index) => ({ slide, index, id: 'intro-' + index })),
     { title: '이름을 정해요', name: true, id: 'name' },
     ...OB.QUESTIONS.map((q, i) => ({ title: q.title, survey: i, id: 'q-' + i })),
-    ...(bodyGroup ? [{ ...bodyGroup, title: '어떤 모습으로 시작할까요?', id: 'body' }] : []),
+    ...(bodyGroup ? [{ ...bodyGroup, title: '어떤 체형으로 시작할까요?', id: 'body' }] : []),
     ...groups.map((group, i) => ({ ...group, id: 'look-' + i, first: i === 0 })),
     { title: '함께할 친구를 만나요', pet: true, id: 'pet' },
     { title: '헬스 커넥트 연결', health: true, id: 'health' },
-    { title: '지난 8주 반영', importStep: true, id: 'import', last: true },
+    { title: '지난 8주 기록 가져오기', importStep: true, id: 'import', last: true },
   ];
   let step = Math.max(0, steps.findIndex(entry => entry.id === savedDraft?.stepId));
   let preview;
@@ -238,7 +239,7 @@ export function mount(container, ctx) {
             : () => character.image({ ...data, stage: 1, equipped: {} }, 'stand', { size, scale: character.pixelScale?.() ?? 1 });
         choices[index].replaceChildren(...[picture(size, draw, isHead ? option.name : String(index + 1), isHeight ? 'rn-onboarding__picture--height' : ''),
           isHeight ? h('span', { class: 'rn-onboarding__height-name' }, option.name) : null,
-          recommended && option.id === recommended ? h('span', { class: 'rn-onboarding__rec', 'aria-label': '고른 달리기와 어울리는 모습' }, '추천') : null].filter(Boolean));
+          recommended && option.id === recommended ? h('span', { class: 'rn-onboarding__rec', 'aria-label': '고른 답에 어울리는 체형' }, '추천') : null].filter(Boolean));
       });
     }
     grid.append(...choices);
@@ -247,7 +248,7 @@ export function mount(container, ctx) {
   }
 
   function bodyContent() {
-    const examples = h('div', { class: 'rn-onboarding__body-examples', role: 'group', 'aria-label': '고른 몸의 변화' });
+    const examples = h('div', { class: 'rn-onboarding__body-examples', role: 'group', 'aria-label': '고른 체형의 단계별 모습' });
     function refreshExamples() {
       const start = { ...draft, stage: 1 };
       const grown = { ...draft, stage: 5 };
@@ -265,12 +266,12 @@ export function mount(container, ctx) {
     const mapped = rec ? options.bodyType?.[rec === 'round' ? 0 : 1]?.id ?? null : null;
     const { grid } = pictureChoices('bodyType', refreshExamples, mapped);
     grid.setAttribute('role', 'group');
-    grid.setAttribute('aria-label', '시작 모습');
+    grid.setAttribute('aria-label', '시작 체형');
     return [
       examples,
       grid,
-      rec ? h('p', { class: 'rn-sub' }, '고른 달리기와 어울리는 모습이에요. 마음에 드는 쪽을 골라요.') : null,
-      note('모습은 능력치와 상관없어요. 몸 모습은 달리며 바뀌고, 나중에 원하는 모습으로 고정할 수 있어요.'),
+      rec ? h('p', { class: 'rn-sub' }, '설문 답에 어울리는 체형을 골라 뒀어요. 마음에 드는 쪽으로 바꿔도 돼요.') : null,
+      note('체형은 능력치와 상관없어요. 달릴수록 모습이 바뀌고, 원하는 단계의 모습으로 고정할 수도 있어요.'),
     ];
   }
 
@@ -290,7 +291,7 @@ export function mount(container, ctx) {
         if (key === 'build' || key === 'height') {
           grid.setAttribute('role', 'group');
           grid.setAttribute('aria-label', key === 'build' ? '체격' : '키');
-          return key === 'height' ? h('div', { class: 'rn-stack' }, grid, h('p', { class: 'rn-sub' }, '키는 겉모습만 달라요. 능력치와는 상관없어요.')) : grid;
+          return key === 'height' ? h('div', { class: 'rn-stack' }, grid, h('p', { class: 'rn-sub' }, '키는 보이는 모습만 달라져요. 능력치와는 상관없어요.')) : grid;
         }
         return h('fieldset', { class: 'rn-onboarding__choices' }, h('legend', {}, NAMES[key]), grid);
       }
@@ -329,12 +330,12 @@ export function mount(container, ctx) {
       return choice;
     }));
     return [
-      h('div', { class: 'rn-grid-3 rn-onboarding__picture-grid', role: 'group', 'aria-label': '반려동물 종류' }, choices),
-      h('p', { class: 'rn-sub' }, '함께 달린 땀방울만큼 아기 → 어린 → 다 큰 모습으로 자라요. 쉬어도 줄지 않아요.'),
+      h('div', { class: 'rn-grid-3 rn-onboarding__picture-grid', role: 'group', 'aria-label': '펫 종류' }, choices),
+      h('p', { class: 'rn-sub' }, '함께 달릴수록 아기 → 어린 → 어른 모습으로 성장해요. 한번 성장한 모습은 그대로예요.'),
       h('label', { class: 'rn-stack' }, h('span', {}, '이름(1~8자)'), name, error),
       h('h3', { class: 'rn-body' }, '역할'),
       roles,
-      h('p', { class: 'rn-cap' }, '역할은 대결 효과예요. 주 1번 바꿀 수 있어요.'),
+      h('p', { class: 'rn-cap' }, '역할에 따라 대결에서 받쳐 주는 능력치가 달라요. 일주일에 한 번 바꿀 수 있어요.'),
     ];
   }
   let petNameInput = null, petErrorEl = null;
@@ -366,7 +367,7 @@ export function mount(container, ctx) {
         if (redo) save(name);
         else go(step + 1);
       },
-    }, h('label', { for: input.id }, '러너 이름'), input,
+    }, h('label', { for: input.id }, '캐릭터 이름'), input,
     h('p', { id: 'rn-onboarding-name-hint', class: 'rn-sub' }, '1~10자로 적어 주세요. 설정에서 언제든 바꿀 수 있어요.'), error);
   }
 
@@ -379,20 +380,20 @@ export function mount(container, ctx) {
         return btn;
       }));
     return [h('p', { class: 'rn-sub' }, `${index + 1} / ${OB.QUESTIONS.length} · ${q.use}`), list,
-      h('p', { class: 'rn-cap' }, '몸을 묻지 않아요. 답은 시작 몫과 추천에만 쓰고, 그 뒤의 성장은 달린 기록으로만 정해져요.')];
+      h('p', { class: 'rn-cap' }, '달리기 습관만 물어요. 답은 시작 능력치 배분과 추천에만 쓰고, 그 뒤 성장은 달린 기록으로만 정해져요.')];
   }
 
   function healthContent() {
     return [
-      h('p', {}, '달린 기록은 안드로이드의 헬스 커넥트에서 읽어요. 폰 앱에서 열려요.'),
-      note('지금은 웹 시험판이라 연결은 준비 중이에요. 견본 기록·파일 가져오기·위치로 기록은 쓸 수 있어요.'),
-      h('p', { class: 'rn-sub' }, '경로·심박 같은 선택 권한은 그 기능을 처음 쓸 때 따로 물어요. 허락하지 않아도 앱은 계속 쓸 수 있어요.'),
+      h('p', {}, '달린 기록은 안드로이드의 헬스 커넥트에서 읽어요. 폰 앱에서 쓸 수 있어요.'),
+      note('지금은 웹 시험판이라 연결은 준비 중이에요. 견본 기록, 파일 가져오기, 위치 기록은 지금 쓸 수 있어요.'),
+      h('p', { class: 'rn-sub' }, '위치·심박 같은 선택 권한은 그 기능을 처음 쓸 때 따로 물어요. 허락하지 않아도 앱은 계속 쓸 수 있어요.'),
     ];
   }
 
   function importContent() {
     return [
-      h('p', {}, '헬스 커넥트가 연결되면 지난 8주 달리기를 하루·주간 한도 그대로 성장에 반영해요. 준비 중이에요.'),
+      h('p', {}, '헬스 커넥트를 연결하면 지난 8주 달리기도 성장에 반영해요(하루·주간 한도는 똑같이 적용돼요). 지금은 준비 중이에요.'),
       h('p', { class: 'rn-sub' }, '지금은 오늘부터 시작해요.'),
     ];
   }
@@ -447,7 +448,7 @@ export function mount(container, ctx) {
     page.replaceChildren(h('div', { class: 'rn-onboarding__scroll rn-onboarding__gift' },
       title('첫 선물'),
       giftStage,
-      h('p', { class: 'rn-sub' }, pet ? `함께할 친구는 ${store.get('pets')?.name ?? pet.name}예요.` : null, ' 선물은 꾸미기에서 바꿀 수 있어요.'),
+      h('p', { class: 'rn-sub' }, pet ? `함께할 친구는 ${josa(store.get('pets')?.name ?? pet.name, '이에요/예요')}.` : null, ' 선물은 꾸미기에서 바꿀 수 있어요.'),
       h('ul', { class: 'rn-onboarding__gifts', 'aria-label': '받은 아이템' }, gifts)),
     footer(button('홈으로', () => ctx.navigate('home'), 'lg block'),
       button('주간 목표 고르기', () => ctx.navigate('goals'), 'primary lg block')));
@@ -510,11 +511,11 @@ export function mount(container, ctx) {
       pickingBody ? bodyContent() : current.pet ? petContent() : current.name ? nameForm() : [
         // 사진으로 만들기 안내는 맨 위에 둔다(아래로 스크롤해야만 보이면 못 찾는다)
         current.first ? h('div', { class: 'rn-card rn-card--tinted rn-card--tight rn-stack' },
-          h('strong', {}, '사진으로 만들기 — 지인 시험에서 열려요'),
-          h('p', { class: 'rn-sub' }, '지금은 아래에서 직접 고르는 길만 있어요. 이 앱은 사진을 받거나 보내지 않아요.')) : null,
+          h('strong', {}, '사진으로 만들기 · 준비 중'),
+          h('p', { class: 'rn-sub' }, '지금은 사진 없이 아래에서 직접 골라 만들어요.')) : null,
         ...lookContent(current.keys)].filter(Boolean));
     page.replaceChildren(top, h('div', { class: 'rn-onboarding__preview' },
-      previewTitle, redo ? note('몸 상태는 그대로예요') : null,
+      previewTitle, redo ? note('능력치와 기록은 그대로예요') : null,
       pickingBody ? h('p', { class: 'rn-sub' }, '달린 기록에 따라 캐릭터의 모습이 조금씩 달라져요.') : null,
       stage), content, footer(next));
     if (!preview) startPreview(runner, draft, { pose: 'stand', size: 260 });

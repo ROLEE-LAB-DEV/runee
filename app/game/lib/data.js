@@ -62,7 +62,7 @@ export function playerData(ctx) {
   const gear = [...new Set(Object.values(saved.equipped ?? {}))]
     .map((id) => id && owned.find((item) => item.id === id)).filter(Boolean);
   const me = {
-    id: saved.id || 'me', name: saved.name || '내 러너', stats: engine.displayStats(body),
+    id: saved.id || 'me', name: saved.name || '내 캐릭터', stats: engine.displayStats(body),
     gear, strategy: 'even', isMe: true,
   };
   const cell = body.cell ?? engine.cellOf(engine.power(me.stats));
@@ -93,19 +93,19 @@ export function resultComparison(ctx, input, rank, at) {
   if (hadRunner) {
     const past = engine.rebuildBody(runs, { ...ctx.engineOptions?.(now), now });
     const prior = engine.battleWhatIf(input, { stats: engine.displayStats(past) });
-    if (prior.rank > rank) return '4주 전의 나였다면 ' + prior.rank + '위였어요.';
+    if (prior.rank > rank) return '4주 전의 나였다면 ' + prior.rank + '위였을 거예요.';
   }
   const { gear } = input.entrants.find((runner) => runner.isMe);
   // 메달 칸의 메달이 없었다면: 순위가 실제로 달라진 날에만 보인다(메달 능력치 때문에 졌다고 느끼지 않게)
   const withoutMedal = gear.filter((item) => item.slot !== (engine.MEDAL_SLOT ?? 'charm'));
   if (withoutMedal.length !== gear.length) {
     const prior = engine.battleWhatIf(input, { gear: withoutMedal });
-    if (prior.rank !== rank) return '이 메달이 없었다면 ' + prior.rank + '위였어요.';
+    if (prior.rank !== rank) return '이 메달이 없었다면 ' + prior.rank + '위였을 거예요.';
   }
   const withoutShoes = gear.filter((item) => item.slot !== 'shoes');
   if (withoutShoes.length !== gear.length) {
     const prior = engine.battleWhatIf(input, { gear: withoutShoes });
-    if (prior.rank !== rank) return '이 신발이 없었다면 ' + prior.rank + '위였어요.';
+    if (prior.rank !== rank) return '이 신발이 없었다면 ' + prior.rank + '위였을 거예요.';
   }
   return null;
 }

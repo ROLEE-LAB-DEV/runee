@@ -1,6 +1,7 @@
 // 메달을 땄을 때의 연출(6차, A6 5장): 1.5초 안에 메달이 나타나고 이름이 크게, 능력치는 작게. 한 번 눌러 넘긴다. 효과음 한 번.
 // 같은 판에 둘 이상 따면 큰 것 하나만 연출하고 나머지는 한 줄. 문구는 D1 말투 기준(메달은 "따다").
 import { h, loadCss, sheet } from '../core/ui.js';
+import { josa } from '../copy/josa.js';
 
 const artOf = item => String(item.art || '').replace(/^badges\//, '').replace(/-s\.webp$/, '');
 
@@ -34,13 +35,13 @@ export function openMedalMoment(ctx, list) {
   const equippedNow = ctx.store.get('character')?.equipped?.charm === big.id;
   const cut = isCut(ctx, big);
   const statLine = [ctx.medals.lib.bonusText(big, STATS),
-    cut ? '상한에 닿아 적용되지 않아요' : equippedNow ? '메달 칸에 끼웠어요' : '메달 칸에는 다른 메달이 끼워져 있어요'].filter(Boolean).join(' · ');
+    cut ? '상한에 닿아 적용되지 않아요' : equippedNow ? '장착했어요' : '지금은 다른 메달을 장착하고 있어요'].filter(Boolean).join(' · ');
   const body = h('div', { class: 'mm' },
     h('div', { class: 'mm__stage rn-anim-pop' }, medalImg(ctx, big, { cls: 'mm__img--big' })),
-    h('h3', { class: 'mm__name' }, `${big.name}을 땄어요`),
+    h('h3', { class: 'mm__name' }, `${josa(big.name, '을/를')} 땄어요`),
     h('p', { class: ('mm__stat rn-num' + (cut ? ' mm__stat--cut' : '')) }, statLine),
     rest.length ? h('p', { class: 'rn-sub' }, `${rest.map(medal => medal.name).join(', ')}도 땄어요`) : null,
-    h('p', { class: 'rn-sub' }, '꾸미기의 배지 칸에서 메달을 바꿔 낄 수 있어요.'));
+    h('p', { class: 'rn-sub' }, '꾸미기 > 배지·메달에서 메달을 바꿔 장착할 수 있어요.'));
   ctx.ui.sound?.('medal', ctx.store.get('settings'));
   return sheet({ title: '', body, actions: [{ label: '확인', cls: 'primary' }] });
 }

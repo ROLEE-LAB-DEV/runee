@@ -4,7 +4,7 @@
 const KEYS = ['cardio', 'tempo', 'endurance', 'sprint', 'legs'];
 
 export const TYPES = [
-  { id: 'balanced',  name: '고르게 자라는 균형형', pair: null },
+  { id: 'balanced',  name: '고른 균형형', pair: null },
   { id: 'breath',    name: '깊은 숨 꾸준형',       pair: [['cardio', 'tempo'], ['cardio', 'endurance']] },
   { id: 'kick',      name: '막판 질주형',          pair: [['cardio', 'sprint']] },
   { id: 'hill-light', name: '가벼운 오르막형',     pair: [['cardio', 'legs']] },

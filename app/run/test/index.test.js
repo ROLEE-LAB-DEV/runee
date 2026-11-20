@@ -44,22 +44,22 @@ test('성장 요약은 두 엔진의 이유와 한도를 읽고 설정에 따라
     batteryLine: '',
     capSaved: '',
     hasCap: false,
-    capMessage: '오늘은 여기까지 올랐어요, 내일 또 오를 수 있어요. 기록과 인증은 그대로 남아요.',
+    capMessage: '오늘 성장은 여기까지예요. 달린 기록과 인증은 그대로 저장돼요. 성장 배터리는 내일 다시 채워져요.',
     distanceLine: null,
     exclusionLine: null,
     collectionLine: null,
     timeLine: null,
-    stage: '축하해요! 외형이 2단계로 올랐어요.',
+    stage: '2단계로 성장했어요!',
     sweat: 12,
   });
-  assert.equal(growthSummary(result, { run: { durationSec: 1800 } }).timeLine, '오늘 달린 시간 30분으로 땀방울 +12, 성장 +0.5');
+  assert.equal(growthSummary(result, { run: { durationSec: 1800 } }).timeLine, '오늘 30분 달려서 땀방울 +12 · 성장 +0.5');
   assert.equal(growthSummary(result, { bodyChangeVisible: false }).stage, '');
   assert.equal(growthSummary(result, { stats: { cardio: { name: '테스트 이름' } } }).gains[0].label, '테스트 이름');
 });
 
 test('성장 요약은 걷기 거리 비유와 제외 이유를 각각 한 줄로 만든다', () => {
   const run = { activity: 'walk', distanceM: 5_200 };
-  assert.equal(growthSummary({}, { run }).distanceLine, '오늘 5.2km는 서울 지하철 약 4정거장');
+  assert.equal(growthSummary({}, { run }).distanceLine, '오늘 5.2km는 서울 지하철 약 4정거장이에요');
   const result = { reasons: [{ code: 'check-record', text: '속도 안내' }],
     notices: [{ code: 'check-record', text: '속도 안내' }] };
   const summary = growthSummary(result, { run: { distanceM: 3_000 }, recordSaved: true });
@@ -128,9 +128,9 @@ test('성장 순간은 가장 큰 양의 증가량과 단계 설정에 맞춰 �
   assert.deepEqual(biggestGain(result.gains), { stat: 'tempo', label: '지속력', value: .8 });
   assert.equal(biggestGain({ tempo: .81, cardio: .84 }).stat, 'cardio');
   assert.equal(biggestGain({ cardio: 0, tempo: -1 }), null);
-  assert.equal(growthMoment(result).title, '3단계 달성!');
-  assert.equal(growthMoment(result, { stages: [{ n: 3, name: '리듬' }] }).title, '3단계 ‘리듬’ 달성!');
-  assert.equal(growthMoment(result, { bodyChangeVisible: false }).title, '지속력이 0.8 자랐어요');
-  assert.equal(growthMoment({ gains: { sprint: 1.2 } }).title, '스퍼트가 1.2 자랐어요');
+  assert.equal(growthMoment(result).title, '3단계로 성장했어요');
+  assert.equal(growthMoment(result, { stages: [{ n: 3, name: '리듬' }] }).title, '3단계로 성장했어요 · 리듬');
+  assert.equal(growthMoment(result, { bodyChangeVisible: false }).title, '지속력이 0.8 올랐어요');
+  assert.equal(growthMoment({ gains: { sprint: 1.2 } }).title, '스퍼트가 1.2 올랐어요');
   assert.equal(growthMoment({ gains: {} }).title, '달리기를 성장에 반영했어요');
 });

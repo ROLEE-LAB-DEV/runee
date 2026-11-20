@@ -17,7 +17,7 @@ import * as engine from './engine/index.js';
 ## 0. 공통
 
 ```js
-engine.VERSION                 // 'runee-engine/2.5' — 결과 자료에 함께 저장한다
+engine.VERSION                 // 'runee-engine/2.6' — 결과 자료에 함께 저장한다
 engine.STAT_KEYS               // ['cardio', 'tempo', 'endurance', 'sprint', 'legs']
 engine.STAT_LABELS             // { cardio: '심폐력', tempo: '지속력', endurance: '지구력', sprint: '스퍼트', legs: '각력' }
 engine.STRATEGIES              // [{ id: 'front', label: '선행', hint: '...' }, { id: 'even', label: '균형', ... }, { id: 'closer', label: '추입', ... }]
@@ -317,6 +317,25 @@ engine.rollGift({ userId, kind: 'collection', key: 'badges-6', grades, pity })
 - `giftOdds('collection', pity, key)`로 그 단계의 실제 확률을 본다.
 - **공식 판은 달린 사람에게만(2.5).** `engine.officialEntry(runs, options)` → `{ open, lastRunDay, openUntil }`. 도장 날이 오늘을 넣어 최근 `OFFICIAL_WINDOW_DAYS`(7)일 안에 있으면 열린다. 연습 판은 늘 열려 있다. 메달과 순위 보상은 공식 판에만 걸린다.
 
+## 4-4. 펫 — `PETS`, `petMeets`, `petItem`, `petBond` (2.6)
+
+설계는 `design/A7-펫.md`. 펫은 모두 정해진 조건으로 만난다(무작위·판매 없음). 데리고 달리는 한 마리의 능력치만 펫 칸(`pet`)에 들어간다.
+
+```js
+engine.petMeets(progress, ownedIds)
+// → { basic: { open, picks, choices, next }, pets: [{ id, name, kind, tier, how, owned, ready, have, need }] }
+engine.petItem({ petId: 'pet-jindo', sweat: 300 })          // { id, slot: 'pet', name, tier, bond: 'close', bonus: { tempo: 0.15, endurance: 0.038 } }
+engine.petItem({ petId: 'pet-dog', sweat: 0, role: 'cheer' }) // 기본 펫은 역할이 능력치를 정한다
+engine.petBond(sweat)                                        // { id, label, scale, next, left }
+```
+
+- **등급**(`PET_TIERS`): 기본 0.2 · 특별 0.25 · 희귀 0.3(단짝일 때의 능력치 합). 가장 큰 능력치는 어느 등급이든 0.2.
+- **친해지는 단계**(`PET_BOND`): 그 펫과 함께한 달리기 땀방울 0 · 220 · 1,000에서 새 친구(능력치 50%) · 친한 친구(75%) · 단짝(100%).
+- **기본 펫 셋**은 `BASIC_MEETS`의 조건이 열릴 때마다 아직 없는 것 가운데 하나를 고른다(`basic.picks` = 지금 고를 수 있는 수). 첫 만남은 도장 날 2일, 가입 7일이 지났으면(`progress.daysSinceJoin >= 7`) 1일에도 열린다.
+- **특별·희귀 펫**은 `PETS[i].mission`의 `progress[stat] >= need`이면 `ready`.
+- **`progress`는 앱이 기록 전체로 다시 셈해 넘긴다:** `stampDays` · `goalsMet` · `certDays` · `officialRaces` · `streakWeeks` · `totalKm`(주에 30km까지만 더한 누적) · `badgeCount` · `peakLeague` · `hillMasters` · `winterEvent` · `daysSinceJoin`. 없는 값은 0.
+- 칸의 러너(가상의 상대)의 펫은 0.2 그대로다.
+
 ## 5. 돌리는 법
 
 프로젝트 맨 위에서 Node.js 24로 실행한다. 패키지 설치와 빌드가 필요 없다.
@@ -353,6 +372,7 @@ node --input-type=module -e "import('./engine/index.js').then(e=>console.log(Obj
 | 2026-11-19 | 1.8 | 경주 해설 36개와 결과의 다음 한 수를 추가했다. 활동 기록에 표시된 걷기·달리기 종류를 성장에서 먼저 확인한다. |
 
 | 2026-11-20 | 2.0 | **A4 성장 모델.** 능력치 = 10 + 시작 몫 + 지금 기본기 + 폼. 기본기 곡선의 끝을 눕힘(35점 위, 최대 75). 쉼 규칙 "나"(28일 뒤부터 줄고 바닥 80%, 되찾기 3배). 컨디션을 없앰(늘 50). 달리기 힘과 리그 칸(`power`, `cellOf`, `leagueOf`, `ladderAt`, `cellRoster`, `pickLineup`, `cellStanding`), `statParts`, `battleWhatIf`, `applyRun().ladder`를 더함. 몸 자료의 판은 `runee-body/2`(칸 `base`, `start`, `power`, `peakPower`, `cell`이 늘었다). 옛 몸 자료는 `rebuildBody`로 다시 만든다. |
+| 2026-11-20 | 2.6 | 펫: `PETS`(기본 3 · 특별 6 · 희귀 4), `petMeets`, `petItem`, `petBond`(4-4). 다른 결과는 2.5와 같다. |
 | 2026-11-20 | 2.5 | `officialEntry`, `OFFICIAL_WINDOW_DAYS`: 공식 판은 최근 7일 안에 달린 사람에게만(사용자 결정). 다른 결과는 2.4와 같다. |
 | 2026-11-20 | 2.4 | 메달의 능력치와 배지 수집 보상: `medalsFrom`, `bestMedal`, `badgeCollection`, `MEDALS`, `BADGE_COLLECTION`, `rollGift`의 `kind: 'collection'`(4-3). 성장·대결·기존 선물의 결과는 2.3과 같다. |
 | 2026-11-20 | 2.3 | 달려서 받는 선물: `giftDays`, `rollGift`, `giftOdds`, `newGiftPity`, `GIFT`(4-2). 성장·대결의 결과는 2.2와 같다. |

@@ -1,24 +1,8 @@
-import { STAT_KEYS } from '../../../engine/index.js';
-
-const balanced = '고른 균형형';
-const names = {
-  'cardio:tempo': '앞장서는 페이스형',
-  'cardio:endurance': '지치지 않는 엔진형',
-  'cardio:sprint': '막판 질주형',
-  'cardio:legs': '언덕 돌파형',
-  'tempo:endurance': '한결같은 장거리형',
-  'tempo:sprint': '버티다 치고 나가는형',
-  'tempo:legs': '단단한 리듬형',
-  'endurance:sprint': '끝까지 남는 역전형',
-  'endurance:legs': '오르막 장거리형',
-  'sprint:legs': '힘찬 스퍼트형',
-};
+// 러너 유형 이름은 core/runner-type.js 한 벌만 쓴다(D1 문구조사표 5-4). 이 파일은 ctx가 없을 때의 대체만 맡는다.
+import { runnerType } from '../../core/runner-type.js';
 
 export function fallbackRunnerType(stats) {
-  const ranked = STAT_KEYS.toSorted((a, b) => stats[b] - stats[a]);
-  if (stats[ranked[0]] - stats[ranked.at(-1)] < 2) return balanced;
-  const pair = STAT_KEYS.filter((key) => key === ranked[0] || key === ranked[1]);
-  return names[pair.join(':')];
+  return runnerType(stats).name;
 }
 
 export function runnerTypeName(ctx, stats) {

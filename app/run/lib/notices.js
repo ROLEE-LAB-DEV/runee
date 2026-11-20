@@ -1,3 +1,6 @@
+import { GROWTH } from '../../copy/ko.js';
+import { noticeText } from '../../copy/engine-text.js';
+
 const BLOCKED_TEXT = /상점|결제|구매|충전|유료|할인|구독|판매|장바구니|측정|부상\s*위험|근력/;
 const CAP_CODES = ['day-cap', 'stat-cap', 'growth-enough'];
 const SAVED = '달린 기록과 인증은 그대로 저장돼요';
@@ -6,7 +9,7 @@ export function selectNotices(items, settings) {
   if (!Array.isArray(items)) return [];
   const seen = new Set();
   return items.flatMap(item => {
-    const { level = 1, code, key, text } = typeof item === 'string' ? { text: item } : (item ?? {});
+    const { level = 1, code, key, text } = typeof item === 'string' ? { text: item } : { ...(item ?? {}), text: noticeText(item) };
     if (![1, 2, 3].includes(level) || (level === 1 && settings?.hideLevel1Notices === true) ||
         typeof text !== 'string' || !text.trim() || BLOCKED_TEXT.test(text)) return [];
     return [{ level, code: code ?? key ?? text, text, ...(key && { key }) }];
@@ -36,7 +39,7 @@ export function growthFeedback(result, preview, settings) {
   if (Number.isFinite(battery?.before) && Number.isFinite(battery?.after)) {
     const before = Math.round(battery.before);
     const after = Math.round(battery.after);
-    batteryLine = dayCap?.text ?? (before === after ? `성장 배터리는 ${after}% 그대로예요` : `이번 달리기로 ${before}% → ${after}%`);
+    batteryLine = dayCap?.text ?? GROWTH.battery(before, after);
   }
   const capSaved = cap && ![batteryLine, ...notices.map(({ text }) => text)].some(text => text.includes(SAVED))
     ? `${SAVED}.` : '';

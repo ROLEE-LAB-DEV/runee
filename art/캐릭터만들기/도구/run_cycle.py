@@ -51,10 +51,29 @@ def alpha_of(a, tol=9, shadow_k=20):
     return np.asarray(al).astype(np.float32)
 
 
+PET_GC = True   # 2026-11-20 T5 펫: 흰·크림 발이 배경 그림자와 비슷해 지워지므로 펫은 그랩컷으로 가른다
+
+
+def alpha_gc(a):
+    """그랩컷: 가장자리에서 이어진 배경색 = 확실한 배경, 배경과 많이 다른 곳 = 물체일 가능성, 나머지(옅은 그림자·크림 발)는 그랩컷이 가른다."""
+    im = a.astype(np.uint8)
+    bg = bg_estimate(a); diff = np.abs(a - bg).max(2)
+    mask = np.full(diff.shape, cv2.GC_PR_BGD, np.uint8)
+    mask[diff > 28] = cv2.GC_PR_FGD
+    cand = (diff <= 6).astype(np.uint8); n, lab = cv2.connectedComponents(cand, connectivity=4)
+    border = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+    mask[np.isin(lab, list(border)) & (cand > 0)] = cv2.GC_BGD
+    bgd = np.zeros((1, 65), np.float64); fgd = np.zeros((1, 65), np.float64)
+    cv2.grabCut(cv2.cvtColor(im, cv2.COLOR_RGB2BGR), mask, None, bgd, fgd, 5, cv2.GC_INIT_WITH_MASK)
+    fg = ((mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD)).astype(np.uint8)
+    al = Image.fromarray(fg * 255).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
+    return np.asarray(al).astype(np.float32)
+
+
 def cells(sheet, kind='body'):
     im = Image.open(sheet).convert('RGB')
     a = np.asarray(im, dtype=np.float32)
-    al = alpha_of(a, shadow_k=20 if kind == 'body' else 70)
+    al = alpha_gc(a) if (kind != 'body' and PET_GC) else alpha_of(a, shadow_k=20 if kind == 'body' else 70)
     H, W = al.shape
     am = (al > 40).astype(np.uint8)
     n, lab, st, cen = cv2.connectedComponentsWithStats(am, connectivity=8)

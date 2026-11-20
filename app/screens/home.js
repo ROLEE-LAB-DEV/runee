@@ -1,8 +1,12 @@
+import { LIMITS, SAVED } from '../copy/ko.js';
+import { josa } from '../copy/josa.js';
+import { noticeText, reasonText } from '../copy/engine-text.js';
+
 const AVATAR_SIZE = 260;
 const NOTICE_DURATION = 3 * 24 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const VISIT_KEY = 'runee.home.visits';
-const CAP_COPY = '오늘 성장은 여기까지 반영돼요. 달린 기록과 인증은 그대로 저장돼요. 내일 다시 채워져요.';
+const CAP_COPY = LIMITS.day;
 
 function calendarDay(date) {
   return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY_MS;
@@ -50,7 +54,7 @@ const sumOf = obj => Object.values(obj ?? {}).reduce((a, b) => a + b, 0);
 
 function loadNotice(h, notice, closeButton = null) {
   return h('div', { class: 'rn-note home-load-notice', 'data-level': notice.level },
-    h('p', {}, notice.text), closeButton);
+    h('p', {}, noticeText(notice)), closeButton);
 }
 
 function weekOf(now, runs) {
@@ -124,7 +128,7 @@ export function mount(container, ctx) {
       body: content,
     });
     const dialog = content.closest('.rn-sheet');
-    dialog.setAttribute('aria-label', result.pending ? '반영 대기' : '달리기를 성장에 반영했어요');
+    dialog.setAttribute('aria-label', result.pending ? '성장을 반영하지 못했어요' : '달리기를 성장에 반영했어요');
     // 공통 시트는 닫기 버튼과 바깥 영역 모두에서 요소를 제거한다.
     sheetObserver = new MutationObserver(() => {
       if (dialog.isConnected) return;
@@ -181,7 +185,7 @@ export function mount(container, ctx) {
     return h('div', { class: 'rn-stack home-result' },
       notice ? loadNotice(h, notice) : null,
       h('div', { class: compact ? 'rn-stack home-result-summary home-result-summary--quiet' : 'rn-stack home-result-summary' },
-        result.stageUp ? h('p', { class: 'home-stage-up' }, `외형이 ${result.stageUp.to}단계가 됐어요`) : null,
+        result.stageUp ? h('p', { class: 'home-stage-up' }, `${result.stageUp.to}단계로 성장했어요`) : null,
         h('dl', { class: 'home-gains' }, labels.STAT_KEYS.map((key, index) => {
           const gain = Math.max(0, result.gains?.[key] ?? 0);
           const amount = h('span', { class: 'rn-num', 'aria-hidden': 'true' });
@@ -200,17 +204,17 @@ export function mount(container, ctx) {
         })),
         h('p', { class: 'rn-row' }, icon('sweat'), h('strong', {}, `땀방울 +${result.sweat ?? 0}`)),
         timeLine ? h('p', { class: 'rn-sub', 'data-time-reward': 'true' }, timeLine) : null),
-      (result.reasons ?? []).map(({ text }) => h('p', { class: 'rn-sub', 'data-reason': 'true' }, text)),
+      (result.reasons ?? []).map(reason => h('p', { class: 'rn-sub', 'data-reason': 'true' }, reasonText(reason))),
       restText ? h('p', { class: 'rn-sub', 'data-rest': 'true' }, restText) : null,
       cappedToday ? h('div', { class: 'rn-between' },
         h('span', { class: 'rn-sub' }, '오늘 성장 배터리'), batteryCells(4, true))
-        : battery ? h('p', { class: 'rn-sub rn-num' }, `오늘 성장 배터리 ${Math.round(battery.before)}% → ${Math.round(battery.after)}%`) : null,
-      result.sweatFull && !cappedToday ? ui.note('땀방울이 가득 찼어요. 쓰면 다시 쌓여요.') : null,
+        : battery ? h('p', { class: 'rn-sub rn-num' }, `성장 배터리 ${Math.round(battery.before)}% → ${Math.round(battery.after)}%`) : null,
+      result.sweatFull && !cappedToday ? ui.note('땀방울이 가득 찼어요. 쓰고 나면 다시 모여요.') : null,
       result.collection?.length ? ui.note(ctx.medals.lib.collectionLine(result.collection)) : null,
-      newItems.length ? ui.note(['새 이력 아이템을 얻었어요', itemNames.length ? ` · ${itemNames.join(', ')}` : null]) : null,
+      newItems.length ? ui.note(['새 기념 아이템을 받았어요', itemNames.length ? ` · ${itemNames.join(', ')}` : null]) : null,
       cappedToday ? ui.note(CAP_COPY)
         : week || distance
-          ? ui.note('오늘 성장은 여기까지 반영돼요. 달린 기록과 인증은 그대로 저장돼요.') : null);
+          ? ui.note(week ? LIMITS.week : `오늘 성장은 여기까지예요. ${SAVED}`) : null);
   }
 
   function noticeCard(now) {
@@ -251,7 +255,7 @@ export function mount(container, ctx) {
           [ui.curveFigure(ctx.store.get('app')?.lastRun?.curve), ...ui.INFO.curve]),
         batteryCells(step)),
       dayCapHit ? h('p', { class: 'rn-sub' }, CAP_COPY)
-        : fullMinutesLeft > 0 ? h('p', { class: 'rn-sub' }, `${Math.ceil(fullMinutesLeft)}분 더 가득 자라요`) : null);
+        : fullMinutesLeft > 0 ? h('p', { class: 'rn-sub' }, `앞으로 ${Math.ceil(fullMinutesLeft)}분은 성장이 잘 붙어요`) : null);
   }
 
   function goalRow(runs) {
@@ -310,7 +314,7 @@ export function mount(container, ctx) {
     const aim = store.get('profile')?.onboarding?.answers?.aim;
     const lastRun = [...(store.get('runs') ?? [])].filter(run => run?.startedAt).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt)).at(-1);
     if (newRun) {
-      step = button('새 기록 반영하기', () => apply(newRun.id), 'primary lg block');
+      step = button('성장에 반영하기', () => apply(newRun.id), 'primary lg block');
     } else if (aim === 'share' && lastRun) {
       step = button('인증 만들기', () => navigate('share', { runId: lastRun.id }), 'primary lg block');
     } else if (aim === 'habit' && !ctx.goals.status(store.get('runs') ?? []).target) {
@@ -337,16 +341,16 @@ export function mount(container, ctx) {
     const myLabel = labels.leagueLabel(mine), todayLabel = labels.leagueLabel(today);
     const away = restDays != null && restDays >= 28;
     const sameCell = (body.cell ?? mine.cell) === mine.cell;
-    const toNext = mine.summit ? null : `다음 칸까지 힘 ${Math.max(0.1, mine.toNext).toFixed(1)}`;
+    const toNext = mine.summit ? null : mine.toNextSeconds > 0 ? `다음 승급까지 강변 5km 약 ${Math.max(1, Math.round(mine.toNextSeconds))}초` : '다음 승급이 가까워요';
     const inCell = mine.summit ? 1 : Math.max(0, Math.min(1, 1 - mine.toNext / Math.max(0.1, mine.high - mine.low)));
     return h('section', { class: 'rn-card rn-stack home-league', 'aria-label': '내 리그' },
       h('div', { class: 'rn-between' },
         ui.titleWithInfo(h('h2', { class: 'rn-h3' }, '내 리그'), '내 리그와 오늘의 상대', ui.INFO.league),
         h('strong', { class: 'home-league-name' }, myLabel)),
       away ? h('p', { class: 'rn-body', 'data-rest': 'true' }, labels.REST_COPY.welcomeBack(myLabel)) : null,
-      h('div', { class: 'rn-progress', role: 'progressbar', 'aria-label': '이 칸에서 다음 칸까지', 'aria-valuenow': Math.round(inCell * 100), 'aria-valuemin': 0, 'aria-valuemax': 100 },
+      h('div', { class: 'rn-progress', role: 'progressbar', 'aria-label': '다음 승급까지', 'aria-valuenow': Math.round(inCell * 100), 'aria-valuemin': 0, 'aria-valuemax': 100 },
         h('i', { style: { '--val': inCell } })),
-      h('p', { class: 'rn-sub rn-num' }, mine.summit ? '가장 높은 리그에 올랐어요' : `${toNext}${mine.toNextSeconds > 0 ? ` · 강변 5km 약 ${Math.max(1, Math.round(mine.toNextSeconds))}초` : ''}`),
+      h('p', { class: 'rn-sub rn-num' }, mine.summit ? '가장 높은 리그에 올랐어요' : toNext),
       !away && !sameCell ? h('p', { class: 'rn-sub' }, `오늘은 ${todayLabel} 러너들과 달려요`) : null,
       away && !sameCell ? h('p', { class: 'rn-sub' }, `오늘의 상대 · ${todayLabel} 러너들`) : null,
       toRegainTotal > 0 ? h('p', { class: 'rn-sub', 'data-rest': 'true' }, labels.REST_COPY.toRegain(toRegainTotal))
@@ -378,7 +382,7 @@ export function mount(container, ctx) {
     const thresholds = ctx.engine.STAGE_THRESHOLDS ?? labels.STAGE_THRESHOLDS;
     const currentThreshold = thresholds?.[stage - 2] ?? 0;
     const progress = next == null ? 1 : Math.max(0, Math.min(1, (average - currentThreshold) / (next - currentThreshold)));
-    const nextLabel = next == null ? '마지막 단계에 도달했어요' : `다음 문턱까지 ${toNext.toFixed(1)}`;
+    const nextLabel = next == null ? '가장 높은 단계예요' : `다음 단계까지 ${toNext.toFixed(1)}`;
     const stats = ctx.engine.displayStats(body);
     const parts = ctx.engine.statParts?.(body) ?? null;
     const toRegainTotal = parts ? labels.STAT_KEYS.reduce((sum, key) => sum + parts[key].toRegain, 0) : 0;
@@ -406,29 +410,29 @@ export function mount(container, ctx) {
     const figure = h('div', { class: 'rn-stage__char home-avatar', role: 'img', 'aria-label': '서 있는 내 캐릭터' });
 
     container.replaceChildren(h('div', { class: 'rn-page home-page' },
-      ui.header(character?.name ? `안녕하세요, ${character.name}` : '안녕하세요', labels.dateKo(now.toISOString()),
+      ui.header(character?.name ? `${character.name} 님, 안녕하세요` : '안녕하세요', labels.dateKo(now.toISOString()),
         h('div', { class: 'rn-row home-header-actions' }, coin, settings)),
       h('section', { class: 'rn-stage rn-stage--float home-stage' },
         h('div', { class: 'rn-stage__floor', 'aria-hidden': 'true' }),
         figure,
-        napping ? h('img', { class: 'home-nap', src: ctx.character.petImageSrc(petId, { pose: 'nap', small: false }), alt: `${store.get('pets')?.name ?? '펫'}가 낮잠을 자요`,
+        napping ? h('img', { class: 'home-nap', src: ctx.character.petImageSrc(petId, { pose: 'nap', small: false }), alt: `${josa(store.get('pets')?.name ?? '펫', '이/가')} 낮잠을 자요`,
           onerror: event => event.currentTarget.remove() }) : null,
         h('p', { class: 'rn-bubble home-bubble' }, speech),
         h('div', { class: 'home-stage-info' },
-          h('h2', { class: 'home-stage-name' }, character?.name || '내 러너'),
+          h('h2', { class: 'home-stage-name' }, character?.name || '내 캐릭터'),
           h('p', { class: 'home-stage-level' }, `${shown}단계 · ${stageName}`),
           h('div', {
-            class: 'rn-progress', role: 'progressbar', 'aria-label': '외형 단계 진행',
+            class: 'rn-progress', role: 'progressbar', 'aria-label': '다음 단계까지 진행',
             'aria-valuenow': Math.round(progress * 100), 'aria-valuetext': nextLabel,
           }, h('i', { style: { '--val': progress } })),
           h('p', { class: 'home-stage-next rn-num' }, nextLabel))),
       nextStep(newRun, battleAvailable, nextStage, week.filter(day => day.count > 0).length, openBattle),
-      ctx.giftCard?.() ?? null,   // 완주 선물: 건네받을 선물이 있을 때만
+      ctx.giftCard?.() ?? null,   // 완주 선물: 받을 선물이 있을 때만
       league,
       weekCard(week, runs, store.get('app')?.onboardedAt),
       noticeCard(now),
       pendingCount > 0 ? h('section', { class: 'rn-card rn-between home-pending' },
-        h('strong', {}, `반영 대기 ${pendingCount}개`),
+        h('strong', {}, `성장에 반영하지 못한 기록 ${pendingCount}개`),
         button('다시 시도', retryPending, 'ghost')) : null,
       battery ? batteryCard(battery) : null,
       h('section', { class: 'rn-card rn-stack' },
@@ -440,13 +444,13 @@ export function mount(container, ctx) {
         parts ? h('div', { class: 'home-parts rn-stack' },
           ui.titleWithInfo(h('strong', {}, '기본기와 폼'), '기본기와 폼', ui.INFO.mastery),
           h('p', { class: 'rn-cap rn-stat-legend' },
-            h('span', {}, h('i', {}), '기본기 · 쌓은 실력'),
-            h('span', {}, h('i', { class: 'is-form' }), '폼 · 요즘 6주'),
-            toRegainTotal > 0 ? h('span', {}, h('i', { class: 'is-regain' }), '되찾을 몫') : null)) : null,
+            h('span', {}, h('i', {}), '기본기 · 오래 남는 능력치'),
+            h('span', {}, h('i', { class: 'is-form' }), '폼 · 최근 6주 달리기'),
+            toRegainTotal > 0 ? h('span', {}, h('i', { class: 'is-regain' }), '되찾을 기본기') : null)) : null,
         button('성장 자세히 보기', () => navigate('growth'), 'block')),
       h('section', { class: 'rn-card rn-stack' },
         h('div', { class: 'rn-row' }, icon('swords'), ui.titleWithInfo(h('h2', { class: 'rn-h2' }, '오늘의 대결'), '비슷한 실력끼리 붙어요', ui.INFO.match)),
-        h('p', { class: 'rn-sub' }, '달려서 키운 능력치와 장착 아이템의 수치로 겨뤄요'),
+        h('p', { class: 'rn-sub' }, '달리기로 올린 능력치와 장착한 장비로 겨뤄요'),
         todayBattles.length ? h('p', { class: 'rn-body' }, `오늘의 결과 · ${todayBattles[0].place}위`) : null,
         !battleAvailable ? button('연습 대결 보기', openBattle, 'block')
           : newRun ? button('대결 보기', openBattle, 'block') : null),

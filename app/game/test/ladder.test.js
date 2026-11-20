@@ -70,7 +70,7 @@ test('신발을 뺀 판에서도 다른 장비는 유지하고 순위가 바뀔 
   const prior = engine.battleWhatIf(input, { gear: [top] });
   assert.notEqual(prior.rank, rank);
   assert.equal(resultComparison({ engine, store: memoryStore() }, input, rank, at),
-    '이 신발이 없었다면 ' + prior.rank + '위였어요.');
+    '이 신발이 없었다면 ' + prior.rank + '위였을 거예요.');
 });
 
 test('4주 전부터 키운 러너가 그때보다 앞서면 성장 비교를 먼저 보여 준다', () => {
@@ -82,7 +82,7 @@ test('4주 전부터 키운 러너가 그때보다 앞서면 성장 비교를 �
   const stats = engine.displayStats(engine.rebuildBody([], { now, profile }));
   const prior = engine.battleWhatIf(input, { stats });
   assert.ok(prior.rank > rank);
-  assert.equal(resultComparison(ctx, input, rank, at), '4주 전의 나였다면 ' + prior.rank + '위였어요.');
+  assert.equal(resultComparison(ctx, input, rank, at), '4주 전의 나였다면 ' + prior.rank + '위였을 거예요.');
 });
 
 test('4주 전과 순위가 같은 경우에는 성장 비교 문구가 없다', () => {

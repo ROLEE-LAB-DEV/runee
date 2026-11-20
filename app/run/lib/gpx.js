@@ -5,7 +5,7 @@ const NO_CSV = 'CSV 파일을 읽을 수 없어요. 위도, 경도, 시간 순�
 const BAD_TIME = '시간을 읽을 수 없어요.';
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_POINTS = 20_000;
-const TOO_MANY_POINTS = '점이 너무 많아요';
+const TOO_MANY_POINTS = '기록된 위치가 너무 많아요. 더 짧은 기록으로 시도해 주세요.';
 const XML_TOKEN = /<!--[^]*?-->|<\?[^]*?\?>|<!\[CDATA\[([^]*?)\]\]>|<(\/?)([\w:.-]+)((?:[^<>"']|"[^"]*"|'[^']*')*)>|([^<]+)/gy;
 
 function seconds(value, allowNumber = false) {
@@ -214,7 +214,7 @@ export function parseRouteFile(name, text) {
 
 export async function readRouteFile(file) {
   if (/\.(gpx|csv)$/i.test(file.name) && file.size > MAX_FILE_BYTES) {
-    return { ok: false, message: '파일이 너무 커요(5MB 이하)' };
+    return { ok: false, message: '파일이 너무 커요. 5MB 이하 파일만 읽을 수 있어요.' };
   }
   let text;
   try {

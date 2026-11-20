@@ -18,7 +18,7 @@ export function backupImporter(ctx, buttonStyle) {
 
   function confirm(backup) {
     const { data, createdAt } = backup;
-    const runner = data.character?.name ? `${data.character.name} 러너` : '처음 설정 전';
+    const runner = data.character?.name ? `캐릭터 ${data.character.name}` : '처음 설정 전';
     const date = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long' }).format(new Date(createdAt));
     status.replaceChildren();
     closeSheet = sheet({

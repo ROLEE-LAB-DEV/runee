@@ -2,6 +2,7 @@
 export { newBody, stageOf, stageProgress, displayStats, statParts } from './lib/body.js';
 export { applyRun, checkRun, rebuildBody, growthBattery, weeklyStreak, giftDays, officialEntry, OFFICIAL_WINDOW_DAYS } from './lib/growth.js';
 export { GIFT, giftOdds, newGiftPity, rollGift } from './lib/gift.js';
+export { PETS, PET_TIERS, PET_BOND, PET_ROLES, BASIC_MEETS, petBond, petItem, petMeets } from './lib/pet.js';
 export { MEDALS, MEDAL_SLOT, COURSE_MASTER_WINS, BADGE_COLLECTION, medalsFrom, bestMedal, badgeCollection } from './lib/medal.js';
 export { gearBonus } from './lib/gear.js';
 export { battle, battleWhatIf, expectedTime, gearTimeDelta } from './lib/race.js';

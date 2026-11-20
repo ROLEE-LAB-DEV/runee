@@ -213,7 +213,7 @@ test('the animation skips a hidden gap and starts the next segment without light
 test('route-free records show the complete summary without attempting a map', () => {
   const frame = at(0.5, {...spec, map: null, route: null, character: null});
   assert.deepEqual(frame.scenes, []);
-  assert.ok(frame.labels.includes('경로 기록 없음'));
+  assert.ok(frame.labels.includes('달린 길 기록 없음'));
   assert.ok(frame.labels.includes('5.20'));
   assert.ok(!frame.labels.includes('© OpenStreetMap contributors'));
 });

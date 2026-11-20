@@ -253,7 +253,7 @@ test('저장 후 다시 읽어 기록이 없으면 실패로 보고 같은 GPS �
   const store = { get: () => runs, set() {} };
   const failure = addRunOnce(store, run);
   assert.equal(failure.added, false);
-  assert.match(failure.error, /^저장 공간이 부족해요…/);
+  assert.match(failure.error, /^저장 공간이 부족해서 저장하지 못했어요/);
   assert.deepEqual(runs, [{ id: 'previous-run' }]);
   store.set = () => { throw new Error('QuotaExceededError'); };
   assert.deepEqual(addRunOnce(store, run), failure);

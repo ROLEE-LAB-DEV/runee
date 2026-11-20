@@ -3,13 +3,13 @@ export function stepForProgress(kind, p) {
   if (p?.stage === 'finish' || (kind === 'png' ? progress >= 1 : progress >= 0.9 && p?.stage !== 'frames')) {
     return '저장할 준비 중';
   }
-  if (kind !== 'png' && progress > 0) return '러너가 출발했어요';
+  if (kind !== 'png' && progress > 0) return '캐릭터가 출발했어요';
   return '오늘 길을 그리는 중';
 }
 
 export function shareCopy(distanceM) {
   const km = Number.isFinite(distanceM) ? Math.max(0, distanceM) / 1000 : 0;
-  const text = `오늘 내 러너가 달린 길 · ${km.toFixed(1)}km #runee`;
+  const text = `오늘 달린 길 ${km.toFixed(1)}km #runee`;
   return { title: text, text };
 }
 

@@ -7,8 +7,8 @@ const SECTIONS = [
 const SOURCES = {
   sample: '견본',
   gpx: '파일',
-  gps: '위치',
-  health: '건강 저장소',
+  gps: '위치 기록',
+  health: '헬스 커넥트',
   manual: '직접 입력',
 };
 const CERT_KINDS = {
@@ -153,7 +153,7 @@ export function mount(container, ctx) {
     const hasRoute = Array.isArray(run.route) && run.route.length > 0;
     const content = h('div', { class: 'rn-stack' },
       h('p', { class: 'rn-body rn-num' }, runMetrics(run)),
-      h('p', { class: 'rn-row' }, icon('route'), hasRoute ? '달린 경로가 있어요' : '저장된 경로가 없어요'),
+      h('p', { class: 'rn-row' }, icon('route'), hasRoute ? '달린 길이 있어요' : '저장된 길이 없어요'),
       h('p', { class: 'rn-row' }, '기록 출처', badge(sourceName(run))),
       run.source === 'manual' ? ui.note('대회에는 쓰이지 않아요') : null);
 
@@ -192,8 +192,8 @@ export function mount(container, ctx) {
     details.setAttribute('aria-haspopup', 'dialog');
     const row = h('li', { class: 'rn-item records-run-row' }, details,
       h('div', { class: 'rn-between records-run-status' },
-        badge(run.applied ? '반영함' : '아직 반영 전', run.applied ? 'accent' : ''),
-        run.applied ? null : button('성장에 반영', () => {
+        badge(run.applied ? '성장 반영됨' : '반영 전', run.applied ? 'accent' : ''),
+        run.applied ? null : button('성장에 반영하기', () => {
           try {
             const result = ctx.applyRun(run.id);
             if (result?.pending) ctx.toast('성장을 반영하지 못했어요. 기록은 그대로 있어요. 다시 시도해 주세요.');
@@ -216,7 +216,7 @@ export function mount(container, ctx) {
   }
 
   function runList(runs) {
-    if (!runs.length) return emptyState('run', '첫 기록을 기다리고 있어요', '달리기 탭 가기', 'run');
+    if (!runs.length) return emptyState('run', '첫 기록을 기다리고 있어요', '달리기로 가기', 'run');
 
     const ordered = newestFirst(runs, 'startedAt');
     const list = h('ul', { class: 'rn-list' }, ordered.slice(0, limit).map(runRow));
@@ -285,7 +285,7 @@ export function mount(container, ctx) {
     summary,
     h('div', { class: 'rn-seg records-seg', role: 'group', 'aria-label': '기록 종류' }, tabs),
     panel,
-    ui.note('경로는 이 기기 안에서만 다뤄요. 공유할 때 출발·도착 구간은 기본으로 가려져요.')));
+    ui.note('달린 길은 이 기기에만 저장돼요. 공유할 때는 출발·도착 근처가 자동으로 가려져요.')));
 
   updateRuns();
   const unsubscribe = [

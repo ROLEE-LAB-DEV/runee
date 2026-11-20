@@ -9,15 +9,15 @@ test('export steps follow progress and the real finish signal, including a GIF r
   assert.equal(stepForProgress('png', { value: 1, stage: 'finish' }), '저장할 준비 중');
   for (const kind of ['gif', 'video']) {
     assert.equal(stepForProgress(kind, 0), '오늘 길을 그리는 중');
-    assert.equal(stepForProgress(kind, 0.01), '러너가 출발했어요');
+    assert.equal(stepForProgress(kind, 0.01), '캐릭터가 출발했어요');
     assert.equal(stepForProgress(kind, 0.9), '저장할 준비 중');
     assert.equal(stepForProgress(kind, { value: 0.7, stage: 'finish' }), '저장할 준비 중');
   }
-  assert.equal(stepForProgress('gif', { value: 0.95, stage: 'frames' }), '러너가 출발했어요');
+  assert.equal(stepForProgress('gif', { value: 0.95, stage: 'frames' }), '캐릭터가 출발했어요');
 });
 
 test('default share title and text use only the distance, to one decimal place', () => {
-  const expected = '오늘 내 러너가 달린 길 · 5.2km #runee';
+  const expected = '오늘 달린 길 5.2km #runee';
   assert.deepEqual(shareCopy(5210), { title: expected, text: expected });
   assert.match(shareCopy(5000).text, /5\.0km/);
 });

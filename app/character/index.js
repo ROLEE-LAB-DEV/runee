@@ -26,6 +26,7 @@ export const options = opts;
 export const version = 'v3-parts';
 
 const BASE = new URL('../assets/character/', import.meta.url);
+const FULL_MIN = 200;   // 이 높이(CSS 픽셀) 이상으로 그릴 때 한 장 완성 그림을 쓴다(홈 260·처음 설정 미리보기 등). 그 아래는 조립 v2
 const SMALL_LIMIT = 200; // 이 높이(픽셀) 이하로 그릴 때는 작은 그림을 쓴다
 
 const POSES = ['stand', 'run', 'portrait', 'rest'];
@@ -135,7 +136,8 @@ export async function image(ch, pose = 'stand', o = {}) {
   const r = resolve(n, pose, size);
   let c;
   if (r.assembled) {
-    const A = await assemble(n, pose, parts.tints, o.frame || 0);
+    // 큰 화면(화면 높이 FULL_MIN 이상)은 한 장 완성 그림이 있으면 그것으로(2026-11-20 밤, 방식 나). o.full: false로 끌 수 있다
+    const A = await assemble(n, pose, parts.tints, o.frame || 0, { full: o.full ?? size >= FULL_MIN });
     const f = A.frame;
     c = document.createElement('canvas');
     c.height = Math.round(px); c.width = Math.max(1, Math.round(f.w * px / f.h));

@@ -23,7 +23,7 @@ const invalidRoute = (message) => ({ pts: [], totalM: 0, durationSec: null, ok: 
 
 export function prepareRoute(points) {
   if (!Array.isArray(points) || points.length < 2) {
-    return invalidRoute('점이 너무 적어요(2개 미만).');
+    return invalidRoute('기록된 위치가 너무 적어요.');
   }
   const breaks = new Set(points.segBreaks);
   const pts = [];
@@ -455,7 +455,7 @@ export function addRunOnce(store, run) {
   } catch {
     // Some stores throw on quota failure, while others leave the old value in place.
   }
-  return { added: false, error: '저장 공간이 부족해요… 기기의 저장 공간을 비운 뒤 다시 시도해 주세요.' };
+  return { added: false, error: '저장 공간이 부족해서 저장하지 못했어요. 공간을 비운 뒤 다시 저장해 주세요.' };
 }
 
 export function estimateZones({ pts, durationSec, totalM }) {

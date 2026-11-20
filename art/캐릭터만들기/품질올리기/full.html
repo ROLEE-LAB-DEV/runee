@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>한 장 완성 그림 확인</title>
+<body style="background:#f3ece2">
+<script type="module">
+// 같은 캐릭터를 조립 v2 ↔ 한 장 완성(나)으로 그려 캡처/<조립|완성>-full-<이름>.png 로 저장 (3배 픽셀, 홈 크기 260).
+// 끝에 32조합 × 색 바꾸기 시험(오류 수)을 window.result에 남긴다.
+const C = await import('/app/character/index.js');
+const ch = (hair, bt, build, extra = {}) => ({ name: '시험', look: { hair, hairColor: 'black', skin: 's2', face: 'f1', build, ...extra }, bodyType: bt, stage: 1, equipped: {} });
+const jobs = [
+  ['short-up-round', ch('short-up', 'round', 'a')],
+  ['ponytail-fslim', ch('ponytail', 'slim', 'b')],
+  ['bob-slim', ch('bob', 'slim', 'a')],
+  ['wavy-fround-갈색', ch('wavy-short', 'round', 'b', { hairColor: 'brown', skin: 's3' })],
+  ['buzz-round-회색', ch('buzz', 'round', 'a', { hairColor: 'gray', skin: 's1' })],
+];
+for (const [name, c] of jobs) {
+  for (const [mode, full] of [['조립', false], ['완성', true]]) {
+    const cv = await C.image(c, 'stand', { size: 260, scale: 3, full });
+    await fetch(`/save/${mode}-full-${name}.png`, { method: 'POST', body: cv.toDataURL('image/png') });
+  }
+}
+let ok = 0, bad = [];
+for (const hair of C.options.hair.map(h => h.id)) for (const bt of ['round', 'slim']) for (const build of ['a', 'b']) for (const hc of ['black', 'ash']) {
+  try { const cv = await C.image(ch(hair, bt, build, { hairColor: hc }), 'stand', { size: 260, scale: 2 }); if (cv.width > 1) ok++; } catch (e) { bad.push(hair + bt + build + e.message); }
+}
+window.result = { ok, bad };
+document.body.append('done ' + ok + ' / bad ' + bad.length);
+</script>

@@ -24,7 +24,7 @@ export const runnerName = (name) => name.replace(/^연습\s+/, '');
 export const closeButton = (click) => button(icon('close'), click, 'rn-btn--icon rn-btn--glass', {
   'aria-label': '닫고 출전 화면으로',
 });
-export const localNotice = () => hint('공식 결과는 이 기기 안에만 저장돼요(서버 대결은 준비 중).');
+export const localNotice = () => hint('공식 결과는 이 기기에만 저장돼요. 온라인 대결은 준비 중이에요.');
 
 export function formatTime(seconds, precise = false) {
   const scale = precise ? 100 : 1;
@@ -106,7 +106,7 @@ export function titleWithMatchInfo(ctx, node, official) {
   const ui = ctx?.ui;
   if (!ui?.info) return node;
   const matching = official
-    ? '달리기 힘으로 오늘의 칸이 정해져요. 같은 칸의 러너 일곱 명과 달려요.'
+    ? '지금 능력치로 오늘 달릴 리그가 정해져요. 같은 리그 러너 7명과 달려요.'
     : '장비를 뺀 예상 기록이 비슷한 연습 상대 일곱 명과 달려요.';
   return el('div', { className: 'rg-title-info' }, node,
     ui.info('대결 상대', [matching, '장비 보정은 최대 +2점이에요.']));
