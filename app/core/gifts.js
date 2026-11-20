@@ -74,27 +74,42 @@ export function pendingKeys(keys, ledger, joinedAt, kind = 'daily') {
 export function add(ledger, gift, openedAt = new Date()) {
   const list = normalize(ledger);
   const entry = { kind: gift?.kind, key: gift?.key, items: structuredClone(gift?.items), pity: gift?.pity ? structuredClone(gift.pity) : null,
-    version: gift?.version ?? null, openedAt: openedAt instanceof Date ? openedAt.toISOString() : openedAt };
+    version: gift?.version ?? null, openedAt: openedAt instanceof Date ? openedAt.toISOString() : openedAt,
+    ...(gift?.odds ? { odds: structuredClone(gift.odds) } : {}) }; // odds: 이 선물을 열 때의 실제 확률(확률 보기에 그대로)
   if (!validEntry(entry)) throw new RangeError('선물 모양이 맞지 않아요: kind·key·items가 필요해요');
   if (list.some(e => e.kind === entry.kind && e.key === entry.key)) return { ledger: list, added: false };
   return { ledger: [...list, entry], added: true };
 }
 
-/** store(또는 transaction의 draft)에서 읽기·잠그기 */
+/** store(또는 transaction의 draft)에서 읽기·잠그기. 원장 값의 다른 칸(seen 등)은 그대로 둔다. */
 export const read = s => normalize(s.get('gifts', null));
 export const readSince = s => sinceOf(s.get('gifts', null));
+const rest = raw => (raw && !Array.isArray(raw) && typeof raw === 'object' ? raw : {});
+export const giftId = e => e.kind + ':' + e.key;
+/** 화면에서 아직 건네받지(열어 보지) 않은 선물. 받은 것 자체는 잠글 때 이미 보관함·지갑에 들어가 있다. */
+export function unseen(s) {
+  const raw = s.get('gifts', null);
+  const seen = new Set(Array.isArray(rest(raw).seen) ? rest(raw).seen : []);
+  return normalize(raw).filter(e => !seen.has(giftId(e)));
+}
+export function markSeen(s, entries) {
+  const raw = s.get('gifts', null);
+  const seen = new Set(Array.isArray(rest(raw).seen) ? rest(raw).seen : []);
+  for (const e of entries || []) seen.add(typeof e === 'string' ? e : giftId(e));
+  s.set('gifts', { ...rest(raw), since: sinceOf(raw) || new Date().toISOString(), entries: normalize(raw), seen: [...seen] });
+}
 /** 원장 시작일이 없으면 지금으로 적어 둔다(옛 목록 모양도 이때 { since, entries }로). 시작일을 돌려준다. */
 export function ensureSince(s, now = new Date()) {
   const raw = s.get('gifts', null);
   const since = sinceOf(raw);
   if (since && !Array.isArray(raw)) return since;
   const at = since || (now instanceof Date ? now.toISOString() : now);
-  s.set('gifts', { since: at, entries: normalize(raw) });
+  s.set('gifts', { ...rest(raw), since: at, entries: normalize(raw) });
   return at;
 }
 export function lock(s, gift, openedAt = new Date()) {
   const since = ensureSince(s, openedAt);
   const { ledger, added } = add(read(s), gift, openedAt);
-  if (added) s.set('gifts', { since, entries: ledger });
+  if (added) s.set('gifts', { ...rest(s.get('gifts', null)), since, entries: ledger });
   return added;
 }

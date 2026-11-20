@@ -62,7 +62,26 @@ export const ITEMS = [
   it('acc-seven-band', 'charm', '일곱 요일 손목 밴드', 0, {}, 'item-acc-watch', '숨은 배지 "일주일을 한 바퀴" 보상(한정)', { source: 'badge', keepsake: true, phase: 2, secret: true }),
   it('frame-dawn', 'frame', '새벽빛 인증 틀', 0, {}, null, '숨은 배지 "열 장의 길" 보상(한정)', { source: 'badge', phase: 2, secret: true }),
   it('skin-acc-blue', 'skinAccessory', '파랑 액세서리', 0, {}, 'item-acc-visor', '땀방울 100', { source: 'shop', color: '#3b82f6', sweat: 100, lookSlot: 'accessory' }),
+  // 완주 선물의 겉모습 조각(개발 5차 라, A5 3-1). 능력치 0, 팔지 않는다(상점 목록에 없음). rarity: 'basic' 80% · 'rare' 20%(엔진이 정함).
+  // 어떤 조각인지는 core/gift-grant.js가 이용자 번호·날짜로 정한다(가지지 않은 것 가운데서).
+  it('gift-shoes-sky', 'skinShoes', '하늘색 신발', 0, {}, 'item-shoe-1', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#8fd3ff', lookSlot: 'shoes' }),
+  it('gift-shoes-coral', 'skinShoes', '산호색 신발', 0, {}, 'item-shoe-1', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#ff8f7a', lookSlot: 'shoes' }),
+  it('gift-shoes-sand', 'skinShoes', '모래색 신발', 0, {}, 'item-shoe-1', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#e3c99a', lookSlot: 'shoes' }),
+  it('gift-acc-mint', 'skinAccessory', '민트 액세서리', 0, {}, 'item-acc-visor', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#5fd3b0', lookSlot: 'accessory' }),
+  it('gift-acc-lemon', 'skinAccessory', '레몬 액세서리', 0, {}, 'item-acc-visor', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#f5d94a', lookSlot: 'accessory' }),
+  it('gift-acc-plum', 'skinAccessory', '자두색 액세서리', 0, {}, 'item-acc-visor', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#9b5fc0', lookSlot: 'accessory' }),
+  it('gift-shoes-dawn', 'skinShoes', '새벽노을 신발', 0, {}, 'item-shoe-1', '완주 선물(희귀)', { source: 'gift', secret: true, rarity: 'rare', color: '#ff9e6b', lookSlot: 'shoes' }),
+  it('gift-shoes-night', 'skinShoes', '밤하늘 신발', 0, {}, 'item-shoe-1', '완주 선물(희귀)', { source: 'gift', secret: true, rarity: 'rare', color: '#2c3e8f', lookSlot: 'shoes' }),
+  it('gift-acc-gold', 'skinAccessory', '금빛 액세서리', 0, {}, 'item-acc-visor', '완주 선물(희귀)', { source: 'gift', secret: true, rarity: 'rare', color: '#d4a62a', lookSlot: 'accessory' }),
+  it('gift-acc-aurora', 'skinAccessory', '오로라 액세서리', 0, {}, 'item-acc-visor', '완주 선물(희귀)', { source: 'gift', secret: true, rarity: 'rare', color: '#3fc9c0', lookSlot: 'accessory' }),
 ];
+/** 완주 선물로만 얻는 겉모습 조각 */
+export const GIFT_LOOKS = ITEMS.filter(i => i.source === 'gift');
+/** 완주 선물 장비의 그림·이름 바탕: 같은 칸·같은 등급에서 같은 능력치의 장비 → 같은 칸·등급 → 같은 칸의 입문 장비 */
+export function giftGearTemplate(slot, grade, stat) {
+  const gear = ITEMS.filter(i => i.slot === slot && !i.badge && !i.keepsake && i.source !== 'gift');
+  return gear.find(i => i.grade === grade && i.bonus?.[stat] !== undefined) || gear.find(i => i.grade === grade) || gear.find(i => i.grade === 0) || null;
+}
 export const itemById = id => ITEMS.find(i => i.id === id);
 
 // 처음 설정 직후 받는 것(시작 지급)

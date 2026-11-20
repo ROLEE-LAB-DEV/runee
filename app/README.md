@@ -328,3 +328,20 @@ character.render(el, ch, { pose, size, petStage, petWear })
 - 견본(`core/sample.js`)의 기록에는 `recordingMethod`를 붙이지 않는다(`'manual'`이면 성장 0). 견본 'active'는 설문 성향(천천히 오래·숨이 먼저 참)의 시작 몫과 가장 오래된 견본 기록 날의 가입일을 가진다.
 - 시험: `app/core/test/store-v2.test.js`(시작 몫, 옮기기 셋, 옮긴 뒤 반영, 원장 둘, 견본, 기록 판정).
 - **기록 판정** `core/run-eligibility.js` `isRecordedRun`: 손 입력(`source`·`recordingMethod` `'manual'`)과 `activity` `'walk'`·`'other'`를 뺀다. 값이 없는 옛 기록은 달리기(엔진 2.2 판정과 같음, 마 묶음 제안 반영).
+
+## 17. 완주 선물 — 라 묶음 (2026-11-20, 서비스 화면 방)
+
+규칙(확률·보장·결과)은 엔진 `giftDays`·`rollGift`·`giftOdds`(engine/README 4-2). 앱은 언제 주고, 잠그고, 넣고, 보여 준다.
+
+- **주는 때** `core/gift-grant.js` `grantGifts(store|draft, engine, { now })`: `ctx.applyRun`이 성장 반영과 **같은 transaction**에서 부르고, 앱을 열 때 `settleOnStart`도 한 번 부른다(늦게 들어온 기록·주간 목표). 반영한 기록(`applied`)으로 `giftDays`를 부르고, **선물 시작 = 가입일과 원장 `since` 가운데 늦은 날** 뒤이면서 원장에 없는 날을 고른다. 주간 선물은 주간 목표(`goals`의 그 주에 맞는 목표)를 채운 주, `key`는 그 주 월요일, 그 주 일요일 자리에서 연다. 모두 날짜 순서로 `rollGift({ userId, kind, key, grades, pity })`. `pity`는 원장의 마지막 값, `grades`는 칸마다 가진 가장 높은 등급(`gradesOf`), `userId`는 처음 한 번 만드는 `profile.userId`.
+- **넣는 곳**: 장비 → `inventory`에 `{ id: 'gift-<kind>-<key>[-n]', from: 바탕 장비 id, slot, grade, quality, stat, bonus, name, source: 'gift', gift: { kind, key } }`. `ctx.ownedItems()`가 `from`의 그림·칸을 빌려 합치므로(`resolveOwned`) 꾸미기에서 같은 칸 장비와 바꿔 끼고, 대결의 `gearBonus`에 `bonus`가 그대로 들어간다. 캐릭터를 그릴 때는 `appearance.shownCharacter`가 `from`으로 바꿔 넘긴다. 겉모습 조각 → `catalog.GIFT_LOOKS`(`source: 'gift'`, `rarity`, `secret`: 가졌을 때만 꾸미기에 보임, 상점에 없음)에서 가지지 않은 것 가운데 이용자 번호·날짜로 하나. 다 가졌으면 땀방울 5. 땀방울 → `wallet.earnGift`(대결 몫 칸, 상한 800, 달리기 땀방울 누적에는 안 넣음).
+- **원장 줄**에는 화면용 칸이 더 붙는다: `items[i]`의 `itemId`·`name`·`first`(처음 얻은 종류)·`added`(실제로 들어간 땀방울)·`converted`, 줄의 `odds`(그 선물을 열 때의 실제 확률). `gifts.seen`은 건네받아 본 선물 id(`kind:key`) — `gifts.unseen`·`markSeen`. 받은 것은 잠글 때 이미 들어가 있고, 본 표시는 보여 주기만 한다.
+- **화면** `screens/gift-sheet.js`(+`.css`): `ctx.openGifts(entries?)` 건네받는 창(리본을 한 번 눌러 풂, 품질 표지 크게·숫자 작게, "처음", "확률 보기"), `ctx.giftCard({ weekFull })` 결과·홈에 끼우는 카드. 달리기 결과(`app/run/index.js`의 성장 카드)와 홈(`다음 한 걸음` 아래)에 있다. `ctx.applyRun`의 결과에 `gifts`(새로 잠근 줄)와 `giftWeekFull`(이번 주 선물을 다 받은 날)이 더해졌다.
+- **문구는 `core/gift-copy.js` 한 곳**(`ctx.giftCopy`). 다시 굴리기·광고·구매·선물하기·거래 안내는 없고, "이번 주 선물은 다 받았어요"에 상점 안내가 없다.
+- 시험 `app/core/test/gifts.test.js`.
+
+## 18. 아직 보여 주지 않은 승급 (2026-11-20, 본기지 결정)
+
+- 달리기를 여러 건 반영한 뒤 대결 화면을 열어도 승급을 놓치지 않고 **한 번에 모아** 보여 준다. 저장 `store 'ladder'` = `{ seen: { cell, league } }` — 마지막으로 축하를 보여 준 "내 리그" 칸(`engine.cellOf(body.peakPower)`, 내려가지 않음). 도우미 `core/ladder-seen.js`.
+- 기록을 반영할 때는 `seen`을 덮어쓰지 않는다. 처음 한 번(없을 때)만 반영 전 칸으로 적고(`ctx.applyRun`), 앱을 열 때 없으면 지금 칸으로 적는다(옛 자료에 지난 승급을 몰아 보이지 않게).
+- **`ctx.promotion.pending()`** → `{ from, to, league: to, leagueUp, steps } | null`(`from`·`to`는 `engine.leagueOf` 모양, 화면은 `labels.leagueLabel(from) + ' → ' + leagueLabel(to)`). **`ctx.promotion.acknowledge()`** — 축하를 보여 준 뒤에만 부른다. 대결 출전 화면은 `app/game/lib/data.js` `takePromotion(ctx)`가 꺼내고 바로 확인 처리한다(한 번만). 예전 키 `battlePromotionSeen`은 쓰지 않는다.

@@ -21,6 +21,10 @@ import * as onboardingLib from './onboarding-data.js';
 import { runnerType as runnerTypeOf, TYPES as RUNNER_TYPES } from './runner-type.js';
 import * as linesLib from './lines.js';
 import * as giftsLib from './gifts.js';
+import { grantGifts, weekFullFor, resolveOwned } from './gift-grant.js';
+import * as giftCopy from './gift-copy.js';
+import * as ladderSeen from './ladder-seen.js';
+import { openGifts as openGiftSheetUi, giftCard } from '../screens/gift-sheet.js';
 import * as growthProfile from './growth-profile.js';
 import { engineOptions, cleanBody, isBodyV2, rebuildFromRuns, stageWithFloor } from './growth-profile.js';
 import { migrate as migrateStore } from './migrate.js';
@@ -115,7 +119,17 @@ function buildCtx(route, params) {
     /** 캐릭터 혼잣말 한 줄(같은 날 반복 없음) */
     line: pickLine, weekCopy,
     /** 개발 5차 가: 완주 선물 원장(core/gifts.js)과, 엔진에 넘길 옵션 { now?, profile? }(시작 몫이 있을 때만 profile) */
-    gifts: giftsLib,
+    gifts: giftsLib, giftCopy,
+    /** 완주 선물(개발 5차 라): 아직 건네받지 않은 선물 목록, 건네받는 창 열기(entries 없으면 아직 안 본 것 모두) */
+    giftsUnseen: () => giftsLib.unseen(store),
+    openGifts: entries => openGiftSheet(entries),
+    /** 결과·홈에 끼우는 선물 카드(건네받을 선물이 없고 weekFull도 아니면 null) */
+    giftCard: opts => giftCard(ctx, opts),
+    /** 아직 보여 주지 않은 승급(core/ladder-seen.js): pending() → { from, to, league, leagueUp, steps } | null, acknowledge()는 축하를 보여 준 뒤 */
+    promotion: {
+      pending: () => ladderSeen.pending(store, shared.engine),
+      acknowledge: () => ladderSeen.acknowledge(store, shared.engine),
+    },
     engineOptions: now => engineOptions(store.get('profile'), now),
     growthProfile,
     /** 몸을 기록·시작 몫으로 다시 계산해 저장한다(처음 설정을 마쳤을 때, 기록을 지웠을 때) */
@@ -127,7 +141,8 @@ function buildCtx(route, params) {
 /** 가진 아이템(견본 목록과 합친 것) */
 function ownedItems() {
   const pets = store.get('pets');
-  return (store.get('inventory', []) || []).map(e => ({ ...ITEMS.find(i => i.id === e.id), ...e })).filter(i => i.name)
+  // 완주 선물 장비는 바탕 장비(from)의 그림·칸을 빌리고 이름·품질·수치는 자기 것(core/gift-grant.js resolveOwned)
+  return resolveOwned(store.get('inventory', []) || [])
     // 펫의 능력치는 이용자가 고른 역할과 모습 단계가 정한다(B3 5-5). 엔진은 그대로 두고 bonus만 바꿔 넘긴다.
     .map(i => (i.slot === 'pet' && pets && (pets.kind || pets.current) === i.id ? { ...i, bonus: petLib.bonusOf(pets) || i.bonus } : i));
 }
@@ -167,6 +182,8 @@ function applyRunDraft(store, engine, runId) {
     store.set('runs', runs.map(r => (r.id === runId ? { ...r, pending: true } : r)));
     return { pending: true };
   }
+  // 아직 보여 주지 않은 승급: 처음 한 번만 반영 전 칸으로 적고, 그 뒤로는 화면이 확인할 때까지 그대로 둔다
+  if (engine.cellOf) ladderSeen.ensureSeen(store, engine, isBodyV2(saved) ? saved : engine.newBody?.());
   store.set('body', cleanBody(result.body));
   const before = store.get('character')?.stage || 1;
   const ch = store.get('character');
@@ -185,7 +202,11 @@ function applyRunDraft(store, engine, runId) {
   { const a = store.get('app', {}) || {}; store.set('app', { ...a, lastRun: { at: new Date().toISOString(), runId, curve: result.curve || null, reasons: result.reasons || [] } }); }
   const newItems = milestones.grant(store);
   badges.sync(store);
-  return { newItems, notices, curve: result.curve || null, gains: result.gains || {}, reasons: result.reasons || [], capped: result.capped || {}, stageUp, sweat: gained, sweatFull: sweat > gained };
+  // 완주 선물: 성장 반영과 같은 저장 묶음에서 굴려 원장에 잠그고 받은 것을 넣는다(실패하면 다음에 앱을 열 때 다시)
+  let gifts = [], giftWeekFull = false;
+  try { gifts = grantGifts(store, engine); giftWeekFull = !gifts.some(g => g.kind === 'daily') && weekFullFor(store, engine, run); }
+  catch (e) { console.warn('[gifts] 선물을 정하지 못했어요', e); gifts = []; }
+  return { gifts, giftWeekFull, newItems, notices, curve: result.curve || null, gains: result.gains || {}, reasons: result.reasons || [], capped: result.capped || {}, stageUp, sweat: gained, sweatFull: sweat > gained };
 }
 
 /** 반영 대기 기록을 다시 계산해 본다. 반영된 개수를 돌려준다 */
@@ -312,11 +333,20 @@ function drawTabs(route, onboarded) {
 /** 설정 "글자 크게": 화면 글자를 한 단추로 키운다 */
 function applyLargeText() { document.body.dataset.large = store.get('settings')?.largeText ? '1' : ''; }
 
-export function settleOnStart(store, now = new Date()) {
+export function settleOnStart(store, now = new Date(), engine = null) {
   milestones.grant(store);
   goalsLib.make(store, walletLib.make(store)).settle(store.get('runs', []) || [], now);
   badges.sync(store, now);
   contestLog.sync(store);
+  // 늦게 들어온 기록·주간 목표로 생긴 완주 선물(한 묶음으로 저장)
+  if (engine) { try { store.transaction(draft => grantGifts(draft, engine, { now })); } catch (e) { console.warn('[gifts] 선물을 정하지 못했어요', e); } }
+}
+
+/** 완주 선물 건네받는 창(screens/gift-sheet.js) */
+function openGiftSheet(entries) {
+  const list = entries?.length ? entries : giftsLib.unseen(store);
+  if (!list.length) return null;
+  return openGiftSheetUi(ctx, list);
 }
 
 // ───── 시작 ─────
@@ -333,7 +363,8 @@ export async function start() {
   // 2차 펫이 켜져 있으면 고양이 아이콘은 코리안 숏헤어 그림(1차 화면은 예전 아이콘 그대로)
   ui.setItemResolver(id => shared.character.itemSrc?.(id === 'pet-cat' && features.petsPhase2(store) ? 'pet-cat-ks' : id));
   refreshBody(store, shared.engine, shared.status.engine === 'real');
-  try { walletLib.make(store).normalize(); retryPending(); settleOnStart(store); } catch (e) { console.warn('[start] 정산 실패', e); }
+  if (shared.status.engine === 'real') { try { ladderSeen.ensureSeen(store, shared.engine); } catch (e) { console.warn('[ladder]', e); } }
+  try { walletLib.make(store).normalize(); retryPending(); settleOnStart(store, new Date(), shared.status.engine === 'real' ? shared.engine : null); } catch (e) { console.warn('[start] 정산 실패', e); }
   // 다른 방의 파일이 나중에 생겼는지도 슬롯 이동 때마다 다시 확인한다.
   // 달리기·대결 모듈은 그 화면을 열 때 불러온다(처음 열 때 받는 파일을 줄이려고 여기서 미리 받지 않는다). 설정의 연결 상태는 ctx.refreshModuleStatus가 그때 확인한다.
   window.addEventListener('hashchange', render);

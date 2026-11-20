@@ -1,6 +1,6 @@
 // 땀방울 지갑. 두 칸으로 저장한다(B2 11-2):
 //   sweatRun    달리기에서 번 땀방울(쓸 수 있는 몫)   runSweatEarned  달리기 땀방울 누적(문신 조건용, 줄지 않음)
-//   sweatBattle 대결·주간 목표에서 번 땀방울(쓸 수 있는 몫)
+//   sweatBattle 대결·주간 목표·완주 선물에서 번 땀방울(쓸 수 있는 몫. 달리기 땀방울 누적에는 넣지 않는다)
 //   sweat       위 둘의 합(다른 화면과 다른 방이 읽는 값. 이 파일의 함수로만 고친다)
 // 쓸 때는 합쳐서 쓴다(외형 전용). 보유 상한은 800이고 넘는 양은 쌓이지 않는다.
 export const SWEAT_CAP = 800;
@@ -40,6 +40,8 @@ export function make(store) {
       write(w);
       return add;
     },
+    /** 완주 선물의 땀방울(대결 몫 칸에 더한다). 돌려주는 값: 실제로 쌓인 양(상한 800) */
+    earnGift(n) { const w = read(); const add = credit(w, n); w.sweatBattle += add; write(w); return add; },
     /** 합쳐서 쓴다(대결 몫부터). 모자라면 false */
     spend(n) {
       const w = read(); if (w.sweatRun + w.sweatBattle < n) return false;

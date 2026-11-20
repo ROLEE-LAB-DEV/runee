@@ -163,7 +163,7 @@ test('원장: 같은 kind + key는 한 번만, pity는 마지막 값, 가입일 
   }
   assert.equal(ledger.length, 3);
   assert.deepEqual(gifts.lastPity(ledger), pity);
-  for (const e of ledger) assert.deepEqual(Object.keys(e).sort(), ['items', 'key', 'kind', 'openedAt', 'pity', 'version']);
+  for (const e of ledger) assert.deepEqual(Object.keys(e).sort(), ['items', 'key', 'kind', 'odds', 'openedAt', 'pity', 'version']);
   // 같은 날을 다시 넣어도 그대로
   const again = engine.rollGift({ userId: 'me', kind: 'daily', key: '2026-11-11', grades: { shoes: 0, top: 0, accessory: 0 }, pity });
   const r = gifts.add(ledger, again, NOW);

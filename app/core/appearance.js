@@ -24,7 +24,10 @@ export function shownCharacter(store, character) {
     [slot, owned.has(skin[slot]) ? ITEMS.find(item => item.id === skin[slot] && item.slot === itemSlot)?.color ?? null : null]));
   // 2차 한정 겉모습(새벽빛 러닝 캡·새해 머리띠)은 머리 덧그림 이름(look)을 넘긴다. character/assemble.js가 기본 캡·머리띠 대신 이 덧그림을 쓴다.
   const accessoryItem = petsPhase2(store) && owned.has(skin.accessory) ? ITEMS.find(item => item.id === skin.accessory && item.look) : null;
-  return { ...character, ...(lockStage ? { stage: lockStage } : {}), bodyChangeVisible: true, skinColors, ...(accessoryItem ? { accessoryLook: accessoryItem.look } : {}) };
+  // 완주 선물 장비(gift-…)는 그림을 바탕 장비(from)로 그린다(캐릭터 모듈은 카탈로그 id만 안다)
+  const inv = store.get('inventory', []) || [];
+  const equipped = character.equipped ? Object.fromEntries(Object.entries(character.equipped).map(([slot, id]) => [slot, inv.find(e => e.id === id && e.from)?.from ?? id])) : character.equipped;
+  return { ...character, equipped, ...(lockStage ? { stage: lockStage } : {}), bodyChangeVisible: true, skinColors, ...(accessoryItem ? { accessoryLook: accessoryItem.look } : {}) };
 }
 
 export function setLock(store, stage) {

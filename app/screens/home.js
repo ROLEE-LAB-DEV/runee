@@ -117,6 +117,8 @@ export function mount(container, ctx) {
         apply(runId);
       }))
       : growthResult(result, notice, restLine(regainBefore, gapBefore));
+    // 이번 주 선물을 다 받은 날: 조용한 한 줄(상점 안내 없음). 받은 선물은 창을 닫으면 홈의 카드에서 건네받는다
+    if (!result.pending && result.giftWeekFull) content.append(h('p', { class: 'rn-sub' }, ctx.giftCopy.TEXT.weekFull));
     closeSheet = ui.sheet({
       title: result.pending || notice ? '' : '달리기를 성장에 반영했어요',
       body: content,
@@ -405,6 +407,7 @@ export function mount(container, ctx) {
           }, h('i', { style: { '--val': progress } })),
           h('p', { class: 'home-stage-next rn-num' }, nextLabel))),
       nextStep(newRun, battleAvailable, nextStage, week.filter(day => day.count > 0).length, openBattle),
+      ctx.giftCard?.() ?? null,   // 완주 선물: 건네받을 선물이 있을 때만
       league,
       weekCard(week, runs, store.get('app')?.onboardedAt),
       noticeCard(now),

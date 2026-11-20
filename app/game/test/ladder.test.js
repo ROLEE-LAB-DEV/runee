@@ -93,46 +93,57 @@ test('4주 전과 순위가 같은 경우에는 성장 비교 문구가 없다',
   assert.equal(resultComparison({ engine, store }, input, rank, at), null);
 });
 
-test('실제 달리기의 칸과 리그 승급 신호를 각각 한 번만 소비한다', () => {
-  const days = [0, 2, 4, 6, 7, 9, 11, 13];
-  const runs = days.map((day) => ({
-    id: 'run-' + day, startedAt: new Date(Date.UTC(2026, 8, 18 + day, 2)).toISOString(),
-    durationSec: 2400, distanceM: 5000,
-    zones: day % 7 === 2 ? [8, 9, 10, 10, 3] : [12, 22, 5, 1, 0],
-    climbM: day % 7 === 4 ? 65 : 10,
-  }));
-  const store = memoryStore();
-  const ctx = { engine, store };
-  assert.equal(takePromotion(ctx), null);
-  const events = runs.map((run, i) => ({ runId: run.id, ladder: engine.applyRun(null, run, runs.slice(0, i)).ladder }));
-  for (const event of [events.find(({ ladder }) => ladder.promoted && !ladder.leagueUp),
-    events.find(({ ladder }) => ladder.leagueUp)]) {
-    assert.ok(event);
-    store.set('app', { lastRun: event });
-    assert.deepEqual(takePromotion(ctx),
-      { league: engine.leagueOf(event.ladder.cell), leagueUp: event.ladder.leagueUp });
-    assert.equal(takePromotion(ctx), null);
-  }
-  store.set('app', { lastRun: events.find(({ ladder }) => !ladder.promoted) });
-  assert.equal(takePromotion(ctx), null);
-});
-
-test('저장 형식 2판에서 마지막 달리기의 승급을 엔진으로 다시 확인한다', () => {
+// 본기지 결정(11-20): 승급은 놓치지 않고 한 번에 모아 보여 준다(core/ladder-seen.js).
+test('세 번 연속 반영해 두 칸 오른 뒤 열면 승급을 한 번만, 마지막으로 본 칸부터 지금 칸까지 보인다', () => {
   const runs = Array.from({ length: 8 }, (_, i) => ({
     id: 'run-' + i, startedAt: new Date(Date.UTC(2026, 9, 1 + 2 * i, 2)).toISOString(),
     durationSec: 2400, distanceM: 5000, source: 'health', applied: false,
   }));
-  const store = memoryStore({ app: { storeVersion: 2 }, runs, wallet: { sweat: 0 } });
+  const store = memoryStore({ app: { storeVersion: 2, onboarded: true }, runs, wallet: { sweat: 0 }, body: engine.newBody() });
   const ctx = { engine, store, engineOptions: () => engineOptions(store.get('profile')) };
-  let promotions = 0;
-  for (const [index, run] of runs.entries()) {
-    const expected = engine.applyRun(null, run, runs.slice(0, index), ctx.engineOptions()).ladder;
-    applyRunToStore(store, engine, run.id);
-    assert.equal(store.get('app').lastRun.runId, run.id);
-    assert.deepEqual(takePromotion(ctx), expected.promoted
-      ? { league: engine.leagueOf(expected.cell), leagueUp: expected.leagueUp } : null);
-    assert.equal(takePromotion(ctx), null);
-    promotions += Number(expected.promoted);
-  }
-  assert.ok(promotions > 0);
+  const cellOf = () => engine.cellOf(store.get('body').peakPower);
+  assert.equal(takePromotion(ctx), null);
+  for (const run of runs.slice(0, 3)) applyRunToStore(store, engine, run.id);
+  const first = takePromotion(ctx);              // 첫 세 번: 칸 0 → 1
+  assert.deepEqual([first.from.cell, first.to.cell], [0, cellOf()]);
+  assert.equal(takePromotion(ctx), null);
+  const start = cellOf();
+  for (const run of runs.slice(3, 6)) applyRunToStore(store, engine, run.id);   // 대결 화면을 열지 않고 세 번
+  const end = cellOf();
+  assert.equal(end - start, 2, '시험 자료는 세 번에 두 칸 오른다');
+  const promo = takePromotion(ctx);
+  assert.equal(promo.from.cell, start);
+  assert.equal(promo.to.cell, end);
+  assert.equal(promo.steps, 2);
+  assert.deepEqual(promo.league, engine.leagueOf(end));
+  assert.equal(promo.leagueUp, engine.leagueOf(start).league !== engine.leagueOf(end).league);
+  assert.equal(takePromotion(ctx), null);        // 한 번만
+  assert.equal(store.get('ladder').seen.cell, end);
+  // 리그가 바뀌는 승급도 같은 길로
+  for (const run of runs.slice(6)) applyRunToStore(store, engine, run.id);
+  const up = takePromotion(ctx);
+  assert.equal(up.from.cell, end);
+  assert.equal(up.leagueUp, true);
+  assert.equal(takePromotion(ctx), null);
+});
+
+test('승급 기억이 없는 옛 자료는 지금 칸을 본 것으로 시작하고, 반영 사이에 덮어쓰지 않는다', async () => {
+  const ladderSeen = await import('../../core/ladder-seen.js');
+  const runs = Array.from({ length: 6 }, (_, i) => ({ id: 'r' + i, startedAt: new Date(Date.UTC(2026, 9, 1 + 2 * i, 2)).toISOString(), durationSec: 2400, distanceM: 5000, source: 'health', applied: true }));
+  const body = engine.rebuildBody(runs.slice(0, 3));
+  const store = memoryStore({ body });
+  assert.equal(ladderSeen.pending(store, engine), null);   // 기억 없음 → 보이지 않음
+  ladderSeen.ensureSeen(store, engine);
+  assert.equal(store.get('ladder').seen.cell, engine.cellOf(body.peakPower));
+  store.set('body', engine.rebuildBody(runs));
+  ladderSeen.ensureSeen(store, engine);                    // 이미 있으면 그대로
+  assert.equal(store.get('ladder').seen.cell, engine.cellOf(body.peakPower));
+  assert.ok(ladderSeen.pending(store, engine).steps >= 1);
+  // 내려가지 않는다: 확인한 뒤 몸이 낮아져도 seen은 그대로
+  ladderSeen.acknowledge(store, engine);
+  const seen = store.get('ladder').seen.cell;
+  store.set('body', body);
+  ladderSeen.acknowledge(store, engine);
+  assert.equal(store.get('ladder').seen.cell, seen);
+  assert.equal(ladderSeen.pending(store, engine), null);
 });

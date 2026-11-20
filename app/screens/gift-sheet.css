@@ -1,0 +1,36 @@
+/* 완주 선물 건네받는 창(개발 5차 라). 색은 design 토큰을 쓰고, 특선만 전용 색. */
+.gift-sheet { --gift-select: #d4a62a; --gift-select-soft: #fff4d6; }
+.gift-sheet__count { text-align: center; }
+.gift-wrap { position: relative; display: grid; justify-items: center; gap: 6px; width: 100%; padding: 36px 16px 22px; border: 0; border-radius: 20px;
+  background: linear-gradient(160deg, var(--c-primary-soft, #ffe8dc), var(--c-surface, #fff)); box-shadow: var(--sh-1, 0 2px 8px rgba(0,0,0,.08)); cursor: pointer; font: inherit; color: inherit; }
+.gift-wrap[data-kind="weekly"] { background: linear-gradient(160deg, var(--c-accent-soft, #dff6ef), var(--c-surface, #fff)); }
+.gift-wrap__ribbon { position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(90deg, transparent calc(50% - 7px), var(--c-primary, #ff7a59) calc(50% - 7px) calc(50% + 7px), transparent calc(50% + 7px)),
+              linear-gradient(0deg, transparent calc(42% - 7px), var(--c-primary, #ff7a59) calc(42% - 7px) calc(42% + 7px), transparent calc(42% + 7px)); opacity: .85; }
+.gift-wrap__name { position: relative; font-size: 20px; font-weight: 800; margin-top: 70px; background: var(--c-surface, #fff); padding: 2px 10px; border-radius: 999px; }
+.gift-wrap__date, .gift-wrap__tap { position: relative; }
+.gift-wrap__tap { font-weight: 700; color: var(--c-primary-ink, #b4452a); }
+.gift-wrap:focus-visible { outline: 3px solid var(--c-primary, #ff7a59); outline-offset: 3px; }
+.gift-open { display: grid; gap: 12px; }
+.gift-open.is-anim { animation: gift-in .35s ease-out both; }
+@keyframes gift-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+.gift-open__name { font-weight: 700; text-align: center; }
+.gift-item { display: grid; justify-items: center; gap: 6px; padding: 16px; border-radius: 16px; background: var(--c-surface-2, #f6f6f9); text-align: center; }
+.gift-item__mark { font-size: 28px; font-weight: 900; letter-spacing: .02em; }
+.gift-item__name { font-size: 16px; font-weight: 700; display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.gift-item__num { font-size: 12px; color: var(--ink-600, #666); }
+.gift-item__img { width: 72px; height: 72px; }
+.gift-item__swatch { width: 56px; height: 56px; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 3px rgba(255,255,255,.7), 0 2px 6px rgba(0,0,0,.15); }
+.gift-item[data-quality="fine"] .gift-item__mark { color: var(--grade-3, #2f7cf6); }
+.gift-item[data-quality="select"] { background: linear-gradient(160deg, var(--gift-select-soft), var(--c-surface, #fff)); box-shadow: inset 0 0 0 2px var(--gift-select); }
+.gift-item[data-quality="select"] .gift-item__mark { color: var(--gift-select); }
+.gift-item[data-rarity="rare"] .gift-item__mark { color: var(--grade-5, #9b5fc0); }
+.gift-odds { display: grid; gap: 10px; padding: 12px; border-radius: 12px; background: var(--c-surface-2, #f6f6f9); }
+.gift-odds__lead { font-weight: 700; }
+.gift-odds__title { font-size: 13px; font-weight: 700; margin: 0 0 4px; }
+.gift-odds__list { display: grid; gap: 2px; margin: 0; }
+.gift-odds__list dd { margin: 0; }
+.gift-odds__guarantee { margin: 0; padding-left: 18px; font-size: 13px; }
+.gift-card { padding: 12px; border-radius: 14px; background: var(--c-primary-soft, #ffe8dc); }
+.gift-card__title { font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .gift-open.is-anim { animation: none; } }

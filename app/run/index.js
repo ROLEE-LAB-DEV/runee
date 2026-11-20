@@ -897,7 +897,7 @@ function growthCard(run, ctx, signal, share, pauseMap) {
   const grow = button('성장 화면으로', () => ctx.navigate('growth'), 'block');
   function alreadyApplied() {
     share.classList.add('rn-btn--primary');
-    content.replaceChildren(h('p', {}, '이미 반영했어요'), grow);
+    content.replaceChildren(h('p', {}, '이미 반영했어요'), ctx.giftCard?.() ?? h('span', { hidden: true }), grow);
   }
   const apply = button('성장에 반영하기', async () => {
     apply.disabled = true;
@@ -927,7 +927,9 @@ function growthCard(run, ctx, signal, share, pauseMap) {
         summary.capMessage && h('p', { class: 'j4-caption' }, summary.capMessage),
         summary.exclusionLine && h('p', { class: 'j4-caption' }, summary.exclusionLine),
         summary.stage ? note(summary.stage) : h('span', { hidden: true }),
-        badge([icon('sweat'), `땀방울 +${summary.sweat}`], 'accent'), grow,
+        badge([icon('sweat'), `땀방울 +${summary.sweat}`], 'accent'),
+        ctx.giftCard?.({ weekFull: Boolean(result.giftWeekFull) }) ?? null,   // 완주 선물을 결과 화면에서 건네받는다(개발 5차 라)
+        grow,
         ...summary.notices.filter(({ level }) => level === 1).map(noticeText)));
       pauseMap?.();
       showGrowthMoment({ ctx, result, summary, runId: run.id, signal, returnFocus: grow });

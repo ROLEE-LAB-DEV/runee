@@ -47,11 +47,14 @@ function sampleData({ weeks = 9, promotion = false } = {}) {
     }));
   let body = engine.rebuildBody(runs, { now: new Date().toISOString() });
   let lastRun = null;
+  let seenCell = engine.cellOf(body.peakPower); // 승급 기억(core/ladder-seen.js): 견본은 지금 칸을 본 것으로
   if (promotion) {
     for (const [index, run] of runs.entries()) {
       const at = new Date(Date.parse(run.startedAt) + run.durationSec * 1000).toISOString();
       const result = engine.applyRun(null, run, runs.slice(0, index), { now: at });
       if (result.ladder.leagueUp) {
+        // 리그가 오르기 몇 기록 전 칸을 마지막으로 본 칸으로 두어, 한 번에 모아 보이는 승급을 확인한다
+        seenCell = engine.cellOf(engine.rebuildBody(runs.slice(0, Math.max(0, index - 2)), { now: at }).peakPower);
         body = result.body;
         runs = runs.slice(0, index + 1);
         lastRun = { runId: run.id, at, ladder: result.ladder };
@@ -69,7 +72,7 @@ function sampleData({ weeks = 9, promotion = false } = {}) {
       ...defaults, id: 'me', name: '아침물결', stage: engine.stageOf(body),
       equipped: { ...defaults.equipped, ...Object.fromEntries(Object.entries(want).filter(([, id]) => id)) },
     },
-    app: { lastRun }, battlePromotionSeen: null,
+    app: { lastRun }, ladder: { seen: { cell: seenCell, league: engine.leagueOf(seenCell).league } },
     body, runs, inventory: ids.map(itemById).filter(Boolean),
     wallet: { sweat: 318, materials: {} }, battles: [], settings: { bodyChangeVisible: true },
   };

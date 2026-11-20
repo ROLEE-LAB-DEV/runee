@@ -106,7 +106,7 @@ export function mount(container, ctx) {
   }
 
   function itemBadges(item) {
-    return [gradeBadge(item), item.paid ? badge('구매품') : null, item.keepsake ? badge(item.contestMedal ? '메달' : '기록 기념') : null];
+    return [gradeBadge(item), item.quality && ctx.giftCopy ? badge(ctx.giftCopy.QUALITY[item.quality], item.quality === 'select' ? 'solid' : item.quality === 'fine' ? 'primary' : '') : null, item.paid ? badge('구매품') : null, item.keepsake ? badge(item.contestMedal ? '메달' : '기록 기념') : null];
   }
 
   const statAmount = (key, value) => (STATS[key]?.name ?? key) + ' +' + Number(value.toFixed(2));

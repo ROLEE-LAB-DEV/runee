@@ -1,3 +1,4 @@
+import * as ladderSeen from '../../core/ladder-seen.js';
 import { make as makeWallet, SWEAT_CAP } from '../../core/wallet.js';
 
 export const DAILY_LIMIT = 3;
@@ -102,24 +103,17 @@ export function resultComparison(ctx, input, rank, at) {
   return null;
 }
 
+/**
+ * 아직 보여 주지 않은 승급을 한 번 꺼낸다(core/ladder-seen.js, 본기지 결정 11-20).
+ * 달리기를 여러 건 반영한 뒤 열어도 마지막으로 축하한 칸부터 지금 칸까지를 한 번에 돌려주고, 꺼내면 확인 처리한다.
+ * → { from, to, league: to, leagueUp, steps } | null
+ */
 export function takePromotion(ctx) {
   const { engine, store } = ctx;
   const take = (draft) => {
-    const lastRun = draft.get('app')?.lastRun;
-    if (!lastRun?.runId || draft.get('battlePromotionSeen') === lastRun.runId) return null;
-    let ladder = lastRun.ladder;
-    if (!ladder) {
-      // Store v2 keeps the last applied run ID. Ask the engine with the same records
-      // and options as core/app.js, including its default clock (the run's end).
-      const applied = (draft.get('runs') ?? []).filter((run) => run.applied);
-      const run = applied.find(({ id }) => id === lastRun.runId);
-      if (!run) return null;
-      const recent = applied.filter(({ id }) => id !== lastRun.runId);
-      ladder = engine.applyRun(draft.get('body'), run, recent, ctx.engineOptions?.()).ladder;
-    }
-    draft.set('battlePromotionSeen', lastRun.runId);
-    if (!(ladder?.promoted || ladder?.leagueUp) || !Number.isInteger(ladder.cell) || ladder.cell < 0) return null;
-    return { league: engine.leagueOf(ladder.cell), leagueUp: ladder.leagueUp };
+    const promotion = ladderSeen.pending(draft, engine);
+    if (promotion) ladderSeen.acknowledge(draft, engine);
+    return promotion;
   };
   return store.transaction ? store.transaction(take) : take(store);
 }
