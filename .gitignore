@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 _chrome_profile/
 *.tmp
+
+# 자동 점검 도구의 결과(돌릴 때마다 새로 만듦)
+tools/smoke/결과/
