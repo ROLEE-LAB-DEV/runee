@@ -1,0 +1,27 @@
+/* 7차: 펫을 만나는 장면과 도감의 그림 */
+.pm { display: grid; gap: var(--sp-3); justify-items: stretch; }
+.pm__title { margin: 0; font-size: var(--fs-18, 18px); font-weight: var(--fw-heavy); text-align: center; }
+.pm__stage { display: grid; place-items: center; min-height: 150px; border-radius: var(--r-xl, 24px); background: radial-gradient(circle, #fff3dc 0%, rgba(255, 214, 160, .3) 70%, transparent 100%); }
+.pm__trait { margin: 0; text-align: center; font-size: var(--fs-13); color: var(--c-ink-3, #6b6e82); }
+.pm__error { min-height: 1.2em; margin: 0; color: var(--c-danger, #c0392b); font-size: var(--fs-12); }
+.pm__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.pm__choice { display: grid; justify-items: center; gap: var(--sp-1); padding: var(--sp-2) var(--sp-1); text-align: center; font-size: var(--fs-12); }
+.pm-pic { display: inline-grid; place-items: end center; width: 100%; height: var(--pm-size, 96px); }
+.pm-pic img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.pm-pic.is-silhouette img { filter: brightness(0) opacity(.3); }
+.pm-fallback { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--c-surface-2); font-weight: var(--fw-heavy); }
+.pm--rare .pm__stage { animation: pm-glow 1.8s ease-out both; }
+@keyframes pm-glow { 0% { box-shadow: 0 0 0 0 rgba(255, 200, 90, 0); } 40% { box-shadow: 0 0 40px 12px rgba(255, 200, 90, .55); } 100% { box-shadow: 0 0 0 0 rgba(255, 200, 90, 0); } }
+@media (prefers-reduced-motion: reduce) { .pm--rare .pm__stage { animation: none; } }
+.pm-card { padding: var(--sp-3); }
+
+/* 도감 */
+.pd { display: grid; gap: var(--sp-3); }
+.pd__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+.pd__card { display: grid; gap: var(--sp-1); justify-items: center; padding: var(--sp-3) var(--sp-2); text-align: center; border: 1px solid var(--c-line); border-radius: var(--r-lg); background: var(--c-surface); font: inherit; color: inherit; }
+.pd__card.is-active { border-color: var(--c-primary); box-shadow: 0 0 0 3px var(--c-primary-soft); }
+.pd__name { font-weight: var(--fw-bold); }
+.pd__tier { font-size: var(--fs-11); color: var(--c-ink-3, #6b6e82); }
+.pd__hearts { letter-spacing: 2px; color: #e4577a; font-size: var(--fs-13); }
+.pd__how { font-size: var(--fs-12); color: var(--c-ink-3, #6b6e82); }
+.pd__soon { font-size: var(--fs-12); color: var(--c-ink-3, #8a8d9c); }

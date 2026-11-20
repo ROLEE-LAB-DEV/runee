@@ -34,14 +34,14 @@ test('1. 저장 용량 초과 뒤 같은 기록을 다시 반영하면 몸과 �
   store.set('body', body);
   store.set('runs', [record]);
   store.set('wallet', { sweat: 10 });
-  store.set('pets', { companionSince: date(8), togetherSweat: 0 });
+  store.set('pets', { v: 2, active: 'pet-dog', owned: { 'pet-dog': { name: '콩이', role: 'pace', metAt: date(8), sweat: 0 } }, queue: [], log: [{ id: 'pet-dog', since: date(8) }] });
   const apply = () => app.applyRunToStore(store, engine, record.id);
   fail = true;
   assert.throws(apply, /QuotaExceededError/);
   assert.deepEqual(store.get('runs'), [record]);
   assert.deepEqual(store.get('body'), body);
   assert.equal(store.get('wallet').sweat, 10);
-  assert.equal(store.get('pets').togetherSweat, 0);
+  assert.equal(store.get('pets').owned['pet-dog'].sweat, 0);
   fail = false;
   const seen = [];
   const unsubscribe = store.subscribe('runs', () => seen.push(store.get('wallet').sweat));
@@ -49,7 +49,7 @@ test('1. 저장 용량 초과 뒤 같은 기록을 다시 반영하면 몸과 �
     const result = apply();
     assert.ok(result.sweat > 0);
     assert.deepEqual(seen, [10 + result.sweat]);
-    assert.equal(store.get('pets').togetherSweat, result.sweat);
+    assert.equal(store.get('pets').owned['pet-dog'].sweat, result.sweat);
     assert.equal(apply(), null);
     assert.equal(store.get('history').length, 1);
     assert.equal(store.get('wallet').sweat, 10 + result.sweat);
@@ -114,18 +114,19 @@ test('5. 펫을 만난 주 전체의 부하 중 동행분만 정산하고 늦은
   const before = run(9, { durationSec: 10800, distanceM: 26100, zones: [0, 0, 180, 0, 0] });
   const after = run(13, { ...before, id: 'after', startedAt: date(13) });
   const earlier = run(10, { ...before, id: 'earlier', startedAt: date(10) });
-  const state = memory({ pets: { companionSince: date(11), togetherSweat: 0 }, runs: [before, after] });
+  const state = memory({ pets: { v: 2, active: 'pet-dog', owned: { 'pet-dog': { name: '콩이', role: 'pace', metAt: date(11), sweat: 0 } }, queue: [], log: [{ id: 'pet-dog', since: date(11) }] }, runs: [before, after] });
+  const sweatOf = () => state.get('pets').owned['pet-dog'].sweat;
   const first = engine.applyRun(null, before, []);
   const second = engine.applyRun(null, after, [before]);
   assert.equal(second.capped.week, true);
   addTogether(state, after, second.rewards.sweat, engine);
-  assert.equal(state.get('pets').togetherSweat, (first.rewards.sweat + second.rewards.sweat) / 2);
+  assert.equal(sweatOf(), (first.rewards.sweat + second.rewards.sweat) / 2);
   state.set('runs', [earlier, after, before]);
   addTogether(state, earlier, 0, engine);
-  assert.ok(state.get('pets').togetherSweat < (first.rewards.sweat + second.rewards.sweat) / 2);
-  const settled = state.get('pets').togetherSweat;
+  assert.ok(sweatOf() < (first.rewards.sweat + second.rewards.sweat) / 2);
+  const settled = sweatOf();
   addTogether(state, after, second.rewards.sweat, engine);
-  assert.equal(state.get('pets').togetherSweat, settled);
+  assert.equal(sweatOf(), settled);
 });
 
 test('6. 출전 장비를 기록하고 옛 판과 같은 입력에 중복된 판을 처리한다', () => {

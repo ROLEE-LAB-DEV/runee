@@ -211,6 +211,8 @@ export function mount(container, ctx) {
         : battery ? h('p', { class: 'rn-sub rn-num' }, `성장 배터리 ${Math.round(battery.before)}% → ${Math.round(battery.after)}%`) : null,
       result.sweatFull && !cappedToday ? ui.note('땀방울이 가득 찼어요. 쓰고 나면 다시 모여요.') : null,
       result.collection?.length ? ui.note(ctx.medals.lib.collectionLine(result.collection)) : null,
+      result.bondUp ? h('p', { class: 'rn-row home-bond-up' }, '♥ ', `${josa(result.bondUp.name, '과/와')} 친해졌어요 · ${result.bondUp.to.label}`) : null,
+      ctx.pets.card({ compact: true }),
       newItems.length ? ui.note(['새 기념 아이템을 받았어요', itemNames.length ? ` · ${itemNames.join(', ')}` : null]) : null,
       cappedToday ? ui.note(CAP_COPY)
         : week || distance
@@ -415,7 +417,7 @@ export function mount(container, ctx) {
       h('section', { class: 'rn-stage rn-stage--float home-stage' },
         h('div', { class: 'rn-stage__floor', 'aria-hidden': 'true' }),
         figure,
-        napping ? h('img', { class: 'home-nap', src: ctx.character.petImageSrc(petId, { pose: 'nap', small: false }), alt: `${josa(store.get('pets')?.name ?? '펫', '이/가')} 낮잠을 자요`,
+        napping ? h('img', { class: 'home-nap', src: ctx.character.petImageSrc(petId, { pose: 'nap', small: false }), alt: `${josa(ctx.pet.active(store)?.name ?? '펫', '이/가')} 낮잠을 자요`,
           onerror: event => event.currentTarget.remove() }) : null,
         h('p', { class: 'rn-bubble home-bubble' }, speech),
         h('div', { class: 'home-stage-info' },
@@ -427,7 +429,8 @@ export function mount(container, ctx) {
           }, h('i', { style: { '--val': progress } })),
           h('p', { class: 'home-stage-next rn-num' }, nextLabel))),
       nextStep(newRun, battleAvailable, nextStage, week.filter(day => day.count > 0).length, openBattle),
-      ctx.giftCard?.() ?? null,   // 완주 선물: 받을 선물이 있을 때만
+      ctx.giftCard?.() ?? null,   // 완주 선물: 건네받을 선물이 있을 때만
+      ctx.pets.card({ compact: true }),   // 친구가 기다려요(건너뛴 만남이 있을 때만)
       league,
       weekCard(week, runs, store.get('app')?.onboardedAt),
       noticeCard(now),

@@ -22,6 +22,7 @@ import * as onboardingLib from './onboarding-data.js';
 import { installUnlock as installSoundUnlock } from './sfx.js';
 import * as medalsLib from './medals.js';
 import { openMedalMoment as openMedalMomentUi, medalImg } from '../screens/medal-moment.js';
+import { openPetMeet as openPetMeetUi, petMeetCard } from '../screens/pet-meet.js';
 import { runnerType as runnerTypeOf, TYPES as RUNNER_TYPES } from './runner-type.js';
 import * as linesLib from './lines.js';
 import * as giftsLib from './gifts.js';
@@ -73,7 +74,7 @@ function migrateIds() {
 function ensureInitialState() {
   try { features.applyUrlFlags(store); } catch (e) { console.warn('[features]', e); }   // ?phase=2 로 2차 펫 스위치(개발 확인용)
   migrateIds();
-  try { appearance.migrate(store); petLib.migrate(store); } catch (e) { console.warn('[migrate]', e); }
+  try { appearance.migrate(store); petLib.persist(store); } catch (e) { console.warn('[migrate]', e); }
   if (store.has('app')) return;
   for (const [k, v] of Object.entries(EMPTY_STATE)) store.set(k, v);
 }
@@ -129,7 +130,7 @@ function buildCtx(route, params) {
     /** 캐릭터를 그릴 때 쓰는 자료: 고정한 단계가 있으면 그 단계 모습(성장·단계 이름은 그대로) */
     shownCharacter: character => appearance.shownCharacter(store, character),
     /** 펫 그림 옵션: 모습 단계(아기·어린·다 큰)와 꾸미기(반다나). character.render(el, data, { ...ctx.petLook() })처럼 넘긴다. */
-    petLook: () => ({ petStage: petLib.formOf(store.get('pets')?.togetherSweat).n, petWear: appearance.petWearOf(store) }),
+    petLook: () => { const a = petLib.active(store); return { petStage: petLib.formOf(a?.sweat, petTierOf(a?.id)).n, petWear: appearance.petWearOf(store) }; },
     /** 러너 유형 칭호: ctx.runnerType() = 내 몸 기준, ctx.runnerType(능력치 객체 또는 body) = 그 값 기준 → { id, name, top, balanced } */
     runnerType: x => runnerTypeOf(!x ? shared.engine.displayStats(store.get('body')) : (x.mastery ? shared.engine.displayStats(x) : x)),
     runnerTypes: RUNNER_TYPES,
@@ -140,6 +141,15 @@ function buildCtx(route, params) {
     /** 완주 선물(개발 5차 라): 아직 건네받지 않은 선물 목록, 건네받는 창 열기(entries 없으면 아직 안 본 것 모두) */
     giftsUnseen: () => giftsLib.unseen(store),
     openGifts: entries => openGiftSheet(entries),
+    /** 7차: 펫 — 만날 차례 맞추기·대기열, 만나는 장면, 결과·홈에 끼우는 카드, 그림이 열린 펫인지, 등급 */
+    pets: {
+      sync: () => syncPets(store, shared.engine),
+      queue: () => petLib.read(store).queue,
+      openMeet: (entry, opts) => openPetMeetUi(ctx, entry ?? petLib.read(store).queue[0], opts),
+      card: opts => petMeetCard(ctx, opts),
+      isOpen: id => Boolean(shared?.character?.hasPetFrames?.(id)),
+      tierOf: petTierOf,
+    },
     /** 6차: 메달 획득 연출(list = 새로 딴 메달), 메달 그림 */
     openMedalMoment: list => openMedalMomentUi(ctx, list), medalImg: (item, opts) => medalImg(ctx, item, opts),
     /** 결과·홈에 끼우는 선물 카드(건네받을 선물이 없고 weekFull도 아니면 null) */
@@ -167,13 +177,24 @@ function buildCtx(route, params) {
 
 /** 가진 아이템(견본 목록과 합친 것) */
 function ownedItems() {
-  const pets = store.get('pets');
   // 완주 선물 장비는 바탕 장비(from)의 그림·칸을 빌리고 이름·품질·수치는 자기 것(core/gift-grant.js resolveOwned)
   const medalOwned = shared?.status?.engine === 'real' ? medalsLib.earned(store, shared.engine) : [];
   const medalIds = new Set(medalOwned.map(m => m.id));
-  return [...resolveOwned(store.get('inventory', []) || []).filter(i => !medalIds.has(i.id)), ...medalOwned]
-    // 펫의 능력치는 이용자가 고른 역할과 모습 단계가 정한다(B3 5-5). 엔진은 그대로 두고 bonus만 바꿔 넘긴다.
-    .map(i => (i.slot === 'pet' && pets && (pets.kind || pets.current) === i.id ? { ...i, bonus: petLib.bonusOf(pets) || i.bonus } : i));
+  // 펫은 보관함이 아니라 만난 펫 목록(pets.owned)에서 온다. 능력치는 엔진 petItem(등급·친해지는 단계·역할)이 정한 값을 그대로 쓴다(7차).
+  const petOwned = petItems();
+  const petIds = new Set(petOwned.map(i => i.id));
+  return [...resolveOwned(store.get('inventory', []) || []).filter(i => !medalIds.has(i.id) && i.slot !== 'pet'), ...medalOwned, ...petOwned.filter(i => petIds.has(i.id))];
+}
+
+/** 만난 펫의 아이템(카탈로그의 이름·그림 + 엔진이 계산한 능력치) */
+function petItems() {
+  const p = petLib.read(store);
+  return Object.entries(p.owned).map(([id, entry]) => {
+    const base = catalog.itemById(id) ?? { id, slot: 'pet', name: entry.name, grade: 1, bonus: {}, how: '' };
+    let bonus = base.bonus;
+    try { if (shared?.engine?.petItem) bonus = shared.engine.petItem({ petId: id, sweat: entry.sweat || 0, role: entry.role }).bonus; } catch { /* 몰라도 화면은 열린다 */ }
+    return { ...base, slot: 'pet', bonus, petName: entry.name, metAt: entry.metAt };
+  });
 }
 
 /** 지금 몸 자료에서 외형 단계 */
@@ -221,7 +242,9 @@ function applyRunDraft(store, engine, runId) {
   store.set('runs', runs.map(r => { if (r.id !== runId) return r; const { pending, ...rest } = r; return { ...rest, applied: true }; }));
   const sweat = run.source === 'manual' ? 0 : (Number.isFinite(result.rewards?.sweat) ? result.rewards.sweat : 0);
   const gained = sweat ? walletLib.make(store).earnRun(sweat) : 0; // 상한 800: 넘는 양은 쌓이지 않는다
+  const bondBefore = petBondOf(store, engine);
   petLib.addTogether(store, run, sweat, engine);
+  const bondUp = bondChange(bondBefore, petBondOf(store, engine));
   const hist = store.get('history', []);
   const stageUp = after > before ? { from: before, to: after } : null;
   hist.push({ at: run.startedAt, runId, gains: result.gains || {}, stageUp, km: (run.distanceM || 0) / 1000 });
@@ -236,11 +259,33 @@ function applyRunDraft(store, engine, runId) {
   // 배지 수집(3·6·10개): 새 단계의 칭호·테두리·수집 선물을 한 번씩
   let collection = [];
   try { collection = medalsLib.grantCollection(store, engine); } catch (e) { console.warn('[collection]', e); }
+  // 펫: 새로 만날 차례(첫 주 만남 등)를 대기열에 맞춘다. 친해지는 단계가 오르면 bondUp에 담는다.
+  let petQueue = [];
+  try { petQueue = syncPets(store, engine).added; } catch (e) { console.warn('[pets]', e); }
   // 완주 선물: 성장 반영과 같은 저장 묶음에서 굴려 원장에 잠그고 받은 것을 넣는다(실패하면 다음에 앱을 열 때 다시)
   let gifts = [], giftWeekFull = false;
   try { gifts = grantGifts(store, engine); giftWeekFull = !gifts.some(g => g.kind === 'daily') && weekFullFor(store, engine, run); }
   catch (e) { console.warn('[gifts] 선물을 정하지 못했어요', e); gifts = []; }
-  return { gifts, giftWeekFull, collection, newItems, notices, curve: result.curve || null, gains: result.gains || {}, reasons, capped: result.capped || {}, stageUp, sweat: gained, sweatFull: sweat > gained };
+  return { gifts, giftWeekFull, collection, petQueue, bondUp, newItems, notices, curve: result.curve || null, gains: result.gains || {}, reasons, capped: result.capped || {}, stageUp, sweat: gained, sweatFull: sweat > gained };
+}
+
+/** 이 펫의 등급(기본·특별·희귀). 엔진 표에 없으면 기본 */
+function petTierOf(id) { return shared?.engine?.PETS?.find(entry => entry.id === id)?.tier ?? 'basic'; }
+
+/** 함께 달리는 펫의 친해지는 단계(엔진 petBond) */
+function petBondOf(s, engine) {
+  try { const a = petLib.active(s); return a ? { id: a.id, name: a.name, bond: engine.petBond(a.sweat || 0) } : null; } catch { return null; }
+}
+function bondChange(before, after) {
+  return before && after && before.id === after.id && after.bond.index > before.bond.index ? { id: after.id, name: after.name, from: before.bond, to: after.bond } : null;
+}
+
+/** 만날 차례를 대기열에 맞춘다(그림이 없는 펫은 열지 않는다). s는 store 또는 transaction의 draft */
+function syncPets(s, engine) {
+  try { petLib.persist(s); } catch { /* 옛 자료를 못 옮겨도 읽을 때 바꿔 보인다 */ }
+  if (!engine?.petMeets) return { queue: [], added: [] };
+  const deps = { stampDates: badges.stampDates, longestWeekStreak: badges.longestWeekStreak, shareDays: badges.shareDays, earnedMedals: medalsLib.earned, badgeCount: medalsLib.badgeCount };
+  return petLib.sync(s, engine, deps, { isOpen: id => Boolean(shared?.character?.hasPetFrames?.(id)) });
 }
 
 /** 반영 대기 기록을 다시 계산해 본다. 반영된 개수를 돌려준다 */
@@ -259,7 +304,7 @@ function pickLine() {
   const now = new Date(), key = 'rn.lines.' + now.toDateString();
   let used = []; try { used = JSON.parse(sessionStorage.getItem(key) || '[]'); } catch (e) { used = []; }
   const ch = store.get('character');
-  const s = linesLib.pickLine({ now, equipped: ch?.equipped || {}, pet: ch?.equipped?.pet || null, petName: store.get('pets')?.name || '', type: runnerTypeOf(shared.engine.displayStats(store.get('body'))).id, used });
+  const s = linesLib.pickLine({ now, equipped: ch?.equipped || {}, pet: ch?.equipped?.pet || null, petName: petLib.active(store)?.name || '', type: runnerTypeOf(shared.engine.displayStats(store.get('body'))).id, used });
   used.push(s); try { sessionStorage.setItem(key, JSON.stringify(used)); } catch (e) { /* 무시 */ }
   return s;
 }
@@ -372,7 +417,7 @@ export function settleOnStart(store, now = new Date(), engine = null) {
   goalsLib.make(store, walletLib.make(store)).settle(store.get('runs', []) || [], now);
   badges.sync(store, now);
   contestLog.sync(store);
-  if (engine) { try { store.transaction(draft => { medalsLib.sync(draft, engine); medalsLib.grantCollection(draft, engine, { now }); }); } catch (e) { console.warn('[medals]', e); } }
+  if (engine) { try { store.transaction(draft => { medalsLib.sync(draft, engine); medalsLib.grantCollection(draft, engine, { now }); syncPets(draft, engine); }); } catch (e) { console.warn('[medals]', e); } }
   // 늦게 들어온 기록·주간 목표로 생긴 완주 선물(한 묶음으로 저장)
   if (engine) { try { store.transaction(draft => grantGifts(draft, engine, { now })); } catch (e) { console.warn('[gifts] 선물을 정하지 못했어요', e); } }
 }
@@ -399,8 +444,8 @@ export async function start() {
     if (restoringBackup) return;
     try { contestLog.sync(store); } catch (e) { console.warn('[contestLog]', e); }
   });
-  // 2차 펫이 켜져 있으면 고양이 아이콘은 코리안 숏헤어 그림(1차 화면은 예전 아이콘 그대로)
-  ui.setItemResolver(id => shared.character.itemSrc?.(id === 'pet-cat' && features.petsPhase2(store) ? 'pet-cat-ks' : id));
+  // 고양이 아이콘은 코리안 숏헤어(고등어) 그림
+  ui.setItemResolver(id => shared.character.itemSrc?.(id === 'pet-cat' ? 'pet-cat-ks' : id));
   refreshBody(store, shared.engine, shared.status.engine === 'real');
   if (shared.status.engine === 'real') { try { ladderSeen.ensureSeen(store, shared.engine); } catch (e) { console.warn('[ladder]', e); } }
   try { walletLib.make(store).normalize(); retryPending(); settleOnStart(store, new Date(), shared.status.engine === 'real' ? shared.engine : null); } catch (e) { console.warn('[start] 정산 실패', e); }

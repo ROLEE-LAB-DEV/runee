@@ -21,7 +21,7 @@ export const EMPTY_STATE = {
   inventory: STARTER_IDS.map(id => ({ id, got: new Date().toISOString(), paid: false })),
   wallet: { sweat: 0, sweatRun: 0, sweatBattle: 0, runSweatEarned: 0, materials: {} },
   goals: null,
-  pets: { current: null, since: null, history: [] },
+  pets: { v: 2, active: null, owned: {}, queue: [], log: [] },   // 펫은 첫 주 만남에서 만난다(7차)
   battles: [],
   certs: [],
   history: [],
@@ -100,7 +100,7 @@ export function activeState(engine) {
     ].map((id, i) => ({ id, got: day(60 - i * 3), paid: false })),
     wallet: { sweat: 318, sweatRun: 270, sweatBattle: 48, runSweatEarned: 520, materials: {} },
     goals: { target: { type: 'days', n: 3 }, startedWeek: mondayStr(day(40)), settled: [], achieved: 0, pending: [], picks: [], swapWeek: null },
-    pets: { current: 'pet-dog', since: day(40), history: [{ id: 'pet-dog', since: day(40) }], kind: 'pet-dog', name: '콩이', role: 'pace', roleChangedAt: null, companionSince: day(40), togetherSweat: 140 },
+    pets: { v: 2, active: 'pet-dog', owned: { 'pet-dog': { name: '콩이', role: 'pace', roleChangedAt: null, metAt: day(40), sweat: 140 } }, queue: [], log: [{ id: 'pet-dog', since: day(40) }] },
     battles: [
       { id: 'b1', contestId: 'rookie', at: day(5, 20, 0), place: 3, of: 8, reward: '신인 칭호' },
       { id: 'b2', contestId: 'daily', at: day(3, 20, 0), place: 5, of: 8, reward: '땀방울 +10' },

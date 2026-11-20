@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { leanOf, bodyRecommended, goalHint, buildProfile } from '../../core/onboarding-data.js';
-import { formOf, progress, bonusOf, validName, countsWith, canChangeRole } from '../../core/pet.js';
+import { formOf, validName, countsWith, canChangeRole } from '../../core/pet.js';
 import { longestWeekStreak, weekdaysCovered, totalKm } from '../../core/badges.js';
 import { summarize, toLogEntry, rankText } from '../../core/contest-log.js';
 import { GRADES, STAGES } from '../../core/labels.js';
@@ -27,14 +27,13 @@ test('설문 성향: 합 1, 각 칸 0.15~0.3, 모두 모르면 고른 배분', (
   assert.equal(p.version, 1); assert.equal(p.redoUsed, false);
 });
 
-test('펫: 모습 단계와 역할 능력치', () => {
+test('펫: 그림 모습 단계와 이름 규칙, 함께 달린 기록(7차: 달리기가 시작될 때 데리고 있던 펫)', () => {
   assert.equal(formOf(0).name, '아기'); assert.equal(formOf(220).name, '어린'); assert.equal(formOf(1000).name, '어른');
-  assert.deepEqual(bonusOf({ role: 'hill', togetherSweat: 300 }), { legs: 0.15 });
-  assert.equal(progress(110).next.name, '어린');
+  assert.equal(formOf(0, 'rare').name, '어른');
   assert.equal(validName('콩이'), null); assert.ok(validName('')); assert.ok(validName('이름이너무길어요아주'));
-  const pets = { companionSince: '2026-11-01T00:00:00Z', roleChangedAt: null };
+  const pets = { v: 2, active: 'pet-dog', owned: { 'pet-dog': { roleChangedAt: null } }, log: [{ id: 'pet-dog', since: '2026-11-01T00:00:00Z' }] };
   assert.ok(countsWith(pets, { startedAt: '2026-11-02T07:00:00Z' })); assert.ok(!countsWith(pets, { startedAt: '2026-10-30T07:00:00Z' }));
-  assert.ok(canChangeRole(pets)); assert.ok(!canChangeRole({ roleChangedAt: new Date().toISOString() }));
+  assert.ok(canChangeRole({ roleChangedAt: null })); assert.ok(!canChangeRole({ roleChangedAt: new Date().toISOString() }));
 });
 
 test('배지: 기록 전체로 다시 셈한 값', () => {

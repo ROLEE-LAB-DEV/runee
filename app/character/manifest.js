@@ -16,6 +16,6 @@ export const manifest = {
     'pet-dog', 'pet-cat', 'pet-rabbit', 'pet-bird', 'pet-turtle', 'pet-creature',
   ].map(id => [id, id + '.png'])),
   // B3 2차(.webp, -s 작은 것): 웰시코기·코리안 숏헤어 아이콘, 한정 겉모습 아이콘
-  ...Object.fromEntries(['pet-corgi', 'pet-cat-ks', 'acc-dawn-cap', 'acc-seven-band', 'acc-newyear-band'].map(id => [id, id + '.webp'])),
+  ...Object.fromEntries(['pet-corgi', 'pet-cat-ks', 'pet-maltese', 'pet-shiba', 'pet-jindo', 'pet-labrador', 'pet-poodle', 'pet-collie', 'pet-greyhound', 'pet-samoyed', 'pet-cat-cheese', 'pet-russian-blue', 'acc-dawn-cap', 'acc-seven-band', 'acc-newyear-band'].map(id => [id, id + '.webp'])),
   },
 };

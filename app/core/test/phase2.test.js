@@ -33,17 +33,14 @@ test('스위치는 기본 꺼짐이고 주소의 ?phase=2 로 켜고 ?phase=1 �
 });
 
 test('스위치 꺼짐: 새 펫·2차 상품·보상 아이템이 목록에 보이지 않는다', () => {
-  assert.deepEqual(catalog.petChoices(false), ['pet-dog']);
-  assert.deepEqual(catalog.petChoices(true), ['pet-dog', 'pet-corgi', 'pet-cat']);
   const phase2Items = catalog.ITEMS.filter(i => i.phase === 2);
-  assert.ok(phase2Items.length >= 7);
+  assert.ok(phase2Items.length >= 6);
   for (const item of phase2Items) assert.equal(catalog.visibleItem(item, false, true), false, item.id);
   // 켜짐: 보상(secret)은 가졌을 때만, 상점 상품(vest)은 바로
   assert.equal(catalog.visibleItem(catalog.itemById('pet-vest'), true, false), true);
   assert.equal(catalog.visibleItem(catalog.itemById('acc-dawn-cap'), true, false), false);
   assert.equal(catalog.visibleItem(catalog.itemById('acc-dawn-cap'), true, true), true);
-  assert.equal(catalog.petLabel(catalog.itemById('pet-cat'), true), '코리안 숏헤어');
-  assert.equal(catalog.petLabel(catalog.itemById('pet-cat'), false), '고양이');
+  assert.equal(catalog.petLabel(catalog.itemById('pet-cat')), '코리안 숏헤어(고등어)');   // 7차: 펫 이름은 스위치와 상관없이 엔진 표의 품종 이름
 });
 
 test('스위치 꺼짐: 배지 목록은 1차 10개 그대로, 켜짐: 2차 숨은 배지 4개가 더해진다', () => {
@@ -103,23 +100,6 @@ test('일곱 요일은 2차에서 손목 밴드를 주고, 단짝 반다나·인
   assert.ok(new Set((s.values.inventory ?? []).map(i => i.id)).has('pet-bandana-buddy'));
 });
 
-test('펫 종류 다시 고르기: 2차에서만, 처음 7일 안 한 번', () => {
-  const now = new Date('2026-11-20T00:00:00+09:00');
-  const dog = { kind: 'pet-dog', companionSince: '2026-11-15T00:00:00+09:00' };
-  assert.equal(pet.canRepickKind(dog, now), true);
-  assert.equal(pet.canRepickKind({ ...dog, companionSince: '2026-11-01T00:00:00+09:00' }, now), false);
-  assert.equal(pet.canRepickKind({ ...dog, kindRepicked: true }, now), false);
-  assert.equal(pet.needsRepick({ kind: 'pet-cat' }, false), true);
-  assert.equal(pet.needsRepick({ kind: 'pet-cat' }, true), false);
-  const s = memory({ pets: { ...dog, current: 'pet-dog', history: [], name: '콩이', role: 'pace', togetherSweat: 50 }, character: { equipped: { pet: 'pet-dog' } }, inventory: [] });
-  pet.repick(s, 'pet-corgi', { once: true });
-  assert.equal(s.values.pets.kind, 'pet-corgi');
-  assert.equal(s.values.pets.name, '콩이');
-  assert.equal(s.values.pets.togetherSweat, 50);
-  assert.equal(s.values.character.equipped.pet, 'pet-corgi');
-  assert.equal(pet.canRepickKind(s.values.pets, now), false);
-});
-
 test('한정 겉모습은 2차가 켜졌고 가졌을 때만 머리 덧그림 이름을 넘긴다', () => {
   const s = memory({ appearance: { skin: { accessory: 'acc-dawn-cap' } }, inventory: [{ id: 'acc-dawn-cap' }] });
   assert.equal(shownCharacter(s, { equipped: {} }).accessoryLook, undefined);
@@ -137,8 +117,8 @@ test('인증 틀 새벽빛 틀은 가졌을 때만 목록에 나오고, 못 가�
   assert.equal(resolveSkins({ frame: 'frame-dawn' }, [{ id: 'frame-dawn' }]).frame, 'frame-dawn');
 });
 
-test('고양이 마중 그림은 스위치가 꺼져 있거나 고양이가 아니면 없다', async () => {
-  const mk = (on, kind) => ({ store: memory({ pets: { kind } }), petsPhase2: () => on, character: { petImageSrc: () => 'x' } });
-  assert.equal(await catEndImages(mk(false, 'pet-cat')), null);
-  assert.equal(await catEndImages(mk(true, 'pet-dog')), null);
+test('고양이 마중 그림은 함께 달리는 펫이 고양이가 아니면 없다(7차: 스위치와 상관없음)', async () => {
+  const mk = id => ({ store: {}, pet: { active: () => (id ? { id } : null) }, character: { petImageSrc: () => 'x' } });
+  assert.equal(await catEndImages(mk('pet-dog')), null);
+  assert.equal(await catEndImages(mk(null)), null);
 });

@@ -1,4 +1,5 @@
 import { josa } from '../copy/josa.js';
+import { petPicture } from './pet-meet.js';
 const SECTIONS = [['gear', '장비'], ['history', '배지·메달'], ['pet', '펫'], ['look', '얼굴·머리']];
 const LOOK_OPTIONS = [['hair', '헤어스타일'], ['hairColor', '머리색'], ['face', '얼굴'], ['eyewear', '안경'], ['beard', '수염'], ['build', '체격']];
 const PICTURE_SIZES = { hair: 64, face: 72, build: 140 };
@@ -10,11 +11,14 @@ export function equippedBonuses(ownedItems, character) {
     .map(({ id, slot, bonus }) => ({ id, slot, bonus }));
 }
 
-export function mount(container, ctx) {
-  const { store, ui, labels, engine, character: characterModule } = ctx;
+export function mount(container, ctx0) {
+  let ctx = ctx0;
+  const { store, ui, labels, engine, character: characterModule } = ctx0;
   const { h, badge, card, empty, icon, itemImg, note, sheet, slotBox, soon } = ui;
   const { GRADES, STATS, SLOTS, GEAR_SLOTS, HISTORY_SLOTS } = labels;
   ui.loadCss(import.meta.url, 'wardrobe.css');
+  ui.loadCss(import.meta.url, 'pet-meet.css');
+  ctx = { ...ctx, petPicture: (id, opts) => petPicture(ctx0, id, opts) };
 
   let section = 'gear';
   let pose = 'stand';
@@ -254,11 +258,10 @@ export function mount(container, ctx) {
   function changeEquipment(item) {
     if (!ctx.ownedItems().some(entry => entry.id === item.id && entry.slot === item.slot)) return;
     const removing = equipped(item.slot) === item.id;
-    if (item.slot === 'pet') {
-      if (removing || !store.get('character')) return;
-      const since = new Date().toISOString();
-      const history = store.get('pets')?.history ?? [];
-      store.set('pets', { current: item.id, since, history: [...history, { id: item.id, since }] });
+    if (item.slot === 'pet') {   // 함께 달릴 펫 고르기(7차): 만난 펫 가운데 한 마리, 횟수 제한 없음
+      ctx.pet.setActive(store, removing ? null : item.id);
+      ctx.toast(removing ? '집에서 기다려요' : '함께 달려요');
+      return;
     }
     if (saveCharacter(character => ({ equipped: { ...character.equipped, [item.slot]: removing ? null : item.id } }))) {
       ctx.toast(removing ? '장착을 해제했어요' : item.slot === 'pet' ? '펫과 함께해요' : '장착했어요');
@@ -439,67 +442,116 @@ export function mount(container, ctx) {
     ];
   }
 
-  // ── 펫 키우기(B3 5장, 1차): 이름·역할·모습(아기 → 어린 → 다 큰)·꾸미기 칸 자리. 그림이 없으면 지금 강아지 그림으로 대신 보인다. ──
-  function renderPets(items) {
-    const pets = ctx.pet.read(store);
-    if (!pets) return card(h('section', { class: 'rn-stack' }, heading('펫'), h('p', { class: 'rn-sub' }, '아직 함께하는 펫이 없어요. 처음 설정에서 만날 수 있어요.')));
-    const phase2 = ctx.petsPhase2();
-    const item = ctx.catalog.itemById(pets.kind || pets.current) ?? ctx.catalog.itemById('pet-dog');
-    const petName = ctx.catalog.petLabel(item, phase2);
-    const { form, next, left, ratio } = ctx.pet.progress(pets.togetherSweat);
-    const role = ctx.pet.ROLES[pets.role] ?? ctx.pet.ROLES.pace;
-    // 모습 단계(아기·어린·다 큰)와 꾸미기에 맞는 그림. 파일이 없으면 지금 아이콘 그림으로 대신한다.
-    const wear = ctx.appearance.petWearOf(store);
-    const petImg = new Image();
-    petImg.alt = ''; petImg.decoding = 'async';
-    petImg.src = characterModule.petImageSrc?.(item.id, { stage: form.n, wear, pose: 'stand' }) ?? '';
-    const art = h('div', { class: 'rn-wardrobe__petart', 'aria-hidden': 'true' }, petImg);
-    petImg.onerror = () => art.replaceChildren(itemImg(item));
-    const canRole = ctx.pet.canChangeRole(pets);
-    const roleButtons = Object.entries(ctx.pet.ROLES).map(([id, entry]) => {
-      const selected = pets.role === id;
-      const control = h('button', {
-        type: 'button', class: 'rn-choice', role: 'radio', 'aria-checked': String(selected), disabled: !selected && !canRole ? true : null,
-        onclick: () => {
-          if (selected) return;
-          if (ctx.pet.setRole(store, id)) ctx.toast('역할을 바꿨어요. 다음 바꾸기는 일주일 뒤예요.');
-        },
-      }, h('strong', {}, entry.name), h('span', { class: 'rn-sub' }, entry.line));
-      return control;
+  // ── 펫 도감(7차, A7): 함께 달리는 친구와 만난 친구들, 아직 못 만난 친구의 조건과 진행. 등급은 작게(기본·특별·희귀). ──
+  const TIER_NAME = { basic: '기본', special: '특별', rare: '희귀' };
+  const hearts = index => '♥'.repeat(index + 1) + '♡'.repeat(2 - index);
+  function bondText(bond) {
+    return bond.next ? `${bond.label} · ${bond.next.label}까지 달리기 땀방울 ${Math.ceil(bond.left)}` : `${bond.label}`;
+  }
+  function statText(id, entry) {
+    try {
+      const { bonus } = engine.petItem({ petId: id, sweat: entry.sweat || 0, role: entry.role });
+      return Object.entries(bonus).map(([key, value]) => `${STATS[key].name} +${value}`).join(' · ');
+    } catch { return ''; }
+  }
+
+  function openPetSheet(id) {
+    const state = ctx.pet.read(store);
+    const entry = state.owned[id];
+    if (!entry) return;
+    const item = ctx.catalog.itemById(id);
+    const meta = engine.PETS.find(pet => pet.id === id);
+    const bond = engine.petBond(entry.sweat || 0);
+    const isActive = state.active === id;
+    const name = h('input', { type: 'text', class: 'rn-input', maxlength: 8, value: entry.name, 'aria-label': '이름' });
+    const error = h('p', { class: 'pm__error', 'aria-live': 'polite' });
+    const roleBox = meta?.tier === 'basic' ? h('div', { class: 'rn-stack', role: 'radiogroup', 'aria-label': '역할' },
+      Object.entries(ctx.pet.ROLES).map(([key, info]) => h('button', {
+        type: 'button', class: 'rn-choice', role: 'radio', 'aria-checked': String(entry.role === key),
+        disabled: entry.role !== key && !ctx.pet.canChangeRole(entry) ? true : null,
+        onclick: () => { if (ctx.pet.setRole(store, key, new Date(), id)) { ctx.toast('역할을 바꿨어요. 다음 바꾸기는 일주일 뒤예요.'); closeSheet?.(); } },
+      }, h('strong', {}, info.name), h('span', { class: 'rn-sub' }, info.line)))) : null;
+    openSheet({
+      title: '',
+      body: h('div', { class: 'pm' },
+        h('div', { class: 'pm__stage' }, ctx.petPicture(id, { size: 130 })),
+        h('h3', { class: 'pm__title' }, entry.name),
+        h('p', { class: 'rn-sub', style: { textAlign: 'center' } }, `${item?.name ?? ''} · ${TIER_NAME[meta?.tier] ?? ''}`),
+        h('p', { class: 'pd__hearts', style: { textAlign: 'center' } }, hearts(bond.index), ' ', bondText(bond)),
+        h('p', { class: 'rn-sub rn-num', style: { textAlign: 'center' } }, `능력치 ${statText(id, entry)}`),
+        isActive ? null : h('p', { class: 'rn-cap', style: { textAlign: 'center' } }, '친해지는 값은 함께 달린 친구에게만 쌓여요.'),
+        ui.button(isActive ? '집에서 기다리게 해요' : '함께 달려요', () => { ctx.pet.setActive(store, isActive ? null : id); ctx.toast(isActive ? '집에서 기다려요' : '함께 달려요'); closeSheet?.(); }, isActive ? 'block' : 'primary block'),
+        h('label', { class: 'rn-stack' }, h('span', {}, '이름(1~8자)'), name, error),
+        ui.button('이름 바꾸기', () => {
+          const bad = ctx.pet.validName(name.value);
+          if (bad) { error.textContent = bad; return; }
+          ctx.pet.rename(store, name.value, id); ctx.toast('이름을 바꿨어요'); closeSheet?.();
+        }, 'block'),
+        roleBox ? h('div', { class: 'rn-stack' }, h('h4', { class: 'rn-body' }, '역할'), roleBox, h('p', { class: 'rn-cap' }, '역할은 대결 효과예요. 일주일에 한 번 바꿀 수 있어요.')) : null),
+      actions: [{ label: '닫기' }],
     });
-    const repick = ctx.pet.needsRepick(pets, phase2) ? card(h('section', { class: 'rn-stack' }, heading('종류를 다시 골라요'),
-      h('p', { class: 'rn-sub' }, '지금 목록에는 믹스견이 있어요. 이름과 함께한 달리기는 그대로 두고 모습만 바뀌어요.'),
-      ui.button('믹스견으로 바꾸기', () => { ctx.pet.repick(store, 'pet-dog'); ctx.toast('모습을 바꿨어요'); }, 'primary block'))) : null;
-    // 2차: 처음 만난 뒤 7일 안에 종류를 한 번 다시 고를 수 있다(같은 펫의 모습 바꾸기: 이름·함께한 달리기 그대로)
-    const kindRepick = phase2 && ctx.pet.canRepickKind(pets) ? card(h('section', { class: 'rn-stack' }, heading('종류를 다시 골라요'),
-      h('p', { class: 'rn-sub' }, '처음 만난 뒤 7일 안에 한 번 바꿀 수 있어요. 이름과 함께한 달리기는 그대로예요.'),
-      h('div', { class: 'rn-stack', role: 'group', 'aria-label': '펫 종류' }, ctx.catalog.petChoices(true).filter(id => id !== (pets.kind || pets.current)).map(id => {
-        const choice = ctx.catalog.itemById(id);
-        const label = ctx.catalog.petLabel(choice, true);
-        return ui.button(`${josa(label, '으로/로')} 바꾸기`, () => {
-          if (!ctx.pet.canRepickKind(store.get('pets'))) return;
-          ctx.pet.repick(store, id, { once: true }); ctx.toast('모습을 바꿨어요');
-        }, 'block');
-      })))) : null;
-    const bar = h('div', { class: 'rn-progress rn-progress--lg rn-progress--gold', role: 'progressbar', 'aria-label': '다음 성장까지',
-      'aria-valuemin': 0, 'aria-valuemax': next ? next.at : 1, 'aria-valuenow': Math.min(pets.togetherSweat || 0, next ? next.at : 1) }, h('i', {}));
-    bar.style.setProperty('--val', ratio);
+  }
+
+  function dexCard(entryMeta, state, meets, items) {
+    const id = entryMeta.id;
+    const own = state.owned[id];
+    const item = ctx.catalog.itemById(id);
+    const open = ctx.pets.isOpen(id);
+    const info = meets.pets.find(pet => pet.id === id);
+    if (own) {
+      const bond = engine.petBond(own.sweat || 0);
+      return h('button', { type: 'button', class: 'pd__card' + (state.active === id ? ' is-active' : ''), 'aria-haspopup': 'dialog', onclick: () => openPetSheet(id) },
+        ctx.petPicture(id, { size: 96 }),
+        h('span', { class: 'pd__name' }, own.name),
+        h('span', { class: 'pd__tier' }, `${item?.name ?? ''} · ${TIER_NAME[entryMeta.tier]}`),
+        h('span', { class: 'pd__hearts', 'aria-label': bond.label }, hearts(bond.index)),
+        h('span', { class: 'pd__how rn-num' }, statText(id, own)),
+        state.active === id ? badge('함께 달려요', 'accent') : null);
+    }
+    const queued = state.queue.find(q => q.id === id);
+    const basic = entryMeta.tier === 'basic';
+    const bar = !basic && info ? h('div', { class: 'rn-progress', role: 'progressbar', 'aria-label': `${item?.name} 진행`, 'aria-valuemin': 0, 'aria-valuemax': info.need, 'aria-valuenow': info.have }, h('i', {})) : null;
+    bar?.style.setProperty('--val', info ? info.have / info.need : 0);
+    return h('div', { class: 'pd__card', role: 'group', 'aria-label': item?.name },
+      ctx.petPicture(id, { size: 96, silhouette: true }),
+      h('span', { class: 'pd__name' }, item?.name ?? id),
+      h('span', { class: 'pd__tier' }, TIER_NAME[entryMeta.tier]),
+      h('span', { class: 'pd__how' }, basic ? '기본 친구 만남에서 골라요' : info?.how ?? ''),
+      basic ? (meets.basic.next ? h('span', { class: 'pd__how' }, `다음 만남: ${meets.basic.next.how}`) : null) : h('span', { class: 'pd__how rn-num' }, `${info?.have ?? 0} / ${info?.need ?? 0}`),
+      bar,
+      !open ? h('span', { class: 'pd__soon' }, '곧 만날 수 있어요') : null,
+      queued ? ui.button('만나러 가기', () => ctx.pets.openMeet(queued), 'primary sm') : null);
+  }
+
+  function renderPets(items) {
+    const { meets } = ctx.pets.sync();
+    const state = ctx.pet.read(store);
+    const activeEntry = state.active ? state.owned[state.active] : null;
+    const phase2 = ctx.petsPhase2();
+    const wear = ctx.appearance.petWearOf(store);
     const wears = ctx.catalog.ITEMS.filter(entry => entry.slot === 'petWear' && ctx.catalog.visibleItem(entry, phase2, items.some(own => own.id === entry.id)));
+    const waiting = ctx.pets.card();
+    const top = activeEntry
+      ? card(h('section', { class: 'rn-stack' },
+        h('div', { class: 'rn-row' },
+          h('div', { class: 'rn-wardrobe__petart' }, ctx.petPicture(state.active, { size: 96 })),
+          h('div', { class: 'rn-stack' },
+            h('h2', { class: 'rn-h2' }, activeEntry.name),
+            h('p', { class: 'rn-sub' }, `${ctx.catalog.itemById(state.active)?.name ?? ''} · 함께 달리는 친구`),
+            h('p', { class: 'rn-sub rn-num' }, `능력치 ${statText(state.active, activeEntry)}`))),
+        (() => { const bond = engine.petBond(activeEntry.sweat || 0); return h('p', { class: 'pd__hearts' }, hearts(bond.index), ' ', bondText(bond)); })(),
+        h('p', { class: 'rn-cap' }, '친해지는 값은 함께 달린 친구에게만 쌓여요.'),
+        ui.button('자세히 보기', () => openPetSheet(state.active), 'block')))
+      : card(h('section', { class: 'rn-stack' }, heading('함께 달리는 친구'),
+        h('p', { class: 'rn-sub' }, Object.keys(state.owned).length ? '지금은 집에서 기다리고 있어요. 아래 도감에서 함께 달릴 친구를 골라요.' : '달리다 보면 친구를 만나요.')));
+    const dex = ['basic', 'special', 'rare'].map(tier => card(h('section', { class: 'rn-stack pd' },
+      ui.titleWithInfo(heading(`${TIER_NAME[tier]} 친구`), `${TIER_NAME[tier]} 친구`, tier === 'basic'
+        ? ['기본 친구는 쉬운 퀘스트로 차례로 만나요. 만날 때마다 아직 없는 친구 가운데 하나를 골라요.', '역할을 골라 대결에서 어떤 능력치를 받칠지 정해요.']
+        : ['정해진 조건을 채우면 만나요. 뽑기나 판매는 없어요.', '친구마다 받쳐 주는 능력치가 달라요.']),
+      h('div', { class: 'pd__grid' }, engine.PETS.filter(pet => pet.tier === tier).map(pet => dexCard(pet, state, meets, items))))));
     return [
-      repick, kindRepick,
-      card(h('section', { class: 'rn-stack' },
-        h('div', { class: 'rn-row' }, art, h('div', { class: 'rn-stack' },
-          h('h2', { class: 'rn-h2' }, pets.name || '펫'),
-          h('p', { class: 'rn-sub' }, `${petName} · ${form.name} 모습`),
-          h('p', { class: 'rn-sub' }, `능력치 ${ctx.labels.STATS[role.stat].name} +${form.bonus} · ${role.name}`))),
-        ui.titleWithInfo(heading('함께한 달리기'), '펫 성장', ['함께 달린 만큼 아기 → 어린 → 어른 모습으로 성장해요.', '펫을 만난 뒤 함께 달린 기록만 세요.', '한번 성장한 모습은 그대로예요. 쉬는 날에도 늘 곁에 있어요.']),
-        h('p', { class: 'rn-sub rn-num' }, `${Math.round(pets.togetherSweat || 0)}${next ? ` / ${next.at}` : ''}`),
-        bar,
-        h('p', { class: 'rn-sub' }, next ? `다음 성장(${next.name})까지 ${Math.ceil(left)}` : '다 성장했어요'))),
-      card(h('section', { class: 'rn-stack' }, ui.titleWithInfo(heading('역할'), '펫 역할', ['역할은 대결에서 어떤 능력치를 조금 받쳐 줄지 정해요. 대결에서만 쓰여요.', '역할은 일주일에 한 번 바꿀 수 있고, 이름은 언제든 바꿀 수 있어요.']),
-        h('div', { class: 'rn-stack', role: 'radiogroup', 'aria-label': '펫 역할' }, roleButtons),
-        canRole ? null : h('p', { class: 'rn-cap' }, '이번 주에는 이미 바꿨어요.'))),
-      card(h('section', { class: 'rn-stack' }, ui.titleWithInfo(heading('펫 꾸미기'), '펫 꾸미기', ['하네스는 기본으로 하고 있어요. 반다나를 더해 꾸밀 수 있어요.', '펫 꾸미기 아이템은 능력치가 없어요. 상점에서 땀방울로 살 수 있어요.']),
+      waiting, top, ...dex,
+      card(h('section', { class: 'rn-stack' }, ui.titleWithInfo(heading('펫 꾸미기'), '펫 꾸미기', ['하네스는 기본으로 하고 있어요. 반다나를 더해 꾸밀 수 있어요.', '펫 꾸미기는 능력치가 없어요. 상점에서 땀방울로 살 수 있어요.']),
         h('div', { class: 'rn-chips', style: { flexWrap: 'wrap' }, role: 'group', 'aria-label': '펫 꾸미기' }, [
           h('button', { type: 'button', class: 'rn-chip', 'aria-pressed': String(!wear), onclick: () => ctx.appearance.setPetWear(store, null) }, '하네스만'),
           ...wears.map(entry => {

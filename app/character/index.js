@@ -216,6 +216,12 @@ const PET_SET = {
   'pet-dog': { stages: ['baby', 'young', 'adult'], wears: WEARS, run: true },
   'pet-corgi': { stages: ['baby', 'young', 'adult'], wears: WEARS, run: true },
   'pet-cat': { stages: ['baby', 'young', 'adult'], wears: WEARS, run: false, poses: ['stand', 'sit', 'greet-1', 'greet-2'] },
+  // A7 새 품종(2026-11-20 밤): 다 큰 모습 한 벌, 하네스만(꾸미기 없음). 강아지는 서 있기 + 달리기 8컷 + 낮잠, 고양이는 네 자세 + 낮잠.
+  //   치즈 고양이는 고등어 그림의 색을 바꾼 것(art/캐릭터만들기/도구/breed_build.py). 아이템 아이콘 items/<id>.webp
+  ...Object.fromEntries(['pet-maltese', 'pet-shiba', 'pet-jindo', 'pet-labrador', 'pet-poodle', 'pet-collie', 'pet-greyhound', 'pet-samoyed']
+    .map(id => [id, { stages: ['adult'], wears: [], run: true }])),
+  ...Object.fromEntries(['pet-cat-cheese', 'pet-russian-blue']
+    .map(id => [id, { stages: ['adult'], wears: [], run: false, poses: ['stand', 'sit', 'greet-1', 'greet-2'] }])),
 };
 export function petPoses(petId) { return PET_SET[petId]?.poses || ['stand']; }   // 고양이는 4가지, 강아지는 'stand'(+ run 8컷)
 export function petRuns(petId) { return !!PET_SET[petId]?.run; }                  // 달리기 8컷이 있는가(고양이는 false)

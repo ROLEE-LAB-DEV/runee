@@ -39,9 +39,7 @@ export function mount(container, ctx) {
   const DRAFT_KEY = 'onboardingDraft';    // 새로 고쳐도 처음 설정이 이어지게 단계를 넘길 때마다 저장한다
   const savedDraft = redo ? null : store.get(DRAFT_KEY);
   const existing = redo ? store.get('character') : null;
-  const pets = redo ? [] : catalog.petChoices(ctx.petsPhase2?.()).map(id => catalog.itemById(id)).filter(Boolean);
   const answers = { ...OB.emptyAnswers(), ...savedDraft?.answers };
-  const petDraft = { name: savedDraft?.pet?.name ?? ctx.pet.NAME_EXAMPLES[Math.floor(Date.now() / 1000) % ctx.pet.NAME_EXAMPLES.length], role: savedDraft?.pet?.role ?? 'pace' };
   const look = { ...DEFAULT_LOOK, ...existing?.look };
   for (const key of Object.keys(DEFAULT_LOOK)) {
     if (!existing?.look || !(key in existing.look)) {
@@ -53,7 +51,7 @@ export function mount(container, ctx) {
   if (!allowsBeard(look.hair)) look.beard = null;
   const draft = {
     id: 'me', bodyType: options.bodyType?.[0]?.id ?? 'round', height: 'mid',
-    stage: 1, outfit: 'basic', equipped: { ...DEFAULT_EQUIPMENT, pet: pets[0]?.id ?? null },
+    stage: 1, outfit: 'basic', equipped: { ...DEFAULT_EQUIPMENT, pet: null },   // 펫은 처음 설정이 아니라 첫 주 만남에서 만난다(7차)
     ...existing, look,
     height: savedDraft?.height ?? existing?.height ?? 'mid',
     ...(savedDraft?.bodyType ? { bodyType: savedDraft.bodyType } : {}),
@@ -74,7 +72,6 @@ export function mount(container, ctx) {
     ...OB.QUESTIONS.map((q, i) => ({ title: q.title, survey: i, id: 'q-' + i })),
     ...(bodyGroup ? [{ ...bodyGroup, title: '어떤 체형으로 시작할까요?', id: 'body' }] : []),
     ...groups.map((group, i) => ({ ...group, id: 'look-' + i, first: i === 0 })),
-    { title: '함께할 친구를 만나요', pet: true, id: 'pet' },
     { title: '헬스 커넥트 연결', health: true, id: 'health' },
     { title: '지난 8주 기록 가져오기', importStep: true, id: 'import', last: true },
   ];
@@ -131,7 +128,7 @@ export function mount(container, ctx) {
 
   function saveDraft() {
     if (redo || done) return;
-    store.set(DRAFT_KEY, { stepId: steps[step]?.id, name: runnerName, answers, bodyType: draft.bodyType, height: draft.height, look: draft.look, pet: petDraft, at: new Date().toISOString() });
+    store.set(DRAFT_KEY, { stepId: steps[step]?.id, name: runnerName, answers, bodyType: draft.bodyType, height: draft.height, look: draft.look, at: new Date().toISOString() });
   }
 
   // 같은 자리를 연달아 두 번 눌러도(더블 탭) 한 단계만 가게 한다. 안 그러면 설문 문항을 건너뛴다.
@@ -305,41 +302,6 @@ export function mount(container, ctx) {
     });
   }
 
-  // 펫: 종류(1차는 믹스견) → 이름 → 역할. 능력치는 역할이 정하고 모습 단계(아기·어린·다 큰)에서 0.1 → 0.15 → 0.2로 올라요.
-  function petContent() {
-    const choices = pets.map(item => h('button', {
-      type: 'button',
-      class: 'rn-choice rn-onboarding__picture-choice rn-onboarding__pet-choice',
-      'aria-pressed': String(draft.equipped.pet === item.id),
-      onclick: event => {
-        draft.equipped = { ...draft.equipped, pet: item.id };
-        for (const choice of choices) choice.setAttribute('aria-pressed', String(choice === event.currentTarget));
-        watchPreview(preview?.update(draft), runner);
-      },
-    }, h('span', { class: 'rn-onboarding__pet-art', 'aria-hidden': 'true' }, itemImg(item)),
-    h('strong', {}, catalog.petLabel(item, ctx.petsPhase2?.()))));
-    const error = h('p', { class: 'rn-onboarding__error', 'aria-live': 'polite' });
-    const name = h('input', { type: 'text', class: 'rn-input', maxlength: 8, value: petDraft.name, 'aria-label': '펫 이름', autocomplete: 'off',
-      oninput: event => { petDraft.name = event.target.value; error.textContent = ''; name.removeAttribute('aria-invalid'); } });
-    petNameInput = name; petErrorEl = error;
-    const roles = h('div', { class: 'rn-stack', role: 'radiogroup', 'aria-label': '펫 역할' }, Object.entries(ctx.pet.ROLES).map(([id, role]) => {
-      const choice = h('button', { type: 'button', class: 'rn-choice', role: 'radio', 'aria-checked': String(petDraft.role === id), onclick: () => {
-        petDraft.role = id;
-        for (const other of roles.children) other.setAttribute('aria-checked', String(other === choice));
-      } }, h('strong', {}, role.name), h('span', { class: 'rn-sub' }, role.line));
-      return choice;
-    }));
-    return [
-      h('div', { class: 'rn-grid-3 rn-onboarding__picture-grid', role: 'group', 'aria-label': '펫 종류' }, choices),
-      h('p', { class: 'rn-sub' }, '함께 달릴수록 아기 → 어린 → 어른 모습으로 성장해요. 한번 성장한 모습은 그대로예요.'),
-      h('label', { class: 'rn-stack' }, h('span', {}, '이름(1~8자)'), name, error),
-      h('h3', { class: 'rn-body' }, '역할'),
-      roles,
-      h('p', { class: 'rn-cap' }, '역할에 따라 대결에서 받쳐 주는 능력치가 달라요. 일주일에 한 번 바꿀 수 있어요.'),
-    ];
-  }
-  let petNameInput = null, petErrorEl = null;
-
   function nameForm() {
     const error = h('p', { id: 'rn-onboarding-name-error', class: 'rn-onboarding__error', 'aria-live': 'polite' });
     const input = h('input', {
@@ -408,8 +370,7 @@ export function mount(container, ctx) {
       return;
     }
 
-    const petId = draft.equipped.pet;
-    const giftIds = petId ? [...catalog.STARTER_IDS, petId] : catalog.STARTER_IDS;
+    const giftIds = catalog.STARTER_IDS;
     const inventory = store.get('inventory') ?? [];
     const got = new Date().toISOString();
     // 처음 지급은 이용자마다 한 번이다(처음 설정을 다시 거쳐도 다시 주지 않는다). 지급 기록에 고유 번호를 둔다.
@@ -417,7 +378,6 @@ export function mount(container, ctx) {
     const granted = Boolean(profile.starterGrant);
     const missing = granted ? [] : giftIds.filter(id => !inventory.some(item => item?.id === id));
     if (missing.length) store.set('inventory', [...inventory, ...missing.map(id => ({ id, got, paid: false }))]);
-    if (petId) ctx.pet.adopt(store, { kind: petId, name: petDraft.name.trim() || '콩이', role: petDraft.role, now: new Date(got) });
     store.set('character', { id: 'me', ...changes, stage: 1, outfit: 'basic', equipped: draft.equipped });
     // 설문 답은 6-4 모양으로 저장하고, 성향(lean)으로 시작 몫 profile.growth.start를 정한다(A4 5장, 개발 5차 가). 가입일도 여기서.
     const nextProfile = { ...profile, starterGrant: profile.starterGrant ?? { id: 'sg_' + Date.parse(got).toString(36), at: got },
@@ -431,11 +391,11 @@ export function mount(container, ctx) {
     store.set('app', { ...store.get('app'), onboarded: true });
     ctx.refreshBody?.(); // 시작 몫이 든 몸으로 다시 계산
     done = true;
-    showGift(giftIds, catalog.itemById(petId));
+    showGift(giftIds);
     heading.focus({ preventScroll: true });
   }
 
-  function showGift(giftIds, pet) {
+  function showGift(giftIds) {
     releasePreview();
     const { stage: giftStage, runner: giftRunner } = characterStage('rn-onboarding__gift-stage');
     const gifts = giftIds.map(catalog.itemById).filter(Boolean).map((item, index) => {
@@ -443,12 +403,12 @@ export function mount(container, ctx) {
       slot.disabled = true;
       slot.classList.add('rn-anim-pop');
       slot.style.animationDelay = `${index * 100}ms`;
-      return h('li', {}, slot, h('span', {}, catalog.petLabel(item, ctx.petsPhase2?.())));
+      return h('li', {}, slot, h('span', {}, item.name));
     });
     page.replaceChildren(h('div', { class: 'rn-onboarding__scroll rn-onboarding__gift' },
       title('첫 선물'),
       giftStage,
-      h('p', { class: 'rn-sub' }, pet ? `함께할 친구는 ${josa(store.get('pets')?.name ?? pet.name, '이에요/예요')}.` : null, ' 선물은 꾸미기에서 바꿀 수 있어요.'),
+      h('p', { class: 'rn-sub' }, '선물은 꾸미기에서 바꿀 수 있어요.'),
       h('ul', { class: 'rn-onboarding__gifts', 'aria-label': '받은 아이템' }, gifts)),
     footer(button('홈으로', () => ctx.navigate('home'), 'lg block'),
       button('주간 목표 고르기', () => ctx.navigate('goals'), 'primary lg block')));
@@ -490,14 +450,7 @@ export function mount(container, ctx) {
       return;
     }
     if (!page.contains(stage)) releasePreview();
-    const petOk = () => {
-      if (!current.pet) return true;
-      const bad = ctx.pet.validName(petDraft.name);
-      if (bad) { petErrorEl.textContent = bad; petNameInput.setAttribute('aria-invalid', 'true'); petNameInput.focus(); return false; }
-      petDraft.name = petDraft.name.trim();
-      return true;
-    };
-    const next = button(current.name ? '완료' : '다음', current.name ? null : () => { if (petOk()) go(step + 1); }, 'primary lg block');
+    const next = button(current.name ? '완료' : '다음', current.name ? null : () => go(step + 1), 'primary lg block');
     if (current.name) {
       next.type = 'submit';
       next.setAttribute('form', 'rn-onboarding-name-form');
@@ -508,7 +461,7 @@ export function mount(container, ctx) {
     if (!pickingBody) heading = h('h2', { class: 'rn-h2', tabindex: '-1' }, current.title);
     const content = h('div', { class: 'rn-onboarding__scroll rn-onboarding__options' },
       pickingBody ? null : heading,
-      pickingBody ? bodyContent() : current.pet ? petContent() : current.name ? nameForm() : [
+      pickingBody ? bodyContent() : current.name ? nameForm() : [
         // 사진으로 만들기 안내는 맨 위에 둔다(아래로 스크롤해야만 보이면 못 찾는다)
         current.first ? h('div', { class: 'rn-card rn-card--tinted rn-card--tight rn-stack' },
           h('strong', {}, '사진으로 만들기 · 준비 중'),

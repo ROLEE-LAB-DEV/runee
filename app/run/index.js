@@ -81,6 +81,7 @@ export function growthSummary(result, {
     capMessage: feedback.hasCap ? '' : growthCapMessage(result.capped ?? {}),
     distanceLine: run ? runDistanceLine(run) : null, exclusionLine: exclusionLine || null,
     collectionLine: result.collection?.length ? collectionLine(result.collection) : null,
+    bondLine: result.bondUp ? `${josa(result.bondUp.name, '과/와')} 친해졌어요 · ${result.bondUp.to.label}` : null,
     timeLine: run && Number.isFinite(run.durationSec) ? timeRewardLine({ durationSec: run.durationSec, sweat: result.sweat, gains: Object.fromEntries(Object.entries(result.gains ?? {}).filter(([stat]) => stats[stat])) }) : null,
     stage, sweat: result.sweat ?? 0 };
 }
@@ -164,8 +165,7 @@ export function runnerSprite(ctx) {   // 내보냄: tools/check-runners.html 점
 // 2차 고양이: 끝 장면에서 기다리는 그림(앉기)과 마중하는 그림(일어서서 손 흔들기). 고양이가 아니거나 2차가 꺼져 있으면 null.
 export async function catEndImages(ctx) {
   try {
-    const pets = ctx.store.get('pets');
-    if (!ctx.petsPhase2?.() || (pets?.kind || pets?.current) !== 'pet-cat' || !ctx.character?.petImageSrc || typeof Image === 'undefined') return null;
+    if (ctx.pet?.active(ctx.store)?.id !== 'pet-cat' || !ctx.character?.petImageSrc || typeof Image === 'undefined') return null;
     const look = ctx.petLook?.() ?? {};
     const load = pose => new Promise(resolve => { const img = new Image(); img.onload = () => resolve(img); img.onerror = () => resolve(null); img.src = ctx.character.petImageSrc('pet-cat', { stage: look.petStage, wear: look.petWear, pose }); });
     const [sit, greet] = await Promise.all([load('sit'), load('greet-2')]);
@@ -931,6 +931,7 @@ function growthCard(run, ctx, signal, share, pauseMap) {
         ...prominent.map(noticeText), growthBatteryLine(summary),
         summary.timeLine && h('p', { class: 'j4-caption', 'data-time-reward': 'true' }, summary.timeLine),
         summary.collectionLine && note(summary.collectionLine),
+        summary.bondLine && note('♥ ' + summary.bondLine),
         summary.capSaved && h('p', { class: 'j4-caption' }, summary.capSaved),
         gains.length ? h('ul', {}, gains) : h('p', {}, '이번 기록에서 오른 능력치가 없어요.'),
         ...summary.reasons.map(text => h('p', { class: 'j4-caption' }, text)),
@@ -938,7 +939,9 @@ function growthCard(run, ctx, signal, share, pauseMap) {
         summary.exclusionLine && h('p', { class: 'j4-caption' }, summary.exclusionLine),
         summary.stage ? note(summary.stage) : h('span', { hidden: true }),
         badge([icon('sweat'), `땀방울 +${summary.sweat}`], 'accent'),
-        ctx.giftCard?.({ weekFull: Boolean(result.giftWeekFull) }) ?? null,   // 완주 선물을 결과 화면에서 건네받는다(개발 5차 라)
+        ctx.giftCard?.({ weekFull: Boolean(result.giftWeekFull) }) ?? null,
+        ctx.pets?.card?.() ?? null,   // 첫 주 만남: 돌아오는 길에 친구가 기다려요(7차)
+          // 완주 선물을 결과 화면에서 건네받는다(개발 5차 라)
         grow,
         ...summary.notices.filter(({ level }) => level === 1).map(noticeText)));
       pauseMap?.();

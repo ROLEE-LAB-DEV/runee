@@ -47,6 +47,7 @@ test('성장 요약은 두 엔진의 이유와 한도를 읽고 설정에 따라
     capMessage: '오늘 성장은 여기까지예요. 달린 기록과 인증은 그대로 저장돼요. 성장 배터리는 내일 다시 채워져요.',
     distanceLine: null,
     exclusionLine: null,
+    bondLine: null,
     collectionLine: null,
     timeLine: null,
     stage: '2단계로 성장했어요!',

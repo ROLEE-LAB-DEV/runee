@@ -8,7 +8,7 @@ import { stampDays } from './milestones.js';
 import { isAppliedRun } from './run-eligibility.js';
 import { ITEMS } from './catalog.js';
 import { petsPhase2 } from './features.js';
-import { countsWith } from './pet.js';
+import { normalize as normalizePets, petAt } from './pet.js';
 
 const real = runs => (runs || []).filter(isAppliedRun);
 
@@ -50,7 +50,7 @@ export function newYearDays(runs) {
   return [...per.values()].filter(m => m >= 10).length;
 }
 /** 펫과 함께한 도장 날(같은 날 여러 번 달려도 하루) */
-export const petStampDays = (runs, pets) => stampDates((runs || []).filter(r => countsWith(pets, r))).length;
+export const petStampDays = (runs, pets) => { const p = normalizePets(pets); return stampDates((runs || []).filter(r => petAt(p, r.startedAt))).length; };   // 어느 펫이든 데리고 달린 도장 날(7차)
 /** 인증 그림·영상을 서로 다른 날 저장한 횟수 */
 export const shareDays = certs => new Set((certs || []).map(c => { return kstDay(c.at); })).size;
 

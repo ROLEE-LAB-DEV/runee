@@ -272,7 +272,7 @@ export function mount(container, ctx) {
   // 이름 바꾸기 단축(언제든 무료). 펫 이름도 여기서 바꾼다.
   function renameSheet() {
     const character = store.get('character');
-    const pet = store.get('pets');
+    const pet = ctx.pet.active(store);
     const name = h('input', { type: 'text', class: 'rn-input', maxlength: 10, value: character?.name ?? '', 'aria-label': '캐릭터 이름' });
     const petName = pet ? h('input', { type: 'text', class: 'rn-input', maxlength: 8, value: pet.name ?? '', 'aria-label': '펫 이름' }) : null;
     closeSheet?.();
@@ -338,8 +338,8 @@ export function mount(container, ctx) {
       sub('지금 앱은 개발 중인 시험판이에요. 결제, 온라인 대회, 헬스 커넥트 연결, 알림, 계정은 준비 중이고, 견본 기록이 들어 있어요.')),
     section('개발 연결 상태', status, h('p', { class: 'rn-cap' }, `runee 시험판 ${APP_VERSION}`)),
     // 개발용 칸: 기본으로는 보이지 않는다(주소에 ?dev=1 이 있거나 2차 펫이 이미 켜져 있을 때만). 2차 펫 스위치는 core/features.js.
-    ctx.features?.showDevPanel(store) ? section('개발용', sub('2차 펫(웰시코기·코리안 숏헤어, 러닝 조끼, 한정 겉모습)은 지인 시험 1차 뒤에 열려요. 확인용 스위치예요.'),
-      button(ctx.features.petsPhase2(store) ? '2차 펫 끄기' : '2차 펫 켜기', () => { ctx.features.setPetsPhase2(store, !ctx.features.petsPhase2(store)); toast(ctx.features.petsPhase2(store) ? '2차 펫을 켰어요' : '2차 펫을 껐어요'); ctx.reload(); }, 'block'),
+    ctx.features?.showDevPanel(store) ? section('개발용', sub('2차(러닝 조끼, 한정 스킨, 숨은 배지)는 지인 시험 1차 뒤에 열려요. 확인용 스위치예요.'),
+      button(ctx.features.petsPhase2(store) ? '2차 끄기' : '2차 켜기', () => { ctx.features.setPetsPhase2(store, !ctx.features.petsPhase2(store)); toast(ctx.features.petsPhase2(store) ? '2차를 켰어요' : '2차를 껐어요'); ctx.reload(); }, 'block'),
       h('p', { class: 'rn-cap' }, ctx.features.petsPhase2(store) ? '지금: 켜짐' : '지금: 꺼짐')) : null);
 
   container.replaceChildren(page);

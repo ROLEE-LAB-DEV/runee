@@ -308,6 +308,11 @@ export function mount(container, ctx) {
       ctx.medals.markSeen(got.map(medal => medal.id));
       ctx.openMedalMoment?.(got);
     }
+    // 공식 경기 횟수 같은 대결 조건으로 새 친구를 만날 차례가 되면 결과 화면에서 만나게 한다(7차)
+    try {
+      const waiting = ctx.pets?.sync?.().added ?? [];
+      if (waiting.length) ctx.pets.openMeet(waiting[0]);
+    } catch (error) { console.warn('[runee] 펫 정산 오류', error); }
   }
 
   entry(false);

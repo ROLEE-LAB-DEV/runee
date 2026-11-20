@@ -76,9 +76,8 @@ export async function flow(page, url, only, step) {
       const next = await page.eval(`(() => {
         const page = document.querySelector('.rn-onboarding');
         const name = page.querySelector('#rn-onboarding-name');
-        const pet = page.querySelector('input[aria-label="펫 이름"]');
         const answer = page.querySelector('[role="group"] button.rn-choice:not(.rn-onboarding__picture-choice)');
-        for (const [input, text] of [[name, '점검러너'], [pet, '점검친구']]) {
+        for (const [input, text] of [[name, '점검러너']]) {   // 7차: 처음 설정에 펫 단계가 없다
           if (input) {
             input.value = text;
             input.dispatchEvent(new Event('input', { bubbles: true }));

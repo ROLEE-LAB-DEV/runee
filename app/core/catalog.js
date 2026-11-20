@@ -1,4 +1,5 @@
 import { MEDALS as ENGINE_MEDALS, MEDAL_SLOT as ENGINE_MEDAL_SLOT, COURSE_MASTER_WINS } from '../../engine/lib/medal.js';
+import { PETS as ENGINE_PETS } from '../../engine/lib/pet.js';
 // 아이템·대회·상점의 견본 목록(앱에 들어 있는 고정 자료). 이용자가 가진 것은 store 'inventory'에 있다.
 // 수치(bonus)는 캐릭터 대결에서만 반영된다. 상한은 게임 방의 engine.gearBonus가 정한다.
 // art: app/assets/ 아래 경로(캐릭터 방이 채움). proto: 시제품 그림 이름(임시 대체, 없으면 글자 자리표시).
@@ -15,6 +16,10 @@ export const MEDAL_ITEMS = [
   medalItem('medal-win', ENGINE_MEDALS.win.name, ENGINE_MEDALS.win.bonus, '공식 경기에서 처음 1위', 'medal-first-win', { kind: 'win' }),
   ...Object.entries(ENGINE_MEDALS.course).map(([course, m]) => medalItem('medal-course-' + course, m.name, m.bonus, `${COURSE_NAME[course] ?? course} 공식 경기 1위 ${COURSE_MASTER_WINS}번`, 'medal-course-' + course, { kind: 'course', course })),
 ];
+
+// 펫 아이템(엔진 표에서 만든다). tier = basic | special | rare, how = 만나는 조건(엔진 문장)
+export const PET_ITEMS = ENGINE_PETS.map(entry => ({ id: entry.id, slot: 'pet', name: entry.name, grade: 1, bonus: {}, art: ART[entry.id] ? `items/${ART[entry.id]}.png` : null,
+  proto: entry.kind === 'cat' ? 'pet-cat' : 'pet-dog', how: entry.how, source: 'pet', paid: false, pet: true, tier: entry.tier, kind: entry.kind }));
 
 export const ITEMS = [
   // 성능 장비(B3 1-2, 3-2). 이름에는 등급 말을 넣지 않고 grade(0 입문·1 데일리·2 템포·3 레이스)를 따로 둔다. 코드 id는 그림 이름과 같아 그대로 둔다.
@@ -45,13 +50,9 @@ export const ITEMS = [
   // 메달(대회, 6차): 메달 칸(charm)에 하나만 낀다. 능력치는 엔진(engine/lib/medal.js)이 정한 값을 그대로 읽는다(여기에 숫자를 쓰지 않는다).
   // 얻는 것은 core/medals.js가 공식 경기 기록장에서 다시 센다(보관함에 넣지 않는다). 그림은 assets/badges/.
   ...MEDAL_ITEMS,
-  // 펫(B3 5): 1차는 믹스견 하나. 능력치는 이용자가 고른 역할이 정하고(core/pet.js) 모습 단계(아기·어린·다 큰)에서 0.1 / 0.15 / 0.2.
-  it('pet-dog', 'pet', '믹스견', 1, { tempo: 0.1 }, 'pet-dog', '처음 설정에서 만나요', { source: 'start', bondBonus: [0.1, 0.15, 0.2], bondAt: [0, 220, 1000] }),
-  // 고양이·새는 1차 목록에서 숨긴다(이미 고른 사람은 한 번 다시 고르게 한다). 그림은 그대로 둔다.
-  it('pet-cat', 'pet', '고양이', 1, { sprint: 0.1 }, 'pet-cat', '준비 중', { source: 'start', hidden: true, bondBonus: [0.1, 0.15, 0.2], bondAt: [0, 220, 1000] }),
-  // 2차 펫(기능 스위치 core/features.js petsPhase2가 켜졌을 때만 보인다). 코리안 숏헤어는 pet-cat id를 그대로 쓴다(이름은 petLabel).
-  it('pet-corgi', 'pet', '웰시코기', 1, { tempo: 0.1 }, 'pet-dog', '처음 설정에서 만나요', { source: 'start', phase: 2, bondBonus: [0.1, 0.15, 0.2], bondAt: [0, 220, 1000] }),
-  it('pet-bird', 'pet', '작은 새', 1, { cardio: 0.1 }, 'pet-bird', '(보관)', { source: 'start', hidden: true, bondBonus: [0.1, 0.15, 0.2], bondAt: [0, 220, 1000] }),
+  // 펫(7차, A7): 엔진 PETS(기본 3·특별 6·희귀 4). 능력치는 core/app.js petItems가 엔진 petItem(등급·친해지는 단계·역할)으로 정한다. 그림은 character.petImageSrc.
+  ...PET_ITEMS,
+  it('pet-bird', 'pet', '작은 새', 1, {}, 'pet-bird', '(보관)', { source: 'start', hidden: true }),
   // 겉모습(수치 0, B3 1-4): 의류 세트는 outfit 슬롯, 신발·액세서리는 색 바꾸기(코드). 고른 값은 store 'appearance'.skin
   it('outfit-basic', 'outfit', '기본 러닝복', 0, {}, 'item-top-1', '처음 설정 선물', { source: 'start', color: '#6bb7ff', key: 'basic' }),
   it('outfit-dawn', 'outfit', '새벽 러닝복 세트', 0, {}, 'item-top-2', '땀방울 400 또는 상점(4,400원)', { source: 'shop', color: '#5fd3b0', price: 4400, sweat: 400, key: 'dawn' }),
@@ -95,12 +96,9 @@ export function giftGearTemplate(slot, grade, stat) {
 export const itemById = id => ITEMS.find(i => i.id === id);
 
 // 처음 설정 직후 받는 것(시작 지급)
-export const STARTER_IDS = ['shoes-1', 'top-1', 'acc-headband', 'outfit-basic']; // 펫은 처음 설정에서 셋 중 하나를 고른다(PET_CHOICES)
-export const PET_CHOICES = ['pet-dog']; // 1차: 믹스견 하나(B3 5-6). 고양이·새는 hidden
-export const PET_CHOICES_P2 = ['pet-dog', 'pet-corgi', 'pet-cat']; // 2차(기능 스위치 petsPhase2): 믹스견·웰시코기·코리안 숏헤어
-export const petChoices = phase2 => (phase2 ? PET_CHOICES_P2 : PET_CHOICES);
-/** 2차에서 보이는 이름: 고양이는 코리안 숏헤어, 코리안 숏헤어·웰시코기 같은 실제 품종 이름 */
-export const petLabel = (item, phase2) => (phase2 && item?.id === 'pet-cat' ? '코리안 숏헤어' : item?.name ?? '펫');
+export const STARTER_IDS = ['shoes-1', 'top-1', 'acc-headband', 'outfit-basic']; // 펫은 처음 설정이 아니라 첫 주 만남에서 고른다(7차)
+/** 펫 이름(품종): 엔진 표의 이름 그대로 */
+export const petLabel = item => item?.name ?? '펫';
 /** 2차 전용(phase: 2)이거나 숨겨진 보상(secret)을 목록에서 걸러 낸다: 2차가 꺼져 있으면 2차 것은 안 보이고, 보상은 가졌을 때만 보인다 */
 export const visibleItem = (item, phase2, owned = false) => !(item.phase === 2 && !phase2) && !(item.secret && !owned);
 
