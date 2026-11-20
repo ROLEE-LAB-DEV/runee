@@ -26,8 +26,9 @@ import * as giftCopy from './gift-copy.js';
 import * as ladderSeen from './ladder-seen.js';
 import { openGifts as openGiftSheetUi, giftCard } from '../screens/gift-sheet.js';
 import * as growthProfile from './growth-profile.js';
-import { engineOptions, cleanBody, isBodyV2, rebuildFromRuns, stageWithFloor } from './growth-profile.js';
+import { engineOptions, cleanBody, isBodyV2, rebuildStoredBody, stageWithFloor } from './growth-profile.js';
 import { migrate as migrateStore } from './migrate.js';
+import { restoreBackup } from './backup.js';
 
 // 앱 안에서 만든 화면(app/screens/*.js). 각 파일은 mount(container, ctx)를 내보낸다.
 const SCREENS = {
@@ -52,6 +53,7 @@ let shared = null;       // { character, engine, status }
 let current = null;      // { unmount }
 let renderToken = 0;
 let ctx = null;
+let restoringBackup = false;
 
 // ───── 첫 실행: 저장소가 비었으면 빈 상태로 시작 ─────
 const OLD_IDS = {'shoes-basic': 'shoes-1', 'shoes-dawn-2': 'shoes-2', 'shoes-dusk-3': 'shoes-3', 'shoes-water-4': 'shoes-4', 'top-basic': 'top-1', 'top-sky-2': 'top-2', 'top-mint-3': 'top-3', 'acc-band': 'acc-headband', 'acc-glasses': 'acc-sunglasses', 'medal-5km': 'medal-5k', 'medal-10km': 'medal-10k', 'charm-cherry': 'acc-belt', 'medal-steady-1': 'badge-steady-1', 'medal-steady-2': 'badge-steady-2', 'medal-100days': 'badge-steady-3', 'tattoo-wave': 'badge-volume-1', 'tattoo-wing': 'badge-volume-2', 'tattoo-mountain': 'badge-volume-3'};
@@ -134,6 +136,14 @@ function buildCtx(route, params) {
     growthProfile,
     /** 몸을 기록·시작 몫으로 다시 계산해 저장한다(처음 설정을 마쳤을 때, 기록을 지웠을 때) */
     refreshBody: () => refreshBody(store, shared.engine, shared.status.engine === 'real'),
+    restoreBackup: backup => {
+      restoringBackup = true;
+      try {
+        restoreBackup(store, shared.status.engine === 'real' ? shared.engine : null, backup);
+      } finally {
+        restoringBackup = false;
+      }
+    },
     reload: () => render(),
   };
 }
@@ -359,7 +369,11 @@ export async function start() {
   try { giftsLib.ensureSince(store); } catch (e) { console.warn('[gifts] 원장 시작일을 저장하지 못했어요', e); }
   applyLargeText();
   store.subscribe('settings', applyLargeText);
-  store.subscribe('battles', () => { try { contestLog.sync(store); } catch (e) { console.warn('[contestLog]', e); } });
+  store.subscribe('battles', () => {
+    // 복원할 때는 대결과 기록장을 백업 값 그대로 함께 적용한다.
+    if (restoringBackup) return;
+    try { contestLog.sync(store); } catch (e) { console.warn('[contestLog]', e); }
+  });
   // 2차 펫이 켜져 있으면 고양이 아이콘은 코리안 숏헤어 그림(1차 화면은 예전 아이콘 그대로)
   ui.setItemResolver(id => shared.character.itemSrc?.(id === 'pet-cat' && features.petsPhase2(store) ? 'pet-cat-ks' : id));
   refreshBody(store, shared.engine, shared.status.engine === 'real');
@@ -376,13 +390,9 @@ export async function start() {
 
 /** 앱을 열 때 몸을 기록에서 다시 계산한다(쉰 날만큼 폼·기본기가 줄어든 값을 보여 주려고). 반영한 기록과 처음 설정의 시작 몫을 쓴다. */
 export function refreshBody(store, en, real, now = new Date()) {
-  if (!en?.rebuildBody || !real || !store.get('app')?.onboarded) return;
+  if (!en?.rebuildBody || !real) return;
   try {
-    const body = rebuildFromRuns(en, store.get('runs', []) || [], store.get('profile'), now);
-    store.set('body', body);
-    const ch = store.get('character');
-    const stage = ch ? stageWithFloor(en, body, ch) : null;
-    if (ch && ch.stage !== stage) { ch.stage = stage; store.set('character', ch); }
+    rebuildStoredBody(store, en, now);
   } catch (e) { console.warn('[engine] 몸을 다시 계산하지 못했어요', e); }
 }
 

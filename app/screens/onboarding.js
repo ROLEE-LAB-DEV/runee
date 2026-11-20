@@ -1,3 +1,5 @@
+import { backupImporter } from './backup-transfer.js';
+
 const DEFAULT_ORDER = ['hair', 'hairColor', 'face', 'skin', 'eyewear', 'beard', 'build', 'bodyType'];
 const GROUPS = [
   { title: '헤어스타일과 머리색', keys: ['hair', 'hairColor'] },
@@ -436,6 +438,8 @@ export function mount(container, ctx) {
     startPreview(giftRunner, draft, { pose: 'stand', size: 280 });
   }
 
+  const importer = redo ? null : backupImporter(ctx, 'ghost sm');
+
   function draw() {
     const current = steps[step];
     const top = toolbar();
@@ -453,7 +457,8 @@ export function mount(container, ctx) {
           h('p', { class: 'rn-sub' }, `${shownStage(introCharacter)}단계`),
           title(slide.title), h('p', { class: 'rn-sub' }, slide.body),
           note('달린 기록을 가져올 때 허락을 물어볼게요')),
-        footer(button(index === intro.length - 1 ? '캐릭터 만들기' : '다음', () => go(step + 1), 'primary lg block')));
+        footer(button(index === intro.length - 1 ? '캐릭터 만들기' : '다음', () => go(step + 1), 'primary lg block'),
+          index === 0 ? importer?.element : null));
       startPreview(introRunner, introCharacter, { pose: index === 1 ? 'run' : 'stand', size: 280 });
       return;
     }
@@ -500,5 +505,5 @@ export function mount(container, ctx) {
   }
 
   draw();
-  return { unmount() { releasePreview(); } };
+  return { unmount() { importer?.dispose(); releasePreview(); } };
 }

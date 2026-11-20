@@ -1,0 +1,220 @@
+import { until } from './browser.mjs';
+
+// These helpers execute inside the app tab through Runtime.evaluate.
+function findControl(label, scope, action) {
+  const root = document.querySelector(scope);
+  if (!root) return false;
+  const button = [...root.querySelectorAll('button, a[href], [role="button"]')].find(el => {
+    const text = el.textContent.replace(/\s+/g, ' ').trim();
+    return (text === label || el.getAttribute('aria-label') === label)
+      && el.getClientRects().length && getComputedStyle(el).visibility === 'visible'
+      && !el.matches(':disabled, [aria-disabled="true"]');
+  });
+  if (button && action) button.click();
+  return Boolean(button);
+}
+
+export async function flow(page, url, only, step) {
+  const requested = id => !only || only.has(id);
+  const has = (...ids) => ids.some(requested);
+  const wait = (expression, description, timeout) => until(async () => {
+    try { return await page.eval(expression); }
+    catch (error) {
+      if (!/context was destroyed|Cannot find context/i.test(error.message)) throw error;
+      return false;
+    }
+  }, description, timeout);
+  const control = (label, scope = 'body', click = true, timeout) =>
+    wait(`(${findControl})(${JSON.stringify(label)}, ${JSON.stringify(scope)}, ${click})`, `‘${label}’ 버튼`, timeout);
+  const route = id => wait(`document.body?.dataset.route === ${JSON.stringify(id)}
+    && Boolean(document.querySelector('#screen .rn-mount > *'))`, `${id} 화면`);
+  const heading = label => wait(`Array.from(document.querySelectorAll('#screen h1, #screen h2, #screen h3')).some(
+    el => el.textContent.trim() === ${JSON.stringify(label)})`, `‘${label}’ 제목`);
+  const navigate = async hash => {
+    const result = await page.send('Page.navigate', { url: url + hash });
+    if (result.errorText) throw new Error(result.errorText);
+  };
+  const home = async () => {
+    const current = await page.eval("({ route: document.body?.dataset.route, immersive: Boolean(document.body?.dataset.immersive) })");
+    if (current.route === 'home') return;
+    if (current.immersive) await navigate('#/home');
+    else await control('홈', '#tabs');
+    await route('home');
+  };
+  const to = async (id, label, scope = '#tabs') => {
+    await control(label, scope);
+    await route(id);
+  };
+
+  // A failed group ends at the broken step. Start independent groups from home.
+  const group = async task => {
+    try { await task(); }
+    catch (error) {
+      if (error.name !== 'SmokeStepError') throw error;
+    }
+  };
+  const check = (id, label, action) => step(label, requested(id), action);
+  const progress = "document.querySelector('.rn-onboarding__dots')?.getAttribute('aria-label')";
+
+  if (has('onboarding', 'home')) await group(async () => {
+    let current;
+    const readProgress = async expected => {
+      const label = await wait(progress, '처음 설정 진행 단계');
+      const [, total, index] = label.match(/^전체 (\d+)단계 중 (\d+)단계$/) ?? [];
+      if (Number(index) !== expected) throw new Error(`처음 설정 ${expected}단계를 읽지 못했어요. (${label})`);
+      current = label;
+      return Number(total);
+    };
+    let count;
+    await check('onboarding', '처음 설정 01', async () => {
+      await navigate('');
+      await route('onboarding');
+      count = await readProgress(1);
+      if (!Number.isInteger(count) || count < 2 || count > 40) throw new Error(`처음 설정 단계 수를 읽지 못했어요. (${current})`);
+    });
+    const advance = async () => {
+      const next = await page.eval(`(() => {
+        const page = document.querySelector('.rn-onboarding');
+        const name = page.querySelector('#rn-onboarding-name');
+        const pet = page.querySelector('input[aria-label="펫 이름"]');
+        const answer = page.querySelector('[role="group"] button.rn-choice:not(.rn-onboarding__picture-choice)');
+        for (const [input, text] of [[name, '점검러너'], [pet, '점검친구']]) {
+          if (input) {
+            input.value = text;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+        }
+        answer?.click();
+        return page.querySelector('footer button')?.textContent.trim()
+          ?? [...page.querySelectorAll('button')].at(-1)?.textContent.trim();
+      })()`);
+      if (!['다음', '캐릭터 만들기', '나중에', '시작하기'].includes(next)) {
+        throw new Error(`처음 설정 진행 버튼을 찾지 못했어요. (${next})`);
+      }
+      await control(next, '.rn-onboarding');
+    };
+    for (let index = 2; index <= count; index++) {
+      await check('onboarding', `처음 설정 ${String(index).padStart(2, '0')}`, async () => {
+        const previous = current;
+        await advance();
+        await wait(`Boolean((${progress}) && (${progress}) !== ${JSON.stringify(previous)})`, '다음 설정 단계');
+        await readProgress(index);
+      });
+    }
+    await check('onboarding', '첫 선물', async () => {
+      await advance();
+      await heading('첫 선물');
+      await wait("window.runee?.store.get('app')?.onboarded && window.runee.store.get('character')?.name === '점검러너'", '처음 설정 저장');
+    });
+    await step('홈 (첫 설정 직후)', requested('home') || requested('onboarding'), async () => {
+      await control('홈으로', '#screen');
+      await route('home');
+      await heading('안녕하세요, 점검러너');
+    });
+    if (!only) {
+      await check('run', '오늘의 훈련 (기록 없음)', async () => {
+        await to('run', '달리기');
+        await control('견본 기록으로 해 보기', '#screen', false);
+      });
+    }
+  });
+
+  if (only && [...only].every(id => id === 'onboarding')) return;
+  await group(async () => {
+    await check('home', '홈 (active 견본)', async () => {
+      // Navigate using the actual server URL, then reload after writing the fixture.
+      await navigate('');
+      await wait('Boolean(window.runee?.ctx?.engine)', '앱 초기화');
+      await page.eval(`(async () => {
+        const { loadSample } = await import(new URL('./core/sample.js', location.href));
+        loadSample(window.runee.store, 'active', window.runee.ctx.engine);
+      })()`);
+      const previous = await page.eval('performance.timeOrigin');
+      await page.send('Page.reload');
+      await wait(`performance.timeOrigin !== ${previous} && window.runee?.store.get('app')?.sample === 'active'`, 'active 견본 다시 읽기');
+      await route('home');
+      await heading('안녕하세요, 새벽바람');
+    });
+
+    if (has('growth', 'wardrobe', 'goals', 'shop')) await group(async () => {
+      await check('growth', '성장', () => to('growth', '캐릭터'));
+      for (const [id, label] of [['wardrobe', '꾸미기'], ['goals', '목표'], ['shop', '상점']]) {
+        if (requested(id)) await check(id, label, () => to(id, label, '.rn-subnav'));
+      }
+    });
+    if (has('contests', 'battle')) await group(async () => {
+      await check('contests', '대회', async () => {
+        await to('contests', '대회');
+        await control('대결 보기', '#screen', false);
+      });
+      if (!requested('battle')) return;
+      await check('battle', '대결 출전', async () => {
+        await to('battle', '대결 보기', '#screen');
+        await wait("document.querySelector('.rg-entry')?.textContent.includes('오늘 공식 대결')", '공식 대결 출전');
+      });
+      await check('battle', '대결 작전', async () => {
+        await control('작전 고르기');
+        await heading('작전 고르기');
+        await page.eval(`document.querySelector('[aria-label="작전"] button')?.click()`);
+      });
+      await check('battle', '대결 관전', async () => {
+        await control('출발');
+        await heading('대결 관전');
+      });
+      await check('battle', '대결 결과', async () => {
+        await control('결과 바로 보기');
+        await heading('대결 결과');
+        await wait("window.runee.store.get('battles')?.some(b => b.contestId === 'daily' && b.official === true)", '공식 대결 결과 저장');
+      });
+      await step('대회 목록으로 복귀', false, async () => {
+        await control('닫고 출전 화면으로', '#screen');
+        await to('contests', '대회');
+      });
+    });
+
+    if (has('run', 'share')) await group(async () => {
+      await check('run', '오늘의 훈련 (active 견본)', async () => {
+        await home();
+        await to('run', '오늘의 훈련', '#screen');
+        await control('인증 만들기', '#screen', false);
+      });
+      if (!requested('share')) return;
+      await check('share', '인증 만들기', () => to('share', '인증 만들기', '#screen'));
+      await check('share', '인증 PNG 완료', async () => {
+        await wait(`(() => {
+          const box = document.querySelector('.j4-confirm input');
+          if (!box) return false;
+          if (!box.checked) box.click();
+          return box.checked;
+        })()`, '가려진 결과 확인');
+        await control('저장', 'body', true, 25_000);
+        await wait(`Boolean(document.querySelector('.j4-result img')) ||
+          (${findControl})('계속', 'body', true)`, '저장 안내 또는 인증 결과');
+        await heading('PNG 만들기 완료');
+        await wait(`(async () => {
+          const image = document.querySelector('.j4-result img');
+          if (!image?.complete || !image.naturalWidth) return false;
+          const file = await fetch(image.src).then(response => response.blob());
+          if (file.type !== 'image/png' || file.size <= 8) return false;
+          const signature = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+          if (!signature.every((byte, index) => byte === [137, 80, 78, 71, 13, 10, 26, 10][index])) return false;
+          image.scrollIntoView({ block: 'center' });
+          return true;
+        })()`, '생성한 PNG 그림');
+      });
+      await step('오늘의 훈련으로 복귀', false, () => to('run', '오늘의 훈련으로', '#screen'));
+    });
+
+    if (has('records', 'settings')) await group(async () => {
+      await check('records', '내 기록', async () => {
+        if (await page.eval("Boolean(document.body?.dataset.immersive)")) await home();
+        await to('records', '내 기록');
+        await heading('내 기록');
+      });
+      if (requested('settings')) await check('settings', '설정', async () => {
+        await to('settings', '설정', '#screen');
+        await heading('설정');
+      });
+    });
+  });
+}

@@ -83,3 +83,15 @@ export function rebuildFromRuns(engine, runs, profile, now = new Date()) {
   const applied = (Array.isArray(runs) ? runs : []).filter(r => r && r.applied);
   return cleanBody(engine.rebuildBody(applied, engineOptions(profile, now)));
 }
+
+/** 앱을 열거나 백업을 불러올 때 반영한 기록으로 몸과 단계를 다시 계산한다. */
+export function rebuildStoredBody(store, engine, now = new Date()) {
+  if (!store.get('app')?.onboarded) return;
+  const body = rebuildFromRuns(engine, store.get('runs', []) || [], store.get('profile'), now);
+  store.set('body', body);
+  const character = store.get('character');
+  if (character) {
+    const stage = stageWithFloor(engine, body, character);
+    if (character.stage !== stage) store.set('character', { ...character, stage });
+  }
+}

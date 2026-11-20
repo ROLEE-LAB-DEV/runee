@@ -21,27 +21,30 @@ export function guessJoinedAt(profile, now = new Date()) {
  * @param engine 진짜 계산 모듈(rebuildBody·stageOf)
  */
 export function migrate(store, engine, { now = new Date() } = {}) {
-  const app = store.get('app');
-  if (!app || versionOf(store) >= STORE_VERSION || !engine?.rebuildBody) return false;
-  return store.transaction(draft => {
-    let profile = draft.get('profile');
-    if (profile || app.onboarded) {
-      profile = withGrowthStart(profile || {});
-      if (!profile.joinedAt) profile = { ...profile, joinedAt: guessJoinedAt(profile, now) };
-      draft.set('profile', profile);
-    }
-    gifts.ensureSince(draft, now); // 선물은 이 앱에서 원장을 처음 만든 날부터
-    // 저장된 옛 몸은 버리고, 반영한 기록으로 처음부터 다시 만든다.
-    const body = rebuildFromRuns(engine, draft.get('runs', []), profile, now);
-    draft.set('body', body);
-    const ch = draft.get('character');
-    if (ch && engine.stageOf) {
-      // 옛 단계가 새로 센 단계보다 높으면 바닥으로 지킨다(외형은 내려가지 않는다)
-      const old = Number.isInteger(ch.stage) ? Math.min(5, Math.max(1, ch.stage)) : 1;
-      const next = { ...ch, ...(old > engine.stageOf(body) ? { stageFloor: Math.max(old, ch.stageFloor || 1) } : {}) };
-      draft.set('character', { ...next, stage: stageWithFloor(engine, body, next) });
-    }
-    draft.set('app', { ...draft.get('app'), storeVersion: STORE_VERSION });
-    return true;
-  });
+  if (!store.get('app') || versionOf(store) >= STORE_VERSION || !engine?.rebuildBody) return false;
+  return store.transaction(draft => migrateDraft(draft, engine, now));
+}
+
+/** 이미 시작한 transaction 안에서 옛 자료를 옮긴다. */
+export function migrateDraft(draft, engine, now) {
+  const app = draft.get('app');
+  let profile = draft.get('profile');
+  if (profile || app.onboarded) {
+    profile = withGrowthStart(profile || {});
+    if (!profile.joinedAt) profile = { ...profile, joinedAt: guessJoinedAt(profile, now) };
+    draft.set('profile', profile);
+  }
+  gifts.ensureSince(draft, now); // 선물은 이 앱에서 원장을 처음 만든 날부터
+  // 저장된 옛 몸은 버리고, 반영한 기록으로 처음부터 다시 만든다.
+  const body = rebuildFromRuns(engine, draft.get('runs', []), profile, now);
+  draft.set('body', body);
+  const ch = draft.get('character');
+  if (ch && engine.stageOf) {
+    // 옛 단계가 새로 센 단계보다 높으면 바닥으로 지킨다(외형은 내려가지 않는다)
+    const old = Number.isInteger(ch.stage) ? Math.min(5, Math.max(1, ch.stage)) : 1;
+    const next = { ...ch, ...(old > engine.stageOf(body) ? { stageFloor: Math.max(old, ch.stageFloor || 1) } : {}) };
+    draft.set('character', { ...next, stage: stageWithFloor(engine, body, next) });
+  }
+  draft.set('app', { ...app, storeVersion: STORE_VERSION });
+  return true;
 }

@@ -1,0 +1,71 @@
+import { STORE_VERSION, migrateDraft, versionOf } from './migrate.js';
+import { rebuildStoredBody } from './growth-profile.js';
+
+export const APP_VERSION = 'v0';
+const FORMAT = 'runee-backup';
+const LIST_KEYS = ['runs', 'inventory', 'battles', 'certs', 'cards', 'history', 'entries', 'contestLog'];
+const OBJECT_KEYS = ['character', 'body', 'profile', 'wallet', 'goals', 'pets', 'settings', 'appearance',
+  'onboardingDraft', 'badges', 'ladder', 'dev', 'scenes', 'skins'];
+const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isDate = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
+const isList = value => Array.isArray(value) && value.every(isObject);
+export class BackupError extends Error {}
+const invalid = () => new BackupError('이 백업 파일은 읽지 못했어요');
+
+function isRun(run) {
+  const validDuration = Number.isFinite(run.durationSec) || (run.durationSec === null && !run.applied);
+  return typeof run.id === 'string' && !!run.id && isDate(run.startedAt) &&
+    validDuration && Number.isFinite(run.distanceM) && run.distanceM >= 0 &&
+    (run.route == null || (isList(run.route) &&
+      run.route.every(point => Number.isFinite(point.lat) && Number.isFinite(point.lon))));
+}
+
+export function makeBackup(store, { includeRoute = false, now = new Date() } = {}) {
+  const data = Object.fromEntries(store.keys().map(key => [key, store.get(key)]));
+  if (!includeRoute && Array.isArray(data.runs)) {
+    data.runs = data.runs.map(run => ({ ...run, route: null }));
+  }
+  return { format: FORMAT, storeVersion: versionOf(store), createdAt: now.toISOString(), appVersion: APP_VERSION, data };
+}
+
+function validate(backup) {
+  if (!isObject(backup) || backup.format !== FORMAT ||
+      !Number.isInteger(backup.storeVersion) || backup.storeVersion < 1) throw invalid();
+  if (backup.storeVersion > STORE_VERSION) throw new BackupError('더 새 앱에서 만든 백업이에요');
+
+  const { data, createdAt, appVersion, storeVersion } = backup;
+  if (!isDate(createdAt) || typeof appVersion !== 'string' || !appVersion ||
+      !isObject(data) || !isObject(data.app) || typeof data.app.onboarded !== 'boolean' ||
+      (data.app.storeVersion ?? 1) !== storeVersion || Object.hasOwn(data, '__transaction')) throw invalid();
+  if (data.app.onboarded && (!isObject(data.character) || typeof data.character.name !== 'string' || !data.character.name.trim())) throw invalid();
+  if (!isList(data.runs) || !data.runs.every(isRun) ||
+      LIST_KEYS.some(key => Object.hasOwn(data, key) && !isList(data[key])) ||
+      OBJECT_KEYS.some(key => data[key] != null && !isObject(data[key]))) throw invalid();
+  if (data.gifts != null && !(storeVersion === 1 && isList(data.gifts)) &&
+      (!isObject(data.gifts) || !isDate(data.gifts.since) || !isList(data.gifts.entries))) throw invalid();
+  return backup;
+}
+
+export function readBackup(json) {
+  let backup;
+  try { backup = JSON.parse(json); } catch { throw invalid(); }
+  return validate(backup);
+}
+
+/** 백업에 없는 현재 키는 지우고, 옮기기와 몸 계산까지 한 번에 저장한다. */
+export function restoreBackup(store, engine, backup, { now = new Date() } = {}) {
+  const { data, storeVersion } = validate(backup);
+  const needsMigration = storeVersion < STORE_VERSION;
+  if ((needsMigration || data.app.onboarded) && (!engine?.rebuildBody || !engine?.stageOf)) {
+    throw new BackupError('몸을 다시 계산할 준비가 아직 안 됐어요');
+  }
+  const previousKeys = store.keys();
+  store.transaction(draft => {
+    for (const key of previousKeys) {
+      if (!Object.hasOwn(data, key)) draft.set(key, undefined);
+    }
+    for (const [key, value] of Object.entries(data)) draft.set(key, value);
+    if (needsMigration) migrateDraft(draft, engine, now);
+    else rebuildStoredBody(draft, engine, now);
+  });
+}

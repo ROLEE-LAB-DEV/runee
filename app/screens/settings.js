@@ -1,5 +1,7 @@
 import { loadSample } from '../core/sample.js';
 import { PERMISSIONS as ASKABLE, browserState, recorded } from '../core/permissions.js';
+import { APP_VERSION, makeBackup } from '../core/backup.js';
+import { BACKUP_WARNING, backupImporter } from './backup-transfer.js';
 
 // 지금 앱에서 쓰는 선택 권한(경로·사진)과 폰 앱에서 열릴 것(심박·알림). 쓰는 곳이 없는 권한은 묻지 않는다.
 const COMING = [
@@ -186,6 +188,32 @@ export function mount(container, ctx) {
   }
   const downloadButton = button('내려받기', downloadRecords, 'block');
 
+  const importer = backupImporter(ctx, 'block');
+  const backupRoute = h('input', { type: 'checkbox' });
+  const backupStatus = h('div');
+  function downloadBackup() {
+    let url;
+    let link;
+    try {
+      const json = JSON.stringify(makeBackup(store, { includeRoute: backupRoute.checked }));
+      url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+      link = h('a', { href: url, download: `runee-백업-${localDateStamp()}.json`, hidden: true });
+      document.body.append(link);
+      link.click();
+      if (backupStatus.contains(document.activeElement)) backupButton.focus();
+      backupStatus.replaceChildren();
+    } catch {
+      const retry = button('다시 시도', downloadBackup);
+      const moveFocus = backupStatus.contains(document.activeElement);
+      backupStatus.replaceChildren(ui.errorBox('백업 파일을 만들지 못했어요', retry));
+      if (moveFocus) retry.focus();
+    } finally {
+      link?.remove();
+      if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  }
+  const backupButton = button('백업 파일 만들기', downloadBackup, 'block');
+
   const erase = button('자료 지우기', event => {
     confirm('자료를 지울까요?', '이 브라우저에 저장한 runee 자료를 모두 지워요. 되돌릴 수 없어요.', '모두 지우기', () => {
       store.clearAll();
@@ -292,6 +320,10 @@ export function mount(container, ctx) {
       h('label', { class: 'rn-settings__export-option' }, includeRoute, '경로 좌표도 포함'),
       downloadButton, exportStatus,
       sub('내 기록은 언제든 이렇게 가져갈 수 있어요. 경로는 이 기기 안에서만 다뤄요.')),
+    section('자료 옮기기',
+      sub(BACKUP_WARNING),
+      h('label', { class: 'rn-settings__export-option' }, backupRoute, '경로도 포함'),
+      backupButton, backupStatus, importer.element),
     section('자료 지우기', sub('이 브라우저에 저장한 runee 자료를 모두 지워요.'), erase),
     section('계정',
       sub('지금은 계정이 없고 자료가 이 기기에만 있어요.'),
@@ -300,7 +332,7 @@ export function mount(container, ctx) {
       sub('웹에서 계정 삭제 요청은 계정이 생기면 열려요. 지금은 위의 자료 지우기로 모두 지워요.')),
     section('설명용 시안 안내',
       sub('지금 앱은 개발 중인 설명용 시안이에요. 결제, 서버 대회, 헬스 커넥트 연결, 알림, 계정은 폰 앱·서버가 생긴 뒤에 열리고 견본 기록이 들어 있어요.')),
-    section('개발 연결 상태', status, h('p', { class: 'rn-cap' }, 'runee 시안 v0')),
+    section('개발 연결 상태', status, h('p', { class: 'rn-cap' }, `runee 시안 ${APP_VERSION}`)),
     // 개발용 칸: 기본으로는 보이지 않는다(주소에 ?dev=1 이 있거나 2차 펫이 이미 켜져 있을 때만). 2차 펫 스위치는 core/features.js.
     ctx.features?.showDevPanel(store) ? section('개발용', sub('2차 펫(웰시코기·코리안 숏헤어, 러닝 조끼, 한정 겉모습)은 지인 시험 1차 뒤에 열려요. 확인용 스위치예요.'),
       button(ctx.features.petsPhase2(store) ? '2차 펫 끄기' : '2차 펫 켜기', () => { ctx.features.setPetsPhase2(store, !ctx.features.petsPhase2(store)); toast(ctx.features.petsPhase2(store) ? '2차 펫을 켰어요' : '2차 펫을 껐어요'); ctx.reload(); }, 'block'),
@@ -330,6 +362,7 @@ export function mount(container, ctx) {
   return {
     unmount() {
       mounted = false;
+      importer.dispose();
       closeSheet?.();
       for (const unsubscribe of unsubscribers) unsubscribe();
     },
