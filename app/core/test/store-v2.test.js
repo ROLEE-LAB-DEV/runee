@@ -182,3 +182,20 @@ test('견본: 손 입력 표시가 없고, 새 몸 모양에 시작 몫과 성�
   assert.deepEqual(s.gifts, []);
   assert.ok(s.history.length > 0);
 });
+
+test('기록 판정(run-eligibility): 엔진이 성장에서 빼는 기록과 같고, 값이 없는 옛 기록은 달리기로 본다', async () => {
+  const { isRecordedRun } = await import('../run-eligibility.js');
+  const base = { id: 'e1', startedAt: at(18), durationSec: 1800, distanceM: 5000, source: 'health' };
+  const cases = [
+    [{}, true], [{ activity: 'run' }, true], [{ activity: 'treadmill' }, true], [{ recordingMethod: 'active' }, true],
+    [{ recordingMethod: 'auto' }, true], [{ recordingMethod: 'unknown' }, true],
+    [{ source: 'manual' }, false], [{ recordingMethod: 'manual' }, false], [{ activity: 'walk' }, false], [{ activity: 'other' }, false],
+  ];
+  for (const [extra, expected] of cases) {
+    const r = { ...base, ...extra };
+    assert.equal(isRecordedRun(r), expected, JSON.stringify(extra));
+    const grew = Object.values(engine.applyRun(null, r, []).gains).some(v => v > 0);
+    assert.equal(grew, expected, '엔진 판정과 어긋남: ' + JSON.stringify(extra));
+  }
+  assert.equal(isRecordedRun(null), false);
+});
