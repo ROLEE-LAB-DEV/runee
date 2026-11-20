@@ -93,10 +93,13 @@ test('4주 전과 순위가 같은 경우에는 성장 비교 문구가 없다',
   assert.equal(resultComparison({ engine, store }, input, rank, at), null);
 });
 
-test('실제 달리기의 칸 승급 신호를 대결 화면에서 한 번만 소비한다', () => {
-  const runs = Array.from({ length: 8 }, (_, i) => ({
-    id: 'run-' + i, startedAt: new Date(Date.UTC(2026, 9, 1 + 2 * i, 2)).toISOString(),
+test('실제 달리기의 칸과 리그 승급 신호를 각각 한 번만 소비한다', () => {
+  const days = [0, 2, 4, 6, 7, 9, 11, 13];
+  const runs = days.map((day) => ({
+    id: 'run-' + day, startedAt: new Date(Date.UTC(2026, 8, 18 + day, 2)).toISOString(),
     durationSec: 2400, distanceM: 5000,
+    zones: day % 7 === 2 ? [8, 9, 10, 10, 3] : [12, 22, 5, 1, 0],
+    climbM: day % 7 === 4 ? 65 : 10,
   }));
   const store = memoryStore();
   const ctx = { engine, store };
