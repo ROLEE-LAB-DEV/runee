@@ -62,9 +62,66 @@ export function playerData(ctx) {
     .map((id) => id && owned.find((item) => item.id === id)).filter(Boolean);
   const me = {
     id: saved.id || 'me', name: saved.name || '내 러너', stats: engine.displayStats(body),
-    gear, strategy: 'even', condition: body.condition, isMe: true,
+    gear, strategy: 'even', isMe: true,
   };
-  return { look, me, bonus: engine.gearBonus(gear) };
+  const cell = body.cell ?? engine.cellOf(engine.power(me.stats));
+  const peakCell = body.peakPower == null ? cell : engine.cellOf(body.peakPower);
+  return { look, me, cell, peakCell, bonus: engine.gearBonus(gear) };
+}
+
+export function battleField(engine, { me, cell, course, seed, official }) {
+  const opponents = official ? engine.pickLineup({ cell, seed })
+    : engine.makeOpponents({ me, course, seed, count: 7 });
+  const standing = engine.cellStanding(me, cell, course);
+  return { entrants: [me, ...opponents], standing: {
+    ...standing, rank: standing.of - standing.ahead + 1,
+  } };
+}
+
+const FOUR_WEEKS = 28 * 86_400_000;
+
+export function resultComparison(ctx, input, rank, at) {
+  const { engine, store } = ctx;
+  const now = new Date(Date.parse(at) - FOUR_WEEKS).toISOString();
+  const cutoff = Date.parse(now);
+  const runs = (store.get('runs') ?? []).filter((run) => run.applied);
+  const joinedAt = Date.parse(store.get('profile')?.joinedAt);
+  const hadRunner = Number.isFinite(joinedAt) ? joinedAt <= cutoff
+    : runs.some((run) => Date.parse(run.startedAt) + run.durationSec * 1000 <= cutoff);
+  if (hadRunner) {
+    const past = engine.rebuildBody(runs, { ...ctx.engineOptions?.(now), now });
+    const prior = engine.battleWhatIf(input, { stats: engine.displayStats(past) });
+    if (prior.rank > rank) return '4주 전의 나였다면 ' + prior.rank + '위였어요.';
+  }
+  const { gear } = input.entrants.find((runner) => runner.isMe);
+  const withoutShoes = gear.filter((item) => item.slot !== 'shoes');
+  if (withoutShoes.length !== gear.length) {
+    const prior = engine.battleWhatIf(input, { gear: withoutShoes });
+    if (prior.rank !== rank) return '이 신발이 없었다면 ' + prior.rank + '위였어요.';
+  }
+  return null;
+}
+
+export function takePromotion(ctx) {
+  const { engine, store } = ctx;
+  const take = (draft) => {
+    const lastRun = draft.get('app')?.lastRun;
+    if (!lastRun?.runId || draft.get('battlePromotionSeen') === lastRun.runId) return null;
+    let ladder = lastRun.ladder;
+    if (!ladder) {
+      // Store v2 keeps the last applied run ID. Ask the engine with the same records
+      // and options as core/app.js, including its default clock (the run's end).
+      const applied = (draft.get('runs') ?? []).filter((run) => run.applied);
+      const run = applied.find(({ id }) => id === lastRun.runId);
+      if (!run) return null;
+      const recent = applied.filter(({ id }) => id !== lastRun.runId);
+      ladder = engine.applyRun(draft.get('body'), run, recent, ctx.engineOptions?.()).ladder;
+    }
+    draft.set('battlePromotionSeen', lastRun.runId);
+    if (!(ladder?.promoted || ladder?.leagueUp) || !Number.isInteger(ladder.cell) || ladder.cell < 0) return null;
+    return { league: engine.leagueOf(ladder.cell), leagueUp: ladder.leagueUp };
+  };
+  return store.transaction ? store.transaction(take) : take(store);
 }
 
 export function rewardHistory(records, meId, courses) {
@@ -114,8 +171,8 @@ export function recordBattle({ store, engine, draft, result, rewards, history, a
       [slot, draft.me.gear.find(item => item.slot === slot)?.id ?? null])),
     // Practice records carry the quota even when old official records leave the latest 200.
     officialCountAfter: todayCount + Number(rewards.official),
-    entrants: draft.entrants.map(({ id, name, stats, gear, condition, strategy: plan }) => ({
-      id, name, stats, condition, strategy: id === meId ? strategy : plan,
+    entrants: draft.entrants.map(({ id, name, stats, gear, strategy: plan }) => ({
+      id, name, stats, strategy: id === meId ? strategy : plan,
       gearTotal: engine.gearBonus(gear).total,
     })),
     places, decisive, withoutGear, rewardId, rewards, earnedTitles: [...earnedTitles], engine: engine.VERSION,

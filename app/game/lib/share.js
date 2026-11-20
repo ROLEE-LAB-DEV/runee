@@ -35,7 +35,8 @@ export function drawBattleCard(data, { hideNames = true, runner } = {}) {
   const g = canvas.getContext('2d');
   if (!g) return null;
 
-  const { course, places, decisive, me, at } = data;
+  const { course, places, decisive, me, at, official } = data;
+  const opponentLabel = official ? '칸 러너' : '연습 상대';
   const bg = g.createLinearGradient(0, 0, WIDTH, HEIGHT);
   bg.addColorStop(0, '#28214d');
   bg.addColorStop(1, '#15152b');
@@ -64,7 +65,7 @@ export function drawBattleCard(data, { hideNames = true, runner } = {}) {
   let opponent = 0;
   rows.forEach((place, index) => {
     const mine = place.id === me.id;
-    const name = mine ? place.name + ' (나)' : hideNames ? '연습 상대 ' + ++opponent : runnerName(place.name);
+    const name = mine ? place.name + ' (나)' : hideNames ? opponentLabel + ' ' + ++opponent : runnerName(place.name);
     const y = 772 + index * 75;
     const color = mine ? dark : white;
     box(g, 80, y, 920, 64, 18, mine ? peach : '#332b55');
@@ -86,7 +87,7 @@ export function drawBattleCard(data, { hideNames = true, runner } = {}) {
   g.fillStyle = '#635778';
   g.fillRect(80, 1228, 920, 2);
   write(g, 'runee', 80, 1290, 38, peach, { weight: 900 });
-  write(g, '연습 상대와의 대결', 1000, 1290, 28, soft, { align: 'right' });
+  write(g, official ? '공식 대결' : '연습 대결', 1000, 1290, 28, soft, { align: 'right' });
   return canvas;
 }
 

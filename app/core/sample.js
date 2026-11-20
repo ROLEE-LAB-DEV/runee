@@ -16,7 +16,7 @@ export const EMPTY_STATE = {
   character: null,
   profile: null,   // 처음 설정을 마치면 { starterGrant, onboarding, growth: { start }, joinedAt }
   body: emptyBody(),
-  gifts: [],       // 완주 선물 원장(core/gifts.js)
+  gifts: null,     // 완주 선물 원장 { since, entries }(core/gifts.js). 앱을 처음 열 때 since를 적는다
   runs: [],
   inventory: STARTER_IDS.map(id => ({ id, got: new Date().toISOString(), paid: false })),
   wallet: { sweat: 0, sweatRun: 0, sweatBattle: 0, runSweatEarned: 0, materials: {} },
@@ -93,7 +93,7 @@ export function activeState(engine) {
     },
     profile,
     body: cleanBody(body),
-    gifts: [],
+    gifts: { since: now.toISOString(), entries: [] },
     runs,
     inventory: [
       ...STARTER_IDS, 'shoes-2', 'top-2', 'acc-sunglasses', 'acc-cap', 'medal-5k', 'badge-steady-1', 'badge-volume-1', 'pet-dog',

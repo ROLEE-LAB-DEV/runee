@@ -102,8 +102,12 @@ export function profile(course, decisive) {
 }
 
 // 제목 옆 ⓘ "비슷한 실력끼리 붙어요" (화면 방의 ctx.ui.info 부품, app/README.md 12절). 부품이 없으면 제목만.
-export function titleWithMatchInfo(ctx, node) {
+export function titleWithMatchInfo(ctx, node, official) {
   const ui = ctx?.ui;
-  if (!ui?.info || !ui.INFO?.match) return node;
-  return el('div', { className: 'rg-title-info' }, node, ui.info('비슷한 실력끼리 붙어요', ui.INFO.match));
+  if (!ui?.info) return node;
+  const matching = official
+    ? '달리기 힘으로 오늘의 칸이 정해져요. 같은 칸의 러너 일곱 명과 달려요.'
+    : '장비를 뺀 예상 기록이 비슷한 연습 상대 일곱 명과 달려요.';
+  return el('div', { className: 'rg-title-info' }, node,
+    ui.info('대결 상대', [matching, '장비 보정은 최대 +2점이에요.']));
 }

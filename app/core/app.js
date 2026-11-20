@@ -22,7 +22,7 @@ import { runnerType as runnerTypeOf, TYPES as RUNNER_TYPES } from './runner-type
 import * as linesLib from './lines.js';
 import * as giftsLib from './gifts.js';
 import * as growthProfile from './growth-profile.js';
-import { engineOptions, cleanBody, isBodyV2, rebuildFromRuns } from './growth-profile.js';
+import { engineOptions, cleanBody, isBodyV2, rebuildFromRuns, stageWithFloor } from './growth-profile.js';
 import { migrate as migrateStore } from './migrate.js';
 
 // 앱 안에서 만든 화면(app/screens/*.js). 각 파일은 mount(container, ctx)를 내보낸다.
@@ -133,7 +133,7 @@ function ownedItems() {
 }
 
 /** 지금 몸 자료에서 외형 단계 */
-function stageNow() { return shared.engine.stageOf(store.get('body')); }
+function stageNow() { return stageWithFloor(shared.engine, store.get('body'), store.get('character')); }
 
 /** 반영을 기다리는 기록(계산이 실패한 것) */
 function pendingRuns() { return (store.get('runs', []) || []).filter(r => r.pending && !r.applied); }
@@ -169,8 +169,8 @@ function applyRunDraft(store, engine, runId) {
   }
   store.set('body', cleanBody(result.body));
   const before = store.get('character')?.stage || 1;
-  const after = engine.stageOf(result.body);
   const ch = store.get('character');
+  const after = stageWithFloor(engine, result.body, ch);
   if (ch) { ch.stage = after; store.set('character', ch); }
   store.set('runs', runs.map(r => { if (r.id !== runId) return r; const { pending, ...rest } = r; return { ...rest, applied: true }; }));
   const sweat = run.source === 'manual' ? 0 : (Number.isFinite(result.rewards?.sweat) ? result.rewards.sweat : 0);
@@ -326,6 +326,7 @@ export async function start() {
   if (shared.status.engine === 'real') {
     try { migrateStore(store, shared.engine); } catch (e) { console.warn('[migrate] 저장 형식을 옮기지 못했어요', e); }
   }
+  try { giftsLib.ensureSince(store); } catch (e) { console.warn('[gifts] 원장 시작일을 저장하지 못했어요', e); }
   applyLargeText();
   store.subscribe('settings', applyLargeText);
   store.subscribe('battles', () => { try { contestLog.sync(store); } catch (e) { console.warn('[contestLog]', e); } });
@@ -349,7 +350,8 @@ export function refreshBody(store, en, real, now = new Date()) {
     const body = rebuildFromRuns(en, store.get('runs', []) || [], store.get('profile'), now);
     store.set('body', body);
     const ch = store.get('character');
-    if (ch && ch.stage !== en.stageOf(body)) { ch.stage = en.stageOf(body); store.set('character', ch); }
+    const stage = ch ? stageWithFloor(en, body, ch) : null;
+    if (ch && ch.stage !== stage) { ch.stage = stage; store.set('character', ch); }
   } catch (e) { console.warn('[engine] 몸을 다시 계산하지 못했어요', e); }
 }
 

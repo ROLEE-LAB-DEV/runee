@@ -1,16 +1,16 @@
 import { runnerLooks } from './data.js';
 import { resultShare } from './share.js';
 import { badge, card, closeButton, distance, el, formatGap, formatTime, hint, icon,
-  localNotice, points, portrait, profile, runnerName, title, titleWithMatchInfo } from './ui.js';
+  localNotice, portrait, profile, runnerName, title, titleWithMatchInfo } from './ui.js';
 
-export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabel, onClose, actions, at) {
-  const { places, decisive, course, withoutGear } = result;
+export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabel, onClose, actions, at, comparison) {
+  const { places, decisive, course } = result;
   const me = places.find(({ id }) => id === draft.me.id);
   const tip = ctx.engine.nextTip?.({ result, meId: me.id, stats: draft.me.stats, course, strategy: me.strategy });
   const looks = runnerLooks(ctx.character, draft);
   const cleanups = [];
   const nameOf = ({ id, name }) => id === me.id ? name : runnerName(name);
-  const share = resultShare(ctx.character, { course, places, decisive, me, at }, looks.get(me.id));
+  const share = resultShare(ctx.character, { course, places, decisive, me, at, official: rewards.official }, looks.get(me.id));
   cleanups.push(share.dispose);
 
   function figure(place, size) {
@@ -49,7 +49,7 @@ export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabe
       title('승부가 갈린 구간'), profile(course, decisive),
       hint(distance(decisive.fromM) + ' ~ ' + distance(decisive.toM)),
       el('p', {}, decisive.text),
-      el('div', { className: 'rn-row' }, title('전체 순위'), badge('연습 상대')), table));
+      el('div', { className: 'rn-row' }, title('전체 순위'), badge(rewards.official ? '칸 러너' : '연습 상대')), table));
   const { place: placeSweat, threeBattles } = rewards.breakdown ?? { place: rewards.sweat, threeBattles: 0 };
   const rewardTiles = rewards.official
     ? el('div', { className: 'rg-rewards' },
@@ -60,21 +60,20 @@ export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabe
       rewards.keepsake ? el('div', { className: 'rg-reward-tile' },
         icon('medal'), el('strong', {}, rewards.keepsake.name), badge('기념')) : null)
     : el('p', { className: 'rn-sub' }, '연습 — 보상 없음');
-  // 장비를 빼면 대개 1~3초 늦어진다. 아주 드물게(약 0.7%) 경주 흐름 때문에 장비 없이 더 빨랐던 판은 "차이가 거의 없었어요"로 쓴다.
-  const gearComparison = withoutGear && '장비가 없었다면 ' + withoutGear.rank + '위 (' +
-    (withoutGear.gapSec > 0.05 ? '약 ' + points(withoutGear.gapSec) + '초 늦게' : '이번 판은 장비의 차이가 거의 없었어요') + ')';
   const gap = me.rank === 1 ? '1위 기록' : '1위와 ' + formatGap(me.gapSec) + ' 차이';
   const content = el('div', { className: 'rg-screen rg-result', 'data-theme': 'night' },
-    el('header', { className: 'rg-immersive-head' }, closeButton(onClose), titleWithMatchInfo(ctx, title('대결 결과', 1)),
+    el('header', { className: 'rg-immersive-head' }, closeButton(onClose), titleWithMatchInfo(ctx, title('대결 결과', 1), rewards.official),
       badge(rewards.official ? '공식 대결' : '연습 대결')),
     el('section', { className: 'rg-result-hero' },
       el('p', { className: 'rn-sub' }, course.name + ' · ' + places.length + '명'),
       el('strong', { className: 'rn-num rg-result-rank' }, String(me.rank), el('small', {}, '위')),
       el('p', { className: 'rn-row rg-result-time' }, icon('flag'),
-        el('strong', { className: 'rn-num' }, formatTime(me.timeSec, true)), el('span', { className: 'rn-cap' }, gap))),
+        el('strong', { className: 'rn-num' }, formatTime(me.timeSec, true)), el('span', { className: 'rn-cap' }, gap)),
+      hint('이 칸의 러너 ' + draft.standing.of + '명과 비교한 예상 기록은 ' + draft.standing.rank + '번째예요.'),
+      comparison ? hint(comparison) : null),
     stage,
     lossNote,
-    card(title('받은 보상'), rewardTiles, gearComparison ? hint(gearComparison) : null),
+    card(title('받은 보상'), rewardTiles),
     details,
     el('div', { className: 'rg-result-actions' }, share.open, actions),
     share.dialog,

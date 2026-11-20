@@ -99,14 +99,18 @@
   white-space: normal;
 }
 
-.home-condition,
+.home-parts,
 .home-week-summary {
   border-top: 1px solid var(--c-line);
   padding-top: var(--sp-3);
 }
 
-.home-condition {
+.home-parts {
   gap: var(--sp-2);
+}
+
+.home-league-name {
+  font-size: var(--fs-17, 17px);
 }
 
 .home-week {

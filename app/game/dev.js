@@ -24,6 +24,8 @@ const store = {
 const character = await import('../character/index.js').catch(() => null);
 const game = document.querySelector('#game');
 const status = document.querySelector('#dev-status');
+const cellSelect = document.querySelector('#dev-cell');
+const weeksByCell = { 2: 1, 10: 7, 22: 32 };
 const ctx = {
   store, character, engine, ui, route: 'battle',
   params: Object.fromEntries(new URLSearchParams(location.search)),
@@ -31,19 +33,32 @@ const ctx = {
 };
 let view;
 
-function sampleData() {
+function sampleData({ weeks = 9, promotion = false } = {}) {
   const today = dayOf(Date.now());
-  const start = Date.parse(today + 'T11:00:00+09:00');
-  const days = 9 * 7;
-  const runs = Array.from({ length: days }, (_, day) => day).filter((day) => [0, 2, 4, 6].includes(day % 7))
+  const start = Date.parse(today + 'T11:00:00+09:00') - 86_400_000;
+  const days = weeks * 7;
+  let runs = Array.from({ length: days }, (_, day) => day).filter((day) => [0, 2, 4, 6].includes(day % 7))
     .map((day) => ({
       id: 'dev-run-' + day,
-      startedAt: new Date(start - (days - day) * 86_400_000).toISOString(),
+      startedAt: new Date(start - (days - day - 1) * 86_400_000).toISOString(),
       durationSec: 2400, distanceM: 5000, source: 'sample', applied: true,
       zones: day % 7 === 2 ? [8, 9, 10, 10, 3] : [12, 22, 5, 1, 0],
       climbM: day % 7 === 4 ? 65 : 10,
     }));
-  const body = engine.rebuildBody(runs, { now: new Date().toISOString() });
+  let body = engine.rebuildBody(runs, { now: new Date().toISOString() });
+  let lastRun = null;
+  if (promotion) {
+    for (const [index, run] of runs.entries()) {
+      const at = new Date(Date.parse(run.startedAt) + run.durationSec * 1000).toISOString();
+      const result = engine.applyRun(null, run, runs.slice(0, index), { now: at });
+      if (result.ladder.leagueUp) {
+        body = result.body;
+        runs = runs.slice(0, index + 1);
+        lastRun = { runId: run.id, at, ladder: result.ladder };
+        break;
+      }
+    }
+  }
   const defaults = character?.options?.defaultCharacter ?? { bodyType: 'round', outfit: 'basic' };
   // 견본 장비: 아이템 목록(app/core/catalog.js)에 있는 id만 쓴다(없는 id는 빼서 화면이 멈추지 않게).
   const pick = (id) => (itemById(id) ? id : null);
@@ -54,6 +69,7 @@ function sampleData() {
       ...defaults, id: 'me', name: '아침물결', stage: engine.stageOf(body),
       equipped: { ...defaults.equipped, ...Object.fromEntries(Object.entries(want).filter(([, id]) => id)) },
     },
+    app: { lastRun }, battlePromotionSeen: null,
     body, runs, inventory: ids.map(itemById).filter(Boolean),
     wallet: { sweat: 318, materials: {} }, battles: [], settings: { bodyChangeVisible: true },
   };
@@ -67,8 +83,17 @@ function render(message = '') {
 }
 
 document.querySelector('#rebuild').addEventListener('click', () => {
-  sampleData();
+  sampleData({ weeks: weeksByCell[cellSelect.value] });
   render('견본 자료를 다시 만들었어요.');
+});
+cellSelect.addEventListener('change', () => {
+  sampleData({ weeks: weeksByCell[cellSelect.value] });
+  render('칸 ' + store.get('body').cell + ' 견본을 열었어요.');
+});
+document.querySelector('#dev-promotion').addEventListener('click', () => {
+  cellSelect.value = '';
+  sampleData({ promotion: true });
+  render('승급 견본을 열었어요.');
 });
 document.querySelector('#reset').addEventListener('click', () => {
   const today = dayOf(Date.now());
@@ -81,5 +106,7 @@ document.querySelector('#reset').addEventListener('click', () => {
   store.set('wallet', { ...wallet, sweat: Math.max(0, wallet.sweat - refund) });
   render('오늘 공식 대결 횟수를 초기화했어요.');
 });
-if (!store.get('character')) sampleData();
+if (!store.get('character') || store.get('body')?.version !== 'runee-body/2') sampleData();
+const savedCell = store.get('body')?.cell;
+if (Object.hasOwn(weeksByCell, savedCell)) cellSelect.value = savedCell;
 render();

@@ -18,7 +18,7 @@ export const BODY_TYPES = {
   slim:  { name: '체형 선택 2', hint: '그림으로 골라요' },
 };
 
-// 외형 5단계. 줄지 않는 "숙련 평균"이 아래 문턱을 넘으면 오른다.
+// 외형 5단계. 줄지 않는 "쌓은 기본기 평균"이 아래 문턱을 넘으면 오른다.
 export const STAGE_THRESHOLDS = [4, 10, 20, 30];
 export const STAGES = [
   { n: 1, name: '끈 묶은 러너',      note: '신발 끈을 묶었어요' },
@@ -81,3 +81,21 @@ export function weeksStreak(runs, now = new Date()) {
   while (weeks.has(w)) { n++; w -= WEEK; }
   return n;
 }
+
+// ── 리그·쉼 문구(개발 5차 나, A4 6장·A5 2-2). 문구는 이 한 곳에서만 고친다. ──
+// 리그 이름 8개(A4 3장 제안). 칸 번호는 리그 안에서 4 → 3 → 2 → 1로 올라간다. 68점 위는 "정상".
+export const LEAGUE_NAMES = ['산책로', '동네', '공원', '강변', '도심', '하프', '마라톤', '울트라'];
+/** leagueOf/ladderAt가 돌려준 칸 정보 → "강변 리그 3" 같은 이름. */
+export function leagueLabel(info) {
+  if (!info) return '';
+  if (info.summit) return `정상 ${info.step ?? 1}`;
+  return `${LEAGUE_NAMES[Math.max(0, Math.min(LEAGUE_NAMES.length - 1, (info.league ?? 1) - 1))]} 리그 ${info.step ?? 1}`;
+}
+export const REST_COPY = {
+  rule: '요즘 폼은 최근 6주의 달리기를 따라가요. 하루 10분 이상 달린 날 없이 28일이 지나면 기본기도 조금씩 내려가요. 쌓은 기본기의 80%는 남고, 다시 달리면 3배 빠르게 되찾아요.',
+  week3: '3주째 쉬어 가는 중이에요. 4주가 지나면 기본기도 천천히 줄지만, 돌아오면 3배 빠르게 되찾아요.',
+  formBack: '요즘 폼이 다시 올라오고 있어요.',
+  regained: (total, got) => `되찾을 기본기 ${total.toFixed(1)}점 가운데 ${got.toFixed(1)}점을 되찾았어요. 되찾는 동안은 3배 빨라요.`,
+  welcomeBack: league => `오랜만이에요. ${league}까지 오르셨죠. 오늘은 지금 캐릭터에 맞는 러너들과 시작해요.`,
+  toRegain: total => `되찾을 몫 ${total.toFixed(1)}점 · 다시 달리면 3배 빠르게 되찾아요. 내 리그와 모습, 배지, 기록은 그대로예요.`,
+};

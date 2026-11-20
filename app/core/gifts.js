@@ -1,8 +1,11 @@
 // 완주 선물 원장(개발 5차 가, 2026-11-20). 선물을 "언제 주고 무엇을 보여 줄지"는 라 묶음이 이 위에 만든다.
-// store 'gifts' = [{ kind, key, items, pity, version, openedAt }, ...] — 잠근 순서(= 연 순서)대로.
+// store 'gifts' = { since, entries: [{ kind, key, items, pity, version, openedAt }, ...] } — entries는 잠근 순서(= 연 순서)대로.
+//   since: 선물 기능이 이 앱에서 처음 생긴 때(원장을 처음 만든 때, ISO). 선물은 가입일과 since 가운데 늦은 날부터 준다
+//          (본기지 결정 11-20: 가입일이 더 이르더라도 그 앞의 지난 달린 날을 한꺼번에 몰아 주지 않는다).
+//   옛 모양(목록만)도 읽는다.
 //   kind: 'daily'(오늘의 완주 선물) | 'weekly'(주간 완주 선물), key: 'YYYY-MM-DD'(달린 날 또는 그 주 월요일)
 //   같은 kind + key는 한 번만 들어간다. 한 번 잠근 결과는 바꾸지 않는다(다시 굴리기 없음).
-// 가입일은 store 'profile'.joinedAt(ISO 시각). 그 날짜(한국 시간)보다 앞의 날짜에는 선물이 없다.
+// 가입일은 store 'profile'.joinedAt(ISO 시각). 선물 시작 = startAt(joinedAt, since)의 날짜(한국 시간). 그 앞의 날짜에는 선물이 없다.
 export const KINDS = ['daily', 'weekly'];
 const KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const KST = 540;
@@ -19,10 +22,21 @@ function validEntry(e) {
     && Array.isArray(e.items);
 }
 
-/** 저장된 값을 원장 목록으로: 모양이 틀린 줄은 빼고, 같은 kind + key는 처음 것만 남긴다. */
+const entriesOf = v => (Array.isArray(v) ? v : Array.isArray(v?.entries) ? v.entries : []);
+/** 저장된 값의 선물 시작일(ISO). 없으면 null. */
+export const sinceOf = v => (v && !Array.isArray(v) && typeof v.since === 'string' && Number.isFinite(Date.parse(v.since)) ? v.since : null);
+
+/** 선물을 주기 시작하는 때: 가입일과 원장 시작일 가운데 늦은 쪽. 하나라도 모르면 null(주지 않는다). */
+export function startAt(joinedAt, since) {
+  const a = Date.parse(joinedAt), b = Date.parse(since);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+  return a >= b ? joinedAt : since;
+}
+
+/** 저장된 값(또는 목록)을 원장 목록으로: 모양이 틀린 줄은 빼고, 같은 kind + key는 처음 것만 남긴다. */
 export function normalize(ledger) {
   const out = [], seen = new Set();
-  for (const e of Array.isArray(ledger) ? ledger : []) {
+  for (const e of entriesOf(ledger)) {
     if (!validEntry(e)) continue;
     const id = e.kind + ':' + e.key;
     if (seen.has(id)) continue;
@@ -41,13 +55,13 @@ export function lastPity(ledger) {
   return null;
 }
 
-/** 가입일(그날 포함) 뒤의 날짜인가. 가입일을 모르면 false(선물을 주지 않는다). */
+/** 시작 시각(그날 포함, 보통 startAt(...)) 뒤의 날짜인가. 모르면 false(선물을 주지 않는다). */
 export function afterJoin(key, joinedAt) {
   const join = joinedAt ? dayKey(joinedAt) : null;
   return !!join && typeof key === 'string' && KEY_RE.test(key) && key >= join;
 }
 
-/** 선물을 받을 날짜 가운데 아직 원장에 없고 가입일 뒤인 것을 날짜 순서로. */
+/** 선물을 받을 날짜 가운데 아직 원장에 없고 시작 시각(startAt(joinedAt, since)) 뒤인 것을 날짜 순서로. */
 export function pendingKeys(keys, ledger, joinedAt, kind = 'daily') {
   const list = normalize(ledger);
   return [...new Set(keys || [])].filter(k => afterJoin(k, joinedAt) && !list.some(e => e.kind === kind && e.key === k)).sort();
@@ -67,9 +81,20 @@ export function add(ledger, gift, openedAt = new Date()) {
 }
 
 /** store(또는 transaction의 draft)에서 읽기·잠그기 */
-export const read = s => normalize(s.get('gifts', []));
+export const read = s => normalize(s.get('gifts', null));
+export const readSince = s => sinceOf(s.get('gifts', null));
+/** 원장 시작일이 없으면 지금으로 적어 둔다(옛 목록 모양도 이때 { since, entries }로). 시작일을 돌려준다. */
+export function ensureSince(s, now = new Date()) {
+  const raw = s.get('gifts', null);
+  const since = sinceOf(raw);
+  if (since && !Array.isArray(raw)) return since;
+  const at = since || (now instanceof Date ? now.toISOString() : now);
+  s.set('gifts', { since: at, entries: normalize(raw) });
+  return at;
+}
 export function lock(s, gift, openedAt = new Date()) {
+  const since = ensureSince(s, openedAt);
   const { ledger, added } = add(read(s), gift, openedAt);
-  if (added) s.set('gifts', ledger);
+  if (added) s.set('gifts', { since, entries: ledger });
   return added;
 }

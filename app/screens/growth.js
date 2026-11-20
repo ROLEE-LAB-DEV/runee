@@ -33,6 +33,12 @@ export function mount(container, ctx) {
     };
   }
 
+  // 능력치마다 { floor, start, base, toRegain, form }. 엔진이 없는(간이) 판이면 몸 값으로 같은 모양을 만든다.
+  function partsOf(body) {
+    return engine.statParts?.(body) ?? Object.fromEntries(STAT_KEYS.map(key => [key,
+      { floor: 10, start: 0, base: body?.base?.[key] ?? body?.mastery?.[key] ?? 0, toRegain: 0, form: body?.training?.[key] ?? 0 }]));
+  }
+
   function progress(label, value, min, max, gold = false) {
     const bounded = Math.max(min, Math.min(max, value));
     const bar = h('div', {
@@ -74,24 +80,44 @@ export function mount(container, ctx) {
         h('p', { class: 'rn-sub' }, stageLabel?.note)));
 
     const nextStep = h('section', { class: 'rn-card rn-stack' },
-      titleWithInfo(heading('다음 문턱'), '숙련과 단련', INFO.mastery),
+      titleWithInfo(heading('다음 문턱'), '기본기와 폼', INFO.mastery),
       next == null
         ? h('p', { class: 'rn-body' }, '가장 높은 단계예요')
         : h('div', { class: 'rn-stack' },
-          h('p', { class: 'rn-sub rn-num' }, `숙련 평균 ${average.toFixed(1)} / 다음 단계 문턱 ${next}`),
-          progress('다음 단계까지의 숙련 평균', average, 0, next)),
+          h('p', { class: 'rn-sub rn-num' }, `쌓은 기본기 평균 ${average.toFixed(1)} / 다음 단계 문턱 ${next}`),
+          progress('다음 단계까지의 쌓은 기본기 평균', average, 0, next)),
       null);
 
-    const condition = Math.round(Math.min(75, Math.max(30, body?.condition ?? 50)));
-    const conditionLabel = condition >= 60 ? '좋아요' : condition >= 45 ? '보통' : '쉬어 가요';
-    const conditionView = h('section', { class: 'rn-card rn-stack' },
-      h('div', { class: 'rn-between' }, titleWithInfo(heading('컨디션'), '컨디션', INFO.condition), badge(`${conditionLabel} · ${condition}`)),
-      h('div', { class: 'rn-growth__scale' },
-        progress('컨디션', condition, 30, 75, true),
-        h('div', { class: 'rn-between rn-cap rn-num', 'aria-hidden': 'true' }, h('span', {}, '30'), h('span', {}, '75'))));
+    const ladderView = ladderCard(body);
 
-    overview.replaceChildren(hero, nextStep, curveSection, statsSection, conditionView);
+    overview.replaceChildren(hero, nextStep, ladderView, curveSection, statsSection);
     if (character) heroController = drawCharacter(art, character, 244);
+  }
+
+  // 내 리그(가장 높이 오른 칸)와 오늘의 상대 칸. 쉬는 중이면 되찾을 몫을 재촉 없이 한 줄로.
+  function ladderCard(body) {
+    const parts = engine.statParts?.(body);
+    const toRegain = parts ? STAT_KEYS.reduce((sum, key) => sum + parts[key].toRegain, 0) : 0;
+    const restDays = restDaysFrom(store.get('runs') ?? []);
+    const restNote = toRegain > 0 ? labels.REST_COPY.toRegain(toRegain)
+      : restDays != null && restDays >= 21 && restDays < 28 ? labels.REST_COPY.week3 : null;
+    if (!engine.ladderAt || !engine.leagueOf || body?.peakPower == null) {
+      return restNote ? h('section', { class: 'rn-card rn-stack' }, h('p', { class: 'rn-sub', 'data-rest': 'true' }, restNote)) : h('div', {});
+    }
+    const mine = engine.ladderAt(body.peakPower);
+    const today = engine.leagueOf(body.cell ?? mine.cell);
+    const sameCell = (body.cell ?? mine.cell) === mine.cell;
+    return h('section', { class: 'rn-card rn-stack', 'aria-label': '내 리그' },
+      h('div', { class: 'rn-between' }, titleWithInfo(heading('내 리그'), '내 리그와 오늘의 상대', INFO.league), badge(labels.leagueLabel(mine), 'accent')),
+      h('p', { class: 'rn-sub rn-num' }, mine.summit ? '가장 높은 리그에 올랐어요' : `다음 칸까지 힘 ${Math.max(0.1, mine.toNext).toFixed(1)}`),
+      h('p', { class: 'rn-sub' }, sameCell ? `오늘의 상대 · ${labels.leagueLabel(today)} 러너들` : `오늘은 ${labels.leagueLabel(today)} 러너들과 달려요`),
+      restNote ? h('p', { class: 'rn-sub', 'data-rest': 'true' }, restNote) : null);
+  }
+
+  function restDaysFrom(runs) {
+    const day = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+    const times = runs.filter(run => run.source !== 'manual' && run.recordingMethod !== 'manual' && run.startedAt).map(run => day(new Date(run.startedAt)));
+    return times.length ? day(new Date()) - Math.max(...times) : null;
   }
 
   function renderCurve() {
@@ -109,26 +135,34 @@ export function mount(container, ctx) {
 
   function showStat(key, trigger) {
     const body = readBody();
+    const p = partsOf(body)[key];
     closeStat?.();
     closeStat = sheet({
       title: STATS[key].name,
       body: h('div', { class: 'rn-stack' },
         h('p', {}, STATS[key].desc),
         h('dl', { class: 'rn-stack' },
-          h('div', { class: 'rn-between' }, h('dt', {}, '숙련'), h('dd', { class: 'rn-num' }, (body?.mastery?.[key] ?? 0).toFixed(1))),
-          h('div', { class: 'rn-between' }, h('dt', {}, '단련'), h('dd', { class: 'rn-num' }, (body?.training?.[key] ?? 0).toFixed(1)))),
-        h('p', { class: 'rn-sub' }, '단련은 쉬면 천천히 줄어요.')),
+          h('div', { class: 'rn-between' }, h('dt', {}, '바닥'), h('dd', { class: 'rn-num' }, p.floor.toFixed(1))),
+          p.start > 0 ? h('div', { class: 'rn-between' }, h('dt', {}, '시작 몫'), h('dd', { class: 'rn-num' }, p.start.toFixed(1))) : null,
+          h('div', { class: 'rn-between' }, h('dt', {}, '기본기 — 쌓은 실력, 쉬어도 천천히'), h('dd', { class: 'rn-num' }, p.base.toFixed(1))),
+          h('div', { class: 'rn-between' }, h('dt', {}, '폼 — 요즘 6주에 달린 양'), h('dd', { class: 'rn-num' }, p.form.toFixed(1))),
+          p.toRegain > 0 ? h('div', { class: 'rn-between' }, h('dt', {}, '되찾을 몫'), h('dd', { class: 'rn-num' }, p.toRegain.toFixed(1))) : null,
+          h('div', { class: 'rn-between' }, h('dt', {}, '지금 능력치'), h('dd', { class: 'rn-num' }, (p.floor + p.start + p.base + p.form).toFixed(1)))),
+        h('p', { class: 'rn-sub' }, '폼은 쉬면 몇 주에 걸쳐 내려가고, 다시 달리면 돌아와요. 기본기는 4주 넘게 쉬어야 천천히 줄고, 쌓은 만큼은 기억해요.')),
       actions: [{ label: '닫기', onclick: () => trigger.focus() }],
     });
   }
 
   function renderStats() {
-    const stats = engine.displayStats(readBody());
+    const body = readBody();
+    const stats = engine.displayStats(body);
+    const parts = partsOf(body);
+    const regainAny = STAT_KEYS.some(key => parts[key].toRegain > 0);
     const { top } = ctx.runnerType();
     const gear = engine.gearBonus(equippedBonuses(ctx.ownedItems(), store.get('character')));
-    const sections = [heading('능력치'),
+    const sections = [titleWithInfo(heading('능력치'), '기본기와 폼', INFO.mastery),
       h('div', { class: 'rn-list' }, STAT_KEYS.map(key => {
-        const bar = statBar(key, stats[key], gear.total?.[key] ?? 0);
+        const bar = statBar(key, stats[key], gear.total?.[key] ?? 0, undefined, parts[key]);
         // 공통 도우미가 넘긴 CSS 변수 값을 스타일 선언에 등록해요.
         if (bar.style['--val']) bar.style.setProperty('--val', bar.style['--val']);
         const row = h('button', {
@@ -137,6 +171,10 @@ export function mount(container, ctx) {
         }, h('div', {}, top.includes(key) ? h('span', { class: 'rn-cap' }, '높은 능력치') : null, bar), icon('chevron'));
         return row;
       })),
+      h('p', { class: 'rn-cap rn-stat-legend' },
+        h('span', {}, h('i', {}), '기본기 — 쌓은 실력, 쉬어도 천천히'),
+        h('span', {}, h('i', { class: 'is-form' }), '폼 — 요즘 6주에 달린 양'),
+        regainAny ? h('span', {}, h('i', { class: 'is-regain' }), '되찾을 몫') : null),
       note('장비 보정은 캐릭터 대결에서만 반영돼요'),
       Object.values(gear.cut ?? {}).some(value => value > 0)
         ? h('p', { class: 'rn-sub' }, '상한을 넘은 장비 보정은 일부만 반영돼요.') : null];

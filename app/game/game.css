@@ -383,6 +383,10 @@
 
 .rg-result { background: radial-gradient(110% 48% at 50% 32%, #4a3f8a, var(--c-bg-soft) 60%, var(--c-bg)); }
 .rg-result-hero { display: grid; justify-items: center; gap: var(--sp-1); text-align: center; }
+.rg-promotion { color: var(--c-primary-ink); }
+@media (prefers-reduced-motion: no-preference) {
+  .rg-promotion { animation: rg-rank-drop .24s var(--ease-out) both; }
+}
 .rg-result-rank {
   color: #ffddc8;
   font-size: var(--fs-72);

@@ -1,7 +1,7 @@
 // 엔진 2.x에 넘기는 처음 설정의 시작 몫과, 기록으로 몸을 다시 만드는 일(개발 5차 가, 2026-11-20).
 // 순수 함수만 있어 node에서도 시험할 수 있다. 계산 규칙은 design/A4-성장모델.md 5장.
 //   시작 능력치 = 10 + 5 × (lean − 0.15) / 0.25, 0.1점 단위, 남은 몫은 lean이 큰 칸부터. 합계 5.
-// 시작 몫은 store 'profile'.growth.start 한 곳에 둔다. 설문을 거치지 않은 사람(profile.onboarding 없음)은 넘기지 않는다(0).
+// 시작 몫은 store 'profile'.growth.start 한 곳에 둔다. 설문을 거치지 않은 사람(profile.onboarding 없음)도 고른 몫(각 1점)을 받는다(본기지 결정 11-20, A4 5장 "모두에게 5점").
 const KEYS = ['cardio', 'tempo', 'endurance', 'sprint', 'legs'];
 const TOTAL_TENTHS = 50; // 시작 몫 5점 = 0.1점 50개
 const LO = 0.15, HI = 0.3;
@@ -32,22 +32,23 @@ function validStart(start) {
   return v.every(x => Number.isFinite(x) && x >= 0) && v.reduce((s, x) => s + x, 0) <= 5 + 1e-9;
 }
 
-/** store 'profile'에 growth.start를 채운 새 값. 설문 답(lean)이 없으면 growth를 넣지 않는다. */
+/** 설문 답이 없을 때의 시작 몫: 다섯 칸에 1점씩(설문에서 모두 "잘 모르겠어요"를 고른 것과 같다) */
+export const EVEN_START = Object.freeze(Object.fromEntries(KEYS.map(k => [k, 1])));
+
+/** store 'profile'에 growth.start를 채운 새 값. 설문 답(lean)이 없으면 고른 몫(각 1점). */
 export function withGrowthStart(profile) {
-  if (!profile || typeof profile !== 'object') return profile;
-  if (validStart(profile.growth?.start)) return profile;
-  const start = startStats(profile.onboarding?.lean);
-  if (!start) return profile;
-  return { ...profile, growth: { ...(profile.growth || {}), start } };
+  const p = profile && typeof profile === 'object' ? profile : {};
+  if (validStart(p.growth?.start)) return p;
+  const start = startStats(p.onboarding?.lean) || { ...EVEN_START };
+  return { ...p, growth: { ...(p.growth || {}), start } };
 }
 
-/** 엔진의 options.profile에 넣을 값. 시작 몫이 없으면 undefined(넘기지 않는다). */
+/** 엔진의 options.profile에 넣을 값. 누구나 시작 몫이 있다. */
 export function engineProfile(profile) {
-  const start = withGrowthStart(profile)?.growth?.start;
-  return validStart(start) ? { growth: { start } } : undefined;
+  return { growth: { start: withGrowthStart(profile).growth.start } };
 }
 
-/** 엔진 옵션 { now?, profile? } — profile이 없으면 키도 넣지 않는다. */
+/** 엔진 옵션 { now?, profile } */
 export function engineOptions(profile, now) {
   const opts = {};
   if (now) opts.now = now instanceof Date ? now.toISOString() : now;
@@ -66,6 +67,15 @@ export function cleanBody(body) {
 /** 엔진 2.x 모양의 몸인가(옛 runee-body/1이나 버전 없는 몸은 false). */
 export function isBodyV2(body) {
   return !!body && typeof body === 'object' && body.version === 'runee-body/2' && !!body.base && !!body.start;
+}
+
+/**
+ * 보일 외형 단계: 엔진이 센 단계와 character.stageFloor(옮기기 때 지켜 둔 옛 단계) 가운데 높은 쪽.
+ * 외형 단계는 쉬어도·다시 세도 내려가지 않는다(본기지 결정 11-20). "내 모습 고정"(appearance.lockStage)과는 따로다.
+ */
+export function stageWithFloor(engine, body, character) {
+  const floor = Number.isInteger(character?.stageFloor) ? character.stageFloor : 1;
+  return Math.min(5, Math.max(engine.stageOf(body), floor));
 }
 
 /** 성장에 반영한 기록(applied)으로 몸을 처음부터 다시 만든다. 기록이 없으면 시작 몫만 든 몸. */

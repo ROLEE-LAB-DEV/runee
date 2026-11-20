@@ -34,6 +34,20 @@ function greeting(now, runs) {
   return '기다리고 있었어요. 천천히 시작해요';
 }
 
+/** 마지막 달리기(직접 입력 제외) 뒤로 며칠이 지났는지. 기록이 없으면 null. */
+function restDaysOf(now, runs) {
+  const today = calendarDay(now);
+  let latest = -Infinity;
+  for (const run of runs) {
+    if (run.source === 'manual' || run.recordingMethod === 'manual' || !run.startedAt) continue;
+    const day = calendarDay(new Date(run.startedAt));
+    if (day <= today) latest = Math.max(latest, day);
+  }
+  return latest === -Infinity ? null : today - latest;
+}
+
+const sumOf = obj => Object.values(obj ?? {}).reduce((a, b) => a + b, 0);
+
 function loadNotice(h, notice, closeButton = null) {
   return h('div', { class: 'rn-note home-load-notice', 'data-level': notice.level },
     h('p', {}, notice.text), closeButton);
@@ -82,6 +96,9 @@ export function mount(container, ctx) {
 
   function apply(runId) {
     let result;
+    const beforeParts = ctx.engine.statParts?.(store.get('body'));
+    const regainBefore = beforeParts ? sumOf(Object.fromEntries(labels.STAT_KEYS.map(key => [key, beforeParts[key].toRegain]))) : 0;
+    const gapBefore = restDaysOf(new Date(), (store.get('runs') ?? []).filter(run => run.id !== runId));
     try { result = ctx.applyRun(runId); }
     catch { result = { pending: true }; }
     if (!result) {
@@ -99,7 +116,7 @@ export function mount(container, ctx) {
         closeSheet = null;
         apply(runId);
       }))
-      : growthResult(result, notice);
+      : growthResult(result, notice, restLine(regainBefore, gapBefore));
     closeSheet = ui.sheet({
       title: result.pending || notice ? '' : '달리기를 성장에 반영했어요',
       body: content,
@@ -135,7 +152,18 @@ export function mount(container, ctx) {
     scheduleDraw();
   }
 
-  function growthResult(result, notice) {
+  // 쉬고 돌아온 첫 달리기 뒤의 한 줄(A5 2-2). 줄어든 숫자를 따로 보이지 않고 되찾은 몫만 말한다.
+  function restLine(regainBefore, gapBefore) {
+    const parts = ctx.engine.statParts?.(store.get('body'));
+    if (regainBefore > 0.05 && parts) {
+      const left = labels.STAT_KEYS.reduce((sum, key) => sum + parts[key].toRegain, 0);
+      const got = Math.max(0, regainBefore - left);
+      return got >= 0.05 ? labels.REST_COPY.regained(regainBefore, got) : null;
+    }
+    return gapBefore != null && gapBefore >= 14 ? labels.REST_COPY.formBack : null;
+  }
+
+  function growthResult(result, notice, restText) {
     const { day, daily, week, distance, dayCap } = result.capped ?? {};
     const battery = result.curve?.battery;
     const cappedToday = dayCap || result.curve?.dayCapHit;
@@ -164,7 +192,8 @@ export function mount(container, ctx) {
               }, `+${gain.toFixed(1)}`) : null));
         })),
         h('p', { class: 'rn-row' }, icon('sweat'), h('strong', {}, `땀방울 +${result.sweat ?? 0}`))),
-      (result.reasons ?? []).map(({ text }) => h('p', { class: 'rn-sub' }, text)),
+      (result.reasons ?? []).map(({ text }) => h('p', { class: 'rn-sub', 'data-reason': 'true' }, text)),
+      restText ? h('p', { class: 'rn-sub', 'data-rest': 'true' }, restText) : null,
       cappedToday ? h('div', { class: 'rn-between' },
         h('span', { class: 'rn-sub' }, '오늘 성장 배터리'), batteryCells(4, true))
         : battery ? h('p', { class: 'rn-sub rn-num' }, `오늘 성장 배터리 ${Math.round(battery.before)}% → ${Math.round(battery.after)}%`) : null,
@@ -281,6 +310,31 @@ export function mount(container, ctx) {
       h('h2', { class: 'rn-h3' }, '다음 한 걸음'), step);
   }
 
+  // 내 리그(가장 높이 오른 칸, 안 내려감)와 오늘의 상대 칸, 다음 칸까지. 쉬고 돌아온 화면은 리그를 크게 말한다(A4 6장).
+  function leagueCard(body, restDays, toRegainTotal) {
+    const e = ctx.engine;
+    if (!e.ladderAt || !e.leagueOf || !e.cellOf || body?.peakPower == null) return null;
+    const mine = e.ladderAt(body.peakPower);
+    const today = e.leagueOf(body.cell ?? e.cellOf(body.power ?? body.peakPower));
+    const myLabel = labels.leagueLabel(mine), todayLabel = labels.leagueLabel(today);
+    const away = restDays != null && restDays >= 28;
+    const sameCell = (body.cell ?? mine.cell) === mine.cell;
+    const toNext = mine.summit ? null : `다음 칸까지 힘 ${Math.max(0.1, mine.toNext).toFixed(1)}`;
+    const inCell = mine.summit ? 1 : Math.max(0, Math.min(1, 1 - mine.toNext / Math.max(0.1, mine.high - mine.low)));
+    return h('section', { class: 'rn-card rn-stack home-league', 'aria-label': '내 리그' },
+      h('div', { class: 'rn-between' },
+        ui.titleWithInfo(h('h2', { class: 'rn-h3' }, '내 리그'), '내 리그와 오늘의 상대', ui.INFO.league),
+        h('strong', { class: 'home-league-name' }, myLabel)),
+      away ? h('p', { class: 'rn-body', 'data-rest': 'true' }, labels.REST_COPY.welcomeBack(myLabel)) : null,
+      h('div', { class: 'rn-progress', role: 'progressbar', 'aria-label': '이 칸에서 다음 칸까지', 'aria-valuenow': Math.round(inCell * 100), 'aria-valuemin': 0, 'aria-valuemax': 100 },
+        h('i', { style: { '--val': inCell } })),
+      h('p', { class: 'rn-sub rn-num' }, mine.summit ? '가장 높은 리그에 올랐어요' : `${toNext}${mine.toNextSeconds > 0 ? ` · 강변 5km 약 ${Math.max(1, Math.round(mine.toNextSeconds))}초` : ''}`),
+      !away && !sameCell ? h('p', { class: 'rn-sub' }, `오늘은 ${todayLabel} 러너들과 달려요`) : null,
+      away && !sameCell ? h('p', { class: 'rn-sub' }, `오늘의 상대 · ${todayLabel} 러너들`) : null,
+      toRegainTotal > 0 ? h('p', { class: 'rn-sub', 'data-rest': 'true' }, labels.REST_COPY.toRegain(toRegainTotal))
+        : restDays != null && restDays >= 21 && restDays < 28 ? h('p', { class: 'rn-sub', 'data-rest': 'true' }, labels.REST_COPY.week3) : null);
+  }
+
   function draw() {
     clearTimeout(noticeTimer);
     avatar?.destroy();
@@ -308,8 +362,10 @@ export function mount(container, ctx) {
     const progress = next == null ? 1 : Math.max(0, Math.min(1, (average - currentThreshold) / (next - currentThreshold)));
     const nextLabel = next == null ? '마지막 단계에 도달했어요' : `다음 문턱까지 ${toNext.toFixed(1)}`;
     const stats = ctx.engine.displayStats(body);
-    const condition = Math.round(Math.min(75, Math.max(30, body?.condition ?? 50)));
-    const conditionText = condition >= 60 ? '좋아요' : condition >= 45 ? '보통' : '쉬어 가요';
+    const parts = ctx.engine.statParts?.(body) ?? null;
+    const toRegainTotal = parts ? labels.STAT_KEYS.reduce((sum, key) => sum + parts[key].toRegain, 0) : 0;
+    const restDays = restDaysOf(now, runs);
+    const league = leagueCard(body, restDays, toRegainTotal);
     const todayBattles = (store.get('battles') ?? [])
       .filter(battle => battle.contestId === 'daily' && labels.isToday(battle.at))
       .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
@@ -349,6 +405,7 @@ export function mount(container, ctx) {
           }, h('i', { style: { '--val': progress } })),
           h('p', { class: 'home-stage-next rn-num' }, nextLabel))),
       nextStep(newRun, battleAvailable, nextStage, week.filter(day => day.count > 0).length, openBattle),
+      league,
       weekCard(week, runs, store.get('app')?.onboardedAt),
       noticeCard(now),
       pendingCount > 0 ? h('section', { class: 'rn-card rn-between home-pending' },
@@ -359,15 +416,14 @@ export function mount(container, ctx) {
         h('h2', { class: 'rn-h2' }, '능력치 요약'),
         h('div', {}, labels.STAT_KEYS.map(key => {
           const value = stats[key] ?? 10;
-          const bar = ui.statBar(key, value, 0, 100);
-          bar.style.setProperty('--val', String(Math.max(0.02, Math.min(1, value / labels.STAT_BAR_MAX))));
-          return bar;
+          return ui.statBar(key, value, 0, labels.STAT_BAR_MAX, parts?.[key] ?? null);
         })),
-        h('div', { class: 'home-condition rn-stack' },
-          h('div', { class: 'rn-between' }, ui.titleWithInfo(h('strong', {}, '컨디션'), '컨디션', ui.INFO.condition),
-            h('span', { class: 'rn-sub rn-num' }, `${conditionText} · ${condition}`)),
-          h('div', { class: 'rn-progress rn-progress--gold', 'aria-hidden': 'true',
-            style: `--val: ${condition / 100}` }, h('i', {}))),
+        parts ? h('div', { class: 'home-parts rn-stack' },
+          ui.titleWithInfo(h('strong', {}, '기본기와 폼'), '기본기와 폼', ui.INFO.mastery),
+          h('p', { class: 'rn-cap rn-stat-legend' },
+            h('span', {}, h('i', {}), '기본기 · 쌓은 실력'),
+            h('span', {}, h('i', { class: 'is-form' }), '폼 · 요즘 6주'),
+            toRegainTotal > 0 ? h('span', {}, h('i', { class: 'is-regain' }), '되찾을 몫') : null)) : null,
         button('성장 자세히 보기', () => navigate('growth'), 'block')),
       h('section', { class: 'rn-card rn-stack' },
         h('div', { class: 'rn-row' }, icon('swords'), ui.titleWithInfo(h('h2', { class: 'rn-h2' }, '오늘의 대결'), '비슷한 실력끼리 붙어요', ui.INFO.match)),

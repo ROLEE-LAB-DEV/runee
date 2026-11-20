@@ -1,5 +1,6 @@
-import { courseFor, DAILY_LIMIT, dayOf, officialCount, playerData, reconcileBattleRewards,
-  recordBattle, rewardHistory, seedOf } from './lib/data.js';
+import { leagueLabel } from '../core/labels.js';
+import { battleField, courseFor, DAILY_LIMIT, dayOf, officialCount, playerData, reconcileBattleRewards,
+  recordBattle, resultComparison, rewardHistory, seedOf, takePromotion } from './lib/data.js';
 import { badge, button, card, el, formatTime, hint, icon, localNotice, points, portrait, profile, runnerName, title, titleWithMatchInfo } from './lib/ui.js';
 import { watch } from './lib/watch.js';
 import { resultScreen } from './lib/result.js';
@@ -13,11 +14,11 @@ const plans = {
 
 const opponentSlots = [['shoes', '신발'], ['top', '의류'], ['accessory', '액세서리']];
 
-function opponentCard(ctx, { opponent, expected, gear }) {
+function opponentCard(ctx, { opponent, expected, gear }, opponentLabel) {
   const { STAT_KEYS, STAT_LABELS } = ctx.engine;
   return el('li', { className: 'rn-card rn-card--tight rg-opponent-card' },
     el('div', { className: 'rn-between rg-opponent-card-head' },
-      el('strong', { className: 'rn-row' }, icon('flag'), runnerName(opponent.name)), badge('연습 상대')),
+      el('strong', { className: 'rn-row' }, icon('flag'), runnerName(opponent.name)), badge(opponentLabel)),
     hint(runnerTypeName(ctx, opponent.stats)),
     el('dl', { className: 'rg-opponent-gear' }, opponentSlots.map(([slot, label]) => {
       const bonuses = STAT_KEYS.filter((key) => gear.bySlot[slot]?.[key] > 0)
@@ -85,7 +86,8 @@ export function mount(container, ctx) {
     }
   }
 
-  if (!course || !engine.makeOpponents || !engine.battleReward || !engine.describeStrategy || !engine.gearTimeDelta) {
+  if (!course || !engine.pickLineup || !engine.cellStanding || !engine.battleWhatIf
+    || !engine.makeOpponents || !engine.battleReward || !engine.describeStrategy || !engine.gearTimeDelta) {
     show('unavailable', el('div', { className: 'rg-screen' },
       title('캐릭터 대결', 1), hint('대결을 준비하고 있어요.'),
       button('대회 목록으로', () => ctx.navigate('contests'))), undefined, false);
@@ -99,13 +101,13 @@ export function mount(container, ctx) {
   }
 
   function prepare() {
-    const { me, look, bonus } = playerData(ctx);
+    const { me, look, bonus, cell, peakCell } = playerData(ctx);
     const at = new Date().toISOString();
     const slot = currentSlot(at, me.id, store.get('battles') ?? []);
     const seed = slot.official ? seedOf(slot.day, slot.count + 1, me.id)
       : seedOf(slot.day, at, me.id, ++practiceNumber);
-    const opponents = engine.makeOpponents({ me, course, seed, count: 7 });
-    return { ...slot, me, look, bonus, seed, entrants: [me, ...opponents], retry: false };
+    const field = battleField(engine, { me, cell, course, seed, official: slot.official });
+    return { ...slot, me, look, bonus, cell, peakCell, seed, ...field, retry: false };
   }
 
   function modeLabel() {
@@ -115,7 +117,8 @@ export function mount(container, ctx) {
 
   function entry(focus = true, focusCourse = false) {
     draft = prepare();
-    const { me, look, bonus } = draft;
+    const { me, look, bonus, cell, peakCell, standing, official } = draft;
+    const opponentLabel = official ? '칸 러너' : '연습 상대';
     const runner = el('div', { className: 'rg-hero-figure', role: 'img', 'aria-label': '서 있는 내 캐릭터' });
     const stopPortrait = portrait(runner, ctx.character, look, 'stand', 104, 0);
     const gear = me.gear.length ? el('ul', { className: 'rg-gear' }, me.gear.map((item) => {
@@ -129,18 +132,17 @@ export function mount(container, ctx) {
         el('dd', { className: 'rn-num' }, points(me.stats[key]),
           el('span', { className: 'rg-bonus', 'aria-label': '장비 보정 ' + points(bonus.total[key]) },
             '+' + points(bonus.total[key]))))));
-    // 화면에는 장비 보정을 더한 출전 예상 기록을 보여 준다(상대도 같은 기준). 상대 맺기는 엔진이 장비를 뺀 기록으로 한다.
-    const myExpected = engine.expectedTime(me.stats, bonus.total, course);
+    const myExpected = standing.timeSec;
     const opponents = draft.entrants.slice(1).map((opponent) => {
       const gear = engine.gearBonus(opponent.gear);
       return { opponent, gear, expected: engine.expectedTime(opponent.stats, gear.total, course) };
     });
     const closest = opponents.toSorted((a, b) => Math.abs(a.expected - myExpected) - Math.abs(b.expected - myExpected))
       .slice(0, 3);
-    const previews = el('section', { className: 'rg-section', 'aria-label': '예상 기록이 가까운 연습 상대' },
-      el('ul', { className: 'rn-chips rg-opponent-cards', tabindex: '0', 'aria-label': '연습 상대 소개' },
-        closest.map((opponent) => opponentCard(ctx, opponent))),
-      hint('컴퓨터가 만든 연습 상대예요. 서버 대결은 준비 중이에요.'));
+    const previews = el('section', { className: 'rg-section', 'aria-label': '예상 기록이 가까운 상대' },
+      el('ul', { className: 'rn-chips rg-opponent-cards', tabindex: '0', 'aria-label': opponentLabel + ' 소개' },
+        closest.map((opponent) => opponentCard(ctx, opponent, opponentLabel))),
+      hint(official ? '이 칸의 러너 일곱 명과 달려요.' : '컴퓨터가 만든 연습 상대예요.'));
     const opponentList = el('ul', { className: 'rg-opponents' },
       el('li', { className: 'rg-opponents-me' }, el('strong', {}, '내 예상 기록'),
         el('span', { className: 'rn-num' }, formatTime(myExpected)), el('span')),
@@ -160,7 +162,7 @@ export function mount(container, ctx) {
       }
     }, '', { className: 'rn-choice rg-option rg-course-option', 'aria-pressed': String(option.id === course.id) }));
     const details = el('details', { className: 'rg-opponent-panel' },
-      el('summary', {}, '연습 상대 7명 보기'),
+      el('summary', {}, opponentLabel + ' 7명 보기'),
       el('div', { className: 'rg-opponent-head rn-cap', 'aria-hidden': 'true' }, el('span', {}, '이름'),
         el('span', {}, '예상 기록'), el('span', {}, '작전')), opponentList);
     const { seconds: gearSeconds } = engine.gearTimeDelta(me.stats, me.gear, course);
@@ -173,10 +175,18 @@ export function mount(container, ctx) {
       el('div', { className: 'rg-panel-body' }, gear,
         me.gear.length ? hint(gearEffect) : null,
         clipped > 0 ? hint('상한 때문에 ' + points(clipped) + '점이 빠졌어요.') : null));
+    let promotion = null;
+    try {
+      promotion = takePromotion(ctx);
+    } catch (error) {
+      console.warn('[runee] 승급 확인 오류', error);
+    }
     const content = el('div', { className: 'rg-screen rg-entry', 'data-theme': 'night' },
       el('header', { className: 'rg-entry-cover' },
-        el('div', { className: 'rg-page-head' }, titleWithMatchInfo(ctx, title('캐릭터 대결', 1)), badge(modeLabel())),
+        el('div', { className: 'rg-page-head' }, titleWithMatchInfo(ctx, title('캐릭터 대결', 1), official), badge(modeLabel())),
         title(course.name)),
+      promotion ? el('p', { className: 'rn-card rn-card--tinted rn-card--tight rg-promotion', role: 'status' },
+        promotion.leagueUp ? '새 리그에 올랐어요. ' : '다음 칸에 올랐어요. ', leagueLabel(promotion.league)) : null,
       el('p', { className: 'rn-card rn-card--tinted rn-card--tight rg-rule' },
         el('strong', {}, '달려서 키운 능력치 + 장착 아이템의 수치'), ' (상한 총 +' + points(engine.GEAR_CAP.total) + '점)로 겨뤄요'),
       el('section', { className: 'rn-card rg-hero' },
@@ -186,6 +196,9 @@ export function mount(container, ctx) {
         stats),
       gearDetails,
       el('section', { className: 'rg-section' }, title('코스 고르기'), el('div', { className: 'rn-chips rg-courses', role: 'group', 'aria-label': '코스' }, courses)),
+      card(title('칸 안의 내 자리'), hint('내 리그 · ' + leagueLabel(engine.leagueOf(peakCell))),
+        peakCell !== cell ? hint('오늘의 칸 · ' + leagueLabel(engine.leagueOf(cell))) : null,
+        hint('이 칸의 러너 ' + standing.of + '명과 비교하면 예상 기록은 ' + standing.rank + '번째예요.')),
       button('작전 고르기', () => tactics(), primary),
       previews,
       details,
@@ -235,7 +248,15 @@ export function mount(container, ctx) {
             return;
           }
           const entrants = [{ ...draft.me, strategy: selected }, ...draft.entrants.slice(1)];
-          const result = engine.battle({ entrants, course, seed: draft.seed });
+          const input = { entrants, course, seed: draft.seed };
+          const result = engine.battle(input);
+          const rank = result.places.find(({ id }) => id === draft.me.id).rank;
+          let comparison = null;
+          try {
+            comparison = resultComparison(ctx, input, rank, at);
+          } catch (error) {
+            console.warn('[runee] 대결 결과 비교 오류', error);
+          }
           const rewards = engine.battleReward({
             result, meId: draft.me.id, todayCount: draft.retry ? DAILY_LIMIT : slot.count,
             history: rewardHistory(history, draft.me.id, engine.COURSES),
@@ -244,7 +265,7 @@ export function mount(container, ctx) {
             strategy: selected, todayCount: slot.count });
           if (disposed) return;
           const viewing = watch(ctx, draft, result, () => {
-            if (!disposed && phase === 'watch') results(result, rewards, newTitle, at);
+            if (!disposed && phase === 'watch') results(result, rewards, newTitle, at, comparison);
           }, () => entry());
           show('watch', viewing.content, viewing.dispose);
         };
@@ -265,7 +286,7 @@ export function mount(container, ctx) {
       button('출전 화면으로', () => entry(), 'rn-btn--block'), localNotice()), undefined, focus);
   }
 
-  function results(result, rewards, newTitle, at) {
+  function results(result, rewards, newTitle, at, comparison) {
     const screen = resultScreen(ctx, draft, result, rewards, newTitle, (id) => plans[id]?.name ?? id,
       () => entry(), [
       button('다시 하기', () => { selected = null; entry(); }, primary),
@@ -274,7 +295,7 @@ export function mount(container, ctx) {
         tactics();
       }, 'rn-btn--block'),
       button('대회 목록으로', () => ctx.navigate('contests'), 'rn-btn--block'),
-    ], at);
+    ], at, comparison);
     show('result', screen.content, screen.dispose);
   }
 

@@ -69,13 +69,24 @@ export function slotBox(item, { label, selected, onclick } = {}) {
   return el;
 }
 
-/** 능력치 막대(design .rn-stat). value = 화면에 보이는 값(10 + 숙련 + 단련), bonus = 장비 보정 */
-export function statBar(key, value, bonus = 0, max = STAT_BAR_MAX) {
-  const el = h('div', { class: 'rn-stat', 'data-stat': key, style: { '--val': Math.max(0.02, Math.min(1, value / max)).toFixed(3) }, role: 'img', 'aria-label': `${STATS[key].name} ${value.toFixed(1)}${bonus ? `, 장비 보정 ${bonus.toFixed(2)}` : ''}` },
+/** 능력치 막대(design .rn-stat). value = 화면에 보이는 값(10 + 시작 몫 + 기본기 + 폼), bonus = 장비 보정.
+ *  parts = engine.statParts(body)[key]를 주면 두 겹으로 그린다: 진한 칸 = 기본기(바닥 10·시작 몫 포함), 옅은 칸 = 폼,
+ *  점선 칸 = 되찾을 몫(빨강·아래 화살표 없음). */
+export function statBar(key, value, bonus = 0, max = STAT_BAR_MAX, parts = null) {
+  const frac = v => Math.max(0, Math.min(1, v / max));
+  const bar = h('span', { class: 'rn-stat__bar' });
+  const el = h('div', { class: 'rn-stat' + (parts ? ' rn-stat--parts' : ''), 'data-stat': key, style: { '--val': Math.max(0.02, frac(value)).toFixed(3) }, role: 'img',
+    'aria-label': `${STATS[key].name} ${value.toFixed(1)}${parts ? `, 기본기 ${(parts.floor + parts.start + parts.base).toFixed(1)}, 폼 ${parts.form.toFixed(1)}${parts.toRegain > 0 ? `, 되찾을 몫 ${parts.toRegain.toFixed(1)}` : ''}` : ''}${bonus ? `, 장비 보정 ${bonus.toFixed(2)}` : ''}` },
     h('span', { class: 'rn-stat__icon' }, icon('stat-' + key)),
     h('span', { class: 'rn-stat__name' }, STATS[key].name),
-    h('span', { class: 'rn-stat__bar' }),
+    bar,
     h('span', { class: 'rn-stat__val' }, value.toFixed(1), bonus ? h('small', {}, '+' + bonus.toFixed(2)) : null));
+  if (parts) {
+    el.style.setProperty('--base', frac(parts.floor + parts.start + parts.base).toFixed(3));
+    el.style.setProperty('--regain', frac(parts.toRegain).toFixed(3));
+    bar.append(h('i', { class: 'rn-stat__base' }));
+    if (parts.toRegain > 0) bar.append(h('i', { class: 'rn-stat__regain' }));
+  }
   return el;
 }
 
@@ -174,8 +185,8 @@ export function errorBox(what, action) {
 
 // ---------- ⓘ 설명 열기 (2026-11-19 화면 다듬기 1차) ----------
 // 화면에는 꼭 필요한 한 줄만 두고, 나머지 설명은 제목 옆 ⓘ 단추 안으로 보낸다.
-//   ui.info('컨디션', ['무엇인가요 …', '…'])            → ⓘ 단추 하나(누르면 아래에서 작은 창)
-//   ui.titleWithInfo(h('h2', {}, '컨디션'), '컨디션', [...]) → 제목과 ⓘ를 한 줄로 묶음
+//   ui.info('기본기와 폼', ['무엇인가요 …', '…'])            → ⓘ 단추 하나(누르면 아래에서 작은 창)
+//   ui.titleWithInfo(h('h2', {}, '기본기'), '기본기와 폼', [...]) → 제목과 ⓘ를 한 줄로 묶음
 // lines의 각 항목은 글(문단 하나) 또는 DOM 요소. 창은 sheet()라서 Esc·바깥 누르기·닫기로 닫히고 눌렀던 단추로 돌아온다.
 let closeInfoSheet = null; // ⓘ 창은 한 번에 하나만 연다(겹쳐 쌓이지 않게)
 export function info(title, lines, { label } = {}) {
@@ -210,11 +221,8 @@ export function curveFigure(curve) {
 /** 화면 곳곳에서 같이 쓰는 ⓘ 설명 문구(문구는 한 곳에서만 고친다). 다른 방도 ctx.ui.INFO로 쓴다. */
 export const INFO = {
   runnerType: ['달려서 키운 능력치 가운데 가장 높은 두 가지로 붙인 이름이에요.', '몸을 판단하는 말이 아니에요. 키운 방식에 붙인 이름이에요.'],
-  mastery: ['숙련은 달린 시간과 나에게 힘든 정도로 쌓여요. 쉬어도 줄지 않아요.', '단련은 최근 6주 동안 달린 양으로 정해져요. 오래 쉬면 천천히 줄고, 다시 달리면 빨리 되돌아와요.', '외형 단계는 한번 올라가면 내려가지 않아요.'],
-  condition: ['컨디션은 최근에 달린 양이 알맞게 이어졌는지를 보여 주는 게임 속 숫자예요. 30에서 75까지이고 처음엔 50이에요.',
-    '알맞게 꾸준히 달리면 오르고, 쉬는 날이 하루 있어도 올라요. 갑자기 많이 달리면 내려가요.',
-    '캐릭터 대결 속도에 아주 작게만 들어가요. 가장 좋아도 +0.5%, 가장 낮아도 −0.4%예요.',
-    '몸 상태를 재는 숫자가 아니에요. 쉬어도 벌은 없어요.'],
+  mastery: ['기본기는 지금까지 달려서 쌓은 힘이에요. 달릴수록 쌓여요.', '4주(28일) 넘게 한 번도 안 달리면 아주 조금씩 줄지만, 쌓은 만큼은 기억해 두고 다시 달리면 빠진 몫을 3배 빠르게 되찾아요. 모습은 내려가지 않아요.', '폼은 요즘 6주의 달리기로 올라온 힘이에요. 요즘 달린 만큼 올라오고, 쉬면 몇 주에 걸쳐 내려가요. 다시 달린 만큼 돌아와요.', '게임 규칙이에요. 몸 상태를 재는 것이 아니에요.'],
+  league: ['내 리그는 지금까지 가장 높이 오른 자리예요. 달려서 몸이 자라면 올라가요. 한번 오른 리그는 내려가지 않아요.', '오늘의 상대는 지금 내 캐릭터에 맞는 러너들이에요. 쉬다 돌아와도 지금 캐릭터 힘에 맞는 러너들과 뛰어요. 다시 자라면 원래 러너들을 만나요.', '게임 규칙이에요. 몸 상태를 재는 것이 아니에요.'],
   curve: ['한 번 달릴 때 처음 6분은 조금만 자라요. 그다음부터 가장 잘 자라요.',
     '오늘 달린 시간이 내 평소 시간을 넘으면 1분당 성장이 점점 줄어요. 평소의 1.5배에서 0.65배, 2배에서 0.39배, 3배에서 0.19배예요.',
     '하루에 오를 수 있는 양에도 한도가 있어요. 한도에 닿아도 달린 기록과 인증은 그대로 저장돼요.',

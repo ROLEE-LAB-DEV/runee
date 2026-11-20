@@ -2,7 +2,7 @@
 //   1(또는 없음): 엔진 1.x의 몸(mastery·training·condition)을 저장하던 판
 //   2: 엔진 2.x — 몸은 기록으로 다시 만들고(runee-body/2), 컨디션 없음, profile.growth.start·profile.joinedAt, store 'gifts' 원장
 // 옮기기는 진짜 계산 모듈(engine/)이 있을 때만 한다. 임시 계산만 있으면 옛 자료를 그대로 두고 다음에 연다.
-import { withGrowthStart, rebuildFromRuns } from './growth-profile.js';
+import { withGrowthStart, rebuildFromRuns, stageWithFloor } from './growth-profile.js';
 import * as gifts from './gifts.js';
 
 export const STORE_VERSION = 2;
@@ -30,12 +30,17 @@ export function migrate(store, engine, { now = new Date() } = {}) {
       if (!profile.joinedAt) profile = { ...profile, joinedAt: guessJoinedAt(profile, now) };
       draft.set('profile', profile);
     }
-    draft.set('gifts', gifts.normalize(draft.get('gifts', [])));
+    gifts.ensureSince(draft, now); // 선물은 이 앱에서 원장을 처음 만든 날부터
     // 저장된 옛 몸은 버리고, 반영한 기록으로 처음부터 다시 만든다.
     const body = rebuildFromRuns(engine, draft.get('runs', []), profile, now);
     draft.set('body', body);
     const ch = draft.get('character');
-    if (ch && engine.stageOf) draft.set('character', { ...ch, stage: engine.stageOf(body) });
+    if (ch && engine.stageOf) {
+      // 옛 단계가 새로 센 단계보다 높으면 바닥으로 지킨다(외형은 내려가지 않는다)
+      const old = Number.isInteger(ch.stage) ? Math.min(5, Math.max(1, ch.stage)) : 1;
+      const next = { ...ch, ...(old > engine.stageOf(body) ? { stageFloor: Math.max(old, ch.stageFloor || 1) } : {}) };
+      draft.set('character', { ...next, stage: stageWithFloor(engine, body, next) });
+    }
     draft.set('app', { ...draft.get('app'), storeVersion: STORE_VERSION });
     return true;
   });

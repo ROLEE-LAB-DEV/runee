@@ -58,10 +58,11 @@ test('시작 몫: 성향 lean을 합 5점, 0.1점 단위로 나눈다(A4 5장)',
   assert.equal(startStats({ cardio: 'x' }), null);
 });
 
-test('시작 몫: 설문을 거치지 않은 사람에게는 엔진에 profile을 넘기지 않는다', () => {
-  assert.equal(engineProfile(null), undefined);
-  assert.equal(engineProfile({ starterGrant: { at: at(1) } }), undefined);
-  assert.deepEqual(engineOptions({}, '2026-11-20T00:00:00Z'), { now: '2026-11-20T00:00:00Z' });
+test('시작 몫: 설문을 거치지 않은 사람도 고른 몫(각 1점, 합 5점)을 받는다(본기지 결정 11-20)', () => {
+  const even = { cardio: 1, tempo: 1, endurance: 1, sprint: 1, legs: 1 };
+  assert.deepEqual(engineProfile(null), { growth: { start: even } });
+  assert.deepEqual(engineProfile({ starterGrant: { at: at(1) } }), { growth: { start: even } });
+  assert.deepEqual(engineOptions({}, '2026-11-20T00:00:00Z'), { now: '2026-11-20T00:00:00Z', profile: { growth: { start: even } } });
   const p = withGrowthStart({ onboarding: buildProfile({ answers: {} }) });
   assert.deepEqual(engineOptions(p), { profile: { growth: { start: p.growth.start } } });
   assert.ok(!('condition' in cleanBody(engine.newBody())));
@@ -81,19 +82,41 @@ test('옮기기: 옛 몸을 버리고 반영한 기록과 시작 몫으로 다�
   const { condition, ...rest } = expected;
   assert.deepEqual(body, rest);
   assert.deepEqual(body.start, profile.growth.start);
-  assert.equal(s.get('character').stage, engine.stageOf(body));
-  assert.deepEqual(s.get('gifts'), []);
+  assert.equal(s.get('character').stage, Math.max(3, engine.stageOf(body))); // 옛 단계 3은 바닥
+  assert.deepEqual(s.get('gifts'), { since: NOW.toISOString(), entries: [] });
   assert.equal(s.get('app').storeVersion, STORE_VERSION);
   // 다시 열어도 다시 옮기지 않는다
   assert.equal(migrate(s, engine, { now: NOW }), false);
 });
 
-test('옮기기: 설문 전의 옛 이용자(profile 없음)는 시작 몫 없이, 가입일은 옮긴 날', () => {
+test('옮기기: 설문 전의 옛 이용자(profile 없음)도 시작 몫 각 1점, 가입일은 옮긴 날', () => {
   const s = memoryStore(oldState({ profile: undefined }));
   migrate(s, engine, { now: NOW });
-  assert.deepEqual(s.get('body').start, { cardio: 0, tempo: 0, endurance: 0, sprint: 0, legs: 0 });
+  const even = { cardio: 1, tempo: 1, endurance: 1, sprint: 1, legs: 1 };
+  assert.deepEqual(s.get('body').start, even);
+  assert.deepEqual(s.get('profile').growth.start, even);
   assert.equal(s.get('profile').joinedAt, NOW.toISOString());
-  assert.equal(s.get('profile').growth, undefined);
+  assert.equal(engine.displayStats(s.get('body')).average >= 11, true);
+});
+
+test('옮기기: 외형 단계는 내려가지 않는다(옛 단계를 바닥으로, 내 모습 고정과 따로)', () => {
+  const s = memoryStore(oldState({ character: { id: 'me', name: '옛러너', bodyType: 'round', stage: 4, equipped: {} } }));
+  migrate(s, engine, { now: NOW });
+  const ch = s.get('character');
+  assert.ok(engine.stageOf(s.get('body')) < 4, '시험 자료는 새로 세면 4단계보다 낮아야 한다');
+  assert.equal(ch.stageFloor, 4);
+  assert.equal(ch.stage, 4);
+  assert.equal(s.get('appearance'), null); // 내 모습 고정은 건드리지 않는다
+  // 기록을 더 반영하거나 다시 열어도 바닥 아래로 내려가지 않는다
+  applyRunToStore(s, engine, 'r16');
+  assert.equal(s.get('character').stage, 4);
+  refreshBody(s, engine, true, NOW);
+  assert.equal(s.get('character').stage, 4);
+  // 새로 센 단계가 옛 단계보다 높거나 같으면 바닥을 두지 않는다
+  const low = memoryStore(oldState({ character: { id: 'me', stage: 1, equipped: {} } }));
+  migrate(low, engine, { now: NOW });
+  assert.equal(low.get('character').stageFloor, undefined);
+  assert.equal(low.get('character').stage, engine.stageOf(low.get('body')));
 });
 
 test('옮기기: 기록이 없는 사람도 오류 없이 새 몸, 임시 계산만 있으면 옮기지 않는다', () => {
@@ -168,6 +191,20 @@ test('원장: store에 잠그면 껐다 켜도 같은 내용(같은 날 두 번 
   assert.deepEqual(gifts.read(reopened), gifts.read(s));
   assert.equal(gifts.read(reopened).length, 1);
   assert.equal(gifts.dayKey('2026-11-17T15:30:00Z'), '2026-11-18'); // 한국 자정 뒤
+  assert.ok(gifts.readSince(s)); // 처음 잠글 때 시작일이 적힌다
+});
+
+test('원장 시작일: 가입일이 더 일러도 원장을 처음 만든 날 앞의 달린 날은 몰아 주지 않는다', () => {
+  const s = memoryStore({ gifts: [] }); // 옛 목록 모양
+  const since = gifts.ensureSince(s, new Date('2026-11-20T03:00:00Z'));
+  assert.equal(since, '2026-11-20T03:00:00.000Z');
+  assert.deepEqual(s.get('gifts'), { since, entries: [] });
+  assert.equal(gifts.ensureSince(s, new Date('2026-12-01T00:00:00Z')), since); // 한 번 적으면 그대로
+  const from = gifts.startAt('2026-10-01T00:00:00.000Z', since);
+  assert.equal(from, since);
+  assert.deepEqual(gifts.pendingKeys(['2026-11-12', '2026-11-19', '2026-11-20', '2026-11-21'], gifts.read(s), from), ['2026-11-20', '2026-11-21']);
+  assert.equal(gifts.startAt('2026-11-25T00:00:00.000Z', since), '2026-11-25T00:00:00.000Z'); // 가입이 늦으면 가입일부터
+  assert.equal(gifts.startAt(null, since), null);
 });
 
 test('견본: 손 입력 표시가 없고, 새 몸 모양에 시작 몫과 성장이 들어 있다', () => {
@@ -179,7 +216,8 @@ test('견본: 손 입력 표시가 없고, 새 몸 모양에 시작 몫과 성�
   assert.ok(engine.displayStats(s.body).average > 11);
   assert.equal(s.app.storeVersion, STORE_VERSION);
   assert.ok(s.profile.joinedAt);
-  assert.deepEqual(s.gifts, []);
+  assert.deepEqual(s.gifts.entries, []);
+  assert.ok(gifts.sinceOf(s.gifts));
   assert.ok(s.history.length > 0);
 });
 
