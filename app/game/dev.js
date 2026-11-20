@@ -1,6 +1,8 @@
 import { STARTER_IDS, itemById } from '../core/catalog.js';
 import * as engine from '../../engine/index.js';
 import { mount } from './index.js';
+import * as ui from '../core/ui.js';   // ⓘ 설명 부품 (실제 앱은 ctx.ui로 준다)
+if (!document.getElementById('device')) document.body.append(Object.assign(document.createElement('div'), { id: 'device' }));   // ⓘ 창이 붙는 자리
 import { dayOf } from './lib/data.js';
 
 const prefix = 'runee-dev-game:';
@@ -23,7 +25,7 @@ const character = await import('../character/index.js').catch(() => null);
 const game = document.querySelector('#game');
 const status = document.querySelector('#dev-status');
 const ctx = {
-  store, character, engine, route: 'battle',
+  store, character, engine, ui, route: 'battle',
   params: Object.fromEntries(new URLSearchParams(location.search)),
   navigate(route, params) { console.log('화면 이동', route, params); },
 };

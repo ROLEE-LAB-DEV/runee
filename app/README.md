@@ -53,6 +53,7 @@ ctx = {
 store.get(key)                // 예: store.get('character')
 store.set(key, value)
 store.subscribe(key, fn)      // 값이 바뀌면 fn(value) 호출. 돌려받은 함수를 부르면 해제
+store.transaction(draft => { /* draft.get / draft.set */ }) // 동기 작업. 성공한 뒤 변경 알림
 ```
 
 화면 이름(route): `onboarding`(처음 설정), `home`, `run`(오늘의 훈련), `share`(인증), `growth`(성장), `wardrobe`(꾸미기), `battle`(캐릭터 대결), `contests`(대회 목록), `event`(기록 대회 상세), `shop`, `records`, `settings`.
@@ -76,13 +77,15 @@ store.subscribe(key, fn)      // 값이 바뀌면 fn(value) 호출. 돌려받은
 
 // 능력치 다섯 개의 키: cardio(심폐력), tempo(지속력), endurance(지구력), sprint(스퍼트), legs(각력)
 
-// store 'body' — 달려서 키운 몸
+// store 'body' — 달려서 키운 몸 (저장 형식 2판부터 엔진 2.x의 runee-body/2. 기록으로 다시 만든 값이라 직접 고치지 않는다)
 {
-  mastery:  { cardio: 0, tempo: 0, endurance: 0, sprint: 0, legs: 0 },   // 숙련. 줄지 않는다
-  training: { cardio: 0, tempo: 0, endurance: 0, sprint: 0, legs: 0 },   // 단련. 쉬면 천천히 준다
-  condition: 50                                                            // 컨디션 30~75
+  mastery:  {...},   // 쌓은 기본기. 줄지 않는다(외형 단계의 기준)
+  base:     {...},   // 지금 기본기. 오래 쉬면 천천히 줄고 mastery의 80%에서 멈춘다
+  training: {...},   // 폼. 최근 6주에 달린 양
+  start:    {...},   // 처음 설정의 시작 몫(profile.growth.start와 같음)
+  stage: 1, power: 10, peakPower: 10, cell: 0, asOf: '2026-11-20', version: 'runee-body/2'
 }
-// 화면에 보이는 능력치 = 10 + mastery + training
+// 화면에 보이는 능력치 = engine.displayStats(body) = 10 + start + base + training. 컨디션은 없다(2판에서 저장하지 않음)
 
 // store 'runs' — 달린 기록의 목록 (오늘의 훈련 방이 넣는다)
 {
@@ -102,9 +105,9 @@ store.subscribe(key, fn)      // 값이 바뀌면 fn(value) 호출. 돌려받은
 
 // store 'wallet' — 땀방울(달려서·대결로만 얻는다). 두 칸으로 저장한다(B2 11-2):
 //   sweatRun 달리기 땀방울 잔액, sweatBattle 대결·주간 목표 땀방울 잔액, sweat = 둘의 합(읽기용. 쓰기는 core/wallet.js의 ctx.wallet으로)
-//   runSweatEarned 달리기 땀방울 누적(이력 문신 조건, 줄지 않음), battleSweat 대결 땀방울 누적(게임 방이 씀), appliedRewardIds 이미 받은 대결 보상(게임 방이 씀)
+//   runSweatEarned 달리기 땀방울 누적(이력 문신 조건, 줄지 않음), battleSweat 대결 땀방울 누적, appliedRewardIds 정산한 대결 보상
 //   보유 상한 800(넘는 양은 쌓이지 않음). 쓸 때는 합쳐서(대결 몫부터) 쓴다
-// store 'battles' — 캐릭터 대결 결과의 목록 (게임 방이 넣는다)
+// store 'battles' — 캐릭터 대결 결과의 목록. gearSummary: 출전할 때의 { shoes, top, accessory } 성능 장비 ID
 // store 'settings' — { bodyChangeVisible: true, hideRouteEnds: true, ... }
 ```
 
@@ -164,7 +167,7 @@ engine.gearBonus(equippedItems)           // → 상한을 적용한 실제 보�
 홈 · 캐릭터(성장·꾸미기·상점은 위쪽 나눔 막대) · 달리기(`run`, `share`) · 대회(`contests`, `event`, `battle`) · 내 기록(`records`, `settings`).
 
 ### store에 더해진 키
-- `app`: `{ onboarded, sample }` — `sample`은 'empty'|'active'(견본 자료 종류)
+- `app`: `{ onboarded, sample, storeVersion }` — `sample`은 'empty'|'active'(견본 자료 종류), `storeVersion`은 저장 형식 버전(16절)
 - `certs`: 지난 인증 `[{ id, runId, at, kind: '그림'|'영상'|'GIF' }]` (오늘의 훈련 방이 인증을 만들 때 넣는다)
 - `history`: 성장 변화 기록 `[{ at, runId, km, gains, stageUp }]` (`ctx.applyRun`이 넣는다)
 - `entries`: 기록 대회 관심 등록 `[{ contestId, kind: 'interest', at }]`
@@ -179,7 +182,10 @@ engine.gearBonus(equippedItems)           // → 상한을 적용한 실제 보�
 
 ### 2차 연결 (2026-11-19, 성장 곡선 A3·경제 B2)
 - `ctx.applyRun(id)`는 엔진이 계산하지 못하면 임시 계산으로 몸·지갑을 바꾸지 않고 그 기록에 `pending: true`를 붙이고 `{ pending: true }`를 돌려준다(`ctx.pendingRuns()`, `ctx.retryPending()`). 성공하면 `{ newItems, notices, curve, gains, reasons, capped, stageUp, sweat, sweatFull }`이고 `curve`(성장 배터리 앞·뒤 `curve.battery` 포함)는 엔진 값 그대로다. 마지막 달리기의 `curve`·`reasons`는 `store 'app'.lastRun`에, 알림은 `app.lastNotice`에 남는다.
+- 성장 반영은 기록 ID를 기준으로 한 번 처리한다. `applied`와 몸·지갑·펫·이력·배지를 `store.transaction`에서 함께 저장한다. 용량 초과 같은 쓰기 오류는 호출자에게 전달돼 같은 기록을 다시 반영할 수 있다. 트랜잭션 자료는 `localStorage`의 내부 키 `runee.v1.__transaction`에 저장하고 예전 개별 키에서 읽어 오기도 한다.
+- 대결 보상은 `ctx.wallet.earnBattle(금액, 정산한ID목록)`으로 잔액과 정산한 ID를 함께 저장한다. 상한에 걸려 쌓이지 않은 몫의 ID도 정산 완료로 남긴다. 주간 목표는 기존처럼 `earnBattle(금액)`을 쓴다.
 - `ctx.growthBattery()`, `ctx.weeklyStreak()`: 엔진 함수 호출(엔진이 없으면 null/간이값).
+- 위치·사진 안내 `permissions.ensure(ctx, key, { signal })`는 화면이 닫히면 `false`를 돌려준다. 단독 달리기 개발 화면도 `ctx.ui`와 `ctx.toast`를 넘긴다.
 - 새 store 키: `goals`(주간 목표: target, startedWeek, settled, achieved, pending, picks, swapWeek), `pets`({current, since, history}).
 - 새 화면 `goals`(캐릭터 탭의 "목표"). 이력 아이템·기념 훈장은 `core/milestones.js`가 기록에서 inventory에 넣는다.
 - 아이템 id는 캐릭터 방 그림 이름과 같다. 그림 파일 이름은 `catalog.js`의 `ART` 표 한 곳에서만 다룬다(그림체 교체 대비).
@@ -219,6 +225,48 @@ ctx.runnerTypes                // 9종 목록 [{ id, name, pair }]
 | 한도 | 사실만. 벌이 아니라 하루의 끝. 상점·결제 안내 없음 | "오늘 성장은 여기까지 반영돼요. 달린 기록과 인증은 그대로 저장돼요. 내일 다시 채워져요." |
 약속하는 말은 사실만: "쉬어도 줄지 않아요"가 아니라 "쌓은 숙련과 외형 단계는 그대로예요"(단련은 천천히 줄 수 있다).
 
+## 12. ⓘ 설명 부품과 인증 틀·지도 모습 (화면 다듬기 1차, 2026-11-19)
+
+**ⓘ 설명 열기** (`core/ui.js`, 스타일은 `design/components.css` 22절). 화면에는 꼭 필요한 한 줄만 두고 나머지는 제목 옆 ⓘ 안으로 보낸다. 다른 방도 `ctx.ui`로 쓴다.
+```js
+ui.info('컨디션', ['첫 문단', '둘째 문단'])                    // ⓘ 단추 하나. 누르면 아래에서 작은 창(sheet). 줄은 글 또는 DOM 요소
+ui.titleWithInfo(h('h2', {}, '컨디션'), '컨디션', [...])         // 제목 + ⓘ를 한 줄로
+ui.INFO.condition | curve | match | runnerType | mastery | goalCount | goalMinutes | shop   // 같이 쓰는 설명 문구(한 곳에서만 고친다)
+ui.curveFigure(curve?)                                        // 성장 곡선 세 칸 그림(몸 푸는 시간 → 가장 잘 크는 시간 → 오늘은 여기까지)
+```
+- 단추는 28px, 누르는 자리는 44px. `aria-haspopup="dialog"`, 창은 `role="dialog"`라 Esc·바깥 누르기·닫기로 닫히고 눌렀던 단추로 돌아온다. 글자 크게에서 창은 `max-height: 86%`로 넘치면 스크롤된다.
+- **게임 방 몫**: 대결 출전·결과 화면(`app/game/`)에도 `ui.info('비슷한 실력끼리 붙어요', ui.INFO.match)`를 제목 옆에 붙이면 된다(이 방은 `app/game/`을 고치지 않았다).
+- 문구는 10절을 따른다(해요체, 의학 표현 없음).
+
+**인증 틀·지도 모습 적용** (`run/lib/skins.js`, `run/lib/skin-preview.js`). 상점에서 산 틀(`frame-cloud`·`frame-cherry-s`)과 지도 모습(`frame-night-s` = 야경)을 인증 그림·영상·GIF에 실제로 넣는다. 그림 파일 없이 코드(색·테두리·꽃잎 무늬·야경 팔레트 `theme.js`의 `night`)로 그렸다.
+- 저장 값 `store 'skins'` = `{ frame: 'none'|틀 id, theme: 'default'|모습 id }`. `resolveSkins(saved, inventory)`는 이전 선택값과 보유 상품 ID를 같은 규칙으로 바꾸고 소유한 선택을 복원한다. 오늘의 훈련 지도는 `skins`·`inventory`가 바뀌면 선택 테마를 다시 계산한다.
+- 인증 만들기(`share`)에 "인증 틀"·"지도 모습" 칩이 생겼고, 고르면 `makeSpec()`의 `frame`·`theme`에 들어가 미리보기와 저장 파일에 같이 나온다(`renderCard`가 맨 위에 `drawFrameSkin`을 덧그림). 산 지도 모습은 오늘의 훈련 지도에도 쓴다.
+- 상점의 "미리보기"는 같은 `renderStill`로 견본 길(또는 "내 마지막 기록") 위에 틀·모습을 씌운 작은 그림을 보여 준다. 돈 상점 견본 목록의 옛 id(`frame-night`, `frame-cherry`)는 `canonicalSkinId`가 같은 상품으로 본다.
+
+**주간 목표**: `core/goals.js`의 `recentAverage(runs, now)`(지난 4주 주당 평균 회·분, 기록이 없으면 null), `recommendedChoice(runs, 'days'|'minutes', now)`(평균에 가장 가까운 칸).
+
+## 13. B3 적용 — 이름 체계·장비 두 겹·배지·기록장·펫·처음 설정 (2026-11-19 밤, 3차)
+
+기준: `design/B3-장비·배지·펫.md`(첫 시험 1차 범위). `engine/`은 고치지 않았고, 펫 친밀도·배지 계산은 모두 `app/core/`에 있다.
+
+**새 store 키**
+| 키 | 모양 | 쓰는 곳 |
+|---|---|---|
+| `appearance` | `{ lockStage: null\|1~5, skin: { shoes, accessory } }` | 내 모습 고정(성장·설정), 신발·액세서리 겉모습(꾸미기). 1단계 고정은 `settings.bodyChangeVisible=false`와 맞춰 둔다. |
+| `badges` | `{ earned: { <id>: { at } }, revealed: [id] }` | 배지 보드. 한 번 받으면 남는다. |
+| `contestLog` | 판마다 한 줄(B3 4-6 모양, `raceId`가 같으면 한 번만) | `contestLog.sync`가 `battles`의 출전 장비를 옮긴다. 출전한 때 저장한 장비는 `gearCapturedAtEntry: true`, 알 수 없는 옛 장비는 `gearSummary: null`로 남긴다. |
+| `pets` | 기존 `{current, since, history}` + `kind, name, role('pace'\|'cheer'\|'hill'), roleChangedAt, companionSince, togetherSweat, companionWeekSweat` | 펫을 만난 주(한국 시간 월요일 기준)의 동행 몫은 `companionWeekSweat`에 저장한다. 그 주 전체 땀방울을 인정 부하 비율로 나눠 동행 몫을 다시 계산한다. |
+| `profile` | `{ starterGrant: {id, at}, onboarding: B3 6-4 모양 }` | 설문 답(`answers`·`lean`·`bodyRecommended`·`bodyPick`·`completedAt`)은 **저장만** 하고 성장 계산에는 쓰지 않는다. 처음 지급은 한 번만. |
+| `onboardingDraft` | 단계 id와 지금까지 고른 것 | 처음 설정을 새로 고쳐도 이어지게. 끝나면 지운다. |
+
+**새 ctx**: `ctx.badges`(`evaluate`·`sync`·`revealPending`·`BADGES`), `ctx.contestLog`(`sync`·`summarize`·`MEDALS`·`rankText`), `ctx.appearance`(`read`·`setLock`·`setSkin`·`skinOf`), `ctx.pet`(`ROLES`·`FORMS`·`progress`·`setRole`·`rename`·`validName`·`adopt`), `ctx.onboardingLib`(설문 문항·`leanOf`·`bodyRecommended`·`goalHint`), **`ctx.shownCharacter(character)`**.
+
+**다른 방에 알릴 것**
+- **캐릭터를 그릴 때는 `ctx.shownCharacter(character)`**를 쓰면 홈·성장·꾸미기·달리기·대결에서 "내 모습 고정"이 반영된다. 대결 능력치는 실제 `body`에서 계산한다.
+- 아이템 id: 배지는 `badge-steady-1~3`, `badge-volume-1~3`(예전 `medal-steady-*`·`medal-100days`·`tattoo-wave/wing/mountain`은 `migrateIds`가 옮긴다. 그림은 예전 그림 이름을 대신 쓴다). 겉모습 신발·액세서리는 `skin-shoes-*`, `skin-acc-*`(슬롯 `skinShoes`·`skinAccessory`, 능력치 0, 땀방울 150/100). `shownCharacter`가 렌더링 입력에 `skinColors: { shoes, accessory }`를 더하고, `equipped`는 출전에 쓰는 성능 장비 ID를 담는다.
+- 펫 그림 `pet-dog`(믹스견)는 그대로 쓰고, 고양이·새는 목록에서 숨겼다(`hidden: true`). 이미 고른 사람은 꾸미기의 펫에서 한 번 믹스견으로 다시 고른다.
+- 판 보상을 게임 방이 `battles`에 넣으면 `contestLog`가 따라간다(메달은 저장하지 않고 늘 기록장에서 다시 셈).
+
 ## 9. 캐릭터 그림 묶음(그림체 미리보기) (캐릭터 방, 2026-11-19)
 
 > **[2026-11-19 오후 갱신, 본기지]** 그림체는 T5 "우리 동네 러너"로 확정됐고, 기본 그림(`default`)이 T5 그림이다(`art/캐릭터만들기/T5-교체-점검.md`). `character.artPacks`는 `[{ id: 'default', name: '기본' }]` 하나뿐이라 설정 화면의 그림체 칸은 숨겨진다(선택지가 둘 이상일 때만 보임). 아래 S4·S25 묶음 파일은 남아 있지만 개발 확인용(`character.setArtPack('s4')`)이다. 예전에 저장된 `settings.artPack: 's4'|'s25'`는 읽지 않는다.
@@ -230,3 +278,51 @@ ctx.runnerTypes                // 9종 목록 [{ id, name, pair }]
 - 묶음에 없는 그림은 지금 그림체로 물러선다(화면이 비지 않게). s4·s25 묶음에 없는 것: 쉬는 자세(서 있기로 대신), 얼굴 2·3(기본 얼굴), 머리 액세서리 덧그림(그리지 않음), 아이템·펫 그림(지금 그림을 그대로 씀).
 - 그림 파일: `app/assets/character/<묶음>/`, 기준점 목록: `app/character/packs/<묶음>.js`(손으로 고치지 않는다. `art/컨셉샘플/미리보기판/build_pack.py`가 만든다).
 - 개발·확인용: `character.setArtPack('s4')`는 저장 값보다 먼저 쓰인다(`dev.html`의 "그림 묶음" 단추).
+
+## 14. B3 1차 그림 — 펫 모습·꾸미기, 배지·메달 (캐릭터 방, 2026-11-19 밤)
+
+자세한 것은 `app/character/점검.md` 16절, 모음 그림 `art/캐릭터만들기/B3-1차-한눈에.png`. 모두 WebP(안드로이드 크롬·웹뷰).
+
+**배지·메달 그림: 새 폴더 `app/assets/badges/`** (아이템 아이콘 `items/`와 나눴다). 파일 `<id>.webp`(256×256, 같은 틀) + `<id>-s.webp`(96×96). 투명 배경.
+- 배지 11: `badge-steady-1~3`, `badge-volume-1~3`(손목 밴드 모양), `badge-week-4`, `badge-km-50`, `hidden-seven-days`, `hidden-first-goal`, `hidden-locked`(아직 못 얻은 숨은 배지 실루엣)
+- 메달 5: `medal-first-podium`, `medal-first-win`, `medal-course-river-5k`, `medal-course-hill-5k`, `medal-course-final-hill-10k` — `core/contest-log.js`의 메달 id 앞에 `medal-`, 코스의 주인은 `medal-course-<courseId>`
+- 경로 함수: `character.badgeSrc(id, { small })`.
+- **2차 배지 10개(2026-11-19 밤 추가)**: `badge-week-12`, `badge-week-26`, `badge-km-200`, `badge-km-500`, `hidden-back-again`, `hidden-morning`, `hidden-pet-30`, `hidden-share-10`, `hidden-all-courses`, `hidden-new-year`. 이로써 B3 4-2·4-3의 공개 12 + 숨은 8이 다 있다.
+
+**펫 2차 그림(2026-11-19 밤 추가, 화면에는 아직 연결 안 함)**: `pet-corgi`(웰시코기, 믹스견과 같은 파일 꼴: 모습 3 × 꾸미기 × 달리기 8컷 + 서 있기, `pet-corgi-nap`), `pet-cat`(코리안 숏헤어 고등어, **달리지 않음**: 파일 `pet-cat-<모습>[-<꾸미기>]-stand|sit|greet-1|greet-2`, `pet-cat-nap`). 꾸미기 `wear`는 `bandana-red`·`bandana-yellow`·`bandana-buddy`(단짝 반다나, 한정)·`vest`(러닝 조끼)로 세 펫 모두 같다(믹스견은 `bandana-buddy`·`vest`가 새로 생김).
+```js
+character.petImageSrc('pet-cat', { stage, wear, pose: 'stand'|'sit'|'greet-1'|'greet-2'|'nap', small })   // 고양이 컷 고르기. 'run'을 주면 서 있기를 준다
+character.petPoses(petId)   // 고양이 ['stand','sit','greet-1','greet-2'], 강아지 ['stand']
+character.petRuns(petId)    // 달리기 8컷이 있나(고양이 false). petFrames('pet-cat')는 []를 돌려준다
+```
+한정 겉모습 그림: 아이콘 `items/acc-dawn-cap`·`acc-seven-band`·`acc-newyear-band`(.webp, -s), 머리 덧그림 `character/head/<머리>.cap-dawn(+ -mask)`·`<머리>.headband-newyear(+ -mask)`(기본 `cap`·`headband` 덧그림과 같은 틀), 한정 인증 틀 `ui/frame-dawn.webp`(1080×1920, 가운데 투명). 한정 끈 색·새해 색은 코드로. 자세한 것은 `app/character/점검.md` 18절.
+
+**펫(믹스견 `pet-dog`)**: 모습 3 × 꾸미기 3(하네스만·빨간 반다나·노란 반다나) × (달리기 8컷 + 서 있기) + 낮잠 1. 그림 속 강아지는 늘 하네스를 한다(B3 5-1). 파일 `app/assets/character/pet/pet-dog-<baby|young|adult>[-bandana-red|-bandana-yellow]-run-1..8|-stand(.webp, -s)`, `pet-dog-nap`.
+```js
+character.petImageSrc('pet-dog', { stage: 1|2|3|'baby'|'young'|'adult', wear: null|'bandana-red'|'bandana-yellow', pose: 'stand'|'run'|'nap', frame, small })
+character.petFrames('pet-dog', { size, count, stage, wear })        // 달리기 캔버스. size는 다 큰 모습 키, 모습 배율 PET_STAGE_SCALE(0.72·0.86·1)을 곱해 그린다
+character.runFrames(ch, { size, withPet: true, petStage, petWear })  // 캐릭터 + 함께 달리는 펫
+character.render(el, ch, { pose, size, petStage, petWear })
+```
+- `stage`는 `core/pet.js` FORMS의 `n`(1·2·3)을 그대로 넘겨도 된다. 반다나 아이템 id와 `wear` 값의 짝은 화면 방이 정한다(예: 반다나 2색 → `bandana-red`·`bandana-yellow`).
+- 예전 `pet-dog-run-*.png`(하네스 없음)는 지웠다. `items/pet-dog.png`(아이콘)는 그대로다.
+
+## 15. 2차 펫 스위치와 2차 id (2026-11-20, 캐릭터·화면 연결)
+
+**기능 스위치 `core/features.js` — `petsPhase2`, 기본 꺼짐.** 꺼져 있으면 화면은 1차(믹스견 하나) 그대로다. 저장 위치 store `dev` = `{ petsPhase2: true }`. 켜는 길(개발 확인용): 주소 뒤 `?phase=2`(끄기 `?phase=1`, 예 `app/index.html?phase=2#/home`) 또는 설정 맨 아래 "개발용" 칸(주소에 `?dev=1`이 있거나 이미 켜져 있을 때만 보인다). 화면 코드는 `ctx.petsPhase2()` 또는 `import * as features`.
+- **켜짐에서 달라지는 것**: 처음 설정·꾸미기의 펫 종류 3개(믹스견·웰시코기 `pet-corgi`·코리안 숏헤어 `pet-cat`), 처음 만난 뒤 7일 안 한 번 종류 다시 고르기(`pet.canRepickKind`, `repick(store, kind, { once: true })`, 같은 펫이라 이름·함께한 달리기 그대로), 상점 땀방울 상품 "펫 러닝 조끼"(150), 숨은 배지 4개(아래)와 그 보상, 인증 틀 "새벽빛 틀", 머리 덧그림 한정 겉모습, 홈·인증 끝 장면의 고양이.
+- **새 id**: 펫 꾸미기 `pet-vest`(`wear: 'vest'`, 땀방울 150), `pet-bandana-buddy`(`wear: 'bandana-buddy'`, 단짝 반다나, 한정). 한정 겉모습 `acc-dawn-cap`(새벽빛 러닝 캡, 머리 덧그림 `cap-dawn`), `acc-newyear-band`(새해 머리띠, `headband-newyear`), `acc-seven-band`(일곱 요일 손목 밴드, 몸에는 안 그리고 성장 화면 "기록 기념"에만), 인증 틀 `frame-dawn`. 카탈로그 항목의 `phase: 2`(스위치 꺼짐이면 숨김)·`secret: true`(가졌을 때만 보임)를 `catalog.visibleItem(item, phase2, owned)`로 거른다.
+- **2차 숨은 배지와 보상**(`core/badges.js` `PHASE2`, `activeBadges(store)`): `hidden-morning` 해가 뜬 뒤 오전 10시 전에 시작한 10분 이상 달리기(서울 일출 근사식 `sunriseMinutes` + 10분 여유, 한국 시간) → `acc-dawn-cap`, `hidden-pet-30` 펫과 함께한 도장 날 30일 → `pet-bandana-buddy`, `hidden-share-10` 인증을 서로 다른 날 10번 저장(`certs`) → `frame-dawn`, `hidden-new-year` 1월 1~7일(한국 시간) 달린 날 → `acc-newyear-band`. `hidden-seven-days`는 2차에서 `acc-seven-band`를 준다. 보상은 `badges.sync`가 `inventory`에 한 번만 넣고(`grantRewards`) 스위치를 늦게 켜도 이미 받은 배지의 보상을 채워 준다.
+- **한정 겉모습 그리기**: `appearance.shownCharacter`가 가진 한정 겉모습의 `ch.accessoryLook`('cap-dawn'·'headband-newyear')을 넘기고, `character/assemble.js`의 `accessoryPatchOf`가 기본 캡·머리띠 대신 `head/<머리>.<look>(+ -mask).webp`를 쓴다(`parts.js`의 머리 `patches`에 이름 추가). 꾸미기 > 액세서리 "모습 고르기"에서 고른다. 인증 틀은 `run/lib/skins.js`의 `FRAMES`(`reward: true`, 가졌을 때만 고르는 목록에 나옴)와 `preloadFrameSkin`.
+- **고양이**: 달리지 않는다. 홈에서는 달린 날 돌아온 캐릭터를 일어서서 마중(`greet-2`), 그 밖에는 옆에 앉아 기다린다(`sit`). 인증 영상 끝 장면(`run/lib/card.js finale`)에서 러너 곁에 앉아 있다가 러너가 서면 마중한다(`run/index.js catEndImages`, `spec.character.petEnd`). 달리기 화면의 러너·대결 관전에는 고양이가 없다(달리기 컷이 없어서).
+- 시험 `app/core/test/phase2.test.js`(스위치·상품·배지 보상·7일 안 다시 고르기·겉모습·틀·고양이 끝 장면).
+
+## 16. 저장 형식 2판 — 엔진 2.3 따라가기 가 묶음 (2026-11-20, 서비스 화면 방)
+
+- **저장 형식 버전** `store 'app'.storeVersion`: 없거나 1 = 엔진 1.x 판, **2 = 지금**(`core/migrate.js`의 `STORE_VERSION`). 처음 쓰는 사람(`EMPTY_STATE`)과 견본은 처음부터 2다.
+- **옮기기** `migrate(store, engine, { now })`: 앱을 열 때 진짜 계산 모듈이 있으면 한 번 돈다(임시 계산뿐이면 옛 자료를 그대로 두고 다음에 다시). 저장된 옛 몸은 버리고 `runs`의 반영한 기록(`applied`)으로 `engine.rebuildBody(runs, { now, profile })`를 다시 돌린다. `profile.growth.start`·`profile.joinedAt`·`gifts`를 채우고 캐릭터 단계를 맞춘 뒤 버전을 2로 올린다. 모두 `store.transaction` 한 번에 저장한다.
+- **몸은 늘 기록으로 다시 만든다.** 앱을 열 때·처음 설정을 마칠 때 `refreshBody`(`ctx.refreshBody()`), 기록 하나를 반영할 때 `ctx.applyRun`(성장 반영을 한 번에 저장하는 방식은 그대로). 엔진에 넘기는 옵션은 `ctx.engineOptions(now?)` = `{ now?, profile? }`. 저장하는 몸에서는 `condition`을 뺀다(`growthProfile.cleanBody`).
+- **`profile`에 더한 칸**: `growth: { start }` — 설문 성향 `onboarding.lean`으로 A4 5장의 식(합 5점, 0.1점 단위, 남은 몫은 lean이 큰 칸부터)대로 나눈 시작 몫. `core/growth-profile.js`의 `startStats`. **설문 답(`onboarding`)이 없는 사람은 `growth`가 없고 엔진에 `profile`을 넘기지 않는다(시작 몫 0).** `joinedAt` — 가입일(ISO). 새 사람은 처음 설정을 마친 때, 옛 사람은 `starterGrant.at` → `onboarding.completedAt` → 옮긴 때. (13절 표의 "성장 계산에는 쓰지 않는다"는 이 절이 대신한다.)
+- **새 store 키 `gifts`** — 완주 선물 원장 `[{ kind: 'daily'|'weekly', key: 'YYYY-MM-DD', items, pity, version, openedAt }]`. 같은 `kind + key`는 한 번만, 잠근 순서(날짜 순서로 연다)대로. 도우미 `core/gifts.js`(`ctx.gifts`): `normalize`·`has`·`add(ledger, gift, openedAt)`(순수)·`lock(store|draft, gift)`·`read`·`lastPity`(다음 `rollGift`에 넘길 값, 없으면 `null` → `engine.newGiftPity()`)·`pendingKeys(days, ledger, joinedAt, kind)`(가입일 그날 포함 뒤이면서 원장에 없는 날짜를 날짜 순서로)·`afterJoin`·`dayKey`(한국 날짜). 언제 굴리고 무엇을 보여 줄지는 라 묶음.
+- 견본(`core/sample.js`)의 기록에는 `recordingMethod`를 붙이지 않는다(`'manual'`이면 성장 0). 견본 'active'는 설문 성향(천천히 오래·숨이 먼저 참)의 시작 몫과 가장 오래된 견본 기록 날의 가입일을 가진다.
+- 시험: `app/core/test/store-v2.test.js`(시작 몫, 옮기기 셋, 옮긴 뒤 반영, 원장 둘, 견본).

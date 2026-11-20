@@ -261,7 +261,8 @@ export function dailyCredits(sessions, targetId, summaryDay) {
     if (targetId !== undefined) rawWeeks.set(weekStart, (rawWeeks.get(weekStart) ?? 0) + day.raw);
     if (!day.load) continue;
     days.set(date, { raw: day.raw, load: day.load, sweatLoad: day.sweatLoad,
-      minutes: day.time, easy: day.easy, xp: day.xp });
+      minutes: day.time, easy: day.easy, xp: day.xp,
+      stamp: minutesToday >= 10 - 1e-9 });   // 하루 10분 이상 달린 날(쉼을 세는 기준)
   }
   if (summaryDay !== undefined && !battery) battery = freshBattery();
   return { days, target, battery };

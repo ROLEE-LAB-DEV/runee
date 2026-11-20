@@ -1,0 +1,3 @@
+Created and saved the 1536 × 1024 PNG at [slim-1-run.png](C:/Users/user/Documents/runee/art/캐릭터만들기/동작시험/칸/slim-1-run.png).
+
+The sheet has eight right-facing poses, though the two rows appear very similar, so the requested alternating near- and far-leg cycle may need refinement. The image was generated with the built-in image tool using your two references and pose specifications.

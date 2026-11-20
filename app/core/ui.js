@@ -171,3 +171,56 @@ export function errorBox(what, action) {
   return h('div', { class: 'rn-note', role: 'alert' }, icon('info'),
     h('div', { class: 'rn-stack' }, h('b', {}, what), h('span', {}, '기록은 그대로 있어요.'), action || null));
 }
+
+// ---------- ⓘ 설명 열기 (2026-11-19 화면 다듬기 1차) ----------
+// 화면에는 꼭 필요한 한 줄만 두고, 나머지 설명은 제목 옆 ⓘ 단추 안으로 보낸다.
+//   ui.info('컨디션', ['무엇인가요 …', '…'])            → ⓘ 단추 하나(누르면 아래에서 작은 창)
+//   ui.titleWithInfo(h('h2', {}, '컨디션'), '컨디션', [...]) → 제목과 ⓘ를 한 줄로 묶음
+// lines의 각 항목은 글(문단 하나) 또는 DOM 요소. 창은 sheet()라서 Esc·바깥 누르기·닫기로 닫히고 눌렀던 단추로 돌아온다.
+let closeInfoSheet = null; // ⓘ 창은 한 번에 하나만 연다(겹쳐 쌓이지 않게)
+export function info(title, lines, { label } = {}) {
+  const body = (Array.isArray(lines) ? lines : [lines]).filter(Boolean)
+    .map(line => (line && line.nodeType ? line : h('p', { class: 'rn-info__line' }, line)));
+  const btn = h('button', {
+    type: 'button', class: 'rn-info', 'aria-haspopup': 'dialog', 'aria-label': label || `${title} 설명 보기`,
+    onclick: () => { closeInfoSheet?.(); closeInfoSheet = sheet({ title, body }); },
+  }, icon('info'));
+  return btn;
+}
+export function titleWithInfo(titleEl, title, lines, opts) {
+  return h('div', { class: 'rn-info-row' }, titleEl, info(title, lines, opts));
+}
+
+/** 성장 곡선 세 칸 그림: 몸 푸는 시간 → 가장 잘 크는 시간 → 오늘은 여기까지. curve({warmupMinutes, softFrom})가 있으면 분 수를 함께 적는다. */
+export function curveFigure(curve) {
+  const warm = Number.isFinite(curve?.warmupMinutes) ? Math.round(curve.warmupMinutes) : 6;
+  const usual = Number.isFinite(curve?.softFrom) ? Math.round(curve.softFrom) : null;
+  const svg = '<svg viewBox="0 0 280 64" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
+    + '<path class="rn-curvefig__area" d="M0 64 L0 40 C40 34 50 8 80 8 L180 8 C215 8 240 40 280 52 L280 64 Z"/>'
+    + '<path class="rn-curvefig__line" d="M0 40 C40 34 50 8 80 8 L180 8 C215 8 240 40 280 52"/></svg>';
+  const cell = (n, name, sub) => h('li', { class: 'rn-curvefig__cell', 'data-n': n }, h('b', {}, name), h('span', {}, sub));
+  return h('div', { class: 'rn-curvefig' },
+    h('div', { class: 'rn-curvefig__art', html: svg, 'aria-hidden': 'true' }),
+    h('ol', { class: 'rn-curvefig__cells', 'aria-label': '한 번 달릴 때의 성장 세 단계' },
+      cell(1, '몸 푸는 시간', `처음 ${warm}분은 조금만 자라요`),
+      cell(2, '가장 잘 크는 시간', usual ? `평소 시간(약 ${usual}분)까지 가장 많이 자라요` : '평소 시간까지 가장 많이 자라요'),
+      cell(3, '오늘은 여기까지', '평소 시간을 넘으면 점점 덜 자라요')));
+}
+
+/** 화면 곳곳에서 같이 쓰는 ⓘ 설명 문구(문구는 한 곳에서만 고친다). 다른 방도 ctx.ui.INFO로 쓴다. */
+export const INFO = {
+  runnerType: ['달려서 키운 능력치 가운데 가장 높은 두 가지로 붙인 이름이에요.', '몸을 판단하는 말이 아니에요. 키운 방식에 붙인 이름이에요.'],
+  mastery: ['숙련은 달린 시간과 나에게 힘든 정도로 쌓여요. 쉬어도 줄지 않아요.', '단련은 최근 6주 동안 달린 양으로 정해져요. 오래 쉬면 천천히 줄고, 다시 달리면 빨리 되돌아와요.', '외형 단계는 한번 올라가면 내려가지 않아요.'],
+  condition: ['컨디션은 최근에 달린 양이 알맞게 이어졌는지를 보여 주는 게임 속 숫자예요. 30에서 75까지이고 처음엔 50이에요.',
+    '알맞게 꾸준히 달리면 오르고, 쉬는 날이 하루 있어도 올라요. 갑자기 많이 달리면 내려가요.',
+    '캐릭터 대결 속도에 아주 작게만 들어가요. 가장 좋아도 +0.5%, 가장 낮아도 −0.4%예요.',
+    '몸 상태를 재는 숫자가 아니에요. 쉬어도 벌은 없어요.'],
+  curve: ['한 번 달릴 때 처음 6분은 조금만 자라요. 그다음부터 가장 잘 자라요.',
+    '오늘 달린 시간이 내 평소 시간을 넘으면 1분당 성장이 점점 줄어요. 평소의 1.5배에서 0.65배, 2배에서 0.39배, 3배에서 0.19배예요.',
+    '하루에 오를 수 있는 양에도 한도가 있어요. 한도에 닿아도 달린 기록과 인증은 그대로 저장돼요.',
+    '게임 규칙이에요. 몸 상태를 재는 것이 아니에요.'],
+  match: ['대결 상대는 장비를 뺀 예상 기록이 비슷한 사람끼리 맺어요.', '장비 보정은 최대 +2점이에요. 5km에서 몇 초 차이예요.', '오래 달린 사람은 오래 달린 사람과 붙어요.'],
+  goalCount: ['하루에 10분 넘게 달린 날을 1회로 세요. 하루에 여러 번 달려도 1회예요.', '직접 입력한 기록은 세지 않아요.', '어떤 목표를 골라도 보상은 같아요.'],
+  goalMinutes: ['그 주에 달린 시간을 모두 더해요. 한 번에 달려도 나눠 달려도 같아요.', '직접 입력한 기록은 세지 않아요.', '어떤 목표를 골라도 보상은 같아요.'],
+  shop: ['돈으로 사는 것은 모두 확정 상품이에요. 무작위로 뽑는 상품은 없어요.', '몸 능력치는 달려서만 키워요. 상점에서는 팔지 않아요.'],
+};

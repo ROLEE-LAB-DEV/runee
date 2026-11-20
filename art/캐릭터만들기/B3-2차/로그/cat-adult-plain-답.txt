@@ -1,0 +1,3 @@
+Created and saved the 1536×1024 image at [cat-adult-plain.png](<C:/Users/user/Documents/runee/art/캐릭터만들기/B3-2차/원본/cat-adult-plain.png>).
+
+The sheet contains the four requested poses. The final pose faces more toward the viewer than the requested side view. Created with the built-in image generation tool using both supplied references and the requested character, pose, and style specifications.

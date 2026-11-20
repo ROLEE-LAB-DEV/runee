@@ -21,20 +21,22 @@ export const BODY_TYPES = {
 // 외형 5단계. 줄지 않는 "숙련 평균"이 아래 문턱을 넘으면 오른다.
 export const STAGE_THRESHOLDS = [4, 10, 20, 30];
 export const STAGES = [
-  { n: 1, name: '첫걸음 러너',   note: '막 달리기를 시작했어요' },
-  { n: 2, name: '몸이 풀린 러너', note: '숨이 한결 편해졌어요' },
-  { n: 3, name: '단단해진 러너', note: '달리는 모습이 안정돼요' },
-  { n: 4, name: '탄탄한 러너',   note: '꾸준함이 몸에 보여요' },
-  { n: 5, name: '건강한 러너',   note: '건강하고 탄탄한 모습이에요' },
+  { n: 1, name: '끈 묶은 러너',      note: '신발 끈을 묶었어요' },
+  { n: 2, name: '동네 한 바퀴 러너', note: '동네 한 바퀴가 익숙해졌어요' },
+  { n: 3, name: '강변 단골 러너',    note: '자주 가는 길이 생겼어요' },
+  { n: 4, name: '주말 대회 러너',    note: '주말 아침이 기다려져요' },
+  { n: 5, name: '어디든 러너',      note: '어디서든 달릴 수 있어요' },
 ];
 
+// 칸 이름(화면). 코드 id는 그대로 두고 화면 이름만 B3(3-4)대로 바꿨다: medal=꾸준함 배지 칸, tattoo=훈련량 배지 칸, charm=완주 장신구 칸
 export const SLOTS = {
   shoes: '신발', top: '의류', accessory: '액세서리',
-  medal: '훈장', tattoo: '문신', charm: '기념 장신구', pet: '펫', outfit: '겉모습',
+  medal: '꾸준함 배지', tattoo: '훈련량 배지', charm: '완주 장신구', pet: '펫', outfit: '겉모습',
 };
 export const GEAR_SLOTS = ['shoes', 'top', 'accessory'];
 export const HISTORY_SLOTS = ['medal', 'tattoo', 'charm'];
-export const GRADES = ['보통', '좋음', '뛰어남', '최고', '특별'];
+// 등급 표지(B3 3-1 안 A). 숫자 grade 0~3은 성능 장비, 4(한정)는 겉모습 전용. 이름에는 등급 말을 넣지 않고 표지로 따로 보여 준다.
+export const GRADES = ['입문', '데일리', '템포', '레이스', '한정'];
 
 export const ROUTES = {
   onboarding: '처음 설정', home: '홈', run: '오늘의 훈련', share: '인증', growth: '성장',

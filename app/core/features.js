@@ -1,0 +1,28 @@
+// 기능 스위치 (2026-11-20, 본기지 결정). 지금은 하나: petsPhase2 = "2차 펫"(웰시코기·코리안 숏헤어, 러닝 조끼, 단짝 반다나, 한정 겉모습, 2차 숨은 배지).
+// 기본은 꺼짐이다. 꺼져 있으면 화면은 1차(믹스견 하나) 그대로다. B3 13절 5번: 지인 시험 1차가 끝난 뒤에 연다.
+// 켜는 길(개발 확인용, 일반 화면에는 보이지 않는다):
+//   - 주소 뒤 ?phase=2 (끄기 ?phase=1). 예: index.html?phase=2#/home. 한 번 켜면 이 기기에 저장되어 유지된다.
+//   - 설정 맨 아래 "개발용" 칸. 그 칸은 주소에 ?dev=1 이 있거나 이미 켜져 있을 때만 보인다.
+// 저장 위치: store 'dev' = { petsPhase2: true }
+export function petsPhase2(store) {
+  try { return store?.get?.('dev')?.petsPhase2 === true; } catch { return false; }
+}
+export function setPetsPhase2(store, on) {
+  store.set('dev', { ...(store.get('dev') || {}), petsPhase2: !!on });
+}
+/** 주소의 ?phase=2 / ?phase=1 을 읽어 저장한다. 검색 부분(index.html?phase=2)과 # 뒤 부분(#/home?phase=2) 모두 본다. 바꿨으면 true */
+export function applyUrlFlags(store, search = globalThis.location?.search ?? '', hash = globalThis.location?.hash ?? '') {
+  const params = new URLSearchParams(String(search).replace(/^\?/, ''));
+  const q = String(hash).split('?')[1];
+  if (q) for (const [k, v] of new URLSearchParams(q)) if (!params.has(k)) params.set(k, v);
+  const phase = params.get('phase');
+  if (phase !== '1' && phase !== '2') return false;
+  const on = phase === '2';
+  if (petsPhase2(store) === on) return false;
+  setPetsPhase2(store, on);
+  return true;
+}
+/** 설정의 개발용 칸을 보일지: 켜져 있거나 주소에 ?dev=1 */
+export function showDevPanel(store, search = globalThis.location?.search ?? '', hash = globalThis.location?.hash ?? '') {
+  return petsPhase2(store) || /[?&]dev=1\b/.test(String(search) + String(hash));
+}

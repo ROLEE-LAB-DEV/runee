@@ -1,0 +1,3 @@
+Created and saved the 1536 × 1024 PNG: [mixvest-adult.png](C:/Users/user/Documents/runee/art/캐릭터만들기/B3-2차/원본/mixvest-adult.png).
+
+I used the built-in image generation tool with the dog sheet as the layout and character reference, and T5 as the style reference. The prompt requested the fluorescent vest, reflective stripes, visible teal harness, and unchanged nine-cell arrangement.

@@ -1,0 +1,264 @@
+{
+ "sameAverage": [
+  {
+   "course": "river-5k",
+   "shape": "균형",
+   "seconds": 0,
+   "win": 9.3,
+   "power": 40
+  },
+  {
+   "course": "river-5k",
+   "shape": "심폐 +10",
+   "seconds": 4.2,
+   "win": 7.2,
+   "power": 39.41
+  },
+  {
+   "course": "river-5k",
+   "shape": "지속력 +10",
+   "seconds": -2.1,
+   "win": 10,
+   "power": 40.15
+  },
+  {
+   "course": "river-5k",
+   "shape": "지구력 +10",
+   "seconds": -5.1,
+   "win": 23,
+   "power": 40.65
+  },
+  {
+   "course": "river-5k",
+   "shape": "스퍼트 +10",
+   "seconds": 0,
+   "win": 15.5,
+   "power": 39.89
+  },
+  {
+   "course": "river-5k",
+   "shape": "각력 +10",
+   "seconds": 4.7,
+   "win": 8.6,
+   "power": 39.41
+  },
+  {
+   "course": "hill-5k",
+   "shape": "균형",
+   "seconds": 0,
+   "win": 10.7,
+   "power": 40
+  },
+  {
+   "course": "hill-5k",
+   "shape": "심폐 +10",
+   "seconds": 4.4,
+   "win": 9.5,
+   "power": 39.41
+  },
+  {
+   "course": "hill-5k",
+   "shape": "지속력 +10",
+   "seconds": -0.3,
+   "win": 8.4,
+   "power": 40.15
+  },
+  {
+   "course": "hill-5k",
+   "shape": "지구력 +10",
+   "seconds": -4.9,
+   "win": 22.8,
+   "power": 40.65
+  },
+  {
+   "course": "hill-5k",
+   "shape": "스퍼트 +10",
+   "seconds": 1.9,
+   "win": 10.2,
+   "power": 39.89
+  },
+  {
+   "course": "hill-5k",
+   "shape": "각력 +10",
+   "seconds": 5.1,
+   "win": 10.6,
+   "power": 39.41
+  },
+  {
+   "course": "final-hill-10k",
+   "shape": "균형",
+   "seconds": 0,
+   "win": 9.6,
+   "power": 40
+  },
+  {
+   "course": "final-hill-10k",
+   "shape": "심폐 +10",
+   "seconds": 10,
+   "win": 7.5,
+   "power": 39.41
+  },
+  {
+   "course": "final-hill-10k",
+   "shape": "지속력 +10",
+   "seconds": -2,
+   "win": 9.6,
+   "power": 40.15
+  },
+  {
+   "course": "final-hill-10k",
+   "shape": "지구력 +10",
+   "seconds": -9.9,
+   "win": 23.5,
+   "power": 40.65
+  },
+  {
+   "course": "final-hill-10k",
+   "shape": "스퍼트 +10",
+   "seconds": 1.4,
+   "win": 11.9,
+   "power": 39.89
+  },
+  {
+   "course": "final-hill-10k",
+   "shape": "각력 +10",
+   "seconds": 7.7,
+   "win": 9.8,
+   "power": 39.41
+  }
+ ],
+ "samePower": [
+  {
+   "course": "river-5k",
+   "shape": "균형",
+   "win": 9.2
+  },
+  {
+   "course": "river-5k",
+   "shape": "심폐 +10",
+   "win": 13.7
+  },
+  {
+   "course": "river-5k",
+   "shape": "지속력 +10",
+   "win": 8.6
+  },
+  {
+   "course": "river-5k",
+   "shape": "지구력 +10",
+   "win": 12.1
+  },
+  {
+   "course": "river-5k",
+   "shape": "스퍼트 +10",
+   "win": 15.2
+  },
+  {
+   "course": "river-5k",
+   "shape": "각력 +10",
+   "win": 14.2
+  },
+  {
+   "course": "hill-5k",
+   "shape": "균형",
+   "win": 8.8
+  },
+  {
+   "course": "hill-5k",
+   "shape": "심폐 +10",
+   "win": 14.9
+  },
+  {
+   "course": "hill-5k",
+   "shape": "지속력 +10",
+   "win": 7.1
+  },
+  {
+   "course": "hill-5k",
+   "shape": "지구력 +10",
+   "win": 13.2
+  },
+  {
+   "course": "hill-5k",
+   "shape": "스퍼트 +10",
+   "win": 11.2
+  },
+  {
+   "course": "hill-5k",
+   "shape": "각력 +10",
+   "win": 16.5
+  },
+  {
+   "course": "final-hill-10k",
+   "shape": "균형",
+   "win": 9.4
+  },
+  {
+   "course": "final-hill-10k",
+   "shape": "심폐 +10",
+   "win": 12.7
+  },
+  {
+   "course": "final-hill-10k",
+   "shape": "지속력 +10",
+   "win": 7.4
+  },
+  {
+   "course": "final-hill-10k",
+   "shape": "지구력 +10",
+   "win": 14.3
+  },
+  {
+   "course": "final-hill-10k",
+   "shape": "스퍼트 +10",
+   "win": 12.2
+  },
+  {
+   "course": "final-hill-10k",
+   "shape": "각력 +10",
+   "win": 15.6
+  }
+ ],
+ "scale": [
+  {
+   "power": 12,
+   "river5k": "29:05",
+   "twoPointsSec": 22.7
+  },
+  {
+   "power": 20,
+   "river5k": "27:38",
+   "twoPointsSec": 19.9
+  },
+  {
+   "power": 30,
+   "river5k": "26:05",
+   "twoPointsSec": 17.1
+  },
+  {
+   "power": 40,
+   "river5k": "24:43",
+   "twoPointsSec": 15
+  },
+  {
+   "power": 50,
+   "river5k": "23:32",
+   "twoPointsSec": 13.4
+  },
+  {
+   "power": 60,
+   "river5k": "22:27",
+   "twoPointsSec": 12
+  },
+  {
+   "power": 70,
+   "river5k": "21:30",
+   "twoPointsSec": 10.9
+  },
+  {
+   "power": 80,
+   "river5k": "20:37",
+   "twoPointsSec": 9.9
+  }
+ ]
+}

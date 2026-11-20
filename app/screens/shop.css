@@ -60,3 +60,14 @@
 .rn-shop__full {
   color: var(--c-accent-ink);
 }
+
+.rn-shop__preview { align-items: center; text-align: center; }
+
+.rn-shop__preview-canvas {
+  width: min(216px, 60%);
+  height: auto;
+  aspect-ratio: 9 / 16;
+  border-radius: var(--r-md);
+  background: var(--c-surface-2);
+  box-shadow: var(--sh-1);
+}

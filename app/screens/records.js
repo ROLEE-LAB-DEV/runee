@@ -194,8 +194,13 @@ export function mount(container, ctx) {
       h('div', { class: 'rn-between records-run-status' },
         badge(run.applied ? '반영함' : '아직 반영 전', run.applied ? 'accent' : ''),
         run.applied ? null : button('성장에 반영', () => {
-          const result = ctx.applyRun(run.id);
-          if (result) ctx.toast('달리기를 성장에 반영했어요');
+          try {
+            const result = ctx.applyRun(run.id);
+            if (result?.pending) ctx.toast('성장을 반영하지 못했어요. 기록은 그대로 있어요. 다시 시도해 주세요.');
+            else if (result) ctx.toast('달리기를 성장에 반영했어요');
+          } catch {
+            ctx.toast('성장을 반영하지 못했어요. 기록은 그대로 있어요. 다시 시도해 주세요.');
+          }
           const updated = [...panel.querySelectorAll('[data-record-id]')]
             .find(row => row.dataset.recordId === String(run.id));
           updated?.querySelector('.records-row-action')?.focus({ preventScroll: true });

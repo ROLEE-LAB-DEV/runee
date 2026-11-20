@@ -362,11 +362,22 @@ export function playbackDistance(route, progress) {
   return segments[index][0].d + (distance - (ends[index - 1] ?? 0));
 }
 
+// 경로 지문: 점들의 좌표(소수 6자리, 약 10cm)로 만든 짧은 값. 시각과 상관없이 같은 길이면 같다(남은 문제 ③, 인증 품질 2차).
+export function routeFingerprint(route) {
+  if (!route?.length) return '';
+  const data = route.map(({ lat, lon }) => lat.toFixed(6) + ',' + lon.toFixed(6)).join(';');
+  let hash = 0xcbf29ce484222325n;
+  for (let i = 0; i < data.length; i++) hash = BigInt.asUintN(64, (hash ^ BigInt(data.charCodeAt(i))) * 0x100000001b3n);
+  return hash.toString(16).padStart(16, '0').slice(0, 10);
+}
+
 export function makeRunId(source, key) {
   if (source === 'sample' || typeof key === 'string') return `${source}-${key}`;
   const { startedAt, distanceM, pointCount = key.points?.length ?? key.route?.length ?? 0 } = key;
   const minute = String(startedAt).slice(0, 16).replace(/\D/g, '');
-  return `${source}-${minute}-${Math.round(distanceM)}-${pointCount}`;
+  // 같은 분·같은 거리·같은 점 수라도 길이 다르면 다른 기록이 되도록 경로 지문을 붙인다
+  const fp = routeFingerprint(key.route ?? key.points);
+  return `${source}-${minute}-${Math.round(distanceM)}-${pointCount}${fp ? '-' + fp : ''}`;
 }
 
 export function localIsoTime(time) {
@@ -388,7 +399,14 @@ function untimedRouteKey(route, distance) {
   return `route-${hash.toString(16)}`;
 }
 
-export function buildRun({ source, title, place, startedAt, points, durationSec, distanceM, key, activity }) {
+function offsetOfIso(value) {
+  const match = /[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?([+-])(\d{2}):?(\d{2})$/.exec(String(value ?? ''));
+  if (!match) return undefined;
+  const minutes = Number(match[2]) * 60 + Number(match[3]);
+  return match[1] === '-' ? -minutes : minutes;
+}
+
+export function buildRun({ source, title, place, startedAt, points, durationSec, distanceM, key, activity, recordingMethod, runCadenceShare, utcOffsetMinutes }) {
   const prepared = points?.length ? prepareRoute(points) : null;
   if (prepared && !prepared.ok) throw new Error(prepared.message);
   const gpsOffset = source === 'gps' && Number.isFinite(points?.[0]?.t) ? points[0].t : 0;
@@ -404,18 +422,28 @@ export function buildRun({ source, title, place, startedAt, points, durationSec,
   const recordedDuration = source === 'gps' ? durationSec : undefined;
   const duration = recordedDuration ?? prepared?.durationSec ?? durationSec ?? null;
   const kind = activity ?? (duration > 0 && distance / duration < 1.4 ? 'walk' : 'run');
+  // 아는 값만 싣는다. 시간대는 시작 시각에 적힌 것(앱이 지역 시각으로 만든 기록)을 쓴다.
+  const zone = utcOffsetMinutes ?? offsetOfIso(startedAt);
   return {
     id: makeRunId(source, idKey),
     startedAt, durationSec: duration, distanceM: distance,
     source, route, zones: null, activity: kind, applied: false, title,
     ...(place != null && { place }),
+    ...(recordingMethod && { recordingMethod }),
+    ...(Number.isFinite(runCadenceShare) && { runCadenceShare }),
+    ...(Number.isFinite(zone) && { utcOffsetMinutes: zone }),
     ...(prepared?.elevGainM != null && { climbM: prepared.elevGainM, elevGainM: prepared.elevGainM }),
   };
 }
 
 export function addRunOnce(store, run) {
   const runs = store.get('runs') || [];
+  const fp = run.route?.length ? routeFingerprint(run.route) : '';
+  const minute = value => String(value).slice(0, 16);
   const existing = runs.find(record => record.id === run.id || (
+    // 예전 id(지문 없음)로 저장된 같은 기록: 같은 출발 분 + 같은 경로 지문이면 같은 기록
+    fp && record.source === run.source && record.route?.length && minute(record.startedAt) === minute(run.startedAt) &&
+    routeFingerprint(record.route) === fp) || (
     run.id.startsWith('gpx-route-') && record.source === 'gpx' && record.route?.length &&
     record.route.every(point => point.t == null) &&
     makeRunId('gpx', untimedRouteKey(record.route, record.distanceM)) === run.id));

@@ -1,12 +1,18 @@
 import { loadSample } from '../core/sample.js';
+import { PERMISSIONS as ASKABLE, browserState, recorded } from '../core/permissions.js';
 
-const PERMISSIONS = [
-  ['route', '경로', '달린 길을 지도와 인증 그림에 넣어요.'],
-  ['heartRate', '심박', '달리기 강도를 추정할 때 써요.'],
-  ['photo', '사진', '인증 그림을 사진으로 꾸며요.'],
-  ['notifications', '알림', '앱 소식을 받을 수 있어요.'],
+// 지금 앱에서 쓰는 선택 권한(경로·사진)과 폰 앱에서 열릴 것(심박·알림). 쓰는 곳이 없는 권한은 묻지 않는다.
+const COMING = [
+  ['heartRate', '심박', '달리기 강도를 추정할 때 써요. 폰 앱에서 열려요.'],
+  ['notifications', '알림', '앱 소식 알림이에요. 폰 앱에서 열려요. 지금은 알림을 보내지 않아요.'],
 ];
-const EXPORT_KEYS = ['app', 'character', 'body', 'runs', 'inventory', 'wallet', 'goals', 'pets', 'certs', 'battles', 'history', 'settings'];
+const ASKED_TEXT = { granted: '허락했어요', denied: '허락하지 않았어요', informed: '안내를 봤어요' };
+const EXPLAIN = {
+  route: '달리는 동안 위치를 받아 달린 길을 기록해요. 처음 시작할 때 물어요.',
+  photo: '인증 그림·영상을 저장하거나 보낼 때 써요. 처음 저장·공유할 때 안내해요.',
+};
+
+const EXPORT_KEYS = ['app', 'character', 'body', 'runs', 'inventory', 'wallet', 'goals', 'pets', 'certs', 'battles', 'history', 'settings', 'skins'];
 
 function exportData(store, includeRoute) {
   const savedKeys = new Set(store.keys());
@@ -69,20 +75,33 @@ export function mount(container, ctx) {
   function permissionRow(title, description, status) {
     return h('li', { class: 'rn-settings__permission' },
       h('div', { class: 'rn-settings__permission-title' }, h('strong', {}, title), status),
-      h('p', { class: 'rn-cap' }, description),
-      h('p', { class: 'rn-cap' }, '그 기능을 처음 쓸 때 물어요'));
+      h('p', { class: 'rn-cap' }, description));
   }
 
-  const requiredStatus = button(soon(), () => toast('헬스 커넥트 연결은 준비 중이에요.'), 'ghost');
-  requiredStatus.classList.add('rn-settings__soon-button');
+  const requiredStatus = ui.soon('폰 앱에서 열려요');
   const optionalPermissions = h('ul', { class: 'rn-settings__permissions' });
-  function showPermissions(prefs) {
-    const asked = prefs?.permissionsAsked;
-    optionalPermissions.replaceChildren(...PERMISSIONS.map(([key, title, description]) =>
-      permissionRow(title, description, ui.badge(asked?.[key] === true ? '허락했어요(견본)' : '아직 묻지 않았어요'))));
+  let routeBrowser = 'unknown';
+  function permissionStatus(key) {
+    const state = recorded(ctx, key);
+    // 브라우저에서 위치를 막았거나 허용한 것은 우리 기록보다 브라우저 값을 따른다
+    const text = key === 'route' && routeBrowser === 'denied' ? ASKED_TEXT.denied
+      : key === 'route' && routeBrowser === 'granted' ? ASKED_TEXT.granted
+        : ASKED_TEXT[state] ?? '아직 쓰지 않았어요';
+    const row = h('div', { class: 'rn-row' }, ui.badge(text));
+    if (key === 'route' && (state === 'denied' || routeBrowser === 'denied')) {
+      row.append(button('다시 허용하는 방법', () => ui.sheet({ title: '위치를 다시 허용하려면', body: [h('p', { class: 'rn-info__line' }, ASKED_PERM_HOW)] }), 'ghost'));
+    }
+    return row;
   }
+  const ASKED_PERM_HOW = ASKABLE.route.how;
+  function showPermissions() {
+    optionalPermissions.replaceChildren(
+      ...Object.keys(ASKABLE).map(key => permissionRow(ASKABLE[key].title, EXPLAIN[key], permissionStatus(key))),
+      ...COMING.map(([, title, description]) => permissionRow(title, description, ui.soon('폰 앱에서 열려요'))));
+  }
+  browserState('route').then(state => { routeBrowser = state; if (mounted) showPermissions(); });
 
-  function settingSwitch(key, text, defaultValue, description) {
+  function settingSwitch(key, text, defaultValue, description, infoLines) {
     const read = prefs => prefs?.[key] ?? defaultValue;
     const id = 'rn-setting-' + key;
     const input = h('input', {
@@ -101,8 +120,11 @@ export function mount(container, ctx) {
     }
     sync(store.get('settings'));
     unsubscribers.push(store.subscribe('settings', sync));
-    return h('div', { class: 'rn-settings__preference' },
-      h('label', { for: id, class: 'rn-settings__switch-row' }, h('span', {}, text), input), description);
+    const row = h('label', { for: id, class: 'rn-settings__switch-row' }, h('span', {}, text), input);
+    if (infoLines) {
+      return h('div', { class: 'rn-settings__preference rn-settings__preference--info' }, row, ui.info(text, infoLines));
+    }
+    return h('div', { class: 'rn-settings__preference' }, row, description);
   }
 
   function confirm(title, body, label, action, trigger, cls = 'primary') {
@@ -120,12 +142,9 @@ export function mount(container, ctx) {
   const warning = sub('집 근처가 보일 수 있어요');
   warning.id = 'rn-settings-route-warning';
   warning.classList.add('rn-settings__warning');
-  const bodyExplanation = sub('끄면 캐릭터가 내가 고른 체형의 처음 모습(1단계)으로 보여요. 능력치와 성장은 그대로예요.');
-  bodyExplanation.id = 'rn-settings-body-explanation';
-  const loadNoticeExplanation = sub('내 최근 기록만 기준으로 해요. 건강을 판단하지 않아요. 최근 기록이 쌓인 뒤부터 보여요.');
-  loadNoticeExplanation.id = 'rn-settings-load-notices-explanation';
-  const vibrationExplanation = sub('성장 반영·외형 단계가 오를 때·훈장을 얻을 때 짧게 울려요.');
-  vibrationExplanation.id = 'rn-settings-vibration-explanation';
+  const BODY_INFO = ['지금까지 열린 단계 가운데 원하는 모습으로 그림을 고정해요.', '성장과 단계 이름은 그대로 올라요. 몸 모양을 바꾸는 것이 아니라 그림만 고정해요.'];
+  const LOAD_NOTICE_INFO = ['내 최근 기록만 기준으로 해요.', '건강을 판단하지 않아요.', '최근 기록이 쌓인 뒤부터 보여요.'];
+  const VIBRATION_INFO = ['성장 반영, 외형 단계가 오를 때, 배지를 얻을 때 짧게 울려요.', '달리는 중에는 울리지 않아요.'];
   const largeTextExplanation = sub('화면 글자를 조금 키워요.');
   largeTextExplanation.id = 'rn-settings-large-text-explanation';
 
@@ -204,28 +223,66 @@ export function mount(container, ctx) {
   const back = button(icon('back'), () => { if (history.length > 1) history.back(); else navigate('records'); }, 'icon');
   back.setAttribute('aria-label', '뒤로 가기');
   const status = h('div', { 'aria-live': 'polite' }, sub('연결 상태를 확인하고 있어요.'));
+  // 내 모습 고정(B3 6-5): 지금까지 열린 단계 가운데 고른다. 성장과 단계 이름은 그대로 오른다. 기본은 "자라는 대로".
+  function lookLockSection() {
+    const wrap = h('div', { class: 'rn-chips', style: { flexWrap: 'wrap' }, role: 'group', 'aria-label': '내 모습 고정' });
+    const draw = () => {
+      const stage = Math.max(1, store.get('character')?.stage ?? 1);
+      const lock = ctx.appearance.read(store).lockStage;
+      wrap.replaceChildren(...[null, ...[1, 2, 3, 4, 5].filter(n => n <= stage)].map(n => h('button', {
+        type: 'button', class: 'rn-chip', 'aria-pressed': String((lock ?? null) === n),
+        onclick: () => { ctx.appearance.setLock(store, n); toast('저장했어요'); draw(); },
+      }, n ? `${n}단계 모습` : '자라는 대로')));
+    };
+    draw();
+    unsubscribers.push(store.subscribe('character', draw), store.subscribe('appearance', draw));
+    return section('내 모습',
+      h('div', { class: 'rn-info-row' }, sub('원하는 모습으로 그림을 고정할 수 있어요.'), ui.info('내 모습 고정', BODY_INFO)), wrap);
+  }
+
+  // 이름 바꾸기 단축(언제든 무료). 펫 이름도 여기서 바꾼다.
+  function renameSheet() {
+    const character = store.get('character');
+    const pet = store.get('pets');
+    const name = h('input', { type: 'text', class: 'rn-input', maxlength: 10, value: character?.name ?? '', 'aria-label': '러너 이름' });
+    const petName = pet ? h('input', { type: 'text', class: 'rn-input', maxlength: 8, value: pet.name ?? '', 'aria-label': '펫 이름' }) : null;
+    closeSheet?.();
+    closeSheet = ui.sheet({
+      title: '이름 바꾸기',
+      body: [h('label', { class: 'rn-stack' }, h('span', {}, '러너 이름(1~10자)'), name), petName ? h('label', { class: 'rn-stack' }, h('span', {}, '펫 이름(1~8자)'), petName) : null].filter(Boolean),
+      actions: [{ label: '저장', cls: 'primary', onclick: () => {
+        const n = name.value.trim();
+        if (!n || n.length > 10) { toast('러너 이름은 1~10자로 적어 주세요.'); return false; }
+        if (petName) { const bad = ctx.pet.validName(petName.value); if (bad) { toast(bad); return false; } }
+        if (character) store.set('character', { ...store.get('character'), name: n });
+        if (petName) ctx.pet.rename(store, petName.value);
+        toast('저장했어요');
+      } }, { label: '취소' }],
+    });
+  }
+
   const page = h('div', { class: 'rn-page rn-settings' },
     h('div', { class: 'rn-settings__header' }, back, ui.header('설정')),
     dataUse,
     section('권한 안내',
       h('h3', { class: 'rn-settings__subhead' }, '필수'),
       h('ul', { class: 'rn-settings__permissions' },
-        permissionRow('달린 기록 읽기', '안드로이드의 헬스 커넥트에서 달린 기록을 읽을 예정이에요(준비 중). 지금은 견본 기록과 파일만 쓸 수 있어요.', requiredStatus)),
+        permissionRow('달린 기록 읽기', '안드로이드의 헬스 커넥트에서 달린 기록을 읽어요. 폰 앱에서 열려요. 지금은 견본 기록·파일 가져오기·위치로 기록을 쓸 수 있어요.', requiredStatus)),
       h('h3', { class: 'rn-settings__subhead' }, '선택'),
       optionalPermissions,
-      sub('알림과 건강 권한은 첫 달리기를 본 뒤에 처음 물어요.'),
-      sub('선택 권한을 거부해도 앱을 계속 쓸 수 있어요.'),
+      h('div', { class: 'rn-info-row' }, sub('선택 권한을 거부해도 앱을 계속 쓸 수 있어요.'),
+        ui.info('권한 안내', ['경로(위치)는 처음 위치로 기록을 시작할 때, 사진은 처음 인증을 저장·공유할 때 짧게 안내하고 물어요.', '심박·알림은 폰 앱에서 열려서 지금은 묻지 않아요.', '필수 권한은 달린 기록 읽기 하나예요. 폰 앱에서 열려요.'])),
       note('건강 기록은 광고, 구매 권유, 협찬사 제공에 쓰지 않아요.', 'shield')),
     section('알림·성장 안내',
-      settingSwitch('loadNotices', '평소보다 많이 달렸을 때 알려 줘요(내 최근 기록과 견줘요)', true, loadNoticeExplanation),
-      settingSwitch('vibration', '진동', true, vibrationExplanation)),
+      settingSwitch('loadNotices', '평소보다 많이 달렸을 때 알려 줘요(내 최근 기록과 견줘요)', true, null, LOAD_NOTICE_INFO),
+      settingSwitch('vibration', '진동', true, null, VIBRATION_INFO)),
     section('인증·경로',
       settingSwitch('hideRouteEnds', '공유할 때 출발·도착 구간 가리기', true, warning),
       settingSwitch('showPlaceName', '인증 그림에 장소 이름 넣기', false)),
     section('화면', settingSwitch('largeText', '글자 크게', false, largeTextExplanation)),
-    section('몸 변화 표현',
-      settingSwitch('bodyChangeVisible', '몸 변화 표현 보이기', true, bodyExplanation)),
+    lookLockSection(),
     section('캐릭터',
+      button('이름 바꾸기', renameSheet, 'block'),
       button('캐릭터 다시 만들기', () => navigate('onboarding', { redo: '1' }), 'block')),
     // 그림체는 T5로 확정(2026-11-19 본기지). 고를 묶음이 둘 이상일 때만 이 칸을 보인다.
     (ctx.character?.artPacks?.length > 1) ? section('그림체 미리보기', artPackPicker(),
@@ -240,14 +297,18 @@ export function mount(container, ctx) {
       sub('지금은 계정이 없고 자료가 이 기기에만 있어요.'),
       h('h3', { class: 'rn-settings__subhead' }, '계정 삭제'),
       button('앱 안에서 자료 지우기로 가기', () => goToControl(erase), 'block'),
-      button(['웹에서 계정 삭제 요청', soon()], () => toast('웹에서 계정 삭제 요청은 준비 중이에요.'), 'block')),
+      sub('웹에서 계정 삭제 요청은 계정이 생기면 열려요. 지금은 위의 자료 지우기로 모두 지워요.')),
     section('설명용 시안 안내',
-      sub('지금 앱은 개발 중인 설명용 시안이에요. 결제, 서버 대회, 헬스 커넥트 연결, 계정은 준비 중이고 견본 기록이 들어 있어요.')),
-    section('개발 연결 상태', status, h('p', { class: 'rn-cap' }, 'runee 시안 v0')));
+      sub('지금 앱은 개발 중인 설명용 시안이에요. 결제, 서버 대회, 헬스 커넥트 연결, 알림, 계정은 폰 앱·서버가 생긴 뒤에 열리고 견본 기록이 들어 있어요.')),
+    section('개발 연결 상태', status, h('p', { class: 'rn-cap' }, 'runee 시안 v0')),
+    // 개발용 칸: 기본으로는 보이지 않는다(주소에 ?dev=1 이 있거나 2차 펫이 이미 켜져 있을 때만). 2차 펫 스위치는 core/features.js.
+    ctx.features?.showDevPanel(store) ? section('개발용', sub('2차 펫(웰시코기·코리안 숏헤어, 러닝 조끼, 한정 겉모습)은 지인 시험 1차 뒤에 열려요. 확인용 스위치예요.'),
+      button(ctx.features.petsPhase2(store) ? '2차 펫 끄기' : '2차 펫 켜기', () => { ctx.features.setPetsPhase2(store, !ctx.features.petsPhase2(store)); toast(ctx.features.petsPhase2(store) ? '2차 펫을 켰어요' : '2차 펫을 껐어요'); ctx.reload(); }, 'block'),
+      h('p', { class: 'rn-cap' }, ctx.features.petsPhase2(store) ? '지금: 켜짐' : '지금: 꺼짐')) : null);
 
   container.replaceChildren(page);
   showSample(store.get('app'));
-  showPermissions(store.get('settings'));
+  showPermissions();
   unsubscribers.push(store.subscribe('app', showSample), store.subscribe('settings', showPermissions));
 
   async function showModuleStatus() {

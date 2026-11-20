@@ -1,0 +1,142 @@
+{
+ "pool": {
+  "모두 모르겠어요": {
+   "lean": {
+    "cardio": 0.2,
+    "tempo": 0.2,
+    "endurance": 0.2,
+    "sprint": 0.2,
+    "legs": 0.2
+   },
+   "start": {
+    "cardio": 11,
+    "tempo": 11,
+    "endurance": 11,
+    "sprint": 11,
+    "legs": 11
+   },
+   "sum": 55
+  },
+  "천천히 오래 + 숨이 먼저": {
+   "lean": {
+    "cardio": 0.167,
+    "tempo": 0.208,
+    "endurance": 0.25,
+    "sprint": 0.167,
+    "legs": 0.208
+   },
+   "start": {
+    "cardio": 10.3,
+    "tempo": 11.2,
+    "endurance": 12.1,
+    "sprint": 10.3,
+    "legs": 11.1
+   },
+   "sum": 55
+  },
+  "짧고 빠르게 + 뒤로 갈수록": {
+   "lean": {
+    "cardio": 0.25,
+    "tempo": 0.167,
+    "endurance": 0.167,
+    "sprint": 0.25,
+    "legs": 0.167
+   },
+   "start": {
+    "cardio": 12.1,
+    "tempo": 10.3,
+    "endurance": 10.3,
+    "sprint": 12,
+    "legs": 10.3
+   },
+   "sum": 55
+  },
+  "오르막 + 숨이 먼저": {
+   "lean": {
+    "cardio": 0.167,
+    "tempo": 0.167,
+    "endurance": 0.208,
+    "sprint": 0.167,
+    "legs": 0.292
+   },
+   "start": {
+    "cardio": 10.3,
+    "tempo": 10.3,
+    "endurance": 11.2,
+    "sprint": 10.3,
+    "legs": 12.9
+   },
+   "sum": 55
+  }
+ },
+ "import": {
+  "sameWholeBody": true,
+  "sameAsStepByStep": true,
+  "engineNowStatAvg": 24.1,
+  "engineNowStage": 3,
+  "recommendedStatAvg": 26.8,
+  "olderRunsDropped": true,
+  "keptOf56": 24,
+  "offered": 48
+ },
+ "permission": [
+  {
+   "name": "쉬움 위주",
+   "avg8": [
+    25.8,
+    25.7
+   ],
+   "avg26": [
+    38.4,
+    38.3
+   ],
+   "stats26withHr": [
+    40,
+    42.7,
+    41.2,
+    29,
+    39.2
+   ],
+   "stats26paceOnly": [
+    39.8,
+    41.5,
+    42.1,
+    29,
+    39.2
+   ],
+   "sweat26": [
+    1577,
+    1572
+   ]
+  },
+  {
+   "name": "쉬움 80 / 빠름 20",
+   "avg8": [
+    28.8,
+    25.7
+   ],
+   "avg26": [
+    43.1,
+    38.3
+   ],
+   "stats26withHr": [
+    45.2,
+    43.1,
+    39.6,
+    44.6,
+    43.2
+   ],
+   "stats26paceOnly": [
+    39.8,
+    41.5,
+    42.1,
+    29,
+    39.2
+   ],
+   "sweat26": [
+    1850,
+    1572
+   ]
+  }
+ ]
+}

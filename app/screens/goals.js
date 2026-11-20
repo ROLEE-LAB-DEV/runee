@@ -1,11 +1,11 @@
 const REWARD_COUNTS = [1, 2, 3, 4, 6, 8];
-const TARGET_HELP = '하루에 10분 이상 달리면 1회로 세고, 분 목표는 그 주에 달린 시간을 모두 더해요. 직접 입력한 기록은 빼요.';
+const EXAMPLE = { days: '하루에 10분 넘게 달린 날을 1회로 세요', minutes: '그 주에 달린 시간을 모두 더해요' };
 
 export function mount(container, ctx) {
   const { catalog, engine, goals, goalsLib, labels, store, toast, ui } = ctx;
-  const { button, card, empty, h, icon, itemImg, note, sheet } = ui;
+  const { button, card, empty, h, icon, info, INFO, itemImg, note, sheet } = ui;
   const { ITEMS, itemById } = catalog;
-  const { TARGET_CHOICES, GOAL_SWEAT, gradeForAchievement } = goalsLib;
+  const { TARGET_CHOICES, GOAL_SWEAT, gradeForAchievement, recentAverage, recommendedChoice } = goalsLib;
   const { GRADES, SLOTS, STATS } = labels;
   const runs = () => store.get('runs') ?? [];
   const sub = text => h('p', { class: 'rn-sub' }, text);
@@ -30,9 +30,33 @@ export function mount(container, ctx) {
           changingTarget = true;
           render();
           page.querySelector('.rn-choice[aria-pressed="true"]')?.focus();
-        }, 'ghost')), scheduled, sub(TARGET_HELP)));
+        }, 'ghost')),
+        sub(target.type === 'days' ? EXAMPLE.days : EXAMPLE.minutes),
+        scheduled,
+        h('div', { class: 'rn-row' }, h('span', { class: 'rn-cap' }, '기록을 세는 법'), info('목표 기록을 세는 법', INFO[target.type === 'days' ? 'goalCount' : 'goalMinutes']))));
     }
 
+    const avg = recentAverage(runs());
+    const group = (type, question, avgText) => {
+      const recommended = recommendedChoice(runs(), type);
+      return h('section', { class: 'rn-stack rn-goals__group', 'aria-label': question },
+        h('div', { class: 'rn-info-row' }, h('h3', { class: 'rn-body rn-goals__question' }, question), info(question, INFO[type === 'days' ? 'goalCount' : 'goalMinutes'])),
+        sub(EXAMPLE[type]),
+        avg ? sub(avgText) : sub('아직 지난 4주 기록이 없어서 추천은 없어요.'),
+        h('div', { class: 'rn-grid-3 rn-goals__choices' }, TARGET_CHOICES.filter(choice => choice.type === type).map(choice => {
+          const isRec = recommended && recommended.n === choice.n;
+          return h('button', {
+            class: 'rn-choice', type: 'button',
+            'aria-pressed': target ? String(target.type === choice.type && target.n === choice.n) : null,
+            onclick: () => {
+              changingTarget = false;
+              goals.setTarget(choice);
+              page.querySelector('button')?.focus();
+            },
+          }, h('span', {}, choice.label), isRec ? h('span', { class: 'rn-goals__rec' }, '추천') : null);
+        })));
+    };
+    const fmt = n => String(Math.round(n * 10) / 10);
     return card(h('div', { class: 'rn-stack' },
       h('div', { class: 'rn-between' }, heading(current || '목표 고르기'),
         target ? button('취소', () => {
@@ -41,19 +65,9 @@ export function mount(container, ctx) {
           page.querySelector('button')?.focus();
         }, 'ghost') : null),
       scheduled,
-      sub(target ? '다음 주 월요일부터 적용돼요' : '이번 주부터 적용돼요'),
-      sub('어떤 목표를 골라도 보상은 같아요.'),
-      h('div', { class: 'rn-grid-3 rn-goals__choices' }, TARGET_CHOICES.map(choice =>
-        h('button', {
-          class: 'rn-choice', type: 'button',
-          'aria-pressed': target ? String(target.type === choice.type && target.n === choice.n) : null,
-          onclick: () => {
-            changingTarget = false;
-            goals.setTarget(choice);
-            page.querySelector('button')?.focus();
-          },
-        }, choice.label))),
-      sub(TARGET_HELP)));
+      sub((target ? '바꾸면 다음 주 월요일부터 적용돼요. ' : '이번 주부터 적용돼요. ') + '어떤 목표를 골라도 보상은 같아요.'),
+      group('days', '몇 번 달릴래요', avg ? `지난 4주 평균은 주 ${fmt(avg.days)}회예요` : ''),
+      group('minutes', '얼마나 달릴래요', avg ? `지난 4주 평균은 주 ${fmt(avg.minutes)}분이에요` : '')));
   }
 
   function progressCard({ target, days, minutes, met }) {
@@ -133,7 +147,7 @@ export function mount(container, ctx) {
           opener.focus();
         }, 'ghost')));
       confirm.focus();
-    }, entry.no === 4 ? '상점(나중)과 같은 장비예요' : null);
+    }, null);
   }
 
   function picksCard(picks) {

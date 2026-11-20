@@ -1,0 +1,3 @@
+Created and saved the 1536×1024 sprite sheet at [dog-baby-bandana.png](</C:/Users/user/Documents/runee/art/캐릭터만들기/B3/원본/dog-baby-bandana.png>).
+
+I used the built-in image generation tool with your three references and the requested puppy, harness, bandana, poses, and art style. The image contains nine poses; exact frame alignment and animation smoothness would still need testing in the game.

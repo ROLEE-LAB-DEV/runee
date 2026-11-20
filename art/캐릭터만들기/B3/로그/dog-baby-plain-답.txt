@@ -1,0 +1,3 @@
+Created the 1536×1024 sprite sheet with the built-in image generation tool and saved it as [dog-baby-plain.png](C:/Users/user/Documents/runee/art/캐릭터만들기/B3/원본/dog-baby-plain.png).
+
+The prompt used the three references for the dog’s identity, running poses, and art style, with the requested puppy proportions, teal harness, cream background, and nine-cell layout. The generated poses are close to the requested sequence, though several running frames are visually similar.

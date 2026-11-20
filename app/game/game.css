@@ -292,15 +292,9 @@
 .rg-progress-face .rg-sample--face { height: 210%; object-fit: cover; object-position: center top; }
 
 .rg-scene { position: relative; overflow: hidden; isolation: isolate; border-radius: var(--r-lg); background: var(--c-bg-soft); }
-.rg-arena-back {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(#1b1d2e38, transparent 36%, #1b1d2eb8),
-    url('../assets/ui/bg-arena-night.jpg') center 68% / cover;
-  transform: scaleX(-1);
-  transition: filter 1s var(--ease-out);
-}
-.rg-scene.is-final .rg-arena-back { filter: brightness(1.12); }
+/* 옆에서 보는 경주 배경 (lib/scene.js가 캔버스에 그린다. 2026-11-19 게임·캐릭터 방) */
+.rg-scene { background: #ffe9d6; }
+.rg-world { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .rg-track { position: relative; height: 352px; margin-inline: 56px; transform-origin: 50% 63%; }
 .rg-caption-row { position: absolute; z-index: 5; top: var(--sp-3); inset-inline: 12px; }
 .rg-close-caption.rn-badge {
@@ -339,23 +333,27 @@
 }
 .rg-runner {
   position: absolute;
-  top: var(--rg-foot);
   width: 112px;
-  transform: translate(-50%, -100%);
+  transform: translate(-50%, -100%) rotate(var(--rg-lean, 0deg));
+  transform-origin: 50% 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
 }
 .rg-sprite {
   position: relative;
-  width: var(--rg-runner-height);
+  width: calc(var(--rg-runner-height) * var(--rg-aspect, 1));
   height: var(--rg-runner-height);
-  filter: drop-shadow(0 5px 4px #0009);
+  filter: drop-shadow(0 4px 3px #0005);
   animation: rg-stride .48s ease-in-out infinite;
 }
 .rg-sprite > :is(canvas, img) { display: block; width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
-.rg-runner.is-finished .rg-sprite { animation: none; }
+.rg-runner:is(.is-finished, .has-cycle) .rg-sprite { animation: none; }
 .rg-runner-tag {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   column-gap: 2px;
   max-width: 100%;
@@ -369,6 +367,7 @@
   white-space: nowrap;
 }
 .rg-runner-name { overflow: hidden; text-overflow: ellipsis; }
+.rg-runner.has-cycle .rg-runner-tag { bottom: 86%; }   /* 움직임 컷 그림은 머리 위 여백이 있다 */
 .rg-runner.is-me .rg-runner-tag { background: var(--c-primary); color: var(--ink-900); }
 .rg-watch-actions { display: grid; grid-template-columns: minmax(108px, auto) 1fr; gap: var(--sp-2); }
 .rg-speed button { min-height: var(--tap-min); }
@@ -479,3 +478,25 @@
 .rg-dev { max-width: 410px; margin-inline: auto; }
 .rg-dev-controls { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-3) var(--page-x) 0; }
 .rg-dev-controls .rn-btn { min-height: var(--tap-min); }
+
+/* 제목 옆 ⓘ (2차, 2026-11-19) */
+.rg-title-info { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+.rg-immersive-head .rg-title-info { justify-self: center; }
+
+/* 360px 폭 (2026-11-19 밤): 코스 셋은 옆으로 밀지 않고 한 줄 세 칸에 다 보이게. 글자는 줄을 바꾼다 */
+.rg-root .rn-chips.rg-courses {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+  overflow: visible;
+  margin-inline: 0;
+  padding: 2px 0;
+}
+.rg-root .rg-courses .rg-course-option { flex: none; min-height: var(--tap-min, 44px); padding-inline: var(--sp-2); }
+.rg-root .rg-course-option .rg-option-copy, .rg-root .rg-course-option strong { min-width: 0; overflow-wrap: anywhere; word-break: keep-all; }
+/* 상대 카드는 옆으로 넘기는 줄: 첫 카드가 화면 안에서 시작하고 다음 카드가 조금 보이게 */
+.rg-root .rg-opponent-cards { scroll-padding-inline: 2px; }
+.rg-root .rg-opponent-card { flex-basis: min(272px, 84%); }
+/* 결과 시상대: 펫이 화면 밖으로 잘리지 않게 캐릭터 발치 안쪽에 세운다(360px) */
+.rg-root .rg-podium-place .rn-char .rn-pet { right: -14%; height: 20%; }
+.rg-root .rg-podium-place { overflow: visible; }

@@ -128,7 +128,45 @@ const light = {
   }
 };
 
-export const themes = { game, light };
+
+// 야경 미니맵 테마(상점 "야경 미니맵 테마", 2026-11-19): 더 어두운 밤 지도에 길이 형광처럼 빛난다.
+const night = {
+  ...game,
+  "name": "야경",
+  "map_bg": [10, 13, 30],
+  "map_bg2": [7, 9, 22],
+  "grid": [24, 30, 60],
+  "grid_dot": [52, 64, 112],
+  "frame_outer": [3, 4, 12],
+  "frame": [70, 90, 150],
+  "frame_inner": [20, 60, 100],
+  "route_future": [110, 130, 190],
+  "route_done": [70, 235, 255],
+  "route_core": [225, 255, 255],
+  "route_glow": [20, 160, 255],
+  "trail": [170, 245, 255],
+  "player_ring": [70, 235, 255],
+  "km_line": [255, 214, 90],
+  "start": [90, 240, 160],
+  "finish": [255, 110, 150],
+  "osm": {
+    "land": [10, 13, 30],
+    "water": [14, 32, 74],
+    "water_edge": [28, 58, 110],
+    "park": [14, 42, 50],
+    "park_edge": [24, 62, 70],
+    "building": [26, 30, 58],
+    "building_top": [70, 62, 48],
+    "building_shadow": [3, 4, 12],
+    "road_major": [150, 162, 214],
+    "road_minor": [88, 100, 160],
+    "road_casing": [3, 4, 12],
+    "path": [60, 100, 130],
+    "credit": [190, 200, 220]
+  }
+};
+
+export const themes = { game, light, night };
 
 // Color channels in the theme arrays use the same 0?255 range as the templates.
 export function css([r, g, b, a = 255], alphaMul = 1) {

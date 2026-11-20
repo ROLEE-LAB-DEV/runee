@@ -2,6 +2,8 @@
 // store 'goals': { target:{type:'days'|'minutes', n}, startedWeek:'YYYY-MM-DD'(월요일), settled:[주 시작일...],
 //                  achieved: 달성 횟수(누적, 연속 아님), pending:[{no, grade}] 아직 안 쓴 고르기, picks:[{no, grade, itemId, slot, at}],
 //                  swapWeek: 마지막으로 종류를 바꾼 주 }
+import { isRecordedRun } from './run-eligibility.js';
+
 export const TARGET_CHOICES = [
   { type: 'days', n: 2, label: '주 2회' }, { type: 'days', n: 3, label: '주 3회' }, { type: 'days', n: 4, label: '주 4회' },
   { type: 'minutes', n: 60, label: '주 60분' }, { type: 'minutes', n: 90, label: '주 90분' }, { type: 'minutes', n: 120, label: '주 120분' },
@@ -20,11 +22,28 @@ export function weekStats(runs, weekStart) {
   const start = new Date(weekStart + 'T00:00:00'), end = new Date(start.getTime() + 7 * DAY);
   const perDay = new Map();
   for (const r of runs || []) {
-    if (r.source === 'manual') continue;
+    if (!isRecordedRun(r)) continue;
     const t = new Date(r.startedAt); if (t < start || t >= end) continue;
     const k = ymd(t); perDay.set(k, (perDay.get(k) || 0) + (r.durationSec || 0) / 60);
   }
   return { days: [...perDay.values()].filter(m => m >= 10).length, minutes: Math.round([...perDay.values()].reduce((a, b) => a + b, 0)) };
+}
+/** 지난 4주(이번 주 제외)의 주당 평균 달린 날(회)과 분. 기록이 하나도 없으면 null. */
+export function recentAverage(runs, now = new Date(), weeks = 4) {
+  const thisMonday = mondayOf(now);
+  let days = 0, minutes = 0, any = false;
+  for (let i = 1; i <= weeks; i++) {
+    const st = weekStats(runs, ymd(new Date(thisMonday.getTime() - i * 7 * DAY)));
+    days += st.days; minutes += st.minutes; if (st.days > 0 || st.minutes > 0) any = true;
+  }
+  return any ? { days: days / weeks, minutes: minutes / weeks } : null;
+}
+/** 내 평균에 가장 가까운 칸(같은 갈래 안). 평균이 없으면 null. */
+export function recommendedChoice(runs, type, now = new Date()) {
+  const avg = recentAverage(runs, now); if (!avg) return null;
+  const value = type === 'days' ? avg.days : avg.minutes;
+  const list = TARGET_CHOICES.filter(c => c.type === type);
+  return list.reduce((best, c) => Math.abs(c.n - value) < Math.abs(best.n - value) ? c : best, list[0]);
 }
 export const met = (target, st) => !!target && (target.type === 'days' ? st.days >= target.n : st.minutes >= target.n);
 

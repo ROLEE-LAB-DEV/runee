@@ -23,6 +23,19 @@
       ],
       "port": 8805,
       "autoPort": false
+    },
+    {
+      "name": "runee-screens",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8803",
+        "--bind",
+        "127.0.0.1"
+      ],
+      "port": 8803,
+      "autoPort": false
     }
   ]
 }

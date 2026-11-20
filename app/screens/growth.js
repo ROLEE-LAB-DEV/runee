@@ -1,59 +1,9 @@
 import { equippedBonuses } from './wardrobe.js';
 
 const HISTORY_PAGE_SIZE = 20;
-const SVG_NS = 'http://www.w3.org/2000/svg';
-const CURVE_HELP = '성장 곡선은 게임 규칙이에요. 몸 상태를 재는 것이 아니에요.';
-
-function svgElement(tag, attrs, label) {
-  const element = document.createElementNS(SVG_NS, tag);
-  for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value);
-  if (label != null) element.textContent = label;
-  return element;
-}
-
-function curveGraph(curve, markers) {
-  const values = curve.perMinute;
-  const left = 34;
-  const right = 268;
-  const top = 10;
-  const bottom = 86;
-  const max = Math.max(1, ...values);
-  const x = minute => left + minute / Math.max(1, values.length) * (right - left);
-  const y = multiplier => bottom - multiplier / max * (bottom - top);
-  const graph = svgElement('svg', {
-    class: 'rn-growth__curve-svg', viewBox: '0 0 280 110', role: 'img',
-    'aria-label': `이번 달리기 0분부터 ${values.length}분까지의 성장 배율. 세로축은 0배부터 ${Number(max.toFixed(2))}배까지예요.`,
-  });
-  graph.append(
-    svgElement('path', { class: 'rn-growth__curve-axis', d: `M ${left} ${top} V ${bottom} H ${right}` }),
-    svgElement('text', { x: left - 5, y: top + 4, 'text-anchor': 'end' }, `${Number(max.toFixed(2))}배`),
-    svgElement('text', { x: left - 5, y: bottom, 'text-anchor': 'end' }, '0배'),
-    svgElement('text', { x: left, y: 104 }, '0분'),
-  );
-  if (values.length) {
-    graph.append(svgElement('text', { x: right, y: 104, 'text-anchor': 'end' }, `${values.length}분`));
-  }
-  for (const { minute, kind } of markers) {
-    if (!markerInRange(minute, values.length)) continue;
-    graph.append(svgElement('line', {
-      class: 'rn-growth__curve-marker', 'data-kind': kind, x1: x(minute), x2: x(minute), y1: top, y2: bottom,
-    }));
-  }
-  if (values.length) {
-    const points = values.map((value, i) => `${x(i)},${y(value)}`);
-    points.push(`${x(values.length)},${y(values.at(-1))}`);
-    graph.append(svgElement('polyline', { class: 'rn-growth__curve-line', points: points.join(' ') }));
-  }
-  return graph;
-}
-
-function markerInRange(minute, duration) {
-  return Number.isFinite(minute) && minute >= 0 && minute <= duration;
-}
-
 export function mount(container, ctx) {
   const { store, engine, labels, ui } = ctx;
-  const { h, badge, button, empty, icon, note, sheet, statBar } = ui;
+  const { h, badge, button, curveFigure, empty, icon, info, INFO, note, sheet, statBar, titleWithInfo } = ui;
   const { STATS, STAT_KEYS, STAGES, STAGE_THRESHOLDS } = labels;
   ui.loadCss(import.meta.url, 'growth.css');
 
@@ -62,7 +12,7 @@ export function mount(container, ctx) {
   const statsSection = h('section', { class: 'rn-card rn-stack' });
   const bodyDisplay = h('section', { class: 'rn-card rn-stack' });
   const historySection = h('section', { class: 'rn-card rn-stack' });
-  const medalSection = h('section', { class: 'rn-card rn-stack' });
+  const medalSection = h('div', { class: 'rn-stack-4' });
   const page = h('div', { class: 'rn-page rn-growth' }, overview, bodyDisplay, historySection, medalSection);
   container.replaceChildren(page);
 
@@ -72,7 +22,6 @@ export function mount(container, ctx) {
   let historyLimit = HISTORY_PAGE_SIZE;
 
   const heading = title => h('h2', { class: 'rn-h3' }, title);
-  const visible = () => store.get('settings')?.bodyChangeVisible !== false;
   const zeroStats = Object.fromEntries(STAT_KEYS.map(key => [key, 0]));
 
   function readBody() {
@@ -99,7 +48,7 @@ export function mount(container, ctx) {
     const data = { ...character };
     // 임시 그림 모듈은 이름을 SVG 문자열에 넣어요. 화면 이름은 별도로 표시해요.
     if (ctx.character.isLite) delete data.name;
-    const controller = ctx.character.render(host, data, { pose: 'stand', size });
+    const controller = ctx.character.render(host, data, { pose: 'stand', size, ...ctx.petLook() });
     controller.ready?.catch(() => {
       host.replaceChildren(h('span', { class: 'rn-cap' }, '그림을 불러오지 못했어요'));
     });
@@ -118,30 +67,28 @@ export function mount(container, ctx) {
       h('div', { class: 'rn-growth__identity' },
         h('div', { class: 'rn-growth__name' },
           h('h1', { class: 'rn-h1' }, character?.name || '내 러너'),
-          h('p', { class: 'rn-body' }, `내 유형 · ${name}`),
+          h('div', { class: 'rn-info-row' }, h('p', { class: 'rn-body' }, `내 유형 · ${name}`), info('내 유형', INFO.runnerType)),
           badge(`${shown}단계`, 'accent')),
-        h('p', { class: 'rn-sub' }, '달려서 키운 능력치 가운데 가장 높은 두 가지로 붙인 이름이에요. 몸을 판단하는 말이 아니에요.'),
         top.length ? h('div', {}, badge(top.map(key => STATS[key].name).join(' · '))) : null,
         h('p', { class: 'rn-h3' }, stageLabel?.name),
         h('p', { class: 'rn-sub' }, stageLabel?.note)));
 
     const nextStep = h('section', { class: 'rn-card rn-stack' },
-      heading('다음 문턱'),
+      titleWithInfo(heading('다음 문턱'), '숙련과 단련', INFO.mastery),
       next == null
-        ? h('p', { class: 'rn-body' }, '건강하고 탄탄한 러너예요')
+        ? h('p', { class: 'rn-body' }, '가장 높은 단계예요')
         : h('div', { class: 'rn-stack' },
           h('p', { class: 'rn-sub rn-num' }, `숙련 평균 ${average.toFixed(1)} / 다음 단계 문턱 ${next}`),
           progress('다음 단계까지의 숙련 평균', average, 0, next)),
-      h('p', { class: 'rn-sub' }, '숙련은 줄지 않아요. 달린 시간과 나에게 힘든 정도로 쌓여요.'));
+      null);
 
     const condition = Math.round(Math.min(75, Math.max(30, body?.condition ?? 50)));
     const conditionLabel = condition >= 60 ? '좋아요' : condition >= 45 ? '보통' : '쉬어 가요';
     const conditionView = h('section', { class: 'rn-card rn-stack' },
-      h('div', { class: 'rn-between' }, heading('컨디션'), badge(`${conditionLabel} · ${condition}`)),
+      h('div', { class: 'rn-between' }, titleWithInfo(heading('컨디션'), '컨디션', INFO.condition), badge(`${conditionLabel} · ${condition}`)),
       h('div', { class: 'rn-growth__scale' },
         progress('컨디션', condition, 30, 75, true),
-        h('div', { class: 'rn-between rn-cap rn-num', 'aria-hidden': 'true' }, h('span', {}, '30'), h('span', {}, '75'))),
-      h('p', { class: 'rn-sub' }, '그날 상태예요. 성장값이 아니라서 쉬어도 벌을 받지 않아요.'));
+        h('div', { class: 'rn-between rn-cap rn-num', 'aria-hidden': 'true' }, h('span', {}, '30'), h('span', {}, '75'))));
 
     overview.replaceChildren(hero, nextStep, curveSection, statsSection, conditionView);
     if (character) heroController = drawCharacter(art, character, 244);
@@ -150,28 +97,14 @@ export function mount(container, ctx) {
   function renderCurve() {
     const lastRun = store.get('app')?.lastRun;
     const curve = lastRun?.curve;
-    const help = h('p', { class: 'rn-sub' }, CURVE_HELP);
-    if (!curve) {
-      curveSection.replaceChildren(help, h('p', { class: 'rn-sub' }, '달리고 나면 여기에 이번 달리기의 성장 곡선이 보여요'));
-      return;
+    const lines = [...INFO.curve];
+    if (curve) {
+      lines.splice(1, 0, `이번 달리기는 ${Math.round(curve.warmupMinutes)}분까지 몸 푸는 시간이었고, ${Math.round(curve.softFrom)}분부터 조금씩 덜 자랐어요.`);
     }
-
-    const markers = [
-      { minute: curve.warmupMinutes, label: '준비 끝', kind: 'warmup' },
-      { minute: curve.softFrom, label: '줄어들기 시작', kind: 'soft' },
-    ];
     curveSection.replaceChildren(
-      heading('성장 곡선'),
-      curveGraph(curve, markers),
-      h('p', { class: 'rn-growth__curve-phases rn-sub' }, '준비 → 정점 → 줄어듦'),
-      h('ul', { class: 'rn-growth__curve-key rn-sub' }, markers.map(({ minute, label, kind }) => {
-        const inRange = markerInRange(minute, curve.perMinute.length);
-        return h('li', { 'data-kind': kind, 'data-in-range': String(inRange) },
-          `${label} ${Math.round(minute)}분${inRange ? '' : ' (그래프 범위 밖)'}`);
-      })),
-      ...(lastRun.reasons ?? []).map(({ text }) => h('p', { class: 'rn-sub' }, text)),
-      help,
-    );
+      titleWithInfo(heading('성장 곡선'), '성장 곡선', lines),
+      curveFigure(curve),
+      ...(lastRun?.reasons ?? []).slice(0, 1).map(({ text }) => h('p', { class: 'rn-sub' }, text)));
   }
 
   function showStat(key, trigger) {
@@ -210,41 +143,27 @@ export function mount(container, ctx) {
     statsSection.replaceChildren(...sections.filter(Boolean));
   }
 
-  function visibilitySwitch(label, id) {
-    const isVisible = visible();
-    const toggle = h('input', {
-      type: 'checkbox', class: 'rn-switch', role: 'switch', checked: isVisible,
-      onchange: () => {
-        store.set('settings', { ...store.get('settings'), bodyChangeVisible: toggle.checked });
-        bodyDisplay.querySelector('#growth-body-switch')?.focus();
-      },
-      id,
-    });
-    return h('label', { class: 'rn-between rn-growth__switch' },
-      h('span', {}, label), h('span', { class: 'rn-cap', 'aria-hidden': 'true' }, isVisible ? '켜짐' : '꺼짐'), toggle);
-  }
-
-  function renderBodyDisplay(character, shown, bodyChangeVisible) {
+  // ── 내 모습 고정(B3 6-5): 성장·외형 단계·단계 이름은 그대로 오르고, 그림만 고른 모습으로 고정한다. 기본은 "자라는 대로". ──
+  function renderMyLook(character, stage) {
     thumbnails.forEach(controller => controller.destroy());
     thumbnails = [];
+    const lock = ctx.appearance.read(store).lockStage;
     const artHosts = [];
-    const strip = h('ol', { class: 'rn-growth__stages', 'aria-label': '외형 5단계' }, STAGES.map(({ n }) => {
-      const art = bodyChangeVisible && character ? h('div', { class: 'rn-growth__thumb', 'aria-hidden': 'true' }) : null;
+    const option = (n, label) => {
+      const active = (lock ?? null) === n;
+      const art = n && character ? h('div', { class: 'rn-growth__thumb', 'aria-hidden': 'true' }) : null;
       if (art) artHosts.push([art, n]);
-      return h('li', { class: n > shown ? 'rn-growth__step rn-growth__step--future' : 'rn-growth__step',
-        'aria-current': n === shown ? 'step' : null },
-        art,
-        h('strong', {}, `${n}단계`),
-        h('span', { class: 'rn-cap rn-num' }, h('span', { class: 'rn-sr' }, '숙련 평균 문턱 '), STAGE_THRESHOLDS[n - 2] ?? 0),
-        n === shown ? h('span', { class: 'rn-growth__current' }, '현재') : null);
-    }));
-
-    const sections = [heading('외형 5단계'), strip,
-      bodyChangeVisible ? h('p', { class: 'rn-cap' }, '캐릭터의 몸은 게임 속 표현이에요.')
-        : note('몸 변화 표현이 꺼져 있어요', 'eye-off'),
-      visibilitySwitch('몸 변화 표현', 'growth-body-switch')];
-    bodyDisplay.replaceChildren(...sections.filter(Boolean));
-    thumbnails = artHosts.map(([host, n]) => drawCharacter(host, { ...character, stage: n }, 96));
+      return h('li', {}, h('button', {
+        type: 'button', class: 'rn-choice rn-growth__lookchoice', 'aria-pressed': String(active), 'data-control': 'look-' + (n ?? 'auto'),
+        onclick: () => { if (!active) { ctx.appearance.setLock(store, n); ctx.toast(n ? `${n}단계 모습으로 고정했어요` : '자라는 대로 보여요'); } },
+      }, art, h('strong', {}, label)));
+    };
+    const options = [option(null, '자라는 대로'), ...STAGES.filter(entry => entry.n <= stage).map(entry => option(entry.n, `${entry.n}단계`))];
+    bodyDisplay.replaceChildren(
+      titleWithInfo(heading('내 모습'), '내 모습 고정', ['지금까지 열린 단계 가운데 원하는 모습을 골라 그림을 고정할 수 있어요.', '성장과 단계 이름은 그대로 올라요. 인증 그림과 대결 관전도 고른 모습으로 보여요.', '새 단계가 열리면 목록에 모습이 더해져요.']),
+      h('ol', { class: 'rn-growth__stages', 'aria-label': '내 모습 고르기' }, options),
+      h('p', { class: 'rn-cap' }, lock ? `그림은 ${lock}단계 모습으로 고정했어요. 단계 이름은 ${STAGES[stage - 1].name}이에요.` : '캐릭터의 몸은 게임 속 표현이에요.'));
+    thumbnails = artHosts.map(([host, n]) => drawCharacter(host, { ...character, stage: n, bodyChangeVisible: true }, 96));
   }
 
   function renderHistory(focusIndex) {
@@ -273,35 +192,84 @@ export function mount(container, ctx) {
 
   function renderAppearance() {
     const character = store.get('character');
-    const bodyChangeVisible = visible();
-    const data = character ? { ...character, bodyChangeVisible } : null;
     const body = readBody();
     const stageProgress = engine.stageProgress(body);
-    const shown = ctx.character.stageOf?.(data)?.shown ?? (bodyChangeVisible ? data?.stage ?? stageProgress.stage : 1);
-    renderOverview(data, shown, stageProgress, body);
-    renderBodyDisplay(data, shown, bodyChangeVisible);
+    const real = Math.max(1, Math.min(5, Math.round(character?.stage ?? stageProgress.stage)));
+    const data = character ? ctx.shownCharacter(character) : null;
+    renderOverview(data, real, stageProgress, body);
+    renderMyLook(character, real);
+  }
+
+  // ── 배지 보드(공개 + 숨은 배지), 기록 기념, 메달·내 대회 기록장 (B3 4장, 첫 시험 1차 10개) ──
+  // 배지·메달 그림(캐릭터 방 app/assets/badges). 없으면 아이콘으로 대신한다.
+  function badgeImage(id, label) {
+    const img = new Image();
+    img.alt = ''; img.decoding = 'async';
+    img.src = ctx.character.badgeSrc?.(id, { small: true }) ?? '';
+    img.onerror = () => { img.replaceWith(h('span', { class: 'rn-growth__silhouette rn-growth__silhouette--plain' }, icon('star'))); };
+    return img;
+  }
+
+  function badgeTile(b, state) {
+    const got = state.earned?.[b.id];
+    const item = ctx.catalog.itemById(b.id);
+    const secret = b.hidden && !got;
+    const looks = h('span', { class: 'rn-growth__badgeart', 'aria-hidden': 'true' }, badgeImage(secret ? 'hidden-locked' : b.id));
+    const sub = got ? labels.dateKo(got.at) : secret ? b.hint[0] : `${Math.min(b.now, b.goal).toLocaleString('ko-KR')}${b.unit} / ${b.goal.toLocaleString('ko-KR')}${b.unit}`;
+    const tile = h('button', {
+      type: 'button', class: 'rn-growth__badge' + (got ? ' is-earned' : ''), 'aria-haspopup': 'dialog',
+      'aria-label': secret ? `숨은 배지, 힌트 ${b.hint[0]}` : `${b.name}${got ? ', 얻었어요' : ''}`,
+      onclick: () => {
+        const lines = secret ? [`힌트 · ${b.hint[0]}`, b.hint[1], '조건 전체는 얻으면 알려 드려요.']
+          : [b.how, got ? `얻은 날 · ${labels.dateKo(got.at)}` : `지금까지 ${Math.min(b.now, b.goal)}${b.unit} / ${b.goal}${b.unit}`, b.reward ? `보상 · ${b.reward}` : null];
+        sheet({ title: secret ? '숨은 배지' : b.name, body: lines.filter(Boolean).map(t => h('p', { class: 'rn-info__line' }, t)) });
+      },
+    }, looks, h('strong', {}, secret ? '숨은 배지' : b.name), h('span', { class: 'rn-cap' }, sub));
+    return tile;
   }
 
   function renderMedals() {
+    ctx.badges.sync(store);
+    ctx.contestLog.sync(store);
+    const state = store.get('badges') || { earned: {}, revealed: [] };
+    const list = ctx.badges.evaluate(store);
+    const open = list.filter(b => !b.hidden), secret = list.filter(b => b.hidden);
+    const earnedOpen = open.filter(b => state.earned?.[b.id]).length;
+    const earnedSecret = secret.filter(b => state.earned?.[b.id]).length;
     const owned = new Set((store.get('inventory') ?? []).map(item => item.id));
-    const medals = ctx.catalog.ITEMS.filter(item => item.slot === 'medal' && item.unlock?.stampDays);
-    const next = medals.filter(item => !owned.has(item.id))
-      .map(item => {
-        const { now, goal } = ctx.milestones.progress(store, item);
-        return { item, now, goal, remaining: Math.max(0, goal - now) };
-      })
-      .sort((a, b) => a.remaining - b.remaining || a.goal - b.goal)[0];
+    const keepsakes = ctx.catalog.ITEMS.filter(item => item.keepsake && !item.contestMedal && owned.has(item.id) && ctx.catalog.visibleItem(item, ctx.petsPhase2(), true));
 
-    medalSection.replaceChildren(
-      heading('훈장까지'),
-      next ? h('div', { class: 'rn-stack' },
-        h('div', { class: 'rn-between' },
-          h('strong', {}, next.item.name),
-          h('span', { class: 'rn-cap rn-num' }, `${Math.min(next.now, next.goal)} / ${next.goal}일`)),
-        progress(next.item.name, next.now, 0, next.goal, true),
-        h('p', { class: 'rn-body' }, `다음 훈장까지 달린 날 ${next.remaining}번`))
-        : h('p', { class: 'rn-body' }, '모든 훈장을 모았어요'),
-      h('p', { class: 'rn-sub' }, '한 주에 최대 4일까지만 세어요.'));
+    const boardSection = h('section', { class: 'rn-card rn-stack' },
+      titleWithInfo(heading('배지 보드'), '배지', ['혼자 달려서 조건을 알고 얻는 것이 배지, 조건을 모르고 얻는 것이 숨은 배지예요.', '달린 날은 하루 10분 이상이고 한 주에 최대 4일까지 세어요. 직접 입력한 기록은 세지 않아요.', '한 번 얻은 배지는 보드에 계속 남아요.', '나머지 배지는 앞으로 더해져요.']),
+      h('p', { class: 'rn-sub rn-num' }, `배지 ${earnedOpen} / ${open.length} · 숨은 배지 ${earnedSecret} / ${secret.length}`),
+      h('div', { class: 'rn-growth__badges' }, [...open, ...secret].map(b => badgeTile(b, state))),
+      keepsakes.length ? h('div', { class: 'rn-stack' }, h('h3', { class: 'rn-body' }, '기록 기념'),
+        h('ul', { class: 'rn-list' }, keepsakes.map(item => h('li', { class: 'rn-item' }, h('span', { class: 'rn-item__thumb', 'aria-hidden': 'true' }, ui.itemImg(item)),
+          h('span', { class: 'rn-item__body' }, h('span', { class: 'rn-item__title' }, item.name), h('span', { class: 'rn-item__sub' }, item.how)))))) : null);
+
+    // 메달과 내 대회 기록장: 하루 공식 3판 안의 판만 센다. 순위 옆에는 늘 판의 크기를 적는다("8명 중 2위").
+    const log = store.get('contestLog') ?? [];
+    const sum = ctx.contestLog.summarize(log, id => ctx.catalog.contestById(id)?.name ?? id);
+    const medalLines = sum.medals.map(m => {
+      const def = ctx.contestLog.MEDALS[m.id];
+      const medalId = m.courseId ? `medal-course-${m.courseId}` : `medal-${m.id}`;
+      return h('li', { class: 'rn-item' }, h('span', { class: 'rn-item__thumb', 'aria-hidden': 'true' }, badgeImage(medalId)),
+        h('span', { class: 'rn-item__body' }, h('span', { class: 'rn-item__title' }, def.name + (m.courseId ? ` · ${sum.byCourse[m.courseId]?.name ?? m.courseId}` : '')),
+          h('span', { class: 'rn-item__sub' }, `${labels.dateKo(m.at)} · ${def.how}`)));
+    });
+    const recent = [...log].sort((a, b) => Date.parse(b.endedAt) - Date.parse(a.endedAt)).slice(0, 8);
+    const logSection = h('section', { class: 'rn-card rn-stack' },
+      titleWithInfo(heading('메달과 대회 기록장'), '내 대회 기록장', ['캐릭터 대결의 판마다 순위가 이 기기에 남아요.', '오늘의 대결은 연습 상대와의 판이라 판마다 메달을 주지 않아요. 첫 시상대·첫 우승·코스의 주인만 메달이 돼요.', '순위는 늘 그 판의 인원과 함께 적어요. 전체 순위는 없어요.']),
+      sum.races ? h('p', { class: 'rn-sub rn-num' }, `공식 판 ${sum.races}판 · 우승 ${sum.wins}번 · 시상대 ${sum.podiums}번`) : null,
+      medalLines.length ? h('ul', { class: 'rn-list' }, medalLines) : h('p', { class: 'rn-sub' }, '아직 메달이 없어요. 대결에 나가면 기록장에 남아요.'),
+      recent.length ? h('div', { class: 'rn-stack' }, h('h3', { class: 'rn-body' }, '최근 판'),
+        h('ul', { class: 'rn-list' }, recent.map(e => h('li', { class: 'rn-item' },
+          h('span', { class: 'rn-item__body' }, h('span', { class: 'rn-item__title' }, ctx.catalog.contestById(e.contestId)?.name ?? e.contestId),
+            h('span', { class: 'rn-item__sub' }, `${labels.dateKo(e.endedAt)}${e.rewardEligible ? '' : ' · 연습'}`)),
+          h('span', { class: 'rn-item__end rn-num' }, ctx.contestLog.rankText(e)))))) : null,
+      h('p', { class: 'rn-sub' }, '리그·컵 순위권 메달은 서버가 열리면 이 칸에 더해져요.'));
+    medalSection.replaceChildren(boardSection, logSection);
+    medalSection.className = 'rn-stack-4';
   }
 
   function renderGrowth() {
@@ -313,10 +281,14 @@ export function mount(container, ctx) {
   renderCurve();
   renderHistory();
   renderMedals();
+  ctx.badges.revealPending(ctx); // 새로 연 숨은 배지가 있으면 조용한 공개 장면 한 번
   const unsubscribe = [
     store.subscribe('body', renderGrowth),
     store.subscribe('character', renderGrowth),
+    store.subscribe('appearance', renderAppearance),
     store.subscribe('settings', renderAppearance),
+    store.subscribe('badges', renderMedals),
+    store.subscribe('contestLog', renderMedals),
     store.subscribe('inventory', renderStats),
     store.subscribe('inventory', renderMedals),
     store.subscribe('runs', renderMedals),

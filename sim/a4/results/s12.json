@@ -1,0 +1,309 @@
+{
+ "growth": [
+  {
+   "course": "river-5k",
+   "name": "4주 전의 나(3년 차, −0.36점)",
+   "rank": 4.75,
+   "win": 9.3,
+   "top3": 33.7,
+   "nowAhead": 23.6,
+   "nowBehind": 0.2,
+   "now": {
+    "rank": 4.49,
+    "win": 12.2,
+    "top3": 37.8
+   },
+   "secondsSlower": 2.3
+  },
+  {
+   "course": "river-5k",
+   "name": "4주 전의 나(2년 차, −0.68점)",
+   "rank": 5,
+   "win": 6.9,
+   "top3": 29.9,
+   "nowAhead": 39.9,
+   "nowBehind": 0.1,
+   "now": {
+    "rank": 4.49,
+    "win": 12.2,
+    "top3": 37.8
+   },
+   "secondsSlower": 4.4
+  },
+  {
+   "course": "river-5k",
+   "name": "4주 전의 나(1년 차, −1.4점)",
+   "rank": 5.52,
+   "win": 3.6,
+   "top3": 21.6,
+   "nowAhead": 64.9,
+   "nowBehind": 0,
+   "now": {
+    "rank": 4.49,
+    "win": 12.2,
+    "top3": 37.8
+   },
+   "secondsSlower": 9
+  },
+  {
+   "course": "hill-5k",
+   "name": "4주 전의 나(3년 차, −0.36점)",
+   "rank": 4.76,
+   "win": 8.9,
+   "top3": 33.6,
+   "nowAhead": 22.5,
+   "nowBehind": 0.2,
+   "now": {
+    "rank": 4.51,
+    "win": 11.6,
+    "top3": 37.4
+   },
+   "secondsSlower": 2.3
+  },
+  {
+   "course": "hill-5k",
+   "name": "4주 전의 나(2년 차, −0.68점)",
+   "rank": 4.99,
+   "win": 6.6,
+   "top3": 30.2,
+   "nowAhead": 38.9,
+   "nowBehind": 0,
+   "now": {
+    "rank": 4.51,
+    "win": 11.6,
+    "top3": 37.4
+   },
+   "secondsSlower": 4.4
+  },
+  {
+   "course": "hill-5k",
+   "name": "4주 전의 나(1년 차, −1.4점)",
+   "rank": 5.49,
+   "win": 3.4,
+   "top3": 22.2,
+   "nowAhead": 64,
+   "nowBehind": 0,
+   "now": {
+    "rank": 4.51,
+    "win": 11.6,
+    "top3": 37.4
+   },
+   "secondsSlower": 9
+  },
+  {
+   "course": "final-hill-10k",
+   "name": "4주 전의 나(3년 차, −0.36점)",
+   "rank": 4.66,
+   "win": 10.3,
+   "top3": 35,
+   "nowAhead": 23.5,
+   "nowBehind": 0.1,
+   "now": {
+    "rank": 4.4,
+    "win": 13.6,
+    "top3": 39
+   },
+   "secondsSlower": 4.7
+  },
+  {
+   "course": "final-hill-10k",
+   "name": "4주 전의 나(2년 차, −0.68점)",
+   "rank": 4.91,
+   "win": 7.8,
+   "top3": 31.3,
+   "nowAhead": 40.7,
+   "nowBehind": 0,
+   "now": {
+    "rank": 4.4,
+    "win": 13.6,
+    "top3": 39
+   },
+   "secondsSlower": 8.9
+  },
+  {
+   "course": "final-hill-10k",
+   "name": "4주 전의 나(1년 차, −1.4점)",
+   "rank": 5.42,
+   "win": 3.8,
+   "top3": 23.2,
+   "nowAhead": 66.1,
+   "nowBehind": 0,
+   "now": {
+    "rank": 4.4,
+    "win": 13.6,
+    "top3": 39
+   },
+   "secondsSlower": 18.4
+  }
+ ],
+ "gear": [
+  {
+   "course": "river-5k",
+   "name": "처음 지급(0.5)",
+   "rank": 4.62,
+   "win": 10.8,
+   "top3": 35.7,
+   "nowAhead": 12.6,
+   "nowBehind": 0.2,
+   "now": {
+    "rank": 4.49,
+    "win": 12.2,
+    "top3": 37.8
+   }
+  },
+  {
+   "course": "river-5k",
+   "name": "8주 차(1.25)",
+   "rank": 4.49,
+   "win": 12.2,
+   "top3": 37.8,
+   "nowAhead": 0,
+   "nowBehind": 0,
+   "now": {
+    "rank": 4.49,
+    "win": 12.2,
+    "top3": 37.8
+   }
+  },
+  {
+   "course": "river-5k",
+   "name": "1년 차(1.5)",
+   "rank": 4.45,
+   "win": 12.7,
+   "top3": 38.5,
+   "nowAhead": 0.2,
+   "nowBehind": 4.5,
+   "now": {
+    "rank": 4.49,
+    "win": 12.2,
+    "top3": 37.8
+   }
+  },
+  {
+   "course": "river-5k",
+   "name": "다 채움(2.0)",
+   "rank": 4.37,
+   "win": 13.6,
+   "top3": 39.8,
+   "nowAhead": 0.2,
+   "nowBehind": 11.2,
+   "now": {
+    "rank": 4.49,
+    "win": 12.2,
+    "top3": 37.8
+   }
+  },
+  {
+   "course": "hill-5k",
+   "name": "처음 지급(0.5)",
+   "rank": 4.64,
+   "win": 9.9,
+   "top3": 35.5,
+   "nowAhead": 12.4,
+   "nowBehind": 0.3,
+   "now": {
+    "rank": 4.51,
+    "win": 11.6,
+    "top3": 37.4
+   }
+  },
+  {
+   "course": "hill-5k",
+   "name": "8주 차(1.25)",
+   "rank": 4.51,
+   "win": 11.6,
+   "top3": 37.4,
+   "nowAhead": 0,
+   "nowBehind": 0,
+   "now": {
+    "rank": 4.51,
+    "win": 11.6,
+    "top3": 37.4
+   }
+  },
+  {
+   "course": "hill-5k",
+   "name": "1년 차(1.5)",
+   "rank": 4.47,
+   "win": 12.2,
+   "top3": 38.4,
+   "nowAhead": 0.9,
+   "nowBehind": 5.6,
+   "now": {
+    "rank": 4.51,
+    "win": 11.6,
+    "top3": 37.4
+   }
+  },
+  {
+   "course": "hill-5k",
+   "name": "다 채움(2.0)",
+   "rank": 4.4,
+   "win": 12.9,
+   "top3": 39.3,
+   "nowAhead": 0.2,
+   "nowBehind": 10.7,
+   "now": {
+    "rank": 4.51,
+    "win": 11.6,
+    "top3": 37.4
+   }
+  },
+  {
+   "course": "final-hill-10k",
+   "name": "처음 지급(0.5)",
+   "rank": 4.53,
+   "win": 12,
+   "top3": 37,
+   "nowAhead": 12.5,
+   "nowBehind": 0.2,
+   "now": {
+    "rank": 4.4,
+    "win": 13.6,
+    "top3": 39
+   }
+  },
+  {
+   "course": "final-hill-10k",
+   "name": "8주 차(1.25)",
+   "rank": 4.4,
+   "win": 13.6,
+   "top3": 39,
+   "nowAhead": 0,
+   "nowBehind": 0,
+   "now": {
+    "rank": 4.4,
+    "win": 13.6,
+    "top3": 39
+   }
+  },
+  {
+   "course": "final-hill-10k",
+   "name": "1년 차(1.5)",
+   "rank": 4.36,
+   "win": 14.1,
+   "top3": 39.6,
+   "nowAhead": 0.3,
+   "nowBehind": 4.1,
+   "now": {
+    "rank": 4.4,
+    "win": 13.6,
+    "top3": 39
+   }
+  },
+  {
+   "course": "final-hill-10k",
+   "name": "다 채움(2.0)",
+   "rank": 4.29,
+   "win": 14.8,
+   "top3": 40.5,
+   "nowAhead": 0.2,
+   "nowBehind": 10.3,
+   "now": {
+    "rank": 4.4,
+    "win": 13.6,
+    "top3": 39
+   }
+  }
+ ]
+}

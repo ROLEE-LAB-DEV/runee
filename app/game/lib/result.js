@@ -1,7 +1,7 @@
 import { runnerLooks } from './data.js';
 import { resultShare } from './share.js';
 import { badge, card, closeButton, distance, el, formatGap, formatTime, hint, icon,
-  localNotice, points, portrait, profile, runnerName, title } from './ui.js';
+  localNotice, points, portrait, profile, runnerName, title, titleWithMatchInfo } from './ui.js';
 
 export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabel, onClose, actions, at) {
   const { places, decisive, course, withoutGear } = result;
@@ -65,7 +65,7 @@ export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabe
     (withoutGear.gapSec > 0.05 ? '약 ' + points(withoutGear.gapSec) + '초 늦게' : '이번 판은 장비의 차이가 거의 없었어요') + ')';
   const gap = me.rank === 1 ? '1위 기록' : '1위와 ' + formatGap(me.gapSec) + ' 차이';
   const content = el('div', { className: 'rg-screen rg-result', 'data-theme': 'night' },
-    el('header', { className: 'rg-immersive-head' }, closeButton(onClose), title('대결 결과', 1),
+    el('header', { className: 'rg-immersive-head' }, closeButton(onClose), titleWithMatchInfo(ctx, title('대결 결과', 1)),
       badge(rewards.official ? '공식 대결' : '연습 대결')),
     el('section', { className: 'rg-result-hero' },
       el('p', { className: 'rn-sub' }, course.name + ' · ' + places.length + '명'),

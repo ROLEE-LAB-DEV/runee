@@ -146,6 +146,59 @@ export function prepareSprite(source, { outlinePx = 6, maxH = 256 } = {}) {
   return result;
 }
 
+// 달리기 움직임 컷 여러 장(character.runFrames)을 같은 틀로 다듬는다(인증 품질 2차, 2026-11-19).
+// 모든 컷을 합친 범위로 똑같이 잘라야 발 위치·튀어 오름이 컷마다 어긋나지 않는다. 돌려주는 첫 컷에 .frames(전부)가 붙는다.
+export function prepareFrames(sources, { outlinePx = 6, maxH = 256 } = {}) {
+  const list = (sources ?? []).filter(source => (source?.naturalWidth ?? source?.width) > 0);
+  if (!list.length) return null;
+  const W = Math.max(...list.map(source => source.naturalWidth ?? source.width));
+  const H = Math.max(...list.map(source => source.naturalHeight ?? source.height));
+  const works = list.map(source => {
+    const work = canvasOf(W, H);
+    const ctx = work.getContext("2d", { willReadFrequently: true });
+    const sw = source.naturalWidth ?? source.width;
+    const sh = source.naturalHeight ?? source.height;
+    ctx.drawImage(source, Math.round((W - sw) / 2), H - sh);   // 가운데·바닥 맞춤
+    return work;
+  });
+  let left = W, right = -1, top = H, bottom = -1;
+  for (const work of works) {
+    const b = alphaBounds(work.getContext("2d").getImageData(0, 0, W, H).data, W, H);
+    if (b.w <= 0 || b.h <= 0) continue;
+    left = Math.min(left, b.x); top = Math.min(top, b.y);
+    right = Math.max(right, b.x + b.w - 1); bottom = Math.max(bottom, b.y + b.h - 1);
+  }
+  if (right < left) return null;
+  const bounds = { x: left, y: top, w: right - left + 1, h: bottom - top + 1 };
+  const radius = Math.min(Math.round(outlinePx), Math.floor((maxH - 1) / 2));
+  const scale = Math.min(1, (maxH - radius * 2) / bounds.h);
+  const w = Math.max(1, Math.round(bounds.w * scale));
+  const h = Math.max(1, Math.round(bounds.h * scale));
+  const frames = works.map(work => {
+    const foreground = canvasOf(w + radius * 2, h + radius * 2);
+    const fctx = foreground.getContext("2d", { willReadFrequently: true });
+    fctx.imageSmoothingQuality = "high";
+    fctx.drawImage(work, bounds.x, bounds.y, bounds.w, bounds.h, radius, radius, w, h);
+    if (!radius) return foreground;
+    const result = canvasOf(foreground.width, foreground.height);
+    const rctx = result.getContext("2d");
+    drawOutline(rctx, foreground, radius);
+    rctx.drawImage(foreground, 0, 0);
+    return result;
+  });
+  const first = frames[0];
+  first.frames = frames;
+  return first;
+}
+
+// 컷 고르기: phase(0~1, 한 걸음 주기 안의 자리) → 그릴 그림. 컷이 없으면 그림 그대로
+export function frameAt(img, phase = 0) {
+  const frames = img?.frames;
+  if (!frames?.length) return img;
+  const i = Math.floor((((phase % 1) + 1) % 1) * frames.length) % frames.length;
+  return frames[i];
+}
+
 export async function loadSprite(url) {
   if (url) {
     try {

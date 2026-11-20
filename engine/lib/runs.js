@@ -1,15 +1,22 @@
 ﻿import { nonnegative, sum, zeros, clamp } from './constants.js';
-import { koreaDay, timestamp } from './dates.js';
+import { localDay, offsetMs, timestamp } from './dates.js';
+import { RUN_CADENCE_MIN_SHARE } from './constants.js';
 
 /** @typedef {{lat: number, lon: number, t?: number}} Point */
-/** @typedef {{id: string, startedAt: string, durationSec: number, distanceM: number, climbM?: number, elevGainM?: number, source?: string, activity?: 'walk' | 'run', zones?: number[] | Record<string, number> | null, route?: Point[] | null}} Run */
-/** @typedef {{id: string, start: number, end: number, day: number, seconds: number, distance: number, climb: number, zones: number[] | null, route: Point[] | null, edges: {seconds: number, distance: number}[] | null, manual: boolean, activity: Run['activity']}} RunPart */
+/** @typedef {{id: string, startedAt: string, utcOffsetMinutes?: number, durationSec: number, distanceM: number, climbM?: number, elevGainM?: number, source?: string, recordingMethod?: 'active' | 'auto' | 'manual' | 'unknown', activity?: 'walk' | 'run' | 'treadmill' | 'other', runCadenceShare?: number, zones?: number[] | Record<string, number> | null, route?: Point[] | null}} Run */
+/** @typedef {{id: string, start: number, end: number, day: number, seconds: number, distance: number, climb: number, zones: number[] | null, route: Point[] | null, edges: {seconds: number, distance: number}[] | null, manual: boolean, activity: 'walk' | 'run' | undefined, notRun: 'walk' | 'other' | 'cadence' | undefined}} RunPart */
 /** @typedef {{start: number, end: number, day: number, parts: RunPart[]}} Session */
 
 const LAST_KOREA_MS = Date.parse('9999-12-31T23:59:59.999+09:00');
 
-/** @param {Run} run @returns {RunPart} */
-export function readRun(run) {
+/**
+ * 기록의 날짜는 그 기록에 적힌 시간대(`utcOffsetMinutes`)로, 없으면 넘겨받은 시간대(기본 한국 시간)로 정한다.
+ * 기록에 시간대가 적혀 있으면 이용자가 나중에 다른 시간대로 옮겨도 지난 기록의 날짜와 주가 바뀌지 않는다.
+ * 둘째 인자는 `{ offset }`(밀리초) 객체다. 숫자를 그대로 받지 않는다(`runs.map(readRun)`의 배열 번호가 시간대로 읽히지 않게).
+ * @param {Run} run @param {{offset?: number}} [zone] @returns {RunPart}
+ */
+export function readRun(run, zone) {
+  const offset = zone !== null && typeof zone === 'object' ? zone.offset : undefined;
   if (typeof run?.id !== 'string' || !run.id || !Number.isFinite(run.durationSec)) {
     throw new RangeError('Invalid run');
   }
@@ -41,10 +48,16 @@ export function readRun(run) {
   }
   const route = Array.isArray(run.route) ? run.route : null;
   const edges = timedRoute(route, seconds) ? routeEdges(route, seconds) : null;
-  const activity = run.activity === 'walk' || run.activity === 'run' ? run.activity : undefined;
-  return { id: run.id, start, end, day: koreaDay(start), seconds, edges, activity,
+  // 달리기 판정 세 겹: ① 종류(달리기·러닝머신만 달리기) ② 기록 방식(손 입력은 뺀다) ③ 달리는 발걸음의 몫.
+  // 값이 없는 겹은 건너뛴다(예전 기록과 결과가 같다). 발걸음은 '달리기'로 표시된 기록도 걸음으로 돌린다.
+  const share = run.runCadenceShare;
+  if (share !== undefined && share !== null && !(Number.isFinite(share) && share >= 0 && share <= 1)) throw new RangeError('Invalid run cadence share');
+  const notRun = run.activity === 'walk' ? 'walk' : run.activity === 'other' ? 'other'
+    : Number.isFinite(share) && share < RUN_CADENCE_MIN_SHARE ? 'cadence' : undefined;
+  const activity = notRun ? 'walk' : run.activity === 'run' || run.activity === 'treadmill' ? 'run' : undefined;
+  return { id: run.id, start, end, day: localDay(start, run.utcOffsetMinutes === undefined ? offset : offsetMs(run.utcOffsetMinutes)), seconds, edges, activity,
     distance: edges ? sum(edges.map((edge) => edge.distance)) : run.distanceM,
-    climb: climb ?? 0, zones, route, manual: run.source === 'manual' };
+    climb: climb ?? 0, zones, route, notRun, manual: run.source === 'manual' || run.recordingMethod === 'manual' };
 }
 
 /** @param {RunPart} a @param {RunPart} b */

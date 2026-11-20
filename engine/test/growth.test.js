@@ -1,6 +1,7 @@
 ﻿import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyRun, checkRun, displayStats, growthBattery, newBody, rebuildBody, stageOf, stageProgress, STAT_KEYS, weeklyStreak } from '../index.js';
+import { FORM, FORM_MAX } from '../lib/body.js';
 
 const at = (date, time = '06:00:00') => '2026-11-' + String(date).padStart(2, '0') + 'T' + time + '+09:00';
 function run(id, date, { minutes = 30, zone = 2, distance = 3000, time, ...extra } = {}) {
@@ -133,8 +134,12 @@ test('the easy bonus settles after Sunday, and mastery survives rest while train
     assert.ok(monday.mastery[key] > sunday.mastery[key]);
     assert.equal(monday.mastery[key], rested.mastery[key]);
     assert.ok(rested.training[key] < sunday.training[key]);
+    // 한 주 쉰 것으로는 지금 기본기가 줄지 않는다(28일이 지나야 줄기 시작한다)
+    assert.equal(rested.base[key], rested.mastery[key]);
   }
-  assert.ok(Math.abs(rested.condition - 50) < Math.abs(saturday.condition - 50));
+  // 컨디션은 없앴다(A4 2-4). 칸은 남기고 늘 가운데 값이다.
+  assert.equal(saturday.condition, 50);
+  assert.equal(rested.condition, 50);
 });
 
 test('appearance thresholds use unrounded mastery and display stats cap at 100', () => {
@@ -145,7 +150,7 @@ test('appearance thresholds use unrounded mastery and display stats cap at 100',
     body.mastery = stats(threshold);
     assert.equal(stageProgress(body).stage, i + 2);
   }
-  const body = { ...newBody(), mastery: stats(100), training: stats(8) };
+  const body = { ...newBody(), mastery: stats(100), base: stats(100), training: stats(FORM_MAX) };
   assert.deepEqual(stageProgress(body), { stage: 5, average: 100, next: null, toNext: 0 });
   assert.deepEqual(displayStats(body), { ...stats(100), average: 100 });
 });
@@ -179,7 +184,7 @@ test('a return after 14 days rebuilds training faster up to its pre-rest level',
   const rested = rebuildBody(history, { now: at(20) });
   const back = rebuildBody([...history, run('return', 21)], { now: at(21, '07:00:00') });
   for (const key of STAT_KEYS) {
-    const unscale = (training) => 40 * training / (7 * (8 - training));
+    const unscale = (training) => FORM.full / 7 * (training / FORM.scale) ** (1 / FORM.power);   // 뚜껑 아래에서의 거꾸로 식
     const dailyEarned = 100 * ((1 + back.mastery[key] / 13) ** 2.5 - (1 + rested.mastery[key] / 13) ** 2.5);
     const normal = unscale(rested.training[key]) + (dailyEarned - unscale(rested.training[key])) / 42;
     assert.ok(back.training[key] <= before.training[key] + 1e-9);

@@ -13,7 +13,7 @@ iframe{width:390px;height:844px;border:0;transform:scale(.5);transform-origin:to
 <div class="grid" id="g"></div>
 <script>
 const items=[['홈','home'],['성장','growth'],['꾸미기','wardrobe'],['상점','shop'],['대회 목록','contests'],['기록 대회 상세','event?id=grandprix'],
-['내 기록','records'],['설정','settings'],['처음 설정(다시 만들기)','onboarding?redo=1'],['달리기(오늘의 훈련 방이 끼움)','run'],['캐릭터 대결(게임 방이 끼움)','battle?contestId=daily'],['주간 목표','goals']];
+['내 기록','records'],['설정','settings'],['처음 설정(다시 만들기)','onboarding?redo=1'],['달리기(오늘의 훈련 방이 끼움)','run'],['캐릭터 대결(게임 방이 끼움)','battle?contestId=daily'],['주간 목표','goals'],['인증 만들기(틀·지도 모습)','share?runId=run-s01']];
 const g=document.getElementById('g');
 for(const [t,r] of items){const f=document.createElement('figure');f.innerHTML=`<figcaption>${t}</figcaption><div class="f"><iframe src="../index.html#/${r}" title="${t}"></iframe></div>`;g.append(f)}
 </script></body></html>

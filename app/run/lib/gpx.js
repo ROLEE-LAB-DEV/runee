@@ -31,6 +31,48 @@ function decodeXml(input) {
   });
 }
 
+// 파일의 종류 이름 → 기록의 활동. 모르는 이름은 넣지 않는다(엔진이 속도로 판정한다).
+const ACTIVITY_BY_TYPE = {
+  running: 'run', run: 'run', trail_running: 'run', trailrunning: 'run',
+  walking: 'walk', walk: 'walk', hiking: 'walk',
+  treadmill: 'treadmill', treadmill_running: 'treadmill', indoor_running: 'treadmill',
+  cycling: 'other', biking: 'other', swimming: 'other', rowing: 'other', other: 'other',
+};
+// 달리는 발걸음으로 보는 문턱(분당). engine/lib/constants.js의 RUN_CADENCE_SPM과 같은 값(시험이 맞는지 확인한다).
+export const RUN_CADENCE_SPM = 140;
+
+// "+09:00" 같이 시간대가 적힌 시각에서만 UTC와의 차이(분)를 읽는다. Z나 시간대 없음은 모른다.
+function zoneOffsetMinutes(value) {
+  const match = /[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?([+-])(\d{2}):?(\d{2})$/.exec(value);
+  if (!match) return undefined;
+  const minutes = Number(match[2]) * 60 + Number(match[3]);
+  return match[1] === '-' ? -minutes : minutes;
+}
+
+/**
+ * 발걸음 수(cad) 표본에서 분당 RUN_CADENCE_SPM 이상인 시간의 몫(0~1). 알 수 없으면 undefined.
+ * 한쪽 발만 세는 기기(가민 등, 값이 분당 걸음의 절반)는 값이 낮은데 빠르게 움직인 기록으로 가려 두 배로 본다.
+ * speedMps: 평균 속도(없으면 한쪽 발 판정을 하지 않는다).
+ */
+export function runCadenceShare(points, speedMps) {
+  const samples = [];
+  for (let i = 0; i < points.length; i++) {
+    const { cad, t } = points[i];
+    if (!Number.isFinite(cad) || !Number.isFinite(t)) continue;
+    const next = points.slice(i + 1).find(point => Number.isFinite(point.t));
+    const dt = next ? next.t - t : 0;
+    if (dt > 0 && dt <= 60) samples.push({ cad, dt });
+  }
+  const total = samples.reduce((sum, item) => sum + item.dt, 0);
+  if (!total) return undefined;
+  const moving = samples.filter(item => item.cad > 0).map(item => item.cad).sort((a, b) => a - b);
+  const median = moving[Math.floor(moving.length / 2)] ?? 0;
+  const oneFoot = median > 0 && median < 100 && speedMps >= 2.0;
+  const factor = oneFoot ? 2 : 1;
+  const running = samples.reduce((sum, item) => sum + (item.cad * factor >= RUN_CADENCE_SPM ? item.dt : 0), 0);
+  return Math.min(1, running / total);
+}
+
 function coordinate(value) {
   return value?.trim() ? Number(value) : NaN;
 }
@@ -46,17 +88,26 @@ export function parseGpx(text) {
   let name = '';
   let metadataName = '';
   let activity;
+  let utcOffsetMinutes;
 
   function close(element) {
     const parent = stack.at(-1);
     const value = element.text.trim();
-    if (parent?.point && element.tag === 'time') parent.point.t = seconds(value);
+    if (parent?.point && element.tag === 'time') {
+      parent.point.t = seconds(value);
+      utcOffsetMinutes ??= zoneOffsetMinutes(value);
+    }
+    if (element.tag === 'cad' && value && Number.isFinite(Number(value))) {
+      const point = stack.findLast(item => item.point)?.point;
+      if (point) point.cad = Number(value);
+    }
     if (parent?.point && element.tag === 'ele' && Number.isFinite(coordinate(value))) {
       parent.point.ele = Number(value);
     }
     if (element.tag === 'type' && stack.length === 2 && ['trk', 'rte'].includes(parent?.tag)) {
       const type = value.toLowerCase();
-      if (type === 'running' || type === 'walking') activity ??= type === 'running' ? 'run' : 'walk';
+      const kind = ACTIVITY_BY_TYPE[type] ?? (/^treadmill/.test(type) ? 'treadmill' : undefined);
+      if (kind) activity ??= kind;
     }
     if (element.tag !== 'name' || !value) return;
     if (['trk', 'rte'].includes(parent?.tag)) name ||= value;
@@ -111,7 +162,11 @@ export function parseGpx(text) {
     else stack.push(element);
   }
   if (!hasRoot || stack.length || !points.length) throw new Error(NO_GPX);
-  return { points, name: name || metadataName, segBreaks, ...(activity && { activity }) };
+  return {
+    points, name: name || metadataName, segBreaks,
+    ...(activity && { activity }),
+    ...(utcOffsetMinutes !== undefined && { utcOffsetMinutes }),
+  };
 }
 
 export function parseCsv(text) {
@@ -144,8 +199,14 @@ export function parseRouteFile(name, text) {
     const prepared = prepareRoute(points);
     if (!prepared.ok) return { ok: false, message: prepared.message };
     if (!prepared.totalM) return { ok: false, message: '이 파일에서 움직인 거리를 찾지 못했어요.' };
+    const share = runCadenceShare(points, prepared.totalM / (prepared.durationSec || NaN));
     const title = parsed.name || String(name).replace(/\.[^.]+$/, '');
-    return { ok: true, points, title, ...(parsed.activity && { activity: parsed.activity }) };
+    return {
+      ok: true, points, title,
+      ...(parsed.activity && { activity: parsed.activity }),
+      ...(share !== undefined && { runCadenceShare: share }),
+      ...(parsed.utcOffsetMinutes !== undefined && { utcOffsetMinutes: parsed.utcOffsetMinutes }),
+    };
   } catch (error) {
     return { ok: false, message: error.message };
   }

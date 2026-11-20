@@ -164,3 +164,24 @@ button.rn-wardrobe__item {
   top: var(--sp-4);
   text-align: center;
 }
+
+/* 장비 두 겹: 칸마다 왼쪽에 성능 그림, 오른쪽에 성능·모습 줄 */
+.rn-wardrobe__layer {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: var(--sp-3);
+  padding: var(--sp-3);
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+  box-shadow: var(--sh-1);
+}
+
+.rn-wardrobe__layer > strong { grid-column: 1 / -1; margin-bottom: var(--sp-1); }
+.rn-wardrobe__layer-text { gap: 2px; min-width: 0; }
+.rn-wardrobe__look-btn { justify-self: start; white-space: normal; text-align: left; }
+.rn-wardrobe__gray { color: var(--c-text-3); }
+
+.rn-wardrobe__petart { flex: none; width: 96px; height: 96px; display: grid; place-items: center; border-radius: var(--r-lg); background: var(--c-surface-2); }
+.rn-wardrobe__petart .rn-item-img { width: 100%; height: 100%; }
+.rn-wardrobe__petart img[src*="pet-cat"] { max-width: 100%; max-height: 100%; object-fit: contain; }   /* 2차 고양이(서 있기 그림이 세로로 김) */

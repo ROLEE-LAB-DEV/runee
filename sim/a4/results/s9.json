@@ -1,0 +1,431 @@
+{
+ "rival": [
+  {
+   "course": "river-5k",
+   "d": -1,
+   "ahead": 38.7,
+   "win": 10.9
+  },
+  {
+   "course": "river-5k",
+   "d": -0.5,
+   "ahead": 44.7,
+   "win": 11.8
+  },
+  {
+   "course": "river-5k",
+   "d": 0,
+   "ahead": 50.6,
+   "win": 12.8
+  },
+  {
+   "course": "river-5k",
+   "d": 0.36,
+   "ahead": 53.2,
+   "win": 12.3
+  },
+  {
+   "course": "river-5k",
+   "d": 0.68,
+   "ahead": 57.7,
+   "win": 13.1
+  },
+  {
+   "course": "river-5k",
+   "d": 1,
+   "ahead": 60.8,
+   "win": 12.4
+  },
+  {
+   "course": "river-5k",
+   "d": 1.4,
+   "ahead": 64.5,
+   "win": 13.2
+  },
+  {
+   "course": "river-5k",
+   "d": 2,
+   "ahead": 69,
+   "win": 13.5
+  },
+  {
+   "course": "hill-5k",
+   "d": -1,
+   "ahead": 39.5,
+   "win": 10.6
+  },
+  {
+   "course": "hill-5k",
+   "d": -0.5,
+   "ahead": 45.7,
+   "win": 11.9
+  },
+  {
+   "course": "hill-5k",
+   "d": 0,
+   "ahead": 50.4,
+   "win": 11.9
+  },
+  {
+   "course": "hill-5k",
+   "d": 0.36,
+   "ahead": 55.5,
+   "win": 12.5
+  },
+  {
+   "course": "hill-5k",
+   "d": 0.68,
+   "ahead": 58,
+   "win": 12.5
+  },
+  {
+   "course": "hill-5k",
+   "d": 1,
+   "ahead": 60.6,
+   "win": 12.6
+  },
+  {
+   "course": "hill-5k",
+   "d": 1.4,
+   "ahead": 64.1,
+   "win": 13.9
+  },
+  {
+   "course": "hill-5k",
+   "d": 2,
+   "ahead": 69.5,
+   "win": 13.9
+  },
+  {
+   "course": "final-hill-10k",
+   "d": -1,
+   "ahead": 40.2,
+   "win": 10.8
+  },
+  {
+   "course": "final-hill-10k",
+   "d": -0.5,
+   "ahead": 45.5,
+   "win": 11.2
+  },
+  {
+   "course": "final-hill-10k",
+   "d": 0,
+   "ahead": 49.6,
+   "win": 12.2
+  },
+  {
+   "course": "final-hill-10k",
+   "d": 0.36,
+   "ahead": 54.7,
+   "win": 12.1
+  },
+  {
+   "course": "final-hill-10k",
+   "d": 0.68,
+   "ahead": 58,
+   "win": 12.6
+  },
+  {
+   "course": "final-hill-10k",
+   "d": 1,
+   "ahead": 59.7,
+   "win": 12
+  },
+  {
+   "course": "final-hill-10k",
+   "d": 1.4,
+   "ahead": 65.2,
+   "win": 13.3
+  },
+  {
+   "course": "final-hill-10k",
+   "d": 2,
+   "ahead": 70.1,
+   "win": 13
+  }
+ ],
+ "roster": [
+  {
+   "width": 2,
+   "position": 0,
+   "win": 4.6,
+   "top3": 23.6,
+   "beaten": 2.69,
+   "fasterThanOnPaper": 1
+  },
+  {
+   "width": 2,
+   "position": 0.25,
+   "win": 8,
+   "top3": 32.1,
+   "beaten": 3.17,
+   "fasterThanOnPaper": 2.25
+  },
+  {
+   "width": 2,
+   "position": 0.5,
+   "win": 13.1,
+   "top3": 37.9,
+   "beaten": 3.57,
+   "fasterThanOnPaper": 3.85
+  },
+  {
+   "width": 2,
+   "position": 0.75,
+   "win": 16.1,
+   "top3": 42.8,
+   "beaten": 3.87,
+   "fasterThanOnPaper": 4.93
+  },
+  {
+   "width": 2,
+   "position": 1,
+   "win": 22.1,
+   "top3": 48.8,
+   "beaten": 4.2,
+   "fasterThanOnPaper": 6.18
+  },
+  {
+   "width": 1.5,
+   "position": 0,
+   "win": 5.6,
+   "top3": 26.4,
+   "beaten": 2.78,
+   "fasterThanOnPaper": 1.27
+  },
+  {
+   "width": 1.5,
+   "position": 0.25,
+   "win": 9.9,
+   "top3": 34.8,
+   "beaten": 3.34,
+   "fasterThanOnPaper": 2.88
+  },
+  {
+   "width": 1.5,
+   "position": 0.5,
+   "win": 11.3,
+   "top3": 37.4,
+   "beaten": 3.53,
+   "fasterThanOnPaper": 3.35
+  },
+  {
+   "width": 1.5,
+   "position": 0.75,
+   "win": 15.1,
+   "top3": 41.7,
+   "beaten": 3.78,
+   "fasterThanOnPaper": 4.53
+  },
+  {
+   "width": 1.5,
+   "position": 1,
+   "win": 21,
+   "top3": 47.9,
+   "beaten": 4.18,
+   "fasterThanOnPaper": 5.88
+  }
+ ],
+ "gearInCell": [
+  {
+   "position": 0,
+   "set": "처음 지급(0.5)",
+   "win": 4.7,
+   "top3": 25.4,
+   "beaten": 2.74,
+   "fasterThanOnPaper": 0.98
+  },
+  {
+   "position": 0,
+   "set": "8주 차(1.25)",
+   "win": 4.3,
+   "top3": 24.9,
+   "beaten": 2.71,
+   "fasterThanOnPaper": 0.75
+  },
+  {
+   "position": 0,
+   "set": "1년 차(1.5)",
+   "win": 5.2,
+   "top3": 26.1,
+   "beaten": 2.81,
+   "fasterThanOnPaper": 1.13
+  },
+  {
+   "position": 0,
+   "set": "다 채움(2.0)",
+   "win": 6,
+   "top3": 28.3,
+   "beaten": 2.93,
+   "fasterThanOnPaper": 0.8
+  },
+  {
+   "position": 0.5,
+   "set": "처음 지급(0.5)",
+   "win": 9.9,
+   "top3": 35.2,
+   "beaten": 3.34,
+   "fasterThanOnPaper": 3.45
+  },
+  {
+   "position": 0.5,
+   "set": "8주 차(1.25)",
+   "win": 12,
+   "top3": 37.3,
+   "beaten": 3.51,
+   "fasterThanOnPaper": 3.83
+  },
+  {
+   "position": 0.5,
+   "set": "1년 차(1.5)",
+   "win": 11.5,
+   "top3": 37.2,
+   "beaten": 3.48,
+   "fasterThanOnPaper": 3.25
+  },
+  {
+   "position": 0.5,
+   "set": "다 채움(2.0)",
+   "win": 13.7,
+   "top3": 41.7,
+   "beaten": 3.7,
+   "fasterThanOnPaper": 3.7
+  }
+ ],
+ "regain": [
+  {
+   "who": "주 1회",
+   "rest": 8,
+   "loss_na": 2.8,
+   "loss_ga": 1.9,
+   "back_na_xp3": 2.3,
+   "back_na_day15": 3.6,
+   "back_ga": 2.1,
+   "over8_na_xp3": "0/8",
+   "over8_na_day15": "0/8"
+  },
+  {
+   "who": "주 1회",
+   "rest": 12,
+   "loss_na": 3.8,
+   "loss_ga": 2.3,
+   "back_na_xp3": 3.4,
+   "back_na_day15": 5.1,
+   "back_ga": 2.4,
+   "over8_na_xp3": "0/8",
+   "over8_na_day15": "0/8"
+  },
+  {
+   "who": "주 1회",
+   "rest": 26,
+   "loss_na": 5.3,
+   "loss_ga": 2.7,
+   "back_na_xp3": 5.8,
+   "back_na_day15": 6.8,
+   "back_ga": 3.3,
+   "over8_na_xp3": "0/8",
+   "over8_na_day15": "1/8"
+  },
+  {
+   "who": "주 2회",
+   "rest": 8,
+   "loss_na": 4,
+   "loss_ga": 2.7,
+   "back_na_xp3": 2.1,
+   "back_na_day15": 3,
+   "back_ga": 2,
+   "over8_na_xp3": "0/8",
+   "over8_na_day15": "0/8"
+  },
+  {
+   "who": "주 2회",
+   "rest": 12,
+   "loss_na": 5.6,
+   "loss_ga": 3.4,
+   "back_na_xp3": 3.4,
+   "back_na_day15": 3.8,
+   "back_ga": 2.4,
+   "over8_na_xp3": "0/8",
+   "over8_na_day15": "0/8"
+  },
+  {
+   "who": "주 2회",
+   "rest": 26,
+   "loss_na": 8,
+   "loss_ga": 4.1,
+   "back_na_xp3": 5.4,
+   "back_na_day15": 4.3,
+   "back_ga": 2.4,
+   "over8_na_xp3": "0/8",
+   "over8_na_day15": "0/8"
+  },
+  {
+   "who": "주 3회",
+   "rest": 8,
+   "loss_na": 5.2,
+   "loss_ga": 3.4,
+   "back_na_xp3": 2.8,
+   "back_na_day15": 2.9,
+   "back_ga": 2.1,
+   "over8_na_xp3": "0/8",
+   "over8_na_day15": "0/8"
+  },
+  {
+   "who": "주 3회",
+   "rest": 12,
+   "loss_na": 7.5,
+   "loss_ga": 4.4,
+   "back_na_xp3": 3.6,
+   "back_na_day15": 3.3,
+   "back_ga": 2.4,
+   "over8_na_xp3": "0/8",
+   "over8_na_day15": "0/8"
+  },
+  {
+   "who": "주 3회",
+   "rest": 26,
+   "loss_na": 11.1,
+   "loss_ga": 5.6,
+   "back_na_xp3": 5.5,
+   "back_na_day15": 4,
+   "back_ga": 2.5,
+   "over8_na_xp3": "0/8",
+   "over8_na_day15": "0/8"
+  },
+  {
+   "who": "주 4회",
+   "rest": 8,
+   "loss_na": 5.6,
+   "loss_ga": 3.6,
+   "back_na_xp3": 2.8,
+   "back_na_day15": 2.9,
+   "back_ga": 2.1,
+   "over8_na_xp3": "0/8",
+   "over8_na_day15": "0/8"
+  },
+  {
+   "who": "주 4회",
+   "rest": 12,
+   "loss_na": 8.3,
+   "loss_ga": 4.9,
+   "back_na_xp3": 3.8,
+   "back_na_day15": 3,
+   "back_ga": 2.4,
+   "over8_na_xp3": "0/8",
+   "over8_na_day15": "0/8"
+  },
+  {
+   "who": "주 4회",
+   "rest": 26,
+   "loss_na": 12.6,
+   "loss_ga": 6.4,
+   "back_na_xp3": 5.9,
+   "back_na_day15": 3.8,
+   "back_ga": 2.9,
+   "over8_na_xp3": "0/8",
+   "over8_na_day15": "0/8"
+  }
+ ],
+ "seconds": 60
+}

@@ -1,0 +1,507 @@
+{
+ "N": 9000,
+ "cells": {
+  "10": {
+   "보통 몸": {
+    "stats": {
+     "cardio": 34.3,
+     "tempo": 37.6,
+     "endurance": 35.8,
+     "sprint": 19.2,
+     "legs": 28.6
+    },
+    "power": 31,
+    "best": "신발 sprint+endurance · 의류 endurance+endurance · 액세서리 cardio+endurance",
+    "worst": "신발 legs+cardio · 의류 tempo+cardio · 액세서리 cardio+cardio",
+    "spreadSec5k": 0.54,
+    "results": {
+     "템포 세 칸(정해진 것)": {
+      "win": 12.7,
+      "top3": 39.2,
+      "rank": 4.39,
+      "winByCourse": [
+       13.4,
+       12.7,
+       12.1
+      ],
+      "sum": 1.25,
+      "riverSec": 0
+     },
+     "합계 같음 · 가장 잘 맞음": {
+      "win": 13,
+      "top3": 39.6,
+      "rank": 4.36,
+      "winByCourse": [
+       13.6,
+       13.1,
+       12.4
+      ],
+      "sum": 1.25,
+      "riverSec": -0.21
+     },
+     "합계 같음 · 가운데": {
+      "win": 12.7,
+      "top3": 39.1,
+      "rank": 4.39,
+      "winByCourse": [
+       13.3,
+       12.6,
+       12.1
+      ],
+      "sum": 1.25,
+      "riverSec": 0.07
+     },
+     "합계 같음 · 가장 안 맞음": {
+      "win": 12.2,
+      "top3": 38.6,
+      "rank": 4.42,
+      "winByCourse": [
+       12.7,
+       12.3,
+       11.5
+      ],
+      "sum": 1.25,
+      "riverSec": 0.34
+     },
+     "정해진 것 + 0.05": {
+      "win": 12.9,
+      "top3": 39.4,
+      "rank": 4.37,
+      "winByCourse": [
+       13.5,
+       12.9,
+       12.3
+      ],
+      "sum": 1.3,
+      "riverSec": -0.1
+     },
+     "정해진 것 + 0.1": {
+      "win": 13,
+      "top3": 39.6,
+      "rank": 4.36,
+      "winByCourse": [
+       13.6,
+       13.1,
+       12.4
+      ],
+      "sum": 1.35,
+      "riverSec": -0.21
+     },
+     "정해진 것 + 0.2": {
+      "win": 13.2,
+      "top3": 40,
+      "rank": 4.34,
+      "winByCourse": [
+       13.8,
+       13.2,
+       12.6
+      ],
+      "sum": 1.45,
+      "riverSec": -0.39
+     },
+     "정해진 것 + 0.45": {
+      "win": 13.9,
+      "top3": 40.7,
+      "rank": 4.3,
+      "winByCourse": [
+       14.6,
+       13.9,
+       13.3
+      ],
+      "sum": 1.7,
+      "riverSec": -0.83
+     },
+     "데일리 세 칸": {
+      "win": 12,
+      "top3": 38.5,
+      "rank": 4.44,
+      "winByCourse": [
+       12.6,
+       12.1,
+       11.3
+      ],
+      "sum": 1,
+      "riverSec": 0.45
+     }
+    }
+   },
+   "스퍼트형": {
+    "stats": {
+     "cardio": 27.5,
+     "tempo": 29.5,
+     "endurance": 27.5,
+     "sprint": 41.5,
+     "legs": 28.5
+    },
+    "power": 30.9,
+    "best": "신발 tempo+endurance · 의류 endurance+endurance · 액세서리 cardio+endurance",
+    "worst": "신발 legs+legs · 의류 tempo+legs · 액세서리 cardio+legs",
+    "spreadSec5k": 0.61,
+    "results": {
+     "템포 세 칸(정해진 것)": {
+      "win": 5,
+      "top3": 27,
+      "rank": 5.12,
+      "winByCourse": [
+       6.7,
+       4,
+       4.4
+      ],
+      "sum": 1.25,
+      "riverSec": 0
+     },
+     "합계 같음 · 가장 잘 맞음": {
+      "win": 5.7,
+      "top3": 28.1,
+      "rank": 5.06,
+      "winByCourse": [
+       7,
+       4.7,
+       5.4
+      ],
+      "sum": 1.25,
+      "riverSec": -0.2
+     },
+     "합계 같음 · 가운데": {
+      "win": 5.2,
+      "top3": 27.3,
+      "rank": 5.11,
+      "winByCourse": [
+       6.8,
+       4.1,
+       4.6
+      ],
+      "sum": 1.25,
+      "riverSec": -0.03
+     },
+     "합계 같음 · 가장 안 맞음": {
+      "win": 4.8,
+      "top3": 26.7,
+      "rank": 5.15,
+      "winByCourse": [
+       6.4,
+       3.8,
+       4.3
+      ],
+      "sum": 1.25,
+      "riverSec": 0.24
+     }
+    }
+   },
+   "언덕형": {
+    "stats": {
+     "cardio": 28.9,
+     "tempo": 28.9,
+     "endurance": 31.9,
+     "sprint": 23.9,
+     "legs": 43.9
+    },
+    "power": 31,
+    "best": "신발 sprint+endurance · 의류 endurance+endurance · 액세서리 cardio+endurance",
+    "worst": "신발 legs+cardio · 의류 tempo+cardio · 액세서리 cardio+cardio",
+    "spreadSec5k": 0.47,
+    "results": {
+     "템포 세 칸(정해진 것)": {
+      "win": 8.2,
+      "top3": 33.5,
+      "rank": 4.75,
+      "winByCourse": [
+       7.5,
+       8.3,
+       8.9
+      ],
+      "sum": 1.25,
+      "riverSec": 0
+     },
+     "합계 같음 · 가장 잘 맞음": {
+      "win": 8.5,
+      "top3": 33.8,
+      "rank": 4.73,
+      "winByCourse": [
+       7.8,
+       8.5,
+       9.2
+      ],
+      "sum": 1.25,
+      "riverSec": -0.19
+     },
+     "합계 같음 · 가운데": {
+      "win": 8.2,
+      "top3": 33.5,
+      "rank": 4.75,
+      "winByCourse": [
+       7.5,
+       8.2,
+       8.9
+      ],
+      "sum": 1.25,
+      "riverSec": 0.02
+     },
+     "합계 같음 · 가장 안 맞음": {
+      "win": 8,
+      "top3": 33.1,
+      "rank": 4.78,
+      "winByCourse": [
+       7.4,
+       8,
+       8.6
+      ],
+      "sum": 1.25,
+      "riverSec": 0.29
+     }
+    }
+   }
+  },
+  "22": {
+   "보통 몸": {
+    "stats": {
+     "cardio": 56.4,
+     "tempo": 59.7,
+     "endurance": 57.9,
+     "sprint": 41.3,
+     "legs": 50.7
+    },
+    "power": 53.8,
+    "best": "신발 tempo+endurance · 의류 endurance+endurance · 액세서리 cardio+endurance",
+    "worst": "신발 legs+legs · 의류 tempo+legs · 액세서리 cardio+legs",
+    "spreadSec5k": 0.35,
+    "results": {
+     "템포 세 칸(정해진 것)": {
+      "win": 15.5,
+      "top3": 41,
+      "rank": 4.28,
+      "winByCourse": [
+       15.7,
+       15.6,
+       15.4
+      ],
+      "sum": 1.5,
+      "riverSec": 0
+     },
+     "합계 같음 · 가장 잘 맞음": {
+      "win": 15.9,
+      "top3": 41.4,
+      "rank": 4.25,
+      "winByCourse": [
+       16.2,
+       15.8,
+       15.8
+      ],
+      "sum": 1.5,
+      "riverSec": -0.19
+     },
+     "합계 같음 · 가운데": {
+      "win": 15.5,
+      "top3": 41,
+      "rank": 4.28,
+      "winByCourse": [
+       15.7,
+       15.6,
+       15.4
+      ],
+      "sum": 1.5,
+      "riverSec": 0
+     },
+     "합계 같음 · 가장 안 맞음": {
+      "win": 15.3,
+      "top3": 40.6,
+      "rank": 4.3,
+      "winByCourse": [
+       15.4,
+       15.3,
+       15.2
+      ],
+      "sum": 1.5,
+      "riverSec": 0.2
+     },
+     "정해진 것 + 0.05": {
+      "win": 15.7,
+      "top3": 41.2,
+      "rank": 4.27,
+      "winByCourse": [
+       16,
+       15.7,
+       15.5
+      ],
+      "sum": 1.55,
+      "riverSec": -0.07
+     },
+     "정해진 것 + 0.1": {
+      "win": 15.8,
+      "top3": 41.3,
+      "rank": 4.26,
+      "winByCourse": [
+       16.1,
+       15.7,
+       15.7
+      ],
+      "sum": 1.6,
+      "riverSec": -0.13
+     },
+     "정해진 것 + 0.2": {
+      "win": 16.1,
+      "top3": 41.6,
+      "rank": 4.24,
+      "winByCourse": [
+       16.3,
+       15.9,
+       16
+      ],
+      "sum": 1.7,
+      "riverSec": -0.29
+     },
+     "정해진 것 + 0.45": {
+      "win": 16.6,
+      "top3": 42.2,
+      "rank": 4.21,
+      "winByCourse": [
+       16.8,
+       16.4,
+       16.6
+      ],
+      "sum": 1.95,
+      "riverSec": -0.59
+     },
+     "데일리 세 칸": {
+      "win": 15.1,
+      "top3": 40.5,
+      "rank": 4.31,
+      "winByCourse": [
+       15.2,
+       15.1,
+       15
+      ],
+      "sum": 1.25,
+      "riverSec": 0.24
+     }
+    }
+   },
+   "스퍼트형": {
+    "stats": {
+     "cardio": 51,
+     "tempo": 53,
+     "endurance": 51,
+     "sprint": 65,
+     "legs": 52
+    },
+    "power": 53.8,
+    "best": "신발 tempo+endurance · 의류 endurance+endurance · 액세서리 cardio+endurance",
+    "worst": "신발 legs+legs · 의류 tempo+legs · 액세서리 cardio+legs",
+    "spreadSec5k": 1,
+    "results": {
+     "템포 세 칸(정해진 것)": {
+      "win": 8.1,
+      "top3": 31.8,
+      "rank": 4.87,
+      "winByCourse": [
+       12.1,
+       5.3,
+       6.9
+      ],
+      "sum": 1.5,
+      "riverSec": 0
+     },
+     "합계 같음 · 가장 잘 맞음": {
+      "win": 9.1,
+      "top3": 33.4,
+      "rank": 4.77,
+      "winByCourse": [
+       12.4,
+       6.5,
+       8.5
+      ],
+      "sum": 1.5,
+      "riverSec": -0.23
+     },
+     "합계 같음 · 가운데": {
+      "win": 8.4,
+      "top3": 32.4,
+      "rank": 4.84,
+      "winByCourse": [
+       12.1,
+       5.9,
+       7.3
+      ],
+      "sum": 1.5,
+      "riverSec": -0.02
+     },
+     "합계 같음 · 가장 안 맞음": {
+      "win": 8.1,
+      "top3": 31.5,
+      "rank": 4.89,
+      "winByCourse": [
+       11.8,
+       5.5,
+       6.9
+      ],
+      "sum": 1.5,
+      "riverSec": 0.16
+     }
+    }
+   },
+   "언덕형": {
+    "stats": {
+     "cardio": 51.6,
+     "tempo": 51.6,
+     "endurance": 54.6,
+     "sprint": 46.6,
+     "legs": 66.6
+    },
+    "power": 53.7,
+    "best": "신발 tempo+endurance · 의류 endurance+endurance · 액세서리 cardio+endurance",
+    "worst": "신발 legs+legs · 의류 tempo+legs · 액세서리 cardio+legs",
+    "spreadSec5k": 0.36,
+    "results": {
+     "템포 세 칸(정해진 것)": {
+      "win": 11.1,
+      "top3": 35.9,
+      "rank": 4.62,
+      "winByCourse": [
+       9.6,
+       11.3,
+       12.4
+      ],
+      "sum": 1.5,
+      "riverSec": 0
+     },
+     "합계 같음 · 가장 잘 맞음": {
+      "win": 11.3,
+      "top3": 36.3,
+      "rank": 4.6,
+      "winByCourse": [
+       10,
+       11.5,
+       12.5
+      ],
+      "sum": 1.5,
+      "riverSec": -0.21
+     },
+     "합계 같음 · 가운데": {
+      "win": 11.1,
+      "top3": 35.9,
+      "rank": 4.62,
+      "winByCourse": [
+       9.6,
+       11.3,
+       12.4
+      ],
+      "sum": 1.5,
+      "riverSec": 0
+     },
+     "합계 같음 · 가장 안 맞음": {
+      "win": 11,
+      "top3": 35.6,
+      "rank": 4.64,
+      "winByCourse": [
+       9.4,
+       11.2,
+       12.3
+      ],
+      "sum": 1.5,
+      "riverSec": 0.18
+     }
+    }
+   }
+  }
+ }
+}

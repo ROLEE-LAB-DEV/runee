@@ -1,19 +1,32 @@
 import { clamp, GROWTH_SCALE, STAT_KEYS, statObject, sum, zeros } from './constants.js';
-import { dateLabel, koreaDay, koreaMidnight, monday, timestamp } from './dates.js';
-import { displayStats, newBody, roundTenth, stageOf } from './body.js';
+import { GIFT } from './gift.js';
+import { dateLabel, localDay, localMidnight, monday, offsetMs, timestamp } from './dates.js';
+import { baseOf, bend, DECAY, displayStats, formOf, newBody, rawBase, rawXp, roundTenth, stageOf, START_TOTAL, unbend } from './body.js';
 import { dailyCredits, runCurve, XP_NORM } from './growth-curve.js';
 import { growthReasons } from './growth-feedback.js';
+import { cellOf, leagueOf, nextOpponentCell, power } from './ladder.js';
 import { readRun, sessionsThrough } from './runs.js';
 
 /** @typedef {import('./runs.js').Run} Run */
 /** @typedef {import('./runs.js').Session} Session */
 /** @typedef {import('./body.js').BodyStats} BodyStats */
-/** @typedef {{now?: string}} Options */
+/** @typedef {{now?: string, utcOffsetMinutes?: number, profile?: {growth?: {start?: import('./constants.js').Stats}}}} Options */
 
 const WEEKLY_TIERS = [[300, 1], [540, 0.35]];
 const ALPHA = 1 / 42;
 const DAY_MS = 86_400_000;
 const EPSILON = 1e-9;
+const DECAY_RATE = 1 - 0.5 ** (1 / DECAY.halfLifeDays);
+
+/** 처음 설정의 시작 몫(다섯 능력치에 나눈 점수, 합계 5 이하). 없으면 0. @param {Options} [options] */
+function startOf(options) {
+  const start = options?.profile?.growth?.start;
+  if (start === undefined || start === null) return zeros();
+  if (typeof start !== 'object') throw new RangeError('Invalid start stats');
+  const values = STAT_KEYS.map((key) => start[key] ?? 0);
+  if (!values.every((n) => Number.isFinite(n) && n >= 0) || sum(values) > START_TOTAL + EPSILON) throw new RangeError('Invalid start stats');
+  return values;
+}
 
 const emptyCredit = () => ({ minutes: 0, load: 0, ratio: 0 });
 
@@ -54,28 +67,41 @@ function weeklyCredits(days) {
   return weeks;
 }
 
-/** @param {Session[]} sessions @param {number | null} asOf @param {number | null} lastDay @param {string} [targetId] @param {number} [summaryDay] */
-function calculate(sessions, asOf, lastDay, targetId, summaryDay) {
+/**
+ * 기록 전체로 몸을 처음부터 셈한다(design/A4-성장모델.md 2장·3장).
+ * @param {Session[]} sessions @param {number | null} asOf @param {number | null} lastDay
+ * @param {string} [targetId] @param {number} [summaryDay] @param {number[]} [start] 시작 몫
+ */
+function calculate(sessions, asOf, lastDay, targetId, summaryDay, start = zeros()) {
   const { days, target, battery } = dailyCredits(sessions, targetId, summaryDay);
   const weeks = weeklyCredits(days);
   const body = newBody();
+  body.start = statObject(start);
+  const statsAt = (liveXp, form) => statObject(liveXp.map((value, i) => Math.min(100, 10 + start[i] + baseOf(value) + formOf(form[i]))));
+  // 달리기 힘과 칸: 처음에는 시작 몫만 든 몸
+  let strength = power(statsAt(zeros(), zeros()));
+  let peak = strength;
+  let cell = cellOf(strength);
+  body.power = strength;
+  body.peakPower = peak;
+  body.cell = cell;
   if (asOf !== null) body.asOf = dateLabel(asOf);
   if (!days.size) return { body, weeks, target, battery };
 
-  const xp = zeros();
-  const training = zeros();
+  const xp = zeros();          // 평생 경험치 → 쌓은 기본기(줄지 않음)
+  const live = zeros();        // 지금 경험치 → 지금 기본기
+  const training = zeros();    // 하루 경험치의 42일 평균 → 폼
   const weekXp = zeros();
   let formAtRest = zeros();
   let recoveryLimit = zeros();
-  let acute = 0;
-  let chronic = 0;
   let lastRun = -Infinity;
   let returnUntil = -Infinity;
-  const recentDays = [];
+  let idle = 0;                // 하루 10분 이상 달린 날이 없이 지난 날 수
   let week;
-  const start = days.keys().next().value;
-  for (let date = start; date <= lastDay; date++) {
-    if (date === start || monday(date) === date) week = weeks.get(monday(date));
+  const regain = (stat, amount) => { live[stat] += amount + Math.min(xp[stat] - live[stat], (DECAY.regain - 1) * amount); };
+  const firstDay = days.keys().next().value;
+  for (let date = firstDay; date <= lastDay; date++) {
+    if (date === firstDay || monday(date) === date) week = weeks.get(monday(date));
     const day = days.get(date);
     const since = date - lastRun;
     if (day) {
@@ -84,86 +110,97 @@ function calculate(sessions, asOf, lastDay, targetId, summaryDay) {
         recoveryLimit = formAtRest;
       }
       lastRun = date;
-      recentDays.push(date);
     } else if (since === 1) {
       formAtRest = training.slice();
     }
-    while (recentDays.length && recentDays[0] <= date - 15) recentDays.shift();
+    idle = day?.stamp ? 0 : idle + 1;
 
     const mean = sum(xp) / 5;
     for (let stat = 0; stat < 5; stat++) {
       const catchUp = mean > 50 && xp[stat] < mean * 0.5 ? 1.5 : 1;
       const earned = day ? day.xp[stat] * week.ratio * catchUp * XP_NORM[stat] : 0;
-      xp[stat] += earned;
-      weekXp[stat] += earned;
+      if (earned > 0) {
+        // 빠진 몫이 있는 동안에는 얻은 경험치의 3배로 되찾는다(쌓은 것을 넘지 않게)
+        regain(stat, earned);
+        xp[stat] += earned;
+        weekXp[stat] += earned;
+      } else if (idle > DECAY.graceDays) {
+        // 28일 넘게 쉬면 쌓은 기본기의 80%(화면 점수 기준)를 향해 천천히 줄어든다
+        const floor = rawXp(unbend(DECAY.floor * bend(rawBase(xp[stat]))));
+        if (live[stat] > floor) live[stat] -= (live[stat] - floor) * DECAY_RATE;
+      }
       const gap = earned - training[stat];
       const normal = training[stat] + ALPHA * gap;
       training[stat] = date <= returnUntil && gap > 0 && training[stat] < recoveryLimit[stat]
         ? Math.max(normal, Math.min(recoveryLimit[stat], training[stat] + ALPHA * 3 * gap))
         : normal;
     }
-    const raw = day?.raw ?? 0;
-    acute += (raw - acute) / 7;
-    chronic += (raw - chronic) / 42;
-    let goal = 50;
-    if (date - lastRun <= 7) {
-      const ratio = acute / Math.max(5, chronic);
-      if (ratio >= 0.8 && ratio <= 1.3) goal += 8;
-      if (recentDays.length >= 2 && recentDays.filter((d) => d > date - 7).length < 7) goal += 10;
-      if (ratio > 1.5) goal -= Math.min(20, (ratio - 1.5) * 40);
-    }
-    body.condition = clamp(body.condition + 0.2 * (goal - body.condition), 30, 75);
 
     if (date === monday(date) + 6) {
       if (date < asOf && week?.minutes > 0) {
         const bonus = 0.1 * clamp((week.easy / week.minutes - 0.6) / 0.1, 0, 1);
-        weekXp.forEach((earned, stat) => { xp[stat] += earned * bonus; });
+        weekXp.forEach((earned, stat) => {
+          const extra = earned * bonus;
+          regain(stat, extra);
+          xp[stat] += extra;
+        });
       }
       weekXp.fill(0);
     }
+
+    strength = power(statsAt(live, training));
+    peak = Math.max(peak, strength);
+    cell = nextOpponentCell(cell, strength);
   }
-  body.mastery = statObject(xp.map((value) => 13 * ((1 + value / 100) ** 0.4 - 1)));
-  body.training = statObject(training.map((value) => 8 * (value * 7) / (value * 7 + 40)));
+  body.mastery = statObject(xp.map(baseOf));
+  body.base = statObject(live.map(baseOf));
+  body.training = statObject(training.map(formOf));
   body.stage = stageOf(body);
+  body.power = strength;
+  body.peakPower = peak;
+  body.cell = cell;
   return { body, weeks, target, battery };
 }
 
-/** @param {string | undefined} now @param {number} [fallback] */
-function calculationDays(now, fallback) {
-  const time = now === undefined ? fallback : timestamp(now, true);
+/** @param {string | undefined} now @param {number} [fallback] @param {number} [offset] 밀리초 */
+function calculationDays(now, fallback, offset) {
+  const time = now === undefined ? fallback : timestamp(now, true, offset);
   if (time === undefined) return { asOf: null, lastDay: null, cutoff: Infinity };
-  const asOf = koreaDay(time);
+  const asOf = localDay(time, offset);
   // At midnight the new day has not yet contributed a daily rest or training value.
   const dateOnly = now?.length === 10;
-  const lastDay = dateOnly ? asOf : koreaDay(Math.ceil(time) - 1);
+  const lastDay = dateOnly ? asOf : localDay(Math.ceil(time) - 1, offset);
   return { asOf, lastDay, cutoff: dateOnly ? time + DAY_MS - 1 : time };
 }
 
 /** @param {Run[]} runs @param {Options} [options] */
 export function rebuildBody(runs, options = {}) {
   if (!Array.isArray(runs) || !options || typeof options !== 'object') throw new RangeError('Invalid growth input');
-  const records = Array.from(runs, readRun);
+  const offset = offsetMs(options.utcOffsetMinutes);
+  const records = Array.from(runs, (run) => readRun(run, { offset }));
+  const start = startOf(options);
   if (options.now !== undefined) {
-    const { asOf, lastDay, cutoff } = calculationDays(options.now);
-    return calculate(sessionsThrough(records, cutoff), asOf, lastDay).body;
+    const { asOf, lastDay, cutoff } = calculationDays(options.now, undefined, offset);
+    return calculate(sessionsThrough(records, cutoff), asOf, lastDay, undefined, undefined, start).body;
   }
   const sessions = sessionsThrough(records, Infinity);
-  const { asOf, lastDay } = calculationDays(undefined, sessions.at(-1)?.end);
-  return calculate(sessions, asOf, lastDay).body;
+  const { asOf, lastDay } = calculationDays(undefined, sessions.at(-1)?.end, offset);
+  return calculate(sessions, asOf, lastDay, undefined, undefined, start).body;
 }
 
 /** @param {Run[]} runs @param {Options} options */
 function recordedSessions(runs, options) {
   if (!Array.isArray(runs) || options?.now === undefined) throw new RangeError('Expected runs and now');
-  const { asOf, cutoff } = calculationDays(options.now);
-  return { asOf, sessions: sessionsThrough(Array.from(runs, readRun), cutoff) };
+  const offset = offsetMs(options.utcOffsetMinutes);
+  const { asOf, cutoff } = calculationDays(options.now, undefined, offset);
+  return { asOf, offset, sessions: sessionsThrough(Array.from(runs, (run) => readRun(run, { offset })), cutoff) };
 }
 
 /** @param {Run[]} runs @param {Options} options */
 export function growthBattery(runs, options) {
-  const { asOf, sessions } = recordedSessions(runs, options);
+  const { asOf, offset, sessions } = recordedSessions(runs, options);
   const { battery } = dailyCredits(sessions, undefined, asOf);
-  return { ...battery, resetsAt: koreaMidnight(asOf + 1) };
+  return { ...battery, resetsAt: localMidnight(asOf + 1, offset) };
 }
 
 /** @param {Run[]} runs @param {Options} options */
@@ -184,19 +221,49 @@ export function weeklyStreak(runs, options) {
     thisWeekRan: weeks.has(start), weekStart: dateLabel(start) };
 }
 
+/**
+ * 달린 날의 선물을 받는 날짜들. 도장 날(하루 10분 이상 달린 날) 가운데 그 주의 앞 사흘까지다.
+ * 걷기로 판정된 기록과 손 입력은 세지 않는다. 주간 목표 선물은 목표를 아는 쪽(앱)이 따로 준다.
+ * @param {Run[]} runs @param {Options} [options] @returns {string[]} 'YYYY-MM-DD'
+ */
+export function giftDays(runs, options) {
+  const { sessions } = recordedSessions(runs, options);
+  const { days } = dailyCredits(sessions);
+  const perWeek = new Map();
+  const out = [];
+  for (const day of Array.from(days.keys()).sort((a, b) => a - b)) {
+    if (!days.get(day).stamp) continue;
+    const week = monday(day);
+    const got = perWeek.get(week) ?? 0;
+    if (got >= GIFT.dailyPerWeek) continue;
+    perWeek.set(week, got + 1);
+    out.push(dateLabel(day));
+  }
+  return out;
+}
+
 /** @param {Run} run @param {Run[]} recentRuns @param {Options} options */
 function runInput(run, recentRuns, options) {
   if (!Array.isArray(recentRuns) || !options || typeof options !== 'object') throw new RangeError('Invalid growth input');
-  const current = readRun(run);
-  const { asOf, lastDay, cutoff: endCutoff } = calculationDays(options.now, current.end);
+  const offset = offsetMs(options.utcOffsetMinutes);
+  const current = readRun(run, { offset });
+  const { asOf, lastDay, cutoff: endCutoff } = calculationDays(options.now, current.end, offset);
   // Without a supplied clock, retain the existing Korean-date window for stored records.
   const hasNow = options.now !== undefined;
   const cutoff = hasNow ? endCutoff : Infinity;
-  const records = Array.from(recentRuns, readRun).filter((record) => hasNow || record.day <= lastDay);
+  const records = Array.from(recentRuns, (record) => readRun(record, { offset })).filter((record) => hasNow || record.day <= lastDay);
   const eligible = !current.manual && current.seconds > 0 && current.end <= cutoff;
   const duplicate = eligible && records.some((record) =>
     record.id === current.id && !record.manual && record.seconds > 0 && record.end <= cutoff);
   return { current, asOf, lastDay, cutoff, records, eligible, duplicate };
+}
+
+/** 이번 기록으로 내 리그(가장 높이 오른 칸)가 올랐는지 */
+function ladderChange(before, after, walking) {
+  const from = cellOf(before.peakPower);
+  const to = walking ? from : cellOf(after.peakPower);
+  return { cell: to, promoted: to > from, leagueUp: leagueOf(to).league > leagueOf(from).league,
+    opponentCell: after.cell };
 }
 
 function feedback(target, battery) {
@@ -216,9 +283,10 @@ export function checkRun(partialRun, recentRuns = [], options = {}) {
 export function applyRun(body, run, recentRuns = [], options = {}) {
   if (body != null) displayStats(body);
   const { current, asOf, lastDay, cutoff, records, eligible, duplicate } = runInput(run, recentRuns, options);
-  const before = calculate(sessionsThrough(records, cutoff), asOf, lastDay, undefined, current.day);
+  const start = startOf(options);
+  const before = calculate(sessionsThrough(records, cutoff), asOf, lastDay, undefined, current.day, start);
   const after = duplicate || !eligible ? before
-    : calculate(sessionsThrough([...records, current], cutoff), asOf, lastDay, current.id);
+    : calculate(sessionsThrough([...records, current], cutoff), asOf, lastDay, current.id, undefined, start);
   const target = after.target;
   const overlap = !target && eligible && !duplicate;
   const f = after.weeks.get(target?.weekStart)?.ratio ?? 1;
@@ -238,9 +306,14 @@ export function applyRun(body, run, recentRuns = [], options = {}) {
     walking ? 0 : roundTenth(newStats[key] - oldStats[key]) || 0]));
   const sweatTotal = (weeks) => Math.round(0.3 * sum(Array.from(weeks.values(), (week) => week.sweatLoad * week.ratio)));
   const reasons = walking
-    ? [{ code: 'activity-walk', text: '걷기 기록이라 성장에 넣지 않았어요. 기록은 그대로 저장돼요.' }]
+    ? [current.notRun === 'cadence'
+      ? { code: 'cadence-walk', text: '걸음에 가까운 기록이라 성장에 넣지 않았어요. 기록은 그대로 저장돼요.' }
+      : current.notRun === 'other'
+        ? { code: 'activity-other', text: '달리기 기록이 아니라서 성장에 넣지 않았어요. 기록은 그대로 저장돼요.' }
+        : { code: 'activity-walk', text: '걷기 기록이라 성장에 넣지 않았어요. 기록은 그대로 저장돼요.' }]
     : growthReasons(capped, target, overlap, current.seconds);
   return { body: after.body, gains, recognized, capped, reasons,
     rewards: { sweat: walking ? 0 : Math.max(0, sweatTotal(after.weeks) - sweatTotal(before.weeks)) },
-    stageUp: !walking && after.body.stage > before.body.stage, ...feedback(target, before.battery) };
+    stageUp: !walking && after.body.stage > before.body.stage,
+    ladder: ladderChange(before.body, after.body, walking), ...feedback(target, before.battery) };
 }

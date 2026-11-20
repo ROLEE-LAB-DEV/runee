@@ -134,7 +134,7 @@
   --grade-5-ink: #845c00;
 
   /* ---------- 그라데이션 ---------- */
-  --grad-sun:   linear-gradient(135deg, #ff7a3d 0%, #f24a2c 55%, #e8336a 100%);
+  --grad-sun:   linear-gradient(135deg, #ea5a1e 0%, #d93a22 55%, #cc2c5c 100%); /* 흰 글자 대비 가운데 4.5:1 이상으로 약간 진하게(4차) */
   --grad-dawn:  linear-gradient(180deg, #ffe9dc 0%, #ffd6c2 60%, #ffc7b0 100%);
   --grad-mint:  linear-gradient(135deg, #3fe0b4 0%, #12b07f 100%);
   --grad-gold:  linear-gradient(135deg, #ffe07a 0%, #ffb800 60%, #ff8f1f 100%);

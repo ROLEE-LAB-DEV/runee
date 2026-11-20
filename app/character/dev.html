@@ -86,7 +86,7 @@ function picChips(title, list, preview, get, set, head) {
 }
 // 그림 묶음(그림체) 바꾸기: 앱에서는 settings.artPack, 여기서는 setArtPack
 let pack = localStorage.getItem('rn-char-dev-pack') || 'default';
-character.setArtPack(pack === 'default' ? null : pack);
+await character.setArtPack(pack === 'default' ? null : pack);   // 묶음 좌표를 다 불러온 뒤 그린다(지연 불러오기)
 chips('그림 묶음 (개발 확인용, 앱 설정에는 기본만)', [{ id: 'default', name: '기본(T5)' }, { id: 's4', name: '옛 미리보기 S4' }, { id: 's25', name: '옛 미리보기 S25' }], () => pack, id => { pack = id; localStorage.setItem('rn-char-dev-pack', id); location.reload(); });
 const L = k => ({ get: () => ch.look[k], set: v => { ch.look[k] = v; delete ch._preset; } });
 chips('완성 캐릭터에서 시작', O.presets, () => ch._preset, id => { const p = O.presets.find(x => x.id === id); ch.look = { ...p.look }; ch.bodyType = p.bodyType; ch._preset = id; });

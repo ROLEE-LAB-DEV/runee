@@ -4,6 +4,8 @@
 //   sweat       위 둘의 합(다른 화면과 다른 방이 읽는 값. 이 파일의 함수로만 고친다)
 // 쓸 때는 합쳐서 쓴다(외형 전용). 보유 상한은 800이고 넘는 양은 쌓이지 않는다.
 export const SWEAT_CAP = 800;
+const room = w => Math.max(0, SWEAT_CAP - (w.sweatRun + w.sweatBattle));
+const credit = (w, n) => Math.min(Math.max(0, n), room(w));
 
 export function normalize(w) {
   const x = { materials: {}, ...(w || {}) };
@@ -14,6 +16,8 @@ export function normalize(w) {
   // 다른 방이 sweat만 직접 올렸다면 그 차이는 대결 몫으로 본다
   const total = x.sweatRun + x.sweatBattle;
   if ((x.sweat || 0) > total) x.sweatBattle += x.sweat - total;
+  x.sweatRun = Math.min(SWEAT_CAP, x.sweatRun);
+  x.sweatBattle = Math.min(SWEAT_CAP - x.sweatRun, x.sweatBattle);
   x.sweat = x.sweatRun + x.sweatBattle;
   return x;
 }
@@ -21,12 +25,21 @@ export function normalize(w) {
 export function make(store) {
   const read = () => normalize(store.get('wallet'));
   const write = w => { w.sweat = w.sweatRun + w.sweatBattle; store.set('wallet', w); return w; };
-  const room = w => Math.max(0, SWEAT_CAP - (w.sweatRun + w.sweatBattle));
   return {
     total: () => read().sweat,
     /** 달리기 땀방울을 더한다. 돌려주는 값: 실제로 쌓인 양(상한 때문에 줄 수 있음) */
-    earnRun(n) { const w = read(); const add = Math.min(Math.max(0, n), room(w)); w.sweatRun += add; w.runSweatEarned += Math.max(0, n); write(w); return add; },
-    earnBattle(n) { const w = read(); const add = Math.min(Math.max(0, n), room(w)); w.sweatBattle += add; write(w); return add; },
+    earnRun(n) { const w = read(); const add = credit(w, n); w.sweatRun += add; w.runSweatEarned += Math.max(0, n); write(w); return add; },
+    earnBattle(n, rewardIds = []) {
+      const w = read();
+      const add = credit(w, n);
+      w.sweatBattle += add;
+      if (rewardIds.length) {
+        w.battleSweat = (w.battleSweat ?? 0) + n;
+        w.appliedRewardIds = rewardIds;
+      }
+      write(w);
+      return add;
+    },
     /** 합쳐서 쓴다(대결 몫부터). 모자라면 false */
     spend(n) {
       const w = read(); if (w.sweatRun + w.sweatBattle < n) return false;

@@ -5,6 +5,7 @@ import { cardLayout } from './card-layout.js';
 import { sceneIsVisible } from './scenes.js';
 import { timeOfDay } from './share-details.js';
 import { shortenRunnerType } from './runner-type.js';
+import { drawFrameSkin } from './skins.js';
 
 export function shareRoute(run, prepared, options) {
   return visibleRoute(prepared, { ...options, seed: run.id });
@@ -15,6 +16,7 @@ const FONT = '"Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothi
 const INTRO_END = 0.08;
 const RUN_END = 0.73;
 const FINISH_END = 0.79;
+const STEPS = 12.8;   // 영상 전체(8초) 동안의 걸음 주기 수
 const EMPTY_VIEW = { lat: 0, lon: 0, mpp: 5 };
 const views = new WeakMap();
 
@@ -95,7 +97,10 @@ function header(ctx, spec, layout, showPlace) {
     const period = timeOfDay(run.startedAt);
     if (period) text(ctx, period, inset + textWidth(ctx, date, 42, 800) + 18, dateY, 27, night.sub, { weight: 600 });
   }
-  const place = [...new Set([run.title, run.place].filter(Boolean))].join(" · ");
+  // 가져온 GPX의 제목(파일 이름·앱이 붙인 이름)에는 집 주소 등이 들어 있을 수 있어 그림에 넣지 않는다(남은 문제 ②).
+  // 공유되는 글은 사용자가 이 화면에서 직접 쓴 문구(nickname)뿐이다.
+  const title = run.source === "gpx" ? null : run.title;
+  const place = [...new Set([title, run.place].filter(Boolean))].join(" · ");
   const subtitle = [showPlace && place, nickname].filter(Boolean).join(" · ");
   if (subtitle) {
     const square = destination === "square";
@@ -136,17 +141,81 @@ function paintTrail(ctx, route, view, w, h, progressM, color) {
   ctx.restore();
 }
 
-function paintMap(ctx, spec, route, mapBox, progressM, runnerDistanceM, character, showPlace, moving) {
+// ---- 배경 한 번만 그리기 + 길을 따라가는 카메라 (인증 품질 2차, 2026-11-19) ----
+// 배경(땅·지도·지명)은 전체 길이 보이는 화면을 BG_SCALE배 크게 한 번 그려 두고, 매 장면은 그 그림의 한 부분을 잘라 깐다.
+// 그 위에 길·km 점·러너만 새로 그린다. 영상·GIF 만들기와 미리보기 재생이 빨라진다(남은 문제 ④).
+const BG_MAX_PX = 2400;
+const bgCache = new WeakMap();   // route.pts → { key, layers: Map(mapOrNull → canvas), K, full }
+const uiOf = (w, h) => Math.max(0.42, Math.min(1.5, Math.min(w, h) / 960));
+
+function bgCanvas(width, height) {
+  if (typeof document === "undefined") return new OffscreenCanvas(width, height);
+  const canvas = document.createElement("canvas");
+  canvas.width = width; canvas.height = height;
+  return canvas;
+}
+
+function backgroundLayer(spec, route, w, h, full, map, showPlace, K) {
+  const key = [w, h, spec.theme ?? "game", showPlace ? 1 : 0, K].join("|");
+  let entry = bgCache.get(route.pts);
+  if (!entry || entry.key !== key) { entry = { key, layers: new Map() }; bgCache.set(route.pts, entry); }
+  const id = map ?? "none";
+  if (!entry.layers.has(id)) {
+    const W = Math.round(w * K), H = Math.round(h * K);
+    const canvas = bgCanvas(W, H);
+    const c = canvas.getContext("2d");
+    drawScene(c, {
+      w: W, h: H, view: { ...full, mpp: full.mpp / K }, map, theme: spec.theme ?? "game", route: null,
+      options: { ui: uiOf(w, h) * K, km: false, compass: false, scaleBar: false, credit: false, frame: false, grid: true, names: showPlace },
+    });
+    entry.layers.set(id, canvas);
+  }
+  return entry.layers.get(id);
+}
+
+// 카메라: 출발 뒤 러너 쪽으로 다가가 따라가고, 완주 전에 다시 길 전체로 물러난다. 사진(still)·움직임 줄이기에서는 전체 길.
+function cameraView(full, route, runnerDistanceM, w, zoom) {
+  if (!(zoom > 0)) return full;
+  const target = Math.max(full.mpp * 0.42, 520 / w);   // 화면 너비에 약 520m 이상은 보이게
+  if (target >= full.mpp) return full;
+  const p = pointAt(route, runnerDistanceM);
+  if (!p) return full;
+  const z = zoom * zoom * (3 - 2 * zoom);
+  return { ...full, lat: full.lat + (p.lat - full.lat) * z, lon: full.lon + (p.lon - full.lon) * z, mpp: full.mpp + (target - full.mpp) * z };
+}
+
+function paintMap(ctx, spec, route, mapBox, progressM, runnerDistanceM, character, showPlace, moving, zoom = 0) {
   const [x, y, w, h] = mapBox;
-  const view = fittedView(route.pts, w, h);
+  const full = fittedView(route.pts, w, h);
+  const view = cameraView(full, route, runnerDistanceM, w, zoom);
+  const map = route.pts.length ? spec.map ?? null : null;
+  const mapOpacity = spec.options?.mapOpacity ?? 1;
   ctx.save();
   ctx.translate(x, y);
+  ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip();
+  const canCache = typeof document !== "undefined" || typeof OffscreenCanvas !== "undefined";
+  const cached = canCache && !full.gridOnly && route.pts.length > 0;
+  if (cached) {
+    const K = Math.max(1, Math.min(full.mpp / Math.max(full.mpp * 0.42, 520 / w), BG_MAX_PX / Math.max(w, h)));
+    const hiView = { ...full, mpp: full.mpp / K };
+    const W = Math.round(w * K), H = Math.round(h * K);
+    const c = project(hiView, W, H, view.lat, view.lon);
+    const sw = w * view.mpp / hiView.mpp, sh = h * view.mpp / hiView.mpp;
+    const put = layer => ctx.drawImage(layer, c.x - sw / 2, c.y - sh / 2, sw, sh, 0, 0, w, h);
+    ctx.fillStyle = night.bg; ctx.fillRect(0, 0, w, h);
+    if (!map || mapOpacity < 1) put(backgroundLayer(spec, route, w, h, full, null, showPlace, K));
+    if (map && mapOpacity > 0) {
+      ctx.save(); ctx.globalAlpha *= mapOpacity;
+      put(backgroundLayer(spec, route, w, h, full, map, showPlace, K));
+      ctx.restore();
+    }
+  }
   drawScene(ctx, {
-    w, h, view, map: route.pts.length ? spec.map ?? null : null,
-    theme: spec.theme ?? "game", route, progressM, runnerDistanceM, character,
+    w, h, view, map, theme: spec.theme ?? "game", route, progressM, runnerDistanceM, character,
     options: {
       km: true, compass: false, scaleBar: false, credit: false, frame: false, grid: true,
-      names: showPlace, showKmNumbers: moving && spec.options?.showKmNumbers !== false, mapOpacity: spec.options?.mapOpacity,
+      background: cached ? "skip" : undefined,
+      names: showPlace, showKmNumbers: moving && spec.options?.showKmNumbers !== false, mapOpacity,
     },
   });
   if (moving) paintTrail(ctx, route, view, w, h, progressM, night.accent);
@@ -248,6 +317,36 @@ function popText(ctx, value, [x, y, w, h]) {
   ctx.fillText(value, cx, cy);
 }
 
+// 영상 마지막 장면: 지도 위를 어둡게 덮고 내 러너(서 있는 모습) + "오늘의 러너" + 외형 단계 이름. 비교·순위·링크 없음.
+function finale(ctx, spec, layout, [x, y, w, h], k) {
+  const e = k * k * (3 - 2 * k);
+  ctx.save();
+  ctx.globalAlpha = 0.72 * e;
+  ctx.fillStyle = night.bg;
+  ctx.fillRect(x, y, w, h);
+  ctx.globalAlpha = e;
+  const img = spec.character?.stand ?? spec.character?.img;
+  const iw = img?.naturalWidth ?? img?.width, ih = img?.naturalHeight ?? img?.height;
+  const label = spec.stageName ? "오늘의 러너: " + spec.stageName : "오늘의 러너";
+  const textY = y + h * 0.86;
+  if (iw > 0 && ih > 0) {
+    const H = Math.min(h * 0.62, 520), W = H * iw / ih;
+    ctx.drawImage(img, x + (w - W) / 2, textY - 64 - H + (1 - e) * 30, W, H);
+    // 2차 고양이: 러너 곁에서 기다리다(앉기) 러너가 서면 마중한다(일어서서 손 흔들기). 고양이가 아니면 petEnd가 없다.
+    const cat = spec.character?.petEnd && (k < 0.45 ? spec.character.petEnd.sit : spec.character.petEnd.greet);
+    if (cat?.naturalWidth > 0) {
+      const ch = H * (k < 0.45 ? 0.42 : 0.6), cw = ch * cat.naturalWidth / cat.naturalHeight;
+      ctx.drawImage(cat, x + (w + W) / 2 - cw * 0.35, textY - 64 - ch + (1 - e) * 30, cw, ch);
+    }
+  }
+  const size = 52;
+  const tw = textWidth(ctx, label, size, 900);
+  const fit = Math.min(1, (w - 2 * layout.inset) / (tw + 60));
+  panel(ctx, x + (w - (tw + 60) * fit) / 2, textY - size * fit - 8, (tw + 60) * fit, (size + 36) * fit, 24 * fit, "rgba(255,255,255,.12)", "rgba(255,255,255,.2)");
+  text(ctx, label, x + w / 2, textY + 8 * fit, size * fit, night.text, { align: "center", weight: 900 });
+  ctx.restore();
+}
+
 export function renderCard(ctx, spec, t) {
   const runnerType = shortenRunnerType(spec.runnerType);
   const layout = cardLayout(spec.size, Boolean(runnerType));
@@ -272,6 +371,8 @@ export function renderCard(ctx, spec, t) {
     img: spec.character.img, heightPx: layout.runnerHeight,
     flip: Math.sin((bearing ?? 90) * Math.PI / 180) < -.15,
     bob: moving && !reducedMotion ? (time - INTRO_END) * 30 % 1 : 0,
+    // 움직임 컷: 8초 영상에서 초당 약 1.6걸음(컷 13장/초). 움직임 줄이기면 첫 컷
+    phase: moving && !reducedMotion ? (time * STEPS) % 1 : 0,
   } : null;
 
   ctx.save();
@@ -279,7 +380,9 @@ export function renderCard(ctx, spec, t) {
   ctx.fillStyle = night.bg;
   ctx.fillRect(0, 0, width, height);
   if (points.length || hidden) {
-    paintMap(ctx, spec, route, mapBox, progress === 1 ? null : progressM, runnerDistance, character, showPlace, moving);
+    const animated = !spec.still && !reducedMotion && !hidden;
+    const zoom = animated ? Math.min(clamp((time - INTRO_END) / 0.1), clamp((RUN_END - time) / 0.08)) : 0;
+    paintMap(ctx, spec, route, mapBox, progress === 1 ? null : progressM, runnerDistance, character, showPlace, moving, zoom);
   } else {
     text(ctx, "경로 기록 없음", width / 2, height * .38, 42, night.sub, { align: "center" });
   }
@@ -295,7 +398,10 @@ export function renderCard(ctx, spec, t) {
   }
   if (points.length && time < INTRO_END) popText(ctx, "출발!", mapBox);
   if (points.length && time >= RUN_END && time < FINISH_END) popText(ctx, "완주!", mapBox);
-  record(ctx, stats, spec.growth, runnerType, layout, moving);
+  const ending = !spec.still && time >= FINISH_END && points.length > 0;
+  // 마지막 장면에서는 숫자를 거리·시간·페이스 3개로만 둔다(성장 숫자는 빼고, research/44 7번)
+  record(ctx, stats, ending ? null : spec.growth, runnerType, layout, moving);
+  if (ending) finale(ctx, spec, layout, mapBox, clamp((time - FINISH_END) / 0.08));
   const note = showNote ? hideNote(route) : "";
   if (note) text(ctx, note, layout.inset, Math.min(layout.bottom + 53, height - layout.inset * .55), 22, night.sub, { weight: 600 });
   if (time >= FINISH_END && sceneIsVisible(spec.scene, route)) {
@@ -308,6 +414,7 @@ export function renderCard(ctx, spec, t) {
     panel(ctx, creditX - 290, creditY - 23, 299, 32, 8, "rgba(27,29,46,.86)");
     text(ctx, CREDIT, creditX, creditY, 18, night.text, { align: "right", maxWidth: 282, weight: 500 });
   }
+  if (spec.frame && spec.frame !== "none") drawFrameSkin(ctx, spec.frame, width, height);
   ctx.restore();
 }
 

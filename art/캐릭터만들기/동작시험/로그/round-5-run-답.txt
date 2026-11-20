@@ -1,0 +1,3 @@
+Created and saved the 1536×1024 sprite sheet at [round-5-run.png](C:/Users/user/Documents/runee/art/캐릭터만들기/동작시험/칸/round-5-run.png).
+
+The built-in image generation tool used the first image for the character and the second for style, with the requested eight-frame running cycle as the prompt. The generated poses are an approximation: the watch is not visible in the bottom row, and the exact leg and arm positions vary from the specification.

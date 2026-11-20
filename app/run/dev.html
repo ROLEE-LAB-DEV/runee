@@ -26,9 +26,10 @@
   <script type="module">
     import { mount } from './index.js';
     import * as labels from '../core/labels.js';
-    import { button, card, h, header } from '../core/ui.js';
+    import * as ui from '../core/ui.js';
     import * as engine from './lib/engine-lite.js';
 
+    const { button, card, h, header, toast } = ui;
     const preset = new URL('../assets/character/preset/p01/', import.meta.url);
     const frame = document.querySelector('#frame');
     const screen = document.querySelector('#screen');
@@ -74,7 +75,7 @@
       runId = params.runId ?? runId;
       for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.route === route));
       if (route === 'run' || route === 'share') {
-        current = mount(container, { route, params: { runId }, store, navigate, character, engine, labels });
+        current = mount(container, { route, params: { runId }, store, navigate, character, engine, labels, ui, toast });
       } else {
         container.replaceChildren(h('div', { class: 'j4-stack' },
           header(labels.ROUTES[route]),

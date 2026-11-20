@@ -29,7 +29,7 @@
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: linear-gradient(180deg, transparent 57%, color-mix(in srgb, var(--ink-900) 82%, transparent) 84%, var(--ink-900));
+  background: linear-gradient(180deg, transparent 42%, color-mix(in srgb, var(--ink-900) 70%, transparent) 66%, var(--ink-900) 82%); /* 아래 글자 대비를 위해 어두운 띠를 위로 넓힘(5차) */
   pointer-events: none;
 }
 
@@ -341,4 +341,15 @@
   .home-gain-float {
     animation: none;
   }
+}
+
+/* 쉬는 날(오늘 달린 기록 없음): 펫이 낮잠 자는 그림 */
+.home-nap {
+  position: absolute;
+  right: var(--sp-3);
+  bottom: 118px;
+  z-index: 1;
+  width: 104px;
+  height: auto;
+  pointer-events: none;
 }

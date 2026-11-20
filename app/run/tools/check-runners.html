@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>인증 러너·지도 점검 — 몸 20개 + 지도 층</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 16px; background: #f6efe9; }
+  #sum { font-size: 18px; font-weight: 700; margin: 8px 0; }
+  .grid { display: grid; grid-template-columns: repeat(5, 200px); gap: 8px; }
+  figure { margin: 0; background: #fff; padding: 4px; border: 3px solid #3a3; }
+  figure.bad { border-color: #d22; }
+  figure canvas { width: 192px; display: block; }
+  figcaption { font-size: 12px; }
+</style>
+<h1>인증 러너 점검 (게임·캐릭터 방, 2026-11-19)</h1>
+<p>달리기 움직임 컷이 있는 몸 20개 모두를, 인증 화면과 같은 길(<code>runnerSprite</code> → <code>renderStill</code>)로 그려
+  ① 컷 8장이 붙었는지(한 장 그림·견본 그림으로 물러서면 실패), ② 컷마다 그림이 비어 있지 않은지, ③ 인증 카드의 지도 칸에 러너가 실제로 찍혔는지(러너 없이 그린 것과 견줌), ④ 견본 지도와 함께 그리면 지도 층(거리·공원·건물)이 실제로 깔리는지 본다.
+  결과는 <code>window.result</code>(<code>{ pass, fail, rows }</code>)에도 남는다. 열기: 프로젝트 맨 위를 뿌리로 서버를 띄우고 <code>/app/run/tools/check-runners.html</code>.</p>
+<div id="sum">점검 중…</div>
+<div class="grid" id="grid"></div>
+<script type="module">
+import * as character from '../../character/index.js';
+import { runnerSprite } from '../index.js';
+import { renderStill } from '../lib/card.js';
+import { prepareRoute } from '../lib/geo.js';
+import { cardSize } from '../lib/card-layout.js';
+import { cardLayout } from '../lib/card-layout.js';
+import { createMapStore } from '../lib/mapstore.js';
+
+const HAIR = { a: 'short-up', b: 'ponytail' };
+const route = prepareRoute(Array.from({ length: 60 }, (_, i) => {
+  const a = i / 59 * Math.PI * 1.6;
+  return { lat: 37.52 + Math.sin(a) * 0.006, lon: 127.12 + Math.cos(a) * 0.008, t: i * 20 };
+}));
+const spec0 = {
+  run: { distanceM: route.totalM, durationSec: 1180, startedAt: '2026-11-19T07:00:00+09:00', source: 'sample' },
+  route: { ...route, segments: [route.pts] }, map: null, theme: 'game', size: cardSize('feed'), nickname: '', options: {},
+};
+
+function opaqueShare(c) {
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let n = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i] > 128) n++;
+  return n / (c.width * c.height);
+}
+function draw(spec) {
+  const [w, h] = spec.size;
+  const c = document.createElement('canvas');
+  c.width = w / 2; c.height = h / 2;
+  renderStill(c.getContext('2d'), { ...spec, size: [c.width, c.height] });
+  return c;
+}
+function changedPixels(a, b) {
+  const [x, y, w, hh] = cardLayout(spec0.size).mapBox.map(v => Math.round(v / 2));
+  const A = a.getContext('2d').getImageData(x, y, w, hh).data, B = b.getContext('2d').getImageData(x, y, w, hh).data;
+  let n = 0;
+  for (let i = 0; i < A.length; i += 4) if (Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) > 60) n++;
+  return n;
+}
+
+const rows = [];
+const empty = draw({ ...spec0, character: null });
+for (const build of ['a', 'b']) for (const bodyType of ['round', 'slim']) for (let stage = 1; stage <= 5; stage++) {
+  const name = `${build === 'b' ? 'f-' : ''}${bodyType}-${stage}`;
+  const look = { id: 'me', name: '점검', look: { hair: HAIR[build], build }, bodyType, stage, equipped: { pet: 'pet-dog', top: 'top-1' } };
+  const store = { get: key => key === 'character' ? look : key === 'settings' ? {} : null };
+  const ctx = { store, character, petLook: () => ({ petStage: 3, petWear: null }), labels: null };
+  const problems = [];
+  let sprite, card;
+  await new Promise(r => { const m = new MessageChannel(); m.port1.onmessage = r; m.port2.postMessage(0); });   // 몸마다 한숨 돌리기(숨긴 탭에서도 느려지지 않게 setTimeout 대신)
+  const t0 = performance.now();
+  try {
+    if (!character.hasRunCycle(look)) problems.push('컷 그림 없음');
+    sprite = await runnerSprite(ctx);
+    if (!sprite?.frames || sprite.frames.length !== 8) problems.push('컷 8장이 아님(한 장 그림으로 물러섬)');
+    else sprite.frames.forEach((f, i) => { const s = opaqueShare(f); if (s < 0.08) problems.push(`컷 ${i + 1} 거의 빔(${(s * 100).toFixed(1)}%)`); });
+    card = draw({ ...spec0, character: { img: sprite } });
+    const changed = changedPixels(card, empty);
+    if (changed < 400) problems.push(`카드에 러너가 거의 안 보임(바뀐 점 ${changed})`);
+  } catch (e) { problems.push('오류: ' + e.message); }
+  rows.push({ name, ok: problems.length === 0, problems, ms: Math.round(performance.now() - t0) });
+  const fig = document.createElement('figure');
+  if (problems.length) fig.className = 'bad';
+  if (card) fig.append(card);
+  const cap = document.createElement('figcaption');
+  cap.textContent = name + (problems.length ? ' ✗ ' + problems.join(', ') : ' ✓') + ` (${rows.at(-1).ms}ms)`;
+  fig.append(cap);
+  document.getElementById('grid').append(fig);
+}
+// ④ 지도 층: 견본 지도(올림픽공원) 안의 길을 지도와 함께 그리면, 지도 없이 그린 것보다 지도 칸이 충분히 달라야 한다
+//    (2026-11-19 본기지 검수: 배경 한 장 미리 그리기 뒤 지도 없이 길만 남는 일이 없는지)
+{
+  const problems = [];
+  let card;
+  try {
+    const index = await (await fetch('../mapdata/index.json')).json();
+    const park = index.find(m => m.id === 'olympic-park');
+    const [s0, w0, n0, e0] = park.bbox;
+    const cy = (s0 + n0) / 2, cx = (w0 + e0) / 2;
+    const r2 = prepareRoute(Array.from({ length: 60 }, (_, i) => {
+      const a = i / 59 * Math.PI * 1.6;
+      return { lat: cy + Math.sin(a) * (n0 - s0) * 0.25, lon: cx + Math.cos(a) * (e0 - w0) * 0.25, t: i * 20 };
+    }));
+    const maps = createMapStore({ baseUrl: new URL('../mapdata/', import.meta.url).href });
+    const { map } = await maps.getMapFor(r2.pts, {});
+    if (!map) problems.push('견본 지도를 못 받음');
+    const spec = { ...spec0, route: { ...r2, segments: [r2.pts] }, run: { ...spec0.run, distanceM: r2.totalM } };
+    const plain = draw({ ...spec, map: null, character: null });
+    card = draw({ ...spec, map, character: null });
+    const [x, y, w, hh] = cardLayout(spec0.size).mapBox.map(v => Math.round(v / 2));
+    const share = changedPixels(card, plain) / (w * hh);
+    if (share < 0.03) problems.push(`지도 층이 거의 비었음(바뀐 점 ${(share * 100).toFixed(1)}%)`);
+    rows.push({ name: '지도 층', ok: !problems.length, problems, share });
+  } catch (e) { problems.push('오류: ' + e.message); rows.push({ name: '지도 층', ok: false, problems }); }
+  const fig = document.createElement('figure');
+  if (problems.length) fig.className = 'bad';
+  if (card) fig.append(card);
+  const cap = document.createElement('figcaption');
+  cap.textContent = '지도 층' + (problems.length ? ' ✗ ' + problems.join(', ') : ' ✓');
+  fig.append(cap);
+  document.getElementById('grid').append(fig);
+}
+const fail = rows.filter(r => !r.ok).length;
+window.result = { pass: rows.length - fail, fail, rows };
+document.getElementById('sum').textContent = fail ? `실패 ${fail} / ${rows.length}` : `통과 ${rows.length} / ${rows.length}`;
+document.title = (fail ? '실패 ' : '통과 ') + document.title;
+</script>
+</html>

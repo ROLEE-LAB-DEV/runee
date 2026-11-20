@@ -1,0 +1,3 @@
+Created the 1536×1024 sprite sheet using the built-in image generation tool and saved it to [f-slim-5-run.png](C:/Users/user/Documents/runee/art/캐릭터만들기/동작시험/칸/f-slim-5-run.png).
+
+The sheet contains eight frames in a 4×2 grid. The generated poses are closer to three-quarter views than exact side views, and the arm swing does not clearly alternate in every frame.

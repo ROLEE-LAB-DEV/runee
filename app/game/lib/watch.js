@@ -1,14 +1,18 @@
 import { runnerLooks } from './data.js';
 import { button, card, closeButton, distance, el, fallbackPicture, icon, portrait, runnerName, title } from './ui.js';
+import { createWorld, LANES } from './scene.js';
 
 const MAX_WINDOW = 600;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+// 앞뒤 줄(깊이): 뒤 줄일수록 작고 길 윗면에 가깝다. 발 위치는 scene.js의 LANES(길 윗면에서 아래로)
 const depths = [
-  { height: 80, foot: 136, offset: 12 },
-  { height: 96, foot: 192, offset: 4 },
-  { height: 116, foot: 252, offset: -4 },
-  { height: 130, foot: 320, offset: -12 },
+  { height: 80, lane: 0, offset: 12 },
+  { height: 96, lane: 1, offset: 4 },
+  { height: 116, lane: 2, offset: -4 },
+  { height: 130, lane: 3, offset: -12 },
 ];
+const TRACK_INSET = 56;   // game.css .rg-track의 좌우 여백과 같다
+const STEP_MS = 80;       // 달리기 컷 한 장의 시간
 
 function closeFinishWindow({ replay, places }, duration) {
   const [first, second] = places;
@@ -29,9 +33,9 @@ function closeFinishWindow({ replay, places }, duration) {
     end: finishT * duration + 350 };
 }
 
-async function runnerFrames(character, look) {
+async function runnerFrames(character, look, withPet = false, pet = {}) {
   try {
-    const frames = await character.runFrames?.(look, { size: 130, count: 8 });
+    const frames = await character.runFrames?.(look, { size: 130, count: 8, withPet, petStage: pet.petStage, petWear: pet.petWear });
     if (frames?.length) return frames;
   } catch {
     // A still image can work even when the animation is unavailable.
@@ -76,7 +80,10 @@ export function watch(ctx, draft, result, onFinish, onClose) {
   const closeCaption = el('p', { className: 'rn-badge rg-close-caption', 'aria-hidden': 'true', hidden: '' }, '접전!');
   const closeAnnouncement = el('span', { className: 'rn-sr', role: 'status' });
   const track = el('div', { className: 'rg-track' });
-  const scene = el('div', { className: 'rg-scene' }, el('div', { className: 'rg-arena-back' }), track, speech, closeCaption);
+  const worldCanvas = el('canvas', { className: 'rg-world', 'aria-hidden': 'true' });
+  const scene = el('div', { className: 'rg-scene rg-scene--' + (course.kind || 'flat') }, worldCanvas, track, speech, closeCaption);
+  const world = createWorld(worldCanvas, course);
+  let lastSize = '';
   const rows = Array.from({ length: 3 }, () => {
     const rank = el('strong', { className: 'rg-live-rank rn-num' });
     const name = el('span', { className: 'rg-live-name' });
@@ -138,7 +145,6 @@ export function watch(ctx, draft, result, onFinish, onClose) {
       if (depthIndex < 0) return;
       const depth = depths[zoom ? 1 + 2 * depthIndex : depthIndex];
       runner.node.style.setProperty('--rg-runner-height', depth.height + 'px');
-      runner.node.style.setProperty('--rg-foot', depth.foot + 'px');
       runner.node.style.zIndex = depthIndex + 1;
       const label = (index + 1) + ' ' + runner.name;
       const suffix = id === meId ? ' (나)' : '';
@@ -149,8 +155,15 @@ export function watch(ctx, draft, result, onFinish, onClose) {
       }
       if (!runner.loading && ctx.character && runner.look) {
         runner.loading = true;
-        runnerFrames(ctx.character, runner.look).then((frames) => {
-          if (!disposed) runner.frames = frames;
+        const cycle = !!ctx.character.hasRunCycle?.(runner.look);
+        let pet = {};
+        try { pet = id === meId ? ctx.petLook?.() ?? {} : {}; } catch { /* 다 큰 모습 */ }
+        runnerFrames(ctx.character, runner.look, id === meId, pet).then((frames) => {
+          if (disposed || !frames.length) return;
+          runner.frames = frames;
+          // 움직임 컷이 있는 몸은 컷을 넘기고, 없으면 예전처럼 위아래로 튄다
+          runner.node.classList.toggle('has-cycle', cycle);
+          runner.node.style.setProperty('--rg-aspect', (frames[0].width / frames[0].height).toFixed(3));
         }).catch(() => {});
       }
       if (lastOrder && lastOrder[index] !== id && !reduced.matches) {
@@ -207,6 +220,11 @@ export function watch(ctx, draft, result, onFinish, onClose) {
       front - cameraWidth / 2, back + cameraWidth / 2);
     const start = cameraCenter - cameraWidth / 2;
     const x = (meter) => 100 * (meter - start) / cameraWidth;
+    const size = scene.clientWidth + 'x' + scene.clientHeight;
+    if (size !== lastSize) { lastSize = size; world.resize(); }
+    const trackW = Math.max(1, scene.clientWidth - TRACK_INSET * 2);
+    const ground = world.draw({ start, width: cameraWidth, left: TRACK_INSET, trackW, reduced: reduced.matches,
+      finalStretch: scene.classList.contains('is-final') });
     fill.style.width = 100 * leader / course.distanceM + '%';
     progress.classList.toggle('has-close-faces', leader - myMeters < course.distanceM * .09);
     entrants.forEach(({ id }, index) => {
@@ -218,10 +236,16 @@ export function watch(ctx, draft, result, onFinish, onClose) {
       if (!depth) return;
       const behind = !zoom && id === meId && lastOrder.indexOf(id) >= 4;
       const position = behind ? Math.min(x(meter), 18) : x(meter);
-      runner.node.style.left = clamp(position + depth.offset, 0, 100) + '%';
+      const shown = clamp(position + depth.offset, 0, 100);
+      runner.node.style.left = shown + '%';
+      // 발은 그 자리의 길 높이 + 줄 깊이. 오르막에서는 앞으로, 내리막에서는 살짝 뒤로 기운다
+      const at = start + shown / 100 * cameraWidth;
+      runner.node.style.top = (ground.roadY(at) + LANES[depth.lane]) + 'px';
+      const lean = Math.atan(-ground.slope(at)) * 180 / Math.PI;
+      runner.node.style.setProperty('--rg-lean', (lean > 0 ? lean * 0.6 : lean * 0.35).toFixed(1) + 'deg');
       runner.node.classList.toggle('is-finished', runner.finished);
       if (runner.frames.length) {
-        const next = reduced.matches || runner.finished ? 0 : Math.floor(elapsed / 65 + index) % runner.frames.length;
+        const next = reduced.matches || runner.finished ? 0 : Math.floor(elapsed / STEP_MS + index * 3) % runner.frames.length;
         if (runner.shown !== next) {
           runner.sprite.replaceChildren(runner.frames[next]);
           runner.shown = next;

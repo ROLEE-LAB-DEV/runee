@@ -1,6 +1,6 @@
 import { courseFor, DAILY_LIMIT, dayOf, officialCount, playerData, reconcileBattleRewards,
   recordBattle, rewardHistory, seedOf } from './lib/data.js';
-import { badge, button, card, el, formatTime, hint, icon, localNotice, points, portrait, profile, runnerName, title } from './lib/ui.js';
+import { badge, button, card, el, formatTime, hint, icon, localNotice, points, portrait, profile, runnerName, title, titleWithMatchInfo } from './lib/ui.js';
 import { watch } from './lib/watch.js';
 import { resultScreen } from './lib/result.js';
 import { runnerTypeName } from './lib/runner-type.js';
@@ -175,7 +175,7 @@ export function mount(container, ctx) {
         clipped > 0 ? hint('상한 때문에 ' + points(clipped) + '점이 빠졌어요.') : null));
     const content = el('div', { className: 'rg-screen rg-entry', 'data-theme': 'night' },
       el('header', { className: 'rg-entry-cover' },
-        el('div', { className: 'rg-page-head' }, title('캐릭터 대결', 1), badge(modeLabel())),
+        el('div', { className: 'rg-page-head' }, titleWithMatchInfo(ctx, title('캐릭터 대결', 1)), badge(modeLabel())),
         title(course.name)),
       el('p', { className: 'rn-card rn-card--tinted rn-card--tight rg-rule' },
         el('strong', {}, '달려서 키운 능력치 + 장착 아이템의 수치'), ' (상한 총 +' + points(engine.GEAR_CAP.total) + '점)로 겨뤄요'),

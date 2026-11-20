@@ -2,7 +2,11 @@
 /** @typedef {'front' | 'even' | 'closer'} Strategy */
 /** @typedef {{id: string, name: string, distanceM: number, kind: string, hint?: string}} Course */
 
-export const VERSION = 'runee-engine/1.8';
+export const VERSION = 'runee-engine/2.3';
+/** 달리는 발걸음으로 보는 문턱(분당 걸음 수). 기록을 읽는 쪽이 이 값 이상인 시간의 몫을 `runCadenceShare`로 넘긴다. [추정: 실제 기록으로 맞춘다] */
+export const RUN_CADENCE_SPM = 140;
+/** 달리는 발걸음의 몫이 이보다 작으면 기록 전체를 걸음으로 본다. 달리다 걷다 하는 초보의 기록(몫 0.3 안팎)은 남긴다. */
+export const RUN_CADENCE_MIN_SHARE = 0.2;
 export const GROWTH_SCALE = 1.05;
 // sim/v04 E3·E5 결과로 정한 값 (design/A2-게임규칙.md 4-3·4-5)
 export const DRAFT_SAVING = 0.0075;  // 앞사람 뒤 1초 안이면 힘 소모 -0.75%

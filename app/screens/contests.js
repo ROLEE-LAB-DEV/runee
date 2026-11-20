@@ -1,10 +1,11 @@
 const TABS = [['battle', '캐릭터 대결'], ['record', '기록 대회']];
-const BATTLE_NOTE = '캐릭터 대결의 보상은 게임 안의 것(땀방울·칭호·훈장·외형)만 있어요. 대결에는 달려서 키운 능력치와 장착 아이템의 수치가 쓰여요.';
+const BATTLE_NOTE = '캐릭터 대결의 보상은 게임 안의 것만 있어요.';
+const BATTLE_INFO = ['보상은 땀방울·칭호·메달·외형 같은 게임 안의 것만 있어요.', '대결에는 달려서 키운 능력치와 장착 아이템의 수치가 쓰여요.'];
 const RECORD_NOTE = '직접 입력한 기록은 대회에 쓰지 않아요. 실제 달리기 기록만 써요.';
 
 export function mount(container, ctx) {
   const { catalog, navigate, store, ui } = ctx;
-  const { badge, button, card, empty, h, header, icon, loadCss, note, sheet, soon } = ui;
+  const { badge, button, card, empty, h, header, icon, info, INFO, loadCss, note, sheet, soon, titleWithInfo } = ui;
   loadCss(import.meta.url, 'contests.css');
 
   const page = h('div', { class: 'rn-page rn-contests' });
@@ -65,7 +66,7 @@ export function mount(container, ctx) {
     const soonList = battles.filter(contest => contest.status !== 'open');
     const featured = daily && h('section', { class: 'rn-card rn-card--tinted rn-stack rn-contests__daily' },
       h('div', { class: 'rn-between' },
-        h('h2', { class: 'rn-h2' }, '오늘의 한 판'),
+        titleWithInfo(h('h2', { class: 'rn-h2' }, '오늘의 한 판'), '비슷한 실력끼리 붙어요', INFO.match),
         h('span', { class: 'rn-item__thumb' }, icon('swords'))),
       h('p', { class: 'rn-row' }, icon('clock'), '오늘 오후 8시'),
       h('p', { class: 'rn-sub' }, '달려서 키운 능력치와 장착 아이템의 수치로 겨뤄요'),
@@ -75,13 +76,13 @@ export function mount(container, ctx) {
     return [
       featured,
       h('section', { class: 'rn-stack' },
-        h('h2', { class: 'rn-h2' }, '지금 나갈 수 있는 대결'),
+        titleWithInfo(h('h2', { class: 'rn-h2' }, '지금 나갈 수 있는 대결'), '비슷한 실력끼리 붙어요', INFO.match),
         openNow.length ? card(h('div', { class: 'rn-list' }, openNow.map(rowOf)))
           : empty('지금 열린 대결이 없어요')),
       soonList.length ? h('section', { class: 'rn-stack rn-contests__later' },
         h('h2', { class: 'rn-h3' }, '곧 열려요'),
         card(h('div', { class: 'rn-list' }, soonList.map(rowOf)))) : null,
-      note(BATTLE_NOTE),
+      h('div', { class: 'rn-row' }, h('div', { style: { flex: '1', minWidth: '0' } }, note(BATTLE_NOTE)), info('대결 보상과 수치', BATTLE_INFO)),
     ];
   }
 
@@ -191,9 +192,9 @@ export function mount(container, ctx) {
         h('div', {}, h('dt', { class: 'rn-sub' }, label), h('dd', {}, value ?? '미정'))))),
       h('section', { class: 'rn-stack' }, h('h2', { class: 'rn-h2' }, '보상'), rewards),
       h('section', { class: 'rn-stack' },
-        h('h2', { class: 'rn-h2' }, '대회 규칙'),
+        titleWithInfo(h('h2', { class: 'rn-h2' }, '대회 규칙'), '대회 규칙', rules.filter(Boolean)),
         card(h('ul', { class: 'rn-contests__rules rn-sub' },
-          rules.filter(Boolean).map(rule => h('li', {}, rule))))));
+          rules.filter(Boolean).filter((rule, i) => i < 2 || (contest.id === 'town' && i === 2)).map(rule => h('li', {}, rule))))));
 
     if (contest.status === 'soon') {
       const matches = entry => isInterest(entry) && entry.contestId === contest.id;
@@ -211,13 +212,13 @@ export function mount(container, ctx) {
 
       updateInterest();
       unsubscribe = store.subscribe('entries', updateInterest);
-      page.append(interest, note('서버가 열리면 알려 드려요(준비 중)', 'bell'));
+      page.append(interest, note('관심 등록은 이 기기에 저장돼요. 알림은 폰 앱에서 열려요.', 'bell'));
     } else if (contest.status === 'later') {
       const later = button('나중에 열려요', null, 'block');
       later.disabled = true;
       page.append(later);
     } else {
-      page.append(button(soon('참가 준비 중'), () => ctx.toast('서버 대회는 아직 준비 중이에요'), 'block'));
+      { const wait = button('참가는 서버가 열리면 가능해요', null, 'block'); wait.disabled = true; page.append(wait); }
     }
   }
 

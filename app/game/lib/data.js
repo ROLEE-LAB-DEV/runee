@@ -1,4 +1,4 @@
-import { normalize as normalizeWallet } from '../../core/wallet.js';
+import { make as makeWallet, SWEAT_CAP } from '../../core/wallet.js';
 
 export const DAILY_LIMIT = 3;
 const koreaDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
@@ -50,11 +50,12 @@ export function playerData(ctx) {
   const { store, engine } = ctx;
   const body = store.get('body') ?? engine.newBody();
   const saved = store.get('character') ?? {};
-  const look = {
+  const actualLook = {
     ...saved,
     stage: engine.stageOf(body),
     bodyChangeVisible: store.get('settings')?.bodyChangeVisible,
   };
+  const look = ctx.shownCharacter ? ctx.shownCharacter(actualLook) : actualLook;
   // 가진 아이템 목록에 빈 칸·잘못된 항목이 섞여 있어도 멈추지 않게 거른다.
   const owned = (ctx.ownedItems?.() ?? store.get('inventory') ?? []).filter((item) => item && typeof item === 'object' && item.id);
   const gear = [...new Set(Object.values(saved.equipped ?? {}))]
@@ -77,23 +78,18 @@ export function rewardHistory(records, meId, courses) {
 }
 
 export function reconcileBattleRewards(store) {
-  const wallet = normalizeWallet(store.get('wallet'));
+  const wallet = store.get('wallet') ?? {};
   const applied = new Set(wallet.appliedRewardIds ?? []);
   const previouslyApplied = applied.size;
   let sweat = 0;
   for (const { rewardId, rewards } of store.get('battles') ?? []) {
     if (!rewardId || !rewards?.official || applied.has(rewardId)) continue;
     applied.add(rewardId);
-    sweat += rewards.sweat;
+    if (Number.isFinite(rewards.sweat)) sweat += Math.max(0, rewards.sweat);
   }
-  if (applied.size === previouslyApplied) return;
-  store.set('wallet', {
-    ...wallet,
-    sweat: wallet.sweat + sweat,
-    sweatBattle: wallet.sweatBattle + sweat,
-    battleSweat: (wallet.battleSweat ?? 0) + sweat,
-    appliedRewardIds: [...applied].slice(-300),
-  });
+  const save = makeWallet(store);
+  if (applied.size !== previouslyApplied) save.earnBattle(sweat, [...applied].slice(-300));
+  else if (wallet.sweat > SWEAT_CAP) save.normalize();
 }
 
 export function recordBattle({ store, engine, draft, result, rewards, history, at, contestId, strategy, todayCount }) {
@@ -114,6 +110,8 @@ export function recordBattle({ store, engine, draft, result, rewards, history, a
   const record = {
     id: 'battle-' + at + '-' + draft.seed + '-' + history.length,
     at, contestId, course, seed: draft.seed, official: rewards.official, strategy, meId,
+    gearSummary: Object.fromEntries(['shoes', 'top', 'accessory'].map(slot =>
+      [slot, draft.me.gear.find(item => item.slot === slot)?.id ?? null])),
     // Practice records carry the quota even when old official records leave the latest 200.
     officialCountAfter: todayCount + Number(rewards.official),
     entrants: draft.entrants.map(({ id, name, stats, gear, condition, strategy: plan }) => ({

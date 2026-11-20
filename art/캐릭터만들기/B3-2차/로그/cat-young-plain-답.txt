@@ -1,0 +1,3 @@
+Created and saved the 1536 × 1024 sprite sheet: [cat-young-plain.png](</C:/Users/user/Documents/runee/art/캐릭터만들기/B3-2차/원본/cat-young-plain.png>).
+
+I used the built-in image generation tool with your two references and the requested cat, poses, colors, and layout. The fourth pose faces more toward the viewer than a strict side view.

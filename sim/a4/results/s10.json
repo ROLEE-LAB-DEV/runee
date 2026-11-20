@@ -1,0 +1,609 @@
+{
+ "down": [
+  {
+   "scenario": "2주 쉼",
+   "bodyBefore": 54.9,
+   "bodyLowest": 53.9,
+   "0.5점 더 내려가면 바로": {
+    "winDuring": 7.3,
+    "top3During": 29.8,
+    "worstWeek": 6.7,
+    "weeksUnder3": 0,
+    "winFirst4Back": 13,
+    "downs": 1,
+    "ups": 3
+   },
+   "1.0점 더 내려가면 바로": {
+    "winDuring": 5.6,
+    "top3During": 27.1,
+    "worstWeek": 4.5,
+    "weeksUnder3": 0,
+    "winFirst4Back": 12.2,
+    "downs": 0,
+    "ups": 2
+   },
+   "8주 유예(요즘 8주 최고의 칸)": {
+    "winDuring": 5.6,
+    "top3During": 27.1,
+    "worstWeek": 4.5,
+    "weeksUnder3": 0,
+    "winFirst4Back": 12.2,
+    "downs": 0,
+    "ups": 2
+   },
+   "안 내려감(역대 최고의 칸)": {
+    "winDuring": 5.6,
+    "top3During": 27.1,
+    "worstWeek": 4.5,
+    "weeksUnder3": 0,
+    "winFirst4Back": 12.2,
+    "downs": 0,
+    "ups": 2
+   }
+  },
+  {
+   "scenario": "4주 쉼",
+   "bodyBefore": 54.9,
+   "bodyLowest": 52.9,
+   "0.5점 더 내려가면 바로": {
+    "winDuring": 8.3,
+    "top3During": 31.4,
+    "worstWeek": 6.7,
+    "weeksUnder3": 0,
+    "winFirst4Back": 12.8,
+    "downs": 1,
+    "ups": 3
+   },
+   "1.0점 더 내려가면 바로": {
+    "winDuring": 5.7,
+    "top3During": 26.9,
+    "worstWeek": 4.5,
+    "weeksUnder3": 0,
+    "winFirst4Back": 12.8,
+    "downs": 1,
+    "ups": 3
+   },
+   "8주 유예(요즘 8주 최고의 칸)": {
+    "winDuring": 3.7,
+    "top3During": 21.3,
+    "worstWeek": 1.2,
+    "weeksUnder3": 2,
+    "winFirst4Back": 10.6,
+    "downs": 0,
+    "ups": 2
+   },
+   "안 내려감(역대 최고의 칸)": {
+    "winDuring": 3.7,
+    "top3During": 21.3,
+    "worstWeek": 1.2,
+    "weeksUnder3": 2,
+    "winFirst4Back": 10.6,
+    "downs": 0,
+    "ups": 2
+   }
+  },
+  {
+   "scenario": "8주 쉼",
+   "bodyBefore": 54.9,
+   "bodyLowest": 49.3,
+   "0.5점 더 내려가면 바로": {
+    "winDuring": 8.4,
+    "top3During": 31.3,
+    "worstWeek": 5.9,
+    "weeksUnder3": 0,
+    "winFirst4Back": 12.1,
+    "downs": 4,
+    "ups": 6
+   },
+   "1.0점 더 내려가면 바로": {
+    "winDuring": 5.3,
+    "top3During": 25.9,
+    "worstWeek": 4.5,
+    "weeksUnder3": 0,
+    "winFirst4Back": 12.1,
+    "downs": 3,
+    "ups": 5
+   },
+   "8주 유예(요즘 8주 최고의 칸)": {
+    "winDuring": 1.9,
+    "top3During": 12.2,
+    "worstWeek": 0,
+    "weeksUnder3": 6,
+    "winFirst4Back": 9.3,
+    "downs": 1,
+    "ups": 3
+   },
+   "안 내려감(역대 최고의 칸)": {
+    "winDuring": 1.9,
+    "top3During": 12.2,
+    "worstWeek": 0,
+    "weeksUnder3": 6,
+    "winFirst4Back": 7.1,
+    "downs": 0,
+    "ups": 2
+   }
+  },
+  {
+   "scenario": "12주 쉼",
+   "bodyBefore": 54.9,
+   "bodyLowest": 46.5,
+   "0.5점 더 내려가면 바로": {
+    "winDuring": 8.7,
+    "top3During": 31.8,
+    "worstWeek": 5.2,
+    "weeksUnder3": 0,
+    "winFirst4Back": 14.8,
+    "downs": 5,
+    "ups": 7
+   },
+   "1.0점 더 내려가면 바로": {
+    "winDuring": 5.6,
+    "top3During": 26.3,
+    "worstWeek": 2.6,
+    "weeksUnder3": 1,
+    "winFirst4Back": 14.8,
+    "downs": 5,
+    "ups": 7
+   },
+   "8주 유예(요즘 8주 최고의 칸)": {
+    "winDuring": 1.3,
+    "top3During": 8.2,
+    "worstWeek": 0,
+    "weeksUnder3": 10,
+    "winFirst4Back": 9.5,
+    "downs": 2,
+    "ups": 4
+   },
+   "안 내려감(역대 최고의 칸)": {
+    "winDuring": 1.3,
+    "top3During": 8.1,
+    "worstWeek": 0,
+    "weeksUnder3": 10,
+    "winFirst4Back": 4.5,
+    "downs": 0,
+    "ups": 2
+   }
+  },
+  {
+   "scenario": "26주 쉼",
+   "bodyBefore": 54.9,
+   "bodyLowest": 42,
+   "0.5점 더 내려가면 바로": {
+    "winDuring": 8.7,
+    "top3During": 31.8,
+    "worstWeek": 3.3,
+    "weeksUnder3": 0,
+    "winFirst4Back": 14.2,
+    "downs": 7,
+    "ups": 9
+   },
+   "1.0점 더 내려가면 바로": {
+    "winDuring": 5.7,
+    "top3During": 26.6,
+    "worstWeek": 2.4,
+    "weeksUnder3": 2,
+    "winFirst4Back": 14.2,
+    "downs": 7,
+    "ups": 9
+   },
+   "8주 유예(요즘 8주 최고의 칸)": {
+    "winDuring": 0.9,
+    "top3During": 6.8,
+    "worstWeek": 0,
+    "weeksUnder3": 23,
+    "winFirst4Back": 14.2,
+    "downs": 7,
+    "ups": 9
+   },
+   "안 내려감(역대 최고의 칸)": {
+    "winDuring": 0.6,
+    "top3During": 3.8,
+    "worstWeek": 0,
+    "weeksUnder3": 24,
+    "winFirst4Back": 0.3,
+    "downs": 0,
+    "ups": 2
+   }
+  },
+  {
+   "scenario": "주 4회 → 주 1회로 줄임(26주)",
+   "bodyBefore": 54.9,
+   "bodyLowest": 52.2,
+   "0.5점 더 내려가면 바로": {
+    "winDuring": 11.9,
+    "top3During": 36.3,
+    "worstWeek": 5.2,
+    "weeksUnder3": 0,
+    "winFirst4Back": null,
+    "downs": 2,
+    "ups": 0
+   },
+   "1.0점 더 내려가면 바로": {
+    "winDuring": 4.3,
+    "top3During": 24,
+    "worstWeek": 2.8,
+    "weeksUnder3": 5,
+    "winFirst4Back": null,
+    "downs": 1,
+    "ups": 0
+   },
+   "8주 유예(요즘 8주 최고의 칸)": {
+    "winDuring": 7.7,
+    "top3During": 28.1,
+    "worstWeek": 0.9,
+    "weeksUnder3": 7,
+    "winFirst4Back": null,
+    "downs": 2,
+    "ups": 0
+   },
+   "안 내려감(역대 최고의 칸)": {
+    "winDuring": 1.4,
+    "top3During": 11.9,
+    "worstWeek": 0.5,
+    "weeksUnder3": 23,
+    "winFirst4Back": null,
+    "downs": 0,
+    "ups": 0
+   }
+  }
+ ],
+ "medal": [
+  {
+   "position": "맨 아래",
+   "races": 5,
+   "median": 15,
+   "p25": 12,
+   "p75": 20,
+   "bronze30": 1.4,
+   "silver45": 0,
+   "gold60": 0
+  },
+  {
+   "position": "맨 아래",
+   "races": 10,
+   "median": 31,
+   "p25": 26,
+   "p75": 37,
+   "bronze30": 58.6,
+   "silver45": 6.2,
+   "gold60": 0.1
+  },
+  {
+   "position": "맨 아래",
+   "races": 21,
+   "median": 51,
+   "p25": 45,
+   "p75": 57,
+   "bronze30": 99.7,
+   "silver45": 78.1,
+   "gold60": 17.4
+  },
+  {
+   "position": "25%",
+   "races": 5,
+   "median": 18,
+   "p25": 14,
+   "p75": 22,
+   "bronze30": 3.7,
+   "silver45": 0,
+   "gold60": 0
+  },
+  {
+   "position": "25%",
+   "races": 10,
+   "median": 36,
+   "p25": 30,
+   "p75": 42,
+   "bronze30": 77.7,
+   "silver45": 17.3,
+   "gold60": 0.6
+  },
+  {
+   "position": "25%",
+   "races": 21,
+   "median": 58,
+   "p25": 52,
+   "p75": 64,
+   "bronze30": 99.9,
+   "silver45": 92.7,
+   "gold60": 41.9
+  },
+  {
+   "position": "가운데",
+   "races": 5,
+   "median": 20,
+   "p25": 16,
+   "p75": 25,
+   "bronze30": 9.8,
+   "silver45": 0,
+   "gold60": 0
+  },
+  {
+   "position": "가운데",
+   "races": 10,
+   "median": 41,
+   "p25": 35,
+   "p75": 48,
+   "bronze30": 90.4,
+   "silver45": 36.7,
+   "gold60": 3.1
+  },
+  {
+   "position": "가운데",
+   "races": 21,
+   "median": 66,
+   "p25": 59,
+   "p75": 72,
+   "bronze30": 100,
+   "silver45": 98.8,
+   "gold60": 73.5
+  },
+  {
+   "position": "75%",
+   "races": 5,
+   "median": 24,
+   "p25": 19,
+   "p75": 28,
+   "bronze30": 19.5,
+   "silver45": 0.1,
+   "gold60": 0
+  },
+  {
+   "position": "75%",
+   "races": 10,
+   "median": 47,
+   "p25": 41,
+   "p75": 53,
+   "bronze30": 97.4,
+   "silver45": 60,
+   "gold60": 10.4
+  },
+  {
+   "position": "75%",
+   "races": 21,
+   "median": 73,
+   "p25": 66,
+   "p75": 79,
+   "bronze30": 100,
+   "silver45": 99.9,
+   "gold60": 91.3
+  },
+  {
+   "position": "맨 위",
+   "races": 5,
+   "median": 25,
+   "p25": 20,
+   "p75": 30,
+   "bronze30": 28.6,
+   "silver45": 0.6,
+   "gold60": 0
+  },
+  {
+   "position": "맨 위",
+   "races": 10,
+   "median": 51,
+   "p25": 45,
+   "p75": 58,
+   "bronze30": 99,
+   "silver45": 75.2,
+   "gold60": 20.8
+  },
+  {
+   "position": "맨 위",
+   "races": 21,
+   "median": 79,
+   "p25": 72,
+   "p75": 86,
+   "bronze30": 100,
+   "silver45": 100,
+   "gold60": 96.6
+  }
+ ],
+ "seconds": 60,
+ "table": {
+  "2": [
+   {
+    "e": -6,
+    "win": 0,
+    "top3": 0
+   },
+   {
+    "e": -5,
+    "win": 0,
+    "top3": 0.1
+   },
+   {
+    "e": -4,
+    "win": 0,
+    "top3": 0.8
+   },
+   {
+    "e": -3,
+    "win": 0.1,
+    "top3": 2.3
+   },
+   {
+    "e": -2,
+    "win": 0.2,
+    "top3": 6.5
+   },
+   {
+    "e": -1.75,
+    "win": 0.7,
+    "top3": 8
+   },
+   {
+    "e": -1.5,
+    "win": 0.5,
+    "top3": 9.3
+   },
+   {
+    "e": -1.25,
+    "win": 1.3,
+    "top3": 12.3
+   },
+   {
+    "e": -1,
+    "win": 1.4,
+    "top3": 14.3
+   },
+   {
+    "e": -0.75,
+    "win": 2.3,
+    "top3": 17.2
+   },
+   {
+    "e": -0.5,
+    "win": 2.6,
+    "top3": 20.2
+   },
+   {
+    "e": -0.25,
+    "win": 3.7,
+    "top3": 23.7
+   },
+   {
+    "e": 0,
+    "win": 4.6,
+    "top3": 25.8
+   },
+   {
+    "e": 0.25,
+    "win": 5.7,
+    "top3": 28.1
+   },
+   {
+    "e": 0.5,
+    "win": 7.7,
+    "top3": 31.4
+   },
+   {
+    "e": 0.75,
+    "win": 10.7,
+    "top3": 35.2
+   },
+   {
+    "e": 1,
+    "win": 12.8,
+    "top3": 38.3
+   },
+   {
+    "e": 1.25,
+    "win": 16.5,
+    "top3": 41.5
+   },
+   {
+    "e": 1.5,
+    "win": 17,
+    "top3": 45
+   },
+   {
+    "e": 1.75,
+    "win": 20.6,
+    "top3": 49.4
+   },
+   {
+    "e": 2,
+    "win": 22.5,
+    "top3": 49.8
+   }
+  ],
+  "1.5": [
+   {
+    "e": -6,
+    "win": 0,
+    "top3": 0
+   },
+   {
+    "e": -5,
+    "win": 0,
+    "top3": 0.1
+   },
+   {
+    "e": -4,
+    "win": 0,
+    "top3": 0.8
+   },
+   {
+    "e": -3,
+    "win": 0.1,
+    "top3": 3.1
+   },
+   {
+    "e": -2,
+    "win": 0.5,
+    "top3": 8.3
+   },
+   {
+    "e": -1.75,
+    "win": 0.8,
+    "top3": 10.5
+   },
+   {
+    "e": -1.5,
+    "win": 1.1,
+    "top3": 12.5
+   },
+   {
+    "e": -1.25,
+    "win": 1.2,
+    "top3": 13
+   },
+   {
+    "e": -1,
+    "win": 2,
+    "top3": 16.7
+   },
+   {
+    "e": -0.75,
+    "win": 2.4,
+    "top3": 19
+   },
+   {
+    "e": -0.5,
+    "win": 3.5,
+    "top3": 23
+   },
+   {
+    "e": -0.25,
+    "win": 5.5,
+    "top3": 26.1
+   },
+   {
+    "e": 0,
+    "win": 6.1,
+    "top3": 28
+   },
+   {
+    "e": 0.25,
+    "win": 7,
+    "top3": 31.7
+   },
+   {
+    "e": 0.5,
+    "win": 10.8,
+    "top3": 34
+   },
+   {
+    "e": 0.75,
+    "win": 12.5,
+    "top3": 37.3
+   },
+   {
+    "e": 1,
+    "win": 15.6,
+    "top3": 41.8
+   },
+   {
+    "e": 1.25,
+    "win": 17.7,
+    "top3": 43.8
+   },
+   {
+    "e": 1.5,
+    "win": 20.1,
+    "top3": 47.2
+   }
+  ]
+ }
+}

@@ -40,7 +40,6 @@ export function applyRun(body, run) {
     next.mastery[k] = Math.round((next.mastery[k] + gains[k] * 0.6) * 100) / 100;
     next.training[k] = Math.round((next.training[k] + gains[k] * 0.4) * 100) / 100;
   }
-  next.condition = Math.min(75, Math.max(30, (next.condition ?? 50) + 1));
   return { body: next, gains, reasons, capped: capped ? { daily: true } : {}, source: 'lite' };
 }
 // 장비 보정(임시판): 총 +2, 능력치 하나당 +1, 신발 → 의류 → 액세서리 → 훈장 → 문신 → 장신구 → 펫 순서로 더한다.

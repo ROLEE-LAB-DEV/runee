@@ -1,0 +1,3 @@
+Created and saved the 1536 × 1024 sprite sheet at [f-slim-4-run.png](C:/Users/user/Documents/runee/art/캐릭터만들기/동작시험/칸/f-slim-4-run.png).
+
+I used the built-in image generation tool with the supplied character and style references. The sheet has eight right-facing poses; the generated leg and arm positions may need adjustment for a precise animation cycle.

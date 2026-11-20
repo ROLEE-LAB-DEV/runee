@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addRunOnce, buildRun, localIsoTime } from '../lib/geo.js';
+import { addRunOnce, buildRun, localIsoTime, routeFingerprint } from '../lib/geo.js';
 import { parseRouteFile } from '../lib/gpx.js';
 import { createGrowthSequence } from '../lib/growth-moment.js';
 import { checkRunQuietly, growthFeedback, selectNotices } from '../lib/notices.js';
@@ -182,7 +182,7 @@ test('buildRun preserves offset, route seconds and climb and honors declared GPX
   const { points, activity } = fromType('running');
   const run = buildRun({ source: 'gpx', points, startedAt, activity });
   assert.equal(run.startedAt, startedAt);
-  assert.equal(run.id, 'gpx-202611180632-' + Math.round(run.distanceM) + '-2');
+  assert.match(run.id, new RegExp('^gpx-202611180632-' + Math.round(run.distanceM) + '-2-[0-9a-f]{10}$'));
   assert.equal(run.climbM, 15);
   assert.equal(run.elevGainM, 15);
   assert.equal(run.zones, null);
@@ -199,4 +199,24 @@ test('buildRun preserves offset, route seconds and climb and honors declared GPX
   const timestamp = localIsoTime(Date.parse(startedAt));
   assert.match(timestamp, /[+-]\d{2}:\d{2}$/);
   assert.equal(Date.parse(timestamp), Date.parse(startedAt));
+});
+
+// 인증 품질 2차: 남은 문제 ③ 경로 지문으로 같은 기록 판정
+test('different routes with the same minute, distance and point count are both kept; the same route is not', () => {
+  const startedAt = '2026-11-18T06:32:00+09:00';
+  const a = [{ lat: 37, lon: 127, t: 0 }, { lat: 37.001, lon: 127, t: 60 }, { lat: 37.002, lon: 127, t: 120 }];
+  const b = [{ lat: 37, lon: 127, t: 0 }, { lat: 37.001, lon: 127.0000, t: 60 }, { lat: 37.002, lon: 127.00001, t: 120 }];
+  const runA = buildRun({ source: 'gpx', points: a, startedAt });
+  const runB = buildRun({ source: 'gpx', points: b, startedAt, distanceM: runA.distanceM });
+  assert.notEqual(runA.id, runB.id);
+  const values = new Map();
+  const state = { get: key => values.get(key), set: (key, value) => values.set(key, value) };
+  assert.equal(addRunOnce(state, runA).added, true);
+  assert.equal(addRunOnce(state, runB).added, true);
+  assert.equal(addRunOnce(state, buildRun({ source: 'gpx', points: a, startedAt })).added, false);
+  // 예전 id(지문 없음)로 저장된 같은 기록도 같은 기록으로 본다
+  const legacy = { ...runA, id: 'gpx-202611180632-' + Math.round(runA.distanceM) + '-3' };
+  values.set('runs', [legacy]);
+  assert.equal(addRunOnce(state, runA).run, legacy);
+  assert.equal(routeFingerprint(runA.route), routeFingerprint(a));
 });

@@ -37,3 +37,9 @@ export function privacySummary(route, { hideEnds, hideNames }) {
   }
   return `${summary} · 바꾸기 ›`;
 }
+
+// 저장·공유를 눌러도 되는가: 내 러너 그림이 준비됐고, 지도 자료를 기다리는 중이 아니고, 만드는 중·보내는 중이 아닐 때만.
+// 지도를 기다리지 않으면 지도 배경 없이 길만 있는 그림이 저장된다(2026-11-19 본기지 검수).
+export function exportReady({ spriteReady, mapPending, job, sharing }) {
+  return Boolean(spriteReady) && !mapPending && !job && !sharing;
+}

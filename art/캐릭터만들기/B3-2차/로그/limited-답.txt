@@ -1,0 +1,5 @@
+Created and saved the 1536 × 1024 image at [limited.png](C:/Users/user/Documents/runee/art/캐릭터만들기/B3-2차/원본/limited.png).
+
+The sheet contains the three requested items and an empty fourth cell. The generated image has faint shadows beneath the items, despite the requested flat background.
+
+I used the built-in image generation tool with the supplied T5 image as a style reference and the requested item descriptions and layout as the prompt.

@@ -98,12 +98,15 @@ test('intro, distance-paced run, finish and still use one map view and distinct 
   assert.ok(result.labels.includes('5.20'));
   assert.ok(result.labels.includes('30:00'));
   assert.ok(result.labels.includes('5\'46" /km'));
-  assert.deepEqual(result.images, []);
-  assert.ok(result.labels.includes('▲0.8'));
+  // 인증 품질 2차: 영상 마지막 장면은 서 있는 러너(없으면 달리기 그림) + "오늘의 러너", 숫자는 거리·시간·페이스만
+  assert.deepEqual(result.images, [spec.character.img]);
+  assert.ok(result.labels.includes('오늘의 러너'));
+  assert.ok(!result.labels.includes('▲0.8'));
   assert.deepEqual(result.labels, at(0.85).labels);
 
   const [first, middle, , last] = [intro, moving, pop, result].map(frame => frame.scenes[0]);
-  assert.deepEqual(first.view, middle.view);
+  // 카메라: 처음·끝은 길 전체, 달리는 중에는 러너 쪽으로 다가간다
+  assert.ok(middle.view.mpp < first.view.mpp);
   assert.deepEqual(first.view, last.view);
   assert.strictEqual(first.view.points, route.pts);
   assert.deepEqual([first.w, first.h], cardLayout().mapBox.slice(2));
@@ -119,8 +122,9 @@ test('intro, distance-paced run, finish and still use one map view and distinct 
 
   const still = fakeContext();
   renderStill(still.ctx, spec);
-  assert.deepEqual(still.labels, result.labels);
-  assert.deepEqual(still.calls, result.calls);
+  assert.ok(still.labels.includes('▲0.8'));
+  assert.ok(!still.labels.includes('오늘의 러너'));
+  assert.deepEqual(still.images, []);
   assert.equal(still.scenes[0].runnerDistanceM, 125 + (5075 - 125) * .42);
 });
 
@@ -141,7 +145,7 @@ test('the destination sets export dimensions and its own unclipped map and recor
     assert.ok(layout.mapBox[1] + layout.mapBox[3] < layout.distanceY);
     assert.ok(layout.distanceY < layout.metricsY && layout.metricsY <= layout.growthY);
     assert.doesNotThrow(() => at(0.45, { ...spec, size }));
-    const result = at(1, { ...spec, size });
+    const result = at(1, { ...spec, size, still: true });
     assert.ok(result.labels.includes('5.20') && result.labels.includes('▲0.8'));
     assert.equal(result.labels.includes('2026.11.18'), destination !== 'square');
     assert.equal(result.scenes[0].h, layout.mapBox[3]);
@@ -236,4 +240,25 @@ test('all three ratios draw a shortened runner type beneath the record metrics o
     assert.deepEqual(without.calls, withBlank.calls);
     assert.ok(!without.labels.includes(label));
   }
+});
+
+// 인증 품질 2차: 남은 문제 ② 가져온 GPX 제목은 장소 표시를 켜도 그림에 넣지 않는다
+test('imported GPX titles stay out of the card even when place names are shown', () => {
+  const run = { ...spec.run, source: 'gpx', title: '우리집 앞 3바퀴.gpx', place: undefined };
+  const shown = at(1, { ...spec, run, still: true, options: { showPlace: true } });
+  assert.ok(!shown.labels.some(label => label.includes('우리집')));
+  assert.ok(shown.labels.some(label => label.includes('러니')));     // 직접 쓴 문구는 남는다
+  const sample = at(1, { ...spec, still: true, options: { showPlace: true } });
+  assert.ok(sample.labels.some(label => label.includes('올림픽공원')));
+});
+
+// 인증 품질 2차: 움직이는 동안 걸음 컷 자리(phase)를 넘긴다
+test('the moving runner gets a step phase; stills and reduced motion stay on the first cut', () => {
+  const moving = at(0.5).scenes[0].character;
+  assert.ok(moving.phase >= 0 && moving.phase < 1);
+  assert.notEqual(at(0.5).scenes[0].character.phase, at(0.51).scenes[0].character.phase);
+  assert.equal(at(0.5, { ...spec, options: { reducedMotion: true } }).scenes[0].character.phase, 0);
+  const still = fakeContext();
+  renderStill(still.ctx, spec);
+  assert.equal(still.scenes[0].character.phase, 0);
 });

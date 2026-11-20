@@ -248,6 +248,24 @@ export function battle(input) {
     replay: makeReplay(entrants, course, checkpoints, events, seed) };
 }
 
+/**
+ * 같은 판(같은 상대·같은 씨앗)을 내 몸이나 장비만 바꿔 다시 달린 결과. 재생 자료는 만들지 않는다.
+ * "4주 전의 나였다면 N위", "이 신발이 없었다면 N위"에 쓴다.
+ * @param {{entrants: Entrant[], course: string | Course, seed: number}} input
+ * @param {{stats?: Stats, gear?: (import('./gear.js').Item | null)[]}} change
+ */
+export function battleWhatIf(input, change) {
+  const me = Array.isArray(input?.entrants) ? input.entrants.findIndex((entrant) => entrant?.isMe) : -1;
+  if (me < 0) throw new RangeError('What-if needs an isMe entrant');
+  if (!change || typeof change !== 'object' || (change.stats === undefined && change.gear === undefined)) {
+    throw new RangeError('What-if needs stats or gear');
+  }
+  const entrants = input.entrants.map((entrant, i) => i !== me ? entrant
+    : { ...entrant, ...(change.stats === undefined ? {} : { stats: change.stats }), ...(change.gear === undefined ? {} : { gear: change.gear }) });
+  const { runners, order } = runRace({ ...input, entrants }, tunePlan, false);
+  return { rank: order.indexOf(me) + 1, timeSec: runners[me].elapsed };
+}
+
 /** @param {Stats} stats @param {Stats | undefined} gearTotal @param {string | Course} course */
 export function expectedTime(stats, gearTotal, course) {
   const base = statValues(stats, 100);

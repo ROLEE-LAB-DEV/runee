@@ -48,7 +48,18 @@ def save_mask(path, r=None, g=None, b=None, shape=None):
     m = np.dstack([(r * 255).astype(np.uint8) if r is not None else z,
                    (g * 255).astype(np.uint8) if g is not None else z,
                    (b * 255).astype(np.uint8) if b is not None else z])
-    Image.fromarray(m, 'RGB').save(path, optimize=True)
+    _save(Image.fromarray(m, 'RGB'), path)
+
+
+def _save(img, path):
+    """PNG 또는 WebP(움직임 컷, 2026-11-19 2차: 안드로이드 크롬·웹뷰 기준)"""
+    if Path(path).suffix == '.webp':
+        if Path(path).stem.endswith('-mask'):   # 마스크는 채널이 섞이지 않게 무손실
+            img.save(path, 'WEBP', lossless=True, method=4)
+        else:
+            img.save(path, 'WEBP', quality=86, method=4)
+    else:
+        img.save(path, optimize=True)
 
 
 def soft(m, r=1.2):
@@ -60,6 +71,12 @@ def process_body(path, bid):
     im = remove_bg_body(path)
     r = BODY_H / im.height
     im = im.resize((round(im.width * r), BODY_H), Image.LANCZOS)
+    return analyze_body(im, bid)
+
+
+def analyze_body(im, bid, ext='png'):
+    """배경을 지우고 크기를 맞춘 몸 그림(RGBA)에서 옷깃·마스크를 찾아 앱 재료로 저장한다.
+    움직임 컷(몸/움직임/<몸id>@<번호>.png)은 run_cycle.py가 같은 틀로 맞춰 두었으므로 그대로 넣는다."""
     a = arr(im)
     h, w = a.shape[:2]
     al = a[..., 3] > 128
@@ -109,7 +126,7 @@ def process_body(path, bid):
     body = a.copy()
     body[:cut_y, :, 3] = 0
     # 팔이 목 위로 올라온 경우를 대비해 얼굴 덩어리 근처만 지운다
-    Image.fromarray(body.astype(np.uint8), 'RGBA').save(OUT / 'body' / f'{bid}.png', optimize=True)
+    _save(Image.fromarray(body.astype(np.uint8), 'RGBA'), OUT / 'body' / f'{bid}.{ext}')
     # 옷깃 덮개: 새 머리의 목 밑단을 가리도록 옷깃 근처의 상의를 머리 위에 한 번 더 그린다
     cw = int(neck_w * 1.9)
     x0, x1 = int(collar_x - cw / 2), int(collar_x + cw / 2)
@@ -118,9 +135,9 @@ def process_body(path, bid):
     cm &= shirt
     col = a.copy(); col[..., 3] = (soft(cm, 0.8) * 255).astype(np.int32)
     col = Image.fromarray(col.astype(np.uint8), 'RGBA').crop((max(0, x0), y0, x1, y1))
-    col.save(OUT / 'body' / f'{bid}-collar.png', optimize=True)
-    save_mask(OUT / 'body' / f'{bid}-mask.png', r=soft(shirt & (np.arange(h)[:, None] >= cut_y)), g=soft(skin & ~shirt & ~shoes & (np.arange(h)[:, None] >= cut_y)), b=soft(shoes), shape=(h, w))
-    return dict(w=w, h=h, collar=[round(collar_x, 1), collar_y], faceH=face_h, faceW=face_w, neckW=round(neck_w, 1), cut=cut_y,
+    _save(col, OUT / 'body' / f'{bid}-collar.{ext}')
+    save_mask(OUT / 'body' / f'{bid}-mask.{ext}', r=soft(shirt & (np.arange(h)[:, None] >= cut_y)), g=soft(skin & ~shirt & ~shoes & (np.arange(h)[:, None] >= cut_y)), b=soft(shoes), shape=(h, w))
+    return dict(**({'ext': ext} if ext != 'png' else {}), w=w, h=h, collar=[round(collar_x, 1), collar_y], faceH=face_h, faceW=face_w, neckW=round(neck_w, 1), cut=cut_y,
                 waist=waist_y, top=int(np.where(al.any(1))[0].min()),
                 collarPart=dict(x=max(0, x0), y=y0))
 
@@ -194,6 +211,10 @@ def main():
     for p in sorted((ART / '몸').glob('*.png')):
         if only and p.stem not in only: continue
         bodies[p.stem] = process_body(p, p.stem); print('몸', p.stem, bodies[p.stem]['collar'], bodies[p.stem]['faceW'])
+    # 달리기 움직임 컷 (2026-11-19 게임·캐릭터 방): 같은 틀로 맞춘 그림이라 다시 자르지 않는다
+    for p in sorted((ART / '몸' / '움직임').glob('*.png')):
+        if only and p.stem not in only and p.stem.split('@')[0] not in only: continue
+        bodies[p.stem] = analyze_body(Image.open(p).convert('RGBA'), p.stem, 'webp'); print('컷', p.stem, bodies[p.stem]['collar'], bodies[p.stem]['h'])
     if not only or 'heads' in only:   # 머리는 늘 통째로 다시 만든다 (heads.py)
         from heads import build_heads
         heads = build_heads(ART / '머리', OUT / 'head')
@@ -205,5 +226,23 @@ def main():
         '// build.py가 만든 파일. 손으로 고치지 않는다.\nexport const parts = ' + json.dumps(data, ensure_ascii=False) + ';\n', encoding='utf-8')
 
 
+def webp_all():
+    """앱에 넣은 몸·머리 PNG를 WebP로 바꾸고 PNG는 지운다(2026-11-19 4차: 홈 첫 화면 그림 용량 줄이기).
+    그림·옷깃은 손실 품질 86, 색 마스크는 채널이 섞이지 않게 무손실. 좌표(parts.js)는 그대로다."""
+    before = after = 0
+    for d in (OUT / 'body', OUT / 'head'):
+        for p in sorted(d.glob('*.png')):
+            before += p.stat().st_size
+            q = p.with_suffix('.webp')
+            _save(Image.open(p).convert('RGB' if p.stem.endswith('-mask') else 'RGBA'), q)
+            after += q.stat().st_size
+            p.unlink()
+    print(f'WebP: {before / 1e6:.1f}MB → {after / 1e6:.1f}MB')
+
+
 if __name__ == '__main__':
-    main()
+    if sys.argv[1:] == ['--webp']:
+        webp_all()
+    else:
+        main()
+        webp_all()

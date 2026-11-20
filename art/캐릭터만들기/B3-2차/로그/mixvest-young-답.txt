@@ -1,0 +1,3 @@
+Created and saved the 1536 × 1024 PNG at [mixvest-young.png](C:/Users/user/Documents/runee/art/캐릭터만들기/B3-2차/원본/mixvest-young.png).
+
+I used the built-in image generation tool with your dog sheet as the edit reference and the T5 image as the style reference, prompting it to preserve the layout and poses while adding the reflective running vest.

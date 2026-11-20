@@ -1,0 +1,3 @@
+Created and saved the **1536 × 1024** sprite sheet at [f-round-1-run.png](C:/Users/user/Documents/runee/art/캐릭터만들기/동작시험/칸/f-round-1-run.png).
+
+The built-in image generation tool used the first reference for the character and the second for style, with the eight running poses and consistency constraints you specified. The output dimensions are verified; the individual poses and animation continuity have not been tested in motion.

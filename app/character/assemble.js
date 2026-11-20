@@ -1,25 +1,34 @@
 // 머리 + 몸 조립과 색 바꾸기 (방식 가 + 라). index.js가 부른다.
-// 재료: app/assets/character/body/<체형>-<단계>-<자세>.png, head/<머리>.png, 각각의 -mask.png(R 머리카락·상의, G 피부, B 신발)
+// 재료: app/assets/character/body/<체형>-<단계>-<자세>.webp, head/<머리>.webp, 각각의 -mask.webp(R 머리카락·상의, G 피부, B 신발)
+//   (2026-11-19 4차: 기본 그림은 WebP. 옛 미리보기 묶음 s4·s25는 PNG 그대로)
 // 기준점과 크기: parts.js (art/캐릭터만들기/도구/build.py가 만든다)
 
 import { parts } from './parts.js';
-import { parts as s4parts } from './packs/s4.js';
-import { parts as s25parts } from './packs/s25.js';
+import { manifest } from './manifest.js';
 
 // ---- 그림 묶음(그림체) 갈아 끼우기 ----
 // setArtPack()·ch.artPack: 없거나 'default' = 지금 그림체(T5), 's4'·'s25' = 옛 미리보기(개발 확인용). 묶음에 없는 그림은 지금 그림체로 물러선다.
 // 묶음의 머리는 덧그림이 아니라 통째로 바꾸는 그림이다(안경·수염 포함 그림을 따로 그렸다).
 export const PACKS = {
-  s4: { name: '미리보기: 한국 이모티콘풍', parts: s4parts, base: new URL('../assets/character/s4/', import.meta.url), sink: 0.014, padTop: 0.18, edge: true },
-  s25: { name: '미리보기: 스티커 캐릭터', parts: s25parts, base: new URL('../assets/character/s25/', import.meta.url), sink: 0.014, padTop: 0.18, edge: true },
+  // 옛 미리보기 묶음(개발 확인용)의 좌표는 쓸 때만 불러온다(2026-11-19 4차: 첫 화면에서 받지 않게). 불러오기 전에는 기본 그림으로 그린다.
+  s4: { name: '미리보기: 한국 이모티콘풍', parts: null, load: () => import('./packs/s4.js'), base: new URL('../assets/character/s4/', import.meta.url), sink: 0.014, padTop: 0.18, edge: true },
+  s25: { name: '미리보기: 스티커 캐릭터', parts: null, load: () => import('./packs/s25.js'), base: new URL('../assets/character/s25/', import.meta.url), sink: 0.014, padTop: 0.18, edge: true },
 };
+function loadPack(name) {
+  const K = PACKS[name];
+  if (!K || K.parts || K.loading) return K?.loading || Promise.resolve();
+  K.loading = K.load().then(m => { K.parts = m.parts; fullCache.clear(); }).catch(() => { K.loading = null; });
+  return K.loading;
+}
 let packOverride = null;
-export function setArtPack(name) { packOverride = name || null; fullCache.clear(); }
+export function setArtPack(name) { packOverride = name || null; fullCache.clear(); return loadPack(packOverride); }   // 묶음 좌표를 다 불러오면 끝나는 Promise
 export function artPackOf(ch) {
   // 2026-11-19 그림체를 T5로 확정해 설정 화면에서 S4·S25를 뺐다. 예전에 저장된 settings.artPack('s4' 등)은 읽지 않는다
   // (고를 칸이 없어 되돌릴 수 없게 되므로). 개발 확인은 setArtPack('s4'|'s25') 또는 ch.artPack으로 한다.
   const p = packOverride || (ch && ch.artPack);
-  return PACKS[p] ? p : 'default';
+  if (!PACKS[p]) return 'default';
+  if (!PACKS[p].parts) { loadPack(p); return 'default'; }
+  return p;
 }
 
 function packPartsFor(ch, pose, name) {
@@ -39,7 +48,7 @@ function packPartsFor(ch, pose, name) {
   const missing = [];
   if (want.length && hId !== `${hair}-${want[0]}`) missing.push(want[0]);
   if (acc) missing.push(acc);
-  return { pack: name, url: p => new URL(p, K.base).href, bodyId, headId: hair, hName: hId, face: 'f1', patches: [], missing,
+  return { pack: name, ext: 'png', url: p => new URL(p, K.base).href, bodyId, headId: hair, hName: hId, face: 'f1', patches: [], missing,
            exact: missing.length === 0, body, head: PP.heads[hId], pose, bp, sx: 1, sy: 1,
            headScale: B => B.faceW / PP.heads[hId].faceW, sink: K.sink, padTop: K.padTop, edge: K.edge };
 }
@@ -67,14 +76,29 @@ const SKIN_MUL = { s1: [1.05, 1.04, 1.05], s2: [1, 1, 1], s3: [0.86, 0.77, 0.7] 
 const STAGE_SX = { round: [1.02, 1.0, 0.98, 0.96, 0.94], slim: [0.95, 0.97, 1.0, 1.02, 1.04] };
 const STAGE_SY = [0.99, 1.0, 1.01, 1.02, 1.03];
 // 액세서리 아이템 → 머리 덧그림
-export const ACCESSORY_PATCH = { 'acc-cap': 'cap', 'acc-headband': 'headband', 'acc-sunglasses': 'sunglasses' };
+// 2차 한정 겉모습(B3 1-4): 새벽빛 러닝 캡 = 'cap-dawn', 새해 머리띠 = 'headband-newyear'. 아이템 id로도, ch.accessoryLook(core/appearance.js shownCharacter)으로도 고른다.
+export const ACCESSORY_PATCH = { 'acc-cap': 'cap', 'acc-headband': 'headband', 'acc-sunglasses': 'sunglasses', 'acc-dawn-cap': 'cap-dawn', 'acc-newyear-band': 'headband-newyear' };
+const accessoryPatchOf = ch => (ch.accessoryLook && ACCESSORY_PATCH_LOOKS.includes(ch.accessoryLook) ? ch.accessoryLook : null)
+  ?? ACCESSORY_PATCH[ch.equipped?.accessory] ?? (ch.skinColors?.accessory ? 'cap' : null);
+const ACCESSORY_PATCH_LOOKS = ['cap-dawn', 'headband-newyear'];
 
 export function available() {
   return { heads: Object.keys(parts.heads), bodies: Object.keys(parts.bodies) };
 }
 
 // 그릴 재료 고르기. 머리 = 헤어 + 얼굴 변형, 위에 수염·안경·액세서리 덧그림
-export function partsFor(ch, pose) {
+// 달리기 움직임 컷 수 (방식 ①, 2026-11-19). 몸 그림 <몸id>@1..n 이 있으면 n, 없으면 0
+export function cycleOf(ch) {
+  if (artPackOf(ch) !== 'default') return 0;
+  const pre = ch.look.build === 'b' ? 'f-' : '';
+  const id = `${pre}${ch.bodyType}-${ch.stage}-run`;
+  let n = 0;
+  while (parts.bodies[`${id}@${n + 1}`]) n++;
+  return n;
+}
+
+// 머리 크기는 몸 그림 높이 900 기준. 움직임 컷(높이 600 WebP)은 B.h / 900으로 맞춘다.
+export function partsFor(ch, pose, frame = 0) {
   const pk = artPackOf(ch);
   if (pk !== 'default') { const Q = packPartsFor(ch, pose, pk); if (Q) return Q; }   // 묶음에 없으면 지금 그림체로
   let bp = pose === 'portrait' ? 'stand' : pose;
@@ -83,6 +107,7 @@ export function partsFor(ch, pose) {
   let bodyId = `${pre}${ch.bodyType}-${ch.stage}-${bp}`;
   // 겉모습 옷: 몸 그림 이름 끝에 ~옷id가 붙은 그림이 있으면 그것을 쓴다(예: round-1-stand~singlet). 없으면 기본 러닝복
   if (ch.outfit && ch.outfit !== 'basic' && parts.bodies[`${bodyId}~${ch.outfit}`]) bodyId = `${bodyId}~${ch.outfit}`;
+  else if (frame && bp === 'run' && parts.bodies[`${bodyId}@${frame}`]) bodyId = `${bodyId}@${frame}`;   // 움직임 컷
   const body = parts.bodies[bodyId];
   const hair = ch.look.hair;
   const H = parts.heads[hair];
@@ -91,12 +116,12 @@ export function partsFor(ch, pose) {
   const patches = [];
   const missing = [];
   const want = (k, cond) => { if (!cond) return; if (H.patches.includes(k)) patches.push(k); else missing.push(k); };
-  const acc = ACCESSORY_PATCH[(ch.equipped || {}).accessory];
+  const acc = accessoryPatchOf(ch);
   want('stubble', ch.look.beard === 'stubble');
   want('glasses', ch.look.eyewear === 'glasses' && acc !== 'sunglasses');
   want(acc, !!acc);
-  return { pack: 'default', url, hName: face === 'f1' ? hair : `${hair}--${face}`, bodyId, headId: hair, face, patches, missing, exact: missing.length === 0 && face === (ch.look.face || 'f1'),
-           body, head: H, pose, bp, headScale: B => FACE_TARGET[bp] / H.faceW * (HEAD_FIX[hair] || 1), sink: NECK_SINK, padTop: PAD_TOP, sx: STAGE_SX[ch.bodyType]?.[ch.stage - 1] ?? 1, sy: STAGE_SY[ch.stage - 1] ?? 1 };
+  return { pack: 'default', ext: 'webp', url, hName: face === 'f1' ? hair : `${hair}--${face}`, bodyId, headId: hair, face, patches, accessoryPatch: acc, missing, exact: missing.length === 0 && face === (ch.look.face || 'f1'),
+           body, head: H, pose, bp, headScale: B => FACE_TARGET[bp] / H.faceW * (HEAD_FIX[hair] || 1) * (B.h / 900), sink: NECK_SINK, padTop: PAD_TOP, sx: STAGE_SX[ch.bodyType]?.[ch.stage - 1] ?? 1, sy: STAGE_SY[ch.stage - 1] ?? 1 };
 }
 
 const imgCache = new Map();
@@ -104,7 +129,8 @@ function load(src) {
   if (!imgCache.has(src)) imgCache.set(src, new Promise((res, rej) => {
     const im = new Image();
     im.onload = () => res(im);
-    im.onerror = () => rej(new Error('캐릭터 그림을 못 불러옴: ' + src));
+    // 한 번 실패한 그림을 기억해 두면 그 페이지에서는 영영 못 그린다(일시적 네트워크·파일 교체 중 실패) → 지우고 다음에 다시 받는다
+    im.onerror = () => { imgCache.delete(src); rej(new Error('캐릭터 그림을 못 불러옴: ' + src)); };
     im.src = src;
   }));
   return imgCache.get(src);
@@ -120,7 +146,7 @@ function recolor(img, mask, o) {
   const w = img.naturalWidth, h = img.naturalHeight;
   const c = canvas(w, h), g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(img, 0, 0);
-  if (!o.hair && !o.skin && !o.shirt && !o.shoes) return c;
+  if (!o.hair && !o.skin && !o.shirt && !o.shoes && !o.tint) return c;
   const m = canvas(w, h).getContext('2d', { willReadFrequently: true });
   m.drawImage(mask, 0, 0, w, h);
   const d = g.getImageData(0, 0, w, h), px = d.data, mk = m.getImageData(0, 0, w, h).data;
@@ -148,6 +174,10 @@ function recolor(img, mask, o) {
       const k = Math.min(1.35, L * 1.45);
       r += (so[0] * k - r) * mb; gg += (so[1] * k - gg) * mb; b += (so[2] * k - b) * mb;
     }
+    if (o.tint) {
+      const k = 0.4 + (r * 0.3 + gg * 0.59 + b * 0.11) / 255;
+      [r, gg, b] = o.tint.map(channel => channel * k);
+    }
     px[i] = r; px[i + 1] = gg; px[i + 2] = b;
   }
   g.putImageData(d, 0, 0);
@@ -170,27 +200,28 @@ function onlyMask(src, mask, ch) {
 const fullCache = new Map();
 
 // 몸 그림 크기(높이 900)의 조립 캔버스. 결과는 { canvas, frame } — frame은 몸 좌표계에서의 틀
-export async function assemble(ch, pose, tints = {}) {
-  const P = partsFor(ch, pose);
+export async function assemble(ch, pose, tints = {}, frame = 0) {
+  const P = partsFor(ch, pose, frame);
   if (!P) return null;
   const eq = ch.equipped || {};
   const shirtHex = eq.top && tints[eq.top] ? tints[eq.top] : null;
-  const shoeHex = eq.shoes && tints[eq.shoes] ? tints[eq.shoes] : null;
-  const key = [P.pack, P.bodyId, P.hName, P.face, P.patches.join('+'), ch.look.hairColor, ch.look.skin, shirtHex, shoeHex, pose, eq.medal || ''].join('|');
+  const shoeHex = ch.skinColors?.shoes ?? tints[eq.shoes] ?? null;
+  const accessoryHex = ch.skinColors?.accessory;
+  const key = [P.pack, P.bodyId, P.hName, P.face, P.patches.join('+'), ch.look.hairColor, ch.look.skin, shirtHex, shoeHex, accessoryHex, pose, eq.medal || ''].join('|');
   if (fullCache.has(key)) return fullCache.get(key);
   const job = (async () => {
     const hName = P.hName, url = P.url;
     const [bImg, bMask, cImg, hImg, hMask, ...pImgs] = await Promise.all([
-      load(url(`body/${P.bodyId}.png`)), load(url(`body/${P.bodyId}-mask.png`)), load(url(`body/${P.bodyId}-collar.png`)),
-      load(url(`head/${hName}.png`)), load(url(`head/${hName}-mask.png`)),
-      ...P.patches.flatMap(k => [load(url(`head/${P.headId}.${k}.png`)), load(url(`head/${P.headId}.${k}-mask.png`))]),
+      load(url(`body/${P.bodyId}.${P.ext}`)), load(url(`body/${P.bodyId}-mask.${P.ext}`)), load(url(`body/${P.bodyId}-collar.${P.ext}`)),
+      load(url(`head/${hName}.${P.ext}`)), load(url(`head/${hName}-mask.${P.ext}`)),
+      ...P.patches.flatMap(k => [load(url(`head/${P.headId}.${k}.${P.ext}`)), load(url(`head/${P.headId}.${k}-mask.${P.ext}`))]),
     ]);
     const skin = SKIN_MUL[ch.look.skin] && ch.look.skin !== 's2' ? SKIN_MUL[ch.look.skin] : null;
     const hairRamp = HAIR_RAMP[ch.look.hairColor] || null;
     const body = recolor(bImg, bMask, { skin, shirt: shirtHex && hexRgb(shirtHex), shoes: shoeHex && hexRgb(shoeHex) });
     const head = recolor(hImg, hMask, { skin, hair: hairRamp });
     const hg = head.getContext('2d');
-    for (let i = 0; i < P.patches.length; i++) hg.drawImage(recolor(pImgs[i * 2], pImgs[i * 2 + 1], { skin, hair: hairRamp }), 0, 0);
+    drawPatches(hg, P, pImgs, { skin, hair: hairRamp }, accessoryHex);
     const B = P.body, H = P.head;
     const W = B.w, Hh = B.h;
     const padT = Math.round(Hh * P.padTop), padS = Math.round(W * PAD_SIDE);
@@ -219,7 +250,8 @@ export async function assemble(ch, pose, tints = {}) {
     // 머리카락(과 덧그림)은 옷깃보다 앞에 (어깨로 내려오는 긴 머리)
     g.drawImage(onlyMask(head, hMask, 0), hx, hy, H.w * s, H.h * s);
     // 훈장: 옷깃 아래 가슴에 건다(서 있기·상반신)
-    if (eq.medal && (P.bp === 'stand' || P.bp === 'rest')) {
+    // 그림이 없는 훈장 id(예: catalog의 medal-steady-1)는 불러오지 않는다(콘솔 404 방지, 2026-11-19)
+    if (eq.medal && manifest.items[eq.medal] && (P.bp === 'stand' || P.bp === 'rest')) {
       try {
         const m = await load(new URL(`../assets/items/${eq.medal}.png`, import.meta.url).href);
         const mw = W * 0.2 * sx, mh = mw * m.naturalHeight / m.naturalWidth;
@@ -235,20 +267,27 @@ export async function assemble(ch, pose, tints = {}) {
   return job;
 }
 
+function drawPatches(context, parts, images, colors, accessoryHex) {
+  parts.patches.forEach((patch, i) => {
+    const tint = patch === parts.accessoryPatch && accessoryHex ? hexRgb(accessoryHex) : null;
+    context.drawImage(recolor(images[i * 2], images[i * 2 + 1], { ...colors, tint }), 0, 0);
+  });
+}
+
 // 머리만 그린 캔버스. 얼굴 너비를 같게 맞춰 헤어마다 크기가 들쭉날쭉하지 않다
 export async function headCanvas(ch, size = 160) {
   const P = partsFor({ ...ch, bodyType: ch.bodyType || 'round', stage: 1 }, 'stand');
   if (!P) return canvas(1, 1);
   const hName = P.hName, url = P.url;
   const [hImg, hMask, ...pImgs] = await Promise.all([
-    load(url(`head/${hName}.png`)), load(url(`head/${hName}-mask.png`)),
-    ...P.patches.flatMap(k => [load(url(`head/${P.headId}.${k}.png`)), load(url(`head/${P.headId}.${k}-mask.png`))]),
+    load(url(`head/${hName}.${P.ext}`)), load(url(`head/${hName}-mask.${P.ext}`)),
+    ...P.patches.flatMap(k => [load(url(`head/${P.headId}.${k}.${P.ext}`)), load(url(`head/${P.headId}.${k}-mask.${P.ext}`))]),
   ]);
   const skin = SKIN_MUL[ch.look.skin] && ch.look.skin !== 's2' ? SKIN_MUL[ch.look.skin] : null;
   const hairRamp = HAIR_RAMP[ch.look.hairColor] || null;
   const head = recolor(hImg, hMask, { skin, hair: hairRamp });
   const hg = head.getContext('2d');
-  for (let i = 0; i < P.patches.length; i++) hg.drawImage(recolor(pImgs[i * 2], pImgs[i * 2 + 1], { skin, hair: hairRamp }), 0, 0);
+  drawPatches(hg, P, pImgs, { skin, hair: hairRamp }, ch.skinColors?.accessory);
   // 같은 틀: 얼굴 너비가 틀 너비의 45%가 되게, 목이 틀 맨 아래
   const H = P.head, s0 = P.pack === 'default' ? (HEAD_FIX[P.headId] || 1) / H.faceW : 1 / H.faceW;
   const box = 1 / 0.45;                     // 틀 너비 = 얼굴 너비 × 2.22

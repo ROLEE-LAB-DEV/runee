@@ -3,11 +3,20 @@
 //   'active' : 몇 주 달린 사람 (기록 10개, 단계 3)
 // 경로는 모두 만든 것이다(실제 사람의 경로가 아니다).
 import { STARTER_IDS } from './catalog.js';
+import { buildProfile } from './onboarding-data.js';
+import { withGrowthStart, rebuildFromRuns, engineOptions, cleanBody } from './growth-profile.js';
+import { STORE_VERSION } from './migrate.js';
+
+const ZERO = () => ({ cardio: 0, tempo: 0, endurance: 0, sprint: 0, legs: 0 });
+/** 엔진 2.x(runee-body/2) 모양의 빈 몸. 컨디션은 넣지 않는다. */
+export const emptyBody = () => ({ mastery: ZERO(), base: ZERO(), training: ZERO(), start: ZERO(), stage: 1, power: 10, peakPower: 10, cell: 0, asOf: null, version: 'runee-body/2' });
 
 export const EMPTY_STATE = {
-  app: { onboarded: false, sample: 'empty' },
+  app: { onboarded: false, sample: 'empty', storeVersion: STORE_VERSION },
   character: null,
-  body: { mastery: { cardio: 0, tempo: 0, endurance: 0, sprint: 0, legs: 0 }, training: { cardio: 0, tempo: 0, endurance: 0, sprint: 0, legs: 0 }, condition: 50 },
+  profile: null,   // 처음 설정을 마치면 { starterGrant, onboarding, growth: { start }, joinedAt }
+  body: emptyBody(),
+  gifts: [],       // 완주 선물 원장(core/gifts.js)
   runs: [],
   inventory: STARTER_IDS.map(id => ({ id, got: new Date().toISOString(), paid: false })),
   wallet: { sweat: 0, sweatRun: 0, sweatBattle: 0, runSweatEarned: 0, materials: {} },
@@ -50,44 +59,50 @@ export function activeState(engine) {
     applied: i !== 0,           // 오늘 기록만 아직 성장에 반영 안 됨 → 홈에 "새 기록" 알림
   }));
 
+  // 처음 설정을 마친 사람: 설문 성향으로 시작 몫을 넣고, 가입일은 가장 오래된 견본 기록의 날로 둔다.
+  const joinedAt = runs[runs.length - 1].startedAt;
+  const profile = withGrowthStart({ starterGrant: { id: 'sg_sample', at: joinedAt },
+    onboarding: buildProfile({ answers: { likes: 'long', tiresFirst: 'breath' }, bodyPick: 'round', now: new Date(joinedAt) }), joinedAt });
   // 몸과 변화 기록: 계산 모듈이 있으면 기록을 오래된 것부터 하나씩 반영해서 만든다(화면과 항상 맞게).
-  let body = { mastery: { cardio: 8.2, tempo: 15.4, endurance: 12.0, sprint: 7.1, legs: 9.8 }, training: { cardio: 2.6, tempo: 4.1, endurance: 3.0, sprint: 1.7, legs: 2.2 }, condition: 62 };
+  let body = { ...emptyBody(), mastery: { cardio: 8.2, tempo: 15.4, endurance: 12.0, sprint: 7.1, legs: 9.8 }, base: { cardio: 8.2, tempo: 15.4, endurance: 12.0, sprint: 7.1, legs: 9.8 }, training: { cardio: 2.6, tempo: 4.1, endurance: 3.0, sprint: 1.7, legs: 2.2 } };
   let history = [];
   let stage = 3;
   const applied = runs.filter(r => r.applied).reverse(); // 오래된 것부터
-  if (engine?.applyRun && engine?.newBody) {
+  if (engine?.applyRun && engine?.rebuildBody) {
     try {
-      let b = engine.newBody(); const done = [];
+      let b = rebuildFromRuns(engine, [], profile, joinedAt); const done = [];
       history = [];
       for (const r of applied) {
-        const res = engine.applyRun(b, r, done);
+        const res = engine.applyRun(b, r, done, engineOptions(profile));
         history.push({ at: r.startedAt, runId: r.id, km: r.distanceM / 1000, gains: res.gains, stageUp: res.body.stage > b.stage ? { from: b.stage, to: res.body.stage } : null });
         b = res.body; done.push(r);
       }
-      body = b; stage = engine.stageOf(b);
+      body = rebuildFromRuns(engine, runs, profile, now); stage = engine.stageOf(body);
     } catch (e) { console.warn('[sample] 계산 모듈로 견본을 만들지 못해 고정 값을 써요', e); history = []; }
   }
   if (!history.length) {
     history = applied.map((r, i) => ({ at: r.startedAt, runId: r.id, km: r.distanceM / 1000, gains: { tempo: 0.4 + (i % 3) * 0.1, endurance: i % 2 ? 0.3 : 0.1 }, stageUp: i === 6 ? { from: 2, to: 3 } : null }));
   }
   return {
-    app: { onboarded: true, sample: 'active' },
+    app: { onboarded: true, sample: 'active', storeVersion: STORE_VERSION },
     character: {
       id: 'me', name: '새벽바람',
       look: { hair: 'short-up', hairColor: 'black', face: 'f1', skin: 's2', eyewear: null, beard: null },
       bodyType: 'round', stage, outfit: 'basic',
-      equipped: { shoes: 'shoes-2', top: 'top-1', accessory: 'acc-sunglasses', medal: 'medal-steady-1', tattoo: 'tattoo-wave', charm: null, pet: 'pet-dog' },
+      equipped: { shoes: 'shoes-2', top: 'top-1', accessory: 'acc-sunglasses', medal: 'badge-steady-1', tattoo: 'badge-volume-1', charm: null, pet: 'pet-dog' },
     },
-    body,
+    profile,
+    body: cleanBody(body),
+    gifts: [],
     runs,
     inventory: [
-      ...STARTER_IDS, 'shoes-2', 'top-2', 'acc-sunglasses', 'acc-cap', 'medal-5k', 'medal-steady-1', 'tattoo-wave', 'pet-dog',
+      ...STARTER_IDS, 'shoes-2', 'top-2', 'acc-sunglasses', 'acc-cap', 'medal-5k', 'badge-steady-1', 'badge-volume-1', 'pet-dog',
     ].map((id, i) => ({ id, got: day(60 - i * 3), paid: false })),
     wallet: { sweat: 318, sweatRun: 270, sweatBattle: 48, runSweatEarned: 520, materials: {} },
     goals: { target: { type: 'days', n: 3 }, startedWeek: mondayStr(day(40)), settled: [], achieved: 0, pending: [], picks: [], swapWeek: null },
-    pets: { current: 'pet-dog', since: day(40), history: [{ id: 'pet-dog', since: day(40) }] },
+    pets: { current: 'pet-dog', since: day(40), history: [{ id: 'pet-dog', since: day(40) }], kind: 'pet-dog', name: '콩이', role: 'pace', roleChangedAt: null, companionSince: day(40), togetherSweat: 140 },
     battles: [
-      { id: 'b1', contestId: 'rookie', at: day(5, 20, 0), place: 3, of: 8, reward: '신인 훈장' },
+      { id: 'b1', contestId: 'rookie', at: day(5, 20, 0), place: 3, of: 8, reward: '신인 칭호' },
       { id: 'b2', contestId: 'daily', at: day(3, 20, 0), place: 5, of: 8, reward: '땀방울 +10' },
       { id: 'b3', contestId: 'daily', at: day(1, 20, 0), place: 2, of: 8, reward: '땀방울 +14' },
     ],

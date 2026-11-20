@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prepareRoute, visibleRoute } from '../lib/geo.js';
 import { privacySummary, shareCopy, stepForProgress, timeOfDay } from '../lib/share-details.js';
+import { exportReady } from '../lib/share-details.js';
 
 test('export steps follow progress and the real finish signal, including a GIF retry', () => {
   assert.equal(stepForProgress('png', 0), '오늘 길을 그리는 중');
@@ -52,4 +53,13 @@ test('privacy summary names the radius around start and end, not the sum of hidd
   assert.ok(route.hiddenM > route.radiusM * 1.5);
   assert.equal(privacySummary(route, { hideEnds: true, hideNames: false }),
     `출발·도착 근처 ${Math.ceil(route.radiusM / 10) * 10}m를 가렸어요 · 바꾸기 ›`);
+});
+
+// 2026-11-19 본기지 검수: 지도 자료를 기다리는 동안에는 저장·공유를 막는다(지도 없이 길만 남은 그림 방지)
+test('export waits for the runner sprite and the map layer', () => {
+  assert.equal(exportReady({ spriteReady: true, mapPending: false, job: null, sharing: false }), true);
+  assert.equal(exportReady({ spriteReady: true, mapPending: true, job: null, sharing: false }), false);
+  assert.equal(exportReady({ spriteReady: false, mapPending: false, job: null, sharing: false }), false);
+  assert.equal(exportReady({ spriteReady: true, mapPending: false, job: {}, sharing: false }), false);
+  assert.equal(exportReady({ spriteReady: true, mapPending: false, job: null, sharing: true }), false);
 });

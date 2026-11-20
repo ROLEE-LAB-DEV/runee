@@ -81,7 +81,9 @@ export function mount(container, ctx) {
   }
 
   function apply(runId) {
-    const result = ctx.applyRun(runId);
+    let result;
+    try { result = ctx.applyRun(runId); }
+    catch { result = { pending: true }; }
     if (!result) {
       draw();
       return;
@@ -207,7 +209,8 @@ export function mount(container, ctx) {
     const { percent, step, fullMinutesLeft, dayCapHit } = battery;
     return h('section', { class: 'rn-card rn-stack home-battery' },
       h('div', { class: 'rn-between' },
-        h('strong', {}, `오늘 성장 배터리 ${Math.round(percent)}%`),
+        ui.titleWithInfo(h('strong', {}, `오늘 성장 배터리 ${Math.round(percent)}%`), '성장 곡선',
+          [ui.curveFigure(ctx.store.get('app')?.lastRun?.curve), ...ui.INFO.curve]),
         batteryCells(step)),
       dayCapHit ? h('p', { class: 'rn-sub' }, CAP_COPY)
         : fullMinutesLeft > 0 ? h('p', { class: 'rn-sub' }, `${Math.ceil(fullMinutesLeft)}분 더 가득 자라요`) : null);
@@ -285,8 +288,11 @@ export function mount(container, ctx) {
 
     const now = new Date();
     const character = store.get('character');
-    const bodyChangeVisible = store.get('settings')?.bodyChangeVisible !== false;
-    const characterData = { ...character, bodyChangeVisible };
+    // 오늘 달린 기록이 없으면 펫이 낮잠을 자요(쉬는 날 그림). 달린 날에는 캐릭터 옆에 서 있어요. 쉬는 것을 벌처럼 보이게 하지 않는다.
+    const petId = character?.equipped?.pet;
+    const ranToday = (store.get('runs') ?? []).some(run => run.source !== 'manual' && run.startedAt && labels.isToday(run.startedAt));
+    const napping = Boolean(petId && !ranToday && ctx.character.petImageSrc);
+    const characterData = ctx.shownCharacter(napping ? { ...character, equipped: { ...character.equipped, pet: null } } : character);
     const body = store.get('body') ?? ctx.engine.newBody?.();
     const runs = store.get('runs') ?? [];
     const battery = ctx.growthBattery?.();
@@ -295,12 +301,11 @@ export function mount(container, ctx) {
     const newRun = runs.filter(run => !run.applied && !run.pending)
       .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))[0];
     const { stage, average, next, toNext } = ctx.engine.stageProgress(body);
-    const shown = ctx.character.stageOf?.(characterData)?.shown ?? (bodyChangeVisible ? character?.stage ?? stage : 1);
+    const shown = Math.max(1, Math.min(5, Math.round(character?.stage ?? stage))); // 이름·단계는 진짜 단계(그림만 고정할 수 있다)
     const stageName = labels.STAGES.find(item => item.n === shown)?.name ?? labels.STAGES[0].name;
     const thresholds = ctx.engine.STAGE_THRESHOLDS ?? labels.STAGE_THRESHOLDS;
     const currentThreshold = thresholds?.[stage - 2] ?? 0;
     const progress = next == null ? 1 : Math.max(0, Math.min(1, (average - currentThreshold) / (next - currentThreshold)));
-    const stageDots = labels.STAGES.map(({ n }) => n <= shown ? '●' : '○').join('');
     const nextLabel = next == null ? '마지막 단계에 도달했어요' : `다음 문턱까지 ${toNext.toFixed(1)}`;
     const stats = ctx.engine.displayStats(body);
     const condition = Math.round(Math.min(75, Math.max(30, body?.condition ?? 50)));
@@ -332,12 +337,12 @@ export function mount(container, ctx) {
       h('section', { class: 'rn-stage rn-stage--float home-stage' },
         h('div', { class: 'rn-stage__floor', 'aria-hidden': 'true' }),
         figure,
+        napping ? h('img', { class: 'home-nap', src: ctx.character.petImageSrc(petId, { pose: 'nap', small: false }), alt: `${store.get('pets')?.name ?? '펫'}가 낮잠을 자요`,
+          onerror: event => event.currentTarget.remove() }) : null,
         h('p', { class: 'rn-bubble home-bubble' }, speech),
         h('div', { class: 'home-stage-info' },
           h('h2', { class: 'home-stage-name' }, character?.name || '내 러너'),
-          h('p', { class: 'home-stage-type' }, ctx.runnerType().name),
-          h('p', { class: 'home-stage-level' }, `${shown}단계 · ${stageName}`,
-            h('span', { 'aria-hidden': 'true' }, stageDots)),
+          h('p', { class: 'home-stage-level' }, `${shown}단계 · ${stageName}`),
           h('div', {
             class: 'rn-progress', role: 'progressbar', 'aria-label': '외형 단계 진행',
             'aria-valuenow': Math.round(progress * 100), 'aria-valuetext': nextLabel,
@@ -359,14 +364,13 @@ export function mount(container, ctx) {
           return bar;
         })),
         h('div', { class: 'home-condition rn-stack' },
-          h('div', { class: 'rn-between' }, h('strong', {}, '컨디션'),
+          h('div', { class: 'rn-between' }, ui.titleWithInfo(h('strong', {}, '컨디션'), '컨디션', ui.INFO.condition),
             h('span', { class: 'rn-sub rn-num' }, `${conditionText} · ${condition}`)),
           h('div', { class: 'rn-progress rn-progress--gold', 'aria-hidden': 'true',
-            style: `--val: ${condition / 100}` }, h('i', {})),
-          h('p', { class: 'rn-sub' }, '그날 상태예요. 쉬어도 벌은 없어요.')),
+            style: `--val: ${condition / 100}` }, h('i', {}))),
         button('성장 자세히 보기', () => navigate('growth'), 'block')),
       h('section', { class: 'rn-card rn-stack' },
-        h('div', { class: 'rn-row' }, icon('swords'), h('h2', { class: 'rn-h2' }, '오늘의 대결')),
+        h('div', { class: 'rn-row' }, icon('swords'), ui.titleWithInfo(h('h2', { class: 'rn-h2' }, '오늘의 대결'), '비슷한 실력끼리 붙어요', ui.INFO.match)),
         h('p', { class: 'rn-sub' }, '달려서 키운 능력치와 장착 아이템의 수치로 겨뤄요'),
         todayBattles.length ? h('p', { class: 'rn-body' }, `오늘의 결과 · ${todayBattles[0].place}위`) : null,
         !battleAvailable ? button('연습 대결 보기', openBattle, 'block')
@@ -378,7 +382,8 @@ export function mount(container, ctx) {
         button([icon('trophy'), '대회'], () => navigate('contests'), 'sm'))));
 
     if (character) {
-      avatar = ctx.character.render(figure, characterData, { pose: 'stand', size: AVATAR_SIZE });
+      // 고양이(2차)는 달리지 않는다: 달린 날 돌아온 캐릭터를 일어서서 마중하고, 그 밖에는 옆에 앉아 기다린다(character/index.js render가 앉기를 기본으로 쓴다)
+      avatar = ctx.character.render(figure, characterData, { pose: 'stand', size: AVATAR_SIZE, ...ctx.petLook(), ...(petId === 'pet-cat' && ranToday ? { petPose: 'greet-2' } : {}) });
     } else {
       figure.hidden = true;
     }
@@ -394,7 +399,8 @@ export function mount(container, ctx) {
   }
 
   draw();
-  const unsubscribe = ['character', 'body', 'runs', 'wallet', 'battles', 'settings', 'app', 'goals']
+  ctx.badges.revealPending(ctx);
+  const unsubscribe = ['character', 'body', 'runs', 'wallet', 'battles', 'settings', 'app', 'goals', 'appearance']
     .map(key => store.subscribe(key, scheduleDraw));
   return {
     unmount() {

@@ -100,3 +100,10 @@ export function profile(course, decisive) {
   node.append(area, line);
   return node;
 }
+
+// 제목 옆 ⓘ "비슷한 실력끼리 붙어요" (화면 방의 ctx.ui.info 부품, app/README.md 12절). 부품이 없으면 제목만.
+export function titleWithMatchInfo(ctx, node) {
+  const ui = ctx?.ui;
+  if (!ui?.info || !ui.INFO?.match) return node;
+  return el('div', { className: 'rg-title-info' }, node, ui.info('비슷한 실력끼리 붙어요', ui.INFO.match));
+}

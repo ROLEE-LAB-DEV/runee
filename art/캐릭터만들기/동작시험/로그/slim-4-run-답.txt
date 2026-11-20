@@ -1,0 +1,3 @@
+Created and saved the 1536 × 1024 sprite sheet at [slim-4-run.png](</C:/Users/user/Documents/runee/art/캐릭터만들기/동작시험/칸/slim-4-run.png>).
+
+The built-in image generation tool used both references and the requested eight-pose jogging-cycle prompt. The sheet has eight right-facing figures in a 4 × 2 layout, though the two rows’ poses appear very similar, so the alternating near- and far-leg cycle may need refinement before animation use.

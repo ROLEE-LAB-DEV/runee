@@ -1,4 +1,4 @@
-const SECTIONS = [['gear', '장비'], ['history', '이력'], ['pet', '펫'], ['look', '겉모습']];
+const SECTIONS = [['gear', '장비'], ['history', '배지 칸'], ['pet', '펫'], ['look', '얼굴·머리']];
 const LOOK_OPTIONS = [['hair', '헤어스타일'], ['hairColor', '머리색'], ['face', '얼굴'], ['eyewear', '안경'], ['beard', '수염'], ['build', '몸 모양']];
 const PICTURE_SIZES = { hair: 64, face: 72, build: 140 };
 
@@ -54,14 +54,13 @@ export function mount(container, ctx) {
       return;
     }
     art.querySelector('.rn-wardrobe__preview-message')?.remove();
-    const bodyChangeVisible = store.get('settings')?.bodyChangeVisible !== false;
     const stage = store.get('body')?.mastery ? ctx.stageNow() : character.stage ?? 1;
-    const data = { ...character, stage, bodyChangeVisible, equipped: character.equipped ?? {} };
+    const data = ctx.shownCharacter({ ...character, stage, equipped: character.equipped ?? {} });
     if (characterModule.isLite) delete data.name;
-    const shown = characterModule.stageOf?.(data)?.shown ?? (bodyChangeVisible ? stage : 1);
+    const shown = data.stage;
     stageLabel.textContent = `${shown}단계`;
     stageLabel.hidden = false;
-    const options = { pose, size: 204 };
+    const options = { pose, size: 204, ...ctx.petLook() };
     let ready;
     if (previewController) {
       ready = previewController.update(data, options);
@@ -100,18 +99,20 @@ export function mount(container, ctx) {
   updatePressed(poses, pose);
   updatePressed(tabs, section);
 
+  // 등급은 이름 앞의 작은 표지로 따로 보여 준다(B3 3-2). 겉모습·기념·메달은 등급 표지 없이 "능력치 없음"으로 안내한다.
   function gradeBadge(item) {
+    if (item.slot === 'outfit' || item.lookSlot || item.keepsake) return null;
     return h('span', { class: 'rn-badge', 'data-grade': (item.grade ?? 0) + 1 }, GRADES[item.grade ?? 0]);
   }
 
   function itemBadges(item) {
-    return [gradeBadge(item), item.paid ? badge('구매품') : null, item.keepsake ? badge('기념') : null];
+    return [gradeBadge(item), item.paid ? badge('구매품') : null, item.keepsake ? badge(item.contestMedal ? '메달' : '기록 기념') : null];
   }
 
   const statAmount = (key, value) => (STATS[key]?.name ?? key) + ' +' + Number(value.toFixed(2));
 
   function bonusSummary(item) {
-    if (item.keepsake) return '기념 · 성능 0';
+    if (item.keepsake) return '능력치 없음';
     const [stat] = Object.entries(item.bonus ?? {});
     return stat ? statAmount(...stat) : '';
   }
@@ -187,8 +188,7 @@ export function mount(container, ctx) {
   function lookPicture(character, key, option, index) {
     const size = PICTURE_SIZES[key];
     const stage = store.get('body')?.mastery ? ctx.stageNow() : character.stage ?? 1;
-    const bodyChangeVisible = store.get('settings')?.bodyChangeVisible !== false;
-    const data = { ...character, stage, bodyChangeVisible, look: { ...character.look, [key]: option.id } };
+    const data = ctx.shownCharacter({ ...character, stage, look: { ...character.look, [key]: option.id } });
     const fullBody = key === 'build';
     const slot = h('span', {
       class: 'rn-wardrobe__picture', 'data-loading': '', 'aria-hidden': 'true',
@@ -238,19 +238,7 @@ export function mount(container, ctx) {
             return control;
           })))];
     });
-    const outfits = ownedBySlot(items, 'outfit').map(item => {
-      const selected = item.key === (character.outfit ?? 'basic');
-      return itemRow(item, {
-        pressed: selected, description: selected ? '입고 있어요' : null,
-        end: selected ? icon('check') : null, onclick: () => saveCharacter(() => ({ outfit: item.key })),
-      });
-    });
-    return [
-      card(h('section', { class: 'rn-stack-4' }, heading('겉모습'), ...options)),
-      card(h('section', { class: 'rn-stack' }, heading('옷'),
-        outfits.length ? null : h('p', { class: 'rn-sub' }, '아직 가진 옷이 없어요.'),
-        h('ul', { class: 'rn-list' }, [...outfits, ...lockedBySlot(items, 'outfit').map(item => lockedRow(item))]))),
-    ];
+    return [card(h('section', { class: 'rn-stack-4' }, heading('얼굴·머리'), ...options))];
   }
 
   function openSheet(options) {
@@ -331,18 +319,83 @@ export function mount(container, ctx) {
     });
   }
 
-  function renderSlots(items, slots) {
-    return h('div', { class: 'rn-grid-3' }, slots.map(slot => {
-      const item = items.find(entry => entry.id === equipped(slot) && entry.slot === slot);
-      const control = slotBox(item, {
-        label: item?.name ?? '비어 있어요',
-        onclick: () => openSlot(slot),
+  // ── 장비 두 겹(B3 1-1): 칸마다 "성능(번 것)"과 "모습(고른 겉모습)"을 따로 보이고 고른다. 대결에는 성능만 들어간다. ──
+  const LOOK_NAMES = { shoes: '성능 장비 기본 모습', top: '성능 장비 기본 모습', accessory: '성능 장비 기본 모습' };
+
+  function lookItem(slot) {
+    const character = store.get('character');
+    if (slot === 'top') return ctx.catalog.ITEMS.find(item => item.slot === 'outfit' && item.key === (character?.outfit ?? 'basic')) ?? null;
+    return ctx.appearance.skinOf(store, slot);
+  }
+
+  function lookChoices(slot) {
+    const owned = new Set(ctx.ownedItems().map(item => item.id));
+    return ctx.catalog.ITEMS.filter(item => (slot === 'top' ? item.slot === 'outfit' : item.lookSlot === slot))
+      .filter(item => ctx.catalog.visibleItem(item, ctx.petsPhase2(), owned.has(item.id)))   // 2차 겉모습은 스위치가 켜졌고, 보상은 얻었을 때만
+      .map(item => ({ item, has: owned.has(item.id) }));
+  }
+
+  function openLooks(slot) {
+    const current = lookItem(slot);
+    const choose = item => {
+      if (slot === 'top') saveCharacter(() => ({ outfit: item ? item.key : 'basic' }));
+      else ctx.appearance.setSkin(store, slot, item ? item.id : null);
+      renderPanel();
+      renderPreview();
+    };
+    const rows = lookChoices(slot).map(({ item, has }) => {
+      const selected = current?.id === item.id;
+      return itemRow(item, {
+        pressed: has ? selected : null, description: has ? (selected ? '입고 있어요' : '능력치 없음') : '아직 없어요 · 상점에서 만나요',
+        end: selected ? icon('check') : null,
+        onclick: has ? () => { choose(item); closeSheet?.(); } : () => ctx.navigate('shop'),
       });
-      control.setAttribute('aria-label', `${SLOTS[slot]} · ${item?.name ?? '비어 있어요'}`);
-      control.setAttribute('aria-haspopup', 'dialog');
-      control.dataset.control = 'slot-' + slot;
-      return h('div', { class: 'rn-wardrobe__slot' }, h('strong', { class: 'rn-sub' }, SLOTS[slot]), control);
-    }));
+    });
+    const defaultRow = slot === 'top' ? null : h('li', {}, h('button', {
+      type: 'button', class: 'rn-item rn-wardrobe__item', 'aria-pressed': String(!current),
+      onclick: () => { choose(null); closeSheet?.(); },
+    }, h('span', { class: 'rn-item__body' }, h('span', { class: 'rn-item__title' }, '기본 모습'), h('span', { class: 'rn-item__sub' }, '성능 장비의 원래 모습')), !current ? icon('check') : null));
+    openSheet({
+      title: `${SLOTS[slot]} 모습`,
+      body: h('div', { class: 'rn-stack' }, h('p', { class: 'rn-sub' }, '모습은 능력치가 없어요. 어떤 성능 장비에도 입힐 수 있어요.'),
+        h('ul', { class: 'rn-list' }, [defaultRow, ...rows].filter(Boolean))),
+      actions: [{ label: '닫기' }],
+    });
+  }
+
+  function nextGearLine(items) {
+    const goals = ctx.goals.read();
+    const achieved = goals?.achieved ?? 0;
+    const nextNo = [1, 2, 3, 4, 6, 8].find(no => no > achieved);
+    if (!nextNo) return null;
+    const left = nextNo - achieved;
+    const grade = ctx.goalsLib.gradeForAchievement(nextNo);
+    return `다음 성능 장비까지: 주간 목표 ${left}번 남음 (${GRADES[grade]} 장비)`;
+  }
+
+  function renderSlots(items, slots) {
+    const cards = slots.map(slot => {
+      const item = items.find(entry => entry.id === equipped(slot) && entry.slot === slot);
+      const look = lookItem(slot);
+      const perf = slotBox(item, { label: item?.name ?? '비어 있어요', onclick: () => openSlot(slot) });
+      perf.setAttribute('aria-label', `${SLOTS[slot]} 성능 · ${item?.name ?? '비어 있어요'}`);
+      perf.setAttribute('aria-haspopup', 'dialog');
+      perf.dataset.control = 'slot-' + slot;
+      const lookBtn = h('button', { type: 'button', class: 'rn-btn rn-btn--sm rn-btn--ghost rn-wardrobe__look-btn', 'aria-haspopup': 'dialog', 'data-control': 'look-' + slot, onclick: () => openLooks(slot) },
+        look ? look.name : LOOK_NAMES[slot]);
+      lookBtn.setAttribute('aria-label', `${SLOTS[slot]} 모습 고르기 · 지금 ${look ? look.name : '기본 모습'}`);
+      return h('div', { class: 'rn-wardrobe__layer' },
+        h('strong', { class: 'rn-sub' }, SLOTS[slot]),
+        perf,
+        h('div', { class: 'rn-stack rn-wardrobe__layer-text' },
+          h('p', { class: 'rn-cap' }, '성능'),
+          h('p', { class: 'rn-body' }, item ? [gradeBadge(item), ' ', item.name] : '비어 있어요'),
+          h('p', { class: 'rn-sub rn-num' }, item ? bonusSummary(item) : ''),
+          h('p', { class: 'rn-cap' }, '모습'),
+          lookBtn,
+          h('p', { class: 'rn-cap rn-wardrobe__gray' }, '능력치 없음')));
+    });
+    return h('div', { class: 'rn-stack' }, ...cards);
   }
 
   function renderGearTotal(items, character) {
@@ -350,45 +403,101 @@ export function mount(container, ctx) {
     const sum = gear.sum ?? Object.values(gear.total ?? {}).reduce((total, value) => total + value, 0);
     const cap = gear.cap ?? { total: 2, perStat: 1 };
     return card(h('section', { class: 'rn-stack' },
-      h('div', { class: 'rn-between' }, heading('장비 보정 합계'), h('strong', { class: 'rn-num' }, '+' + sum.toFixed(2))),
+      h('div', { class: 'rn-between' }, ui.titleWithInfo(heading('장비 보정 합계'), '장비 보정 합계', [
+        `상한은 총 +${cap.total}이고, 능력치 하나당 +${cap.perStat}이에요.`,
+        '능력치가 같을 때 장비로 얻는 승리 확률에도 상한이 있어요.',
+        ...ui.INFO.match.slice(0, 2)]), h('strong', { class: 'rn-num' }, '+' + sum.toFixed(2))),
       h('p', { class: 'rn-sub' }, `상한: 총 +${cap.total}, 능력치 하나당 +${cap.perStat}`),
-      cutNote(gear),
-      h('p', { class: 'rn-sub' }, '능력치가 같을 때 장비로 얻는 승리 확률에도 상한이 있어요.')));
+      cutNote(gear)));
   }
 
+  // 배지 칸: 꾸준함 배지 칸·훈련량 배지 칸(성능이 붙는 배지), 완주 장신구 칸(계절 완주 행사, 그다음). 모음은 성장 화면의 배지 보드.
   function renderHistory(items, character) {
     const gear = equippedBonuses(items, character);
-    const history = ctx.catalog.ITEMS.filter(item => HISTORY_SLOTS.includes(item.slot));
+    const badgesBySlot = slot => ctx.catalog.ITEMS.filter(item => item.slot === slot && item.badge);
     const owned = new Map(items.map(item => [item.id, item]));
     const row = item => owned.has(item.id) ? equipmentRow(owned.get(item.id), gear) : lockedRow(item);
-    const keepsakes = history.filter(item => item.keepsake);
     return [
-      card(h('section', { class: 'rn-stack' }, heading('이력 장비'),
-        h('ul', { class: 'rn-list' }, history.filter(item => !item.keepsake).map(row)))),
-      keepsakes.length ? card(h('section', { class: 'rn-stack' }, heading('기념'),
-        h('ul', { class: 'rn-list' }, keepsakes.map(row)))) : null,
-    ].filter(Boolean);
+      card(h('section', { class: 'rn-stack' }, ui.titleWithInfo(heading('꾸준함 배지 칸'), '꾸준함 배지', ['달린 날이 쌓이면 얻어요. 칸에는 가장 큰 배지 하나가 들어가요.', '성능은 늘 기록 전체로 다시 센 값이에요.']),
+        h('ul', { class: 'rn-list' }, badgesBySlot('medal').map(row)))),
+      card(h('section', { class: 'rn-stack' }, ui.titleWithInfo(heading('훈련량 배지 칸'), '훈련량 배지', ['달린 시간과 힘든 정도가 쌓이면 얻어요(달리기 땀방울 누적).']),
+        h('ul', { class: 'rn-list' }, badgesBySlot('tattoo').map(row)))),
+      card(h('section', { class: 'rn-stack' }, heading('완주 장신구 칸'),
+        h('p', { class: 'rn-sub' }, '계절 완주 행사에서 얻어요. 행사는 서버가 열린 뒤에 열려요.'), soon('나중에'))),
+      h('p', { class: 'rn-sub' }, '배지 모음과 메달은 성장 화면에서 볼 수 있어요.'),
+    ];
   }
 
+  // ── 펫 키우기(B3 5장, 1차): 이름·역할·모습(아기 → 어린 → 다 큰)·꾸미기 칸 자리. 그림이 없으면 지금 강아지 그림으로 대신 보인다. ──
   function renderPets(items) {
-    const owned = ownedBySlot(items, 'pet');
-    const cards = owned.map(item => {
-      const selected = equipped('pet') === item.id;
-      const control = slotBox(item, {
-        label: selected ? '함께하는 중' : '데려가기', selected,
-        onclick: () => changeEquipment(item),
-      });
-      control.setAttribute('aria-pressed', String(selected));
-      control.removeAttribute('aria-selected');
-      control.setAttribute('aria-label', `${item.name} · ${selected ? '함께하는 중' : '데려가기'}`);
-      control.dataset.control = 'pet-' + item.id;
-      return h('div', { class: 'rn-wardrobe__slot' }, h('strong', { class: 'rn-sub' }, item.name), control);
+    const pets = ctx.pet.read(store);
+    if (!pets) return card(h('section', { class: 'rn-stack' }, heading('펫'), h('p', { class: 'rn-sub' }, '아직 함께하는 펫이 없어요. 처음 설정에서 만날 수 있어요.')));
+    const phase2 = ctx.petsPhase2();
+    const item = ctx.catalog.itemById(pets.kind || pets.current) ?? ctx.catalog.itemById('pet-dog');
+    const petName = ctx.catalog.petLabel(item, phase2);
+    const { form, next, left, ratio } = ctx.pet.progress(pets.togetherSweat);
+    const role = ctx.pet.ROLES[pets.role] ?? ctx.pet.ROLES.pace;
+    // 모습 단계(아기·어린·다 큰)와 꾸미기에 맞는 그림. 파일이 없으면 지금 아이콘 그림으로 대신한다.
+    const wear = ctx.appearance.petWearOf(store);
+    const petImg = new Image();
+    petImg.alt = ''; petImg.decoding = 'async';
+    petImg.src = characterModule.petImageSrc?.(item.id, { stage: form.n, wear, pose: 'stand' }) ?? '';
+    const art = h('div', { class: 'rn-wardrobe__petart', 'aria-hidden': 'true' }, petImg);
+    petImg.onerror = () => art.replaceChildren(itemImg(item));
+    const canRole = ctx.pet.canChangeRole(pets);
+    const roleButtons = Object.entries(ctx.pet.ROLES).map(([id, entry]) => {
+      const selected = pets.role === id;
+      const control = h('button', {
+        type: 'button', class: 'rn-choice', role: 'radio', 'aria-checked': String(selected), disabled: !selected && !canRole ? true : null,
+        onclick: () => {
+          if (selected) return;
+          if (ctx.pet.setRole(store, id)) ctx.toast('역할을 바꿨어요. 다음 바꾸기는 일주일 뒤예요.');
+        },
+      }, h('strong', {}, entry.name), h('span', { class: 'rn-sub' }, entry.line));
+      return control;
     });
-    return card(h('section', { class: 'rn-stack' }, heading('펫'),
-      cards.length ? h('div', { class: 'rn-grid-3' }, cards) : h('p', { class: 'rn-sub' }, '아직 가진 펫이 없어요.'),
-      h('div', { class: 'rn-row' }, h('strong', {}, '친밀도'), soon()),
-      h('p', { class: 'rn-sub' }, '친밀도는 그 펫과 함께 모은 달리기 땀방울이에요. 달리기를 시작한 시각에 함께한 펫에 쌓여요.'),
-      h('p', { class: 'rn-sub' }, '펫 성능은 친밀도 단계에 따라 0.1 → 0.15 → 0.2로 올라요.')));
+    const repick = ctx.pet.needsRepick(pets, phase2) ? card(h('section', { class: 'rn-stack' }, heading('종류를 다시 골라요'),
+      h('p', { class: 'rn-sub' }, '지금 목록에는 믹스견이 있어요. 이름과 함께한 달리기는 그대로 두고 모습만 바뀌어요.'),
+      ui.button('믹스견으로 바꾸기', () => { ctx.pet.repick(store, 'pet-dog'); ctx.toast('모습을 바꿨어요'); }, 'primary block'))) : null;
+    // 2차: 처음 만난 뒤 7일 안에 종류를 한 번 다시 고를 수 있다(같은 펫의 모습 바꾸기: 이름·함께한 달리기 그대로)
+    const kindRepick = phase2 && ctx.pet.canRepickKind(pets) ? card(h('section', { class: 'rn-stack' }, heading('종류를 다시 골라요'),
+      h('p', { class: 'rn-sub' }, '처음 만난 뒤 7일 안에 한 번 바꿀 수 있어요. 이름과 함께한 달리기는 그대로예요.'),
+      h('div', { class: 'rn-stack', role: 'group', 'aria-label': '펫 종류' }, ctx.catalog.petChoices(true).filter(id => id !== (pets.kind || pets.current)).map(id => {
+        const choice = ctx.catalog.itemById(id);
+        return ui.button(`${ctx.catalog.petLabel(choice, true)}로 바꾸기`, () => {
+          if (!ctx.pet.canRepickKind(store.get('pets'))) return;
+          ctx.pet.repick(store, id, { once: true }); ctx.toast('모습을 바꿨어요');
+        }, 'block');
+      })))) : null;
+    const bar = h('div', { class: 'rn-progress rn-progress--lg rn-progress--gold', role: 'progressbar', 'aria-label': '다음 모습까지',
+      'aria-valuemin': 0, 'aria-valuemax': next ? next.at : 1, 'aria-valuenow': Math.min(pets.togetherSweat || 0, next ? next.at : 1) }, h('i', {}));
+    bar.style.setProperty('--val', ratio);
+    const wears = ctx.catalog.ITEMS.filter(entry => entry.slot === 'petWear' && ctx.catalog.visibleItem(entry, phase2, items.some(own => own.id === entry.id)));
+    return [
+      repick, kindRepick,
+      card(h('section', { class: 'rn-stack' },
+        h('div', { class: 'rn-row' }, art, h('div', { class: 'rn-stack' },
+          h('h2', { class: 'rn-h2' }, pets.name || '펫'),
+          h('p', { class: 'rn-sub' }, `${petName} · ${form.name} 모습`),
+          h('p', { class: 'rn-sub' }, `능력치 ${ctx.labels.STATS[role.stat].name} +${form.bonus} · ${role.name}`))),
+        ui.titleWithInfo(heading('함께한 달리기'), '펫이 자라는 법', ['함께한 달리기 땀방울이 쌓이면 아기 → 어린 → 다 큰 모습으로 자라요.', '펫을 만난 뒤에 시작한 달리기만 세요. 앱을 열거나 쓰다듬는 것은 세지 않아요.', '쉬어도 줄지 않고, 펫은 아프거나 떠나지 않아요.']),
+        h('p', { class: 'rn-sub rn-num' }, `${Math.round(pets.togetherSweat || 0)}${next ? ` / ${next.at}` : ''}`),
+        bar,
+        h('p', { class: 'rn-sub' }, next ? `다음 모습(${next.name})까지 ${Math.ceil(left)}` : '가장 큰 모습이에요'))),
+      card(h('section', { class: 'rn-stack' }, ui.titleWithInfo(heading('역할'), '펫 역할', ['역할은 대결에서 어떤 능력치를 조금 받쳐 줄지 정해요. 실제 달리기와는 상관없어요.', '역할은 주 1번 바꿀 수 있고, 이름은 언제든 바꿀 수 있어요.']),
+        h('div', { class: 'rn-stack', role: 'radiogroup', 'aria-label': '펫 역할' }, roleButtons),
+        canRole ? null : h('p', { class: 'rn-cap' }, '이번 주에는 이미 바꿨어요.'))),
+      card(h('section', { class: 'rn-stack' }, ui.titleWithInfo(heading('펫 꾸미기'), '펫 꾸미기', ['목줄 대신 하네스는 늘 하고 있어요. 반다나를 더해 꾸밀 수 있어요.', '꾸미기는 능력치가 없어요. 땀방울로 상점에서 얻어요.']),
+        h('div', { class: 'rn-chips', style: { flexWrap: 'wrap' }, role: 'group', 'aria-label': '펫 꾸미기' }, [
+          h('button', { type: 'button', class: 'rn-chip', 'aria-pressed': String(!wear), onclick: () => ctx.appearance.setPetWear(store, null) }, '하네스만'),
+          ...wears.map(entry => {
+            const has = items.some(own => own.id === entry.id);
+            return h('button', { type: 'button', class: 'rn-chip', 'aria-pressed': String(has && wear === entry.wear), disabled: has ? null : true,
+              onclick: () => ctx.appearance.setPetWear(store, entry.id) }, entry.name, has ? null : ' · 상점');
+          })]),
+        items.some(own => own.slot === 'petWear') && wears.every(entry => items.some(own => own.id === entry.id)) ? null
+          : ui.button('상점에서 반다나 보기', () => ctx.navigate('shop'), 'sm'))),
+    ].filter(Boolean);
   }
 
   function renderPanel() {
@@ -401,9 +510,11 @@ export function mount(container, ctx) {
 
     const items = ctx.ownedItems();
     if (section === 'look') panel.replaceChildren(...renderLook(character, items));
-    else if (section === 'gear') panel.replaceChildren(renderSlots(items, GEAR_SLOTS), renderGearTotal(items, character));
+    else if (section === 'gear') panel.replaceChildren(
+      note('보이는 것은 모습, 대결에 들어가는 것은 성능이에요. 모습은 어떤 성능 장비에도 입혀요.'),
+      renderSlots(items, GEAR_SLOTS), h('p', { class: 'rn-sub' }, nextGearLine(items)), renderGearTotal(items, character));
     else if (section === 'history') panel.replaceChildren(...renderHistory(items, character));
-    else panel.replaceChildren(renderPets(items));
+    else panel.replaceChildren(...[renderPets(items)].flat());
 
     if (focused) {
       const next = [...panel.querySelectorAll('[data-control]')].find(control => control.dataset.control === focused);
@@ -422,6 +533,9 @@ export function mount(container, ctx) {
     store.subscribe('body', refreshCharacter),
     store.subscribe('settings', renderPreview),
     store.subscribe('inventory', renderPanel),
+    store.subscribe('pets', renderPanel),
+    store.subscribe('appearance', renderPreview),
+    store.subscribe('appearance', renderPanel),
     store.subscribe('runs', () => { if (section === 'history') renderPanel(); }),
     store.subscribe('wallet', () => { if (section === 'history') renderPanel(); }),
   ];

@@ -1,0 +1,683 @@
+{
+ "note": "2판",
+ "edges": {
+  "dividend": [
+   {
+    "d": 0,
+    "win": 13.3,
+    "top3": 37.6,
+    "rank": 4.49
+   },
+   {
+    "d": 0.25,
+    "win": 14,
+    "top3": 39.2,
+    "rank": 4.35
+   },
+   {
+    "d": 0.5,
+    "win": 18.9,
+    "top3": 44.2,
+    "rank": 4.07
+   },
+   {
+    "d": 0.75,
+    "win": 20,
+    "top3": 46.1,
+    "rank": 3.93
+   },
+   {
+    "d": 1,
+    "win": 24.5,
+    "top3": 50.1,
+    "rank": 3.71
+   },
+   {
+    "d": 1.5,
+    "win": 30.4,
+    "top3": 58.1,
+    "rank": 3.27
+   }
+  ],
+  "condFull": [
+   {
+    "cond": 50,
+    "win": 6.4,
+    "top3": 28.4,
+    "rank": 5.11
+   },
+   {
+    "cond": 60,
+    "win": 8,
+    "top3": 31.5,
+    "rank": 4.92
+   },
+   {
+    "cond": 70,
+    "win": 12.7,
+    "top3": 37.9,
+    "rank": 4.47
+   },
+   {
+    "cond": 75,
+    "win": 13.6,
+    "top3": 39,
+    "rank": 4.42
+   }
+  ],
+  "condHalf": [
+   {
+    "cond": 50,
+    "win": 8.7,
+    "top3": 33.7,
+    "rank": 4.77
+   },
+   {
+    "cond": 60,
+    "win": 10.9,
+    "top3": 35.4,
+    "rank": 4.67
+   },
+   {
+    "cond": 70,
+    "win": 11.9,
+    "top3": 36.4,
+    "rank": 4.5
+   },
+   {
+    "cond": 75,
+    "win": 13.8,
+    "top3": 38.3,
+    "rank": 4.41
+   }
+  ],
+  "gear": [
+   {
+    "gear": 0.5,
+    "win": 10.7,
+    "top3": 34.7,
+    "rank": 4.66
+   },
+   {
+    "gear": 1,
+    "win": 11.6,
+    "top3": 36,
+    "rank": 4.57
+   },
+   {
+    "gear": 1.2,
+    "win": 12.6,
+    "top3": 38.2,
+    "rank": 4.48
+   },
+   {
+    "gear": 1.5,
+    "win": 13.3,
+    "top3": 37.9,
+    "rank": 4.47
+   },
+   {
+    "gear": 2,
+    "win": 13.5,
+    "top3": 38.8,
+    "rank": 4.4
+   }
+  ]
+ },
+ "gearSets": [
+  {
+   "course": "river-5k",
+   "set": "처음 지급(0.5)",
+   "win": 10.2,
+   "top3": 35,
+   "rank": 4.63,
+   "seconds": -0.83
+  },
+  {
+   "course": "river-5k",
+   "set": "8주 차 템포(1.25)",
+   "win": 11.3,
+   "top3": 37.7,
+   "rank": 4.51,
+   "seconds": -2.13
+  },
+  {
+   "course": "river-5k",
+   "set": "1년 차 첫 버전 최대(1.5)",
+   "win": 13.4,
+   "top3": 38.7,
+   "rank": 4.42,
+   "seconds": -2.56
+  },
+  {
+   "course": "river-5k",
+   "set": "레이스까지 다 채움(2.0)",
+   "win": 14.2,
+   "top3": 38.4,
+   "rank": 4.42,
+   "seconds": -3.28
+  },
+  {
+   "course": "hill-5k",
+   "set": "처음 지급(0.5)",
+   "win": 11.1,
+   "top3": 35,
+   "rank": 4.65,
+   "seconds": -0.83
+  },
+  {
+   "course": "hill-5k",
+   "set": "8주 차 템포(1.25)",
+   "win": 12.5,
+   "top3": 37.3,
+   "rank": 4.5,
+   "seconds": -2.11
+  },
+  {
+   "course": "hill-5k",
+   "set": "1년 차 첫 버전 최대(1.5)",
+   "win": 13.6,
+   "top3": 38.4,
+   "rank": 4.47,
+   "seconds": -2.54
+  },
+  {
+   "course": "hill-5k",
+   "set": "레이스까지 다 채움(2.0)",
+   "win": 14.1,
+   "top3": 40.3,
+   "rank": 4.36,
+   "seconds": -3.27
+  },
+  {
+   "course": "final-hill-10k",
+   "set": "처음 지급(0.5)",
+   "win": 10.4,
+   "top3": 35.3,
+   "rank": 4.64,
+   "seconds": -1.66
+  },
+  {
+   "course": "final-hill-10k",
+   "set": "8주 차 템포(1.25)",
+   "win": 12.3,
+   "top3": 36.4,
+   "rank": 4.55,
+   "seconds": -4.27
+  },
+  {
+   "course": "final-hill-10k",
+   "set": "1년 차 첫 버전 최대(1.5)",
+   "win": 13.2,
+   "top3": 38.5,
+   "rank": 4.45,
+   "seconds": -5.17
+  },
+  {
+   "course": "final-hill-10k",
+   "set": "레이스까지 다 채움(2.0)",
+   "win": 13.7,
+   "top3": 39.3,
+   "rank": 4.4,
+   "seconds": -6.65
+  }
+ ],
+ "band": [
+  {
+   "width": 2,
+   "pos": "맨 아래",
+   "win": 4.3,
+   "top3": 23.6,
+   "rank": 5.36
+  },
+  {
+   "width": 2,
+   "pos": "가운데",
+   "win": 11.9,
+   "top3": 36.4,
+   "rank": 4.57
+  },
+  {
+   "width": 2,
+   "pos": "맨 위",
+   "win": 22.3,
+   "top3": 51.4,
+   "rank": 3.68
+  },
+  {
+   "width": 3,
+   "pos": "맨 아래",
+   "win": 2.6,
+   "top3": 18.3,
+   "rank": 5.71
+  },
+  {
+   "width": 3,
+   "pos": "가운데",
+   "win": 11.5,
+   "top3": 37.6,
+   "rank": 4.5
+  },
+  {
+   "width": 3,
+   "pos": "맨 위",
+   "win": 26.9,
+   "top3": 54.4,
+   "rank": 3.42
+  },
+  {
+   "width": 4,
+   "pos": "맨 아래",
+   "win": 1.8,
+   "top3": 15.2,
+   "rank": 5.95
+  },
+  {
+   "width": 4,
+   "pos": "가운데",
+   "win": 9.7,
+   "top3": 35.9,
+   "rank": 4.57
+  },
+  {
+   "width": 4,
+   "pos": "맨 위",
+   "win": 31,
+   "top3": 61.2,
+   "rank": 3.08
+  },
+  {
+   "width": 6,
+   "pos": "맨 아래",
+   "win": 0.3,
+   "top3": 6.5,
+   "rank": 6.51
+  },
+  {
+   "width": 6,
+   "pos": "가운데",
+   "win": 8.8,
+   "top3": 35.9,
+   "rank": 4.52
+  },
+  {
+   "width": 6,
+   "pos": "맨 위",
+   "win": 38.6,
+   "top3": 72.9,
+   "rank": 2.56
+  }
+ ],
+ "dividend": [
+  {
+   "name": "새로 시작 2~5주, 주 3회",
+   "rawEdge": 2.31,
+   "rawWin": 40.9,
+   "rawWinMax": 57.2,
+   "guardedEdge": 1,
+   "guardedWin": 22.7,
+   "guardedWinMax": 22.7
+  },
+  {
+   "name": "6~13주, 주 3회",
+   "rawEdge": 1.09,
+   "rawWin": 24.2,
+   "rawWinMax": 31.4,
+   "guardedEdge": 0.94,
+   "guardedWin": 22.1,
+   "guardedWinMax": 22.7
+  },
+  {
+   "name": "반년 차(26~37주), 주 3회",
+   "rawEdge": 0.46,
+   "rawWin": 17.4,
+   "rawWinMax": 18,
+   "guardedEdge": 0.42,
+   "guardedWin": 17,
+   "guardedWinMax": 18
+  },
+  {
+   "name": "1년 차(52~59주), 주 3회",
+   "rawEdge": 0.31,
+   "rawWin": 16,
+   "rawWinMax": 16.3,
+   "guardedEdge": 0.27,
+   "guardedWin": 15.6,
+   "guardedWinMax": 16.3
+  },
+  {
+   "name": "2년 차(104~111주), 주 4회",
+   "rawEdge": 0.15,
+   "rawWin": 14.4,
+   "rawWinMax": 14.5,
+   "guardedEdge": 0.12,
+   "guardedWin": 14.1,
+   "guardedWinMax": 14.5
+  },
+  {
+   "name": "1년 차, 3주 달리고 3주 쉼 되풀이(달리는 주만)",
+   "rawEdge": 0.68,
+   "rawWin": 19.7,
+   "rawWinMax": 27.8,
+   "guardedEdge": 0.25,
+   "guardedWin": 15.4,
+   "guardedWinMax": 19.4
+  },
+  {
+   "name": "1년 차, 8주 쉬고 돌아온 첫 4주",
+   "rawEdge": 1.6,
+   "rawWin": 31.7,
+   "rawWinMax": 54.1,
+   "guardedEdge": 0,
+   "guardedWin": 12.9,
+   "guardedWinMax": 12.9
+  },
+  {
+   "name": "1년 차, 8주 쉬고 돌아온 5~8주",
+   "rawEdge": 0.3,
+   "rawWin": 15.9,
+   "rawWinMax": 16,
+   "guardedEdge": 0.27,
+   "guardedWin": 15.6,
+   "guardedWinMax": 16
+  },
+  {
+   "name": "1년 차, 26주 쉬고 돌아온 첫 4주",
+   "rawEdge": 2.73,
+   "rawWin": 45.9,
+   "rawWinMax": 80,
+   "guardedEdge": 0,
+   "guardedWin": 12.9,
+   "guardedWinMax": 12.9
+  },
+  {
+   "name": "1년 차, 26주 쉬고 돌아온 5~8주",
+   "rawEdge": 0.99,
+   "rawWin": 22.8,
+   "rawWinMax": 25.3,
+   "guardedEdge": 0,
+   "guardedWin": 12.9,
+   "guardedWinMax": 12.9
+  },
+  {
+   "name": "1년 차, 2주 쉬는 동안",
+   "rawEdge": -0.31,
+   "rawWin": 10.5,
+   "rawWinMax": 14.2,
+   "guardedEdge": 0.01,
+   "guardedWin": 13,
+   "guardedWinMax": 14.2
+  },
+  {
+   "name": "1년 차, 주 3회를 월·화·수에",
+   "rawEdge": 0.31,
+   "rawWin": 16,
+   "rawWinMax": 16.3,
+   "guardedEdge": 0.21,
+   "guardedWin": 14.9,
+   "guardedWinMax": 16.2
+  },
+  {
+   "name": "1년 차, 주 3회를 금·토·일에",
+   "rawEdge": 0.31,
+   "rawWin": 16,
+   "rawWinMax": 16.3,
+   "guardedEdge": 0.2,
+   "guardedWin": 14.9,
+   "guardedWinMax": 16.2
+  }
+ ],
+ "mixed": [
+  {
+   "dividend": 1,
+   "win": 21.7,
+   "rank": 3.85
+  },
+  {
+   "dividend": 0.7,
+   "win": 16.6,
+   "rank": 4.14
+  },
+  {
+   "dividend": 0.3,
+   "win": 11.2,
+   "rank": 4.55
+  },
+  {
+   "dividend": 0.3,
+   "win": 11.8,
+   "rank": 4.48
+  },
+  {
+   "dividend": 0.2,
+   "win": 11.4,
+   "rank": 4.6
+  },
+  {
+   "dividend": 0,
+   "win": 8.9,
+   "rank": 4.79
+  },
+  {
+   "dividend": 0,
+   "win": 9.2,
+   "rank": 4.78
+  },
+  {
+   "dividend": 0,
+   "win": 9.5,
+   "rank": 4.82
+  }
+ ],
+ "league": {
+  "지금(배당 없음, 컨디션 새 식)": [
+   {
+    "type": "주 3회 꾸준",
+    "gear": 1.4,
+    "meanCond": 74.5,
+    "meanEdge": 0,
+    "win": 14.5,
+    "endDivision": 1.47,
+    "in1st": 63.9,
+    "in3rd": 11.1
+   },
+   {
+    "type": "주 5회(쉬는 날 있음)",
+    "gear": 1.45,
+    "meanCond": 74.5,
+    "meanEdge": 0,
+    "win": 14.2,
+    "endDivision": 1.63,
+    "in1st": 52.8,
+    "in3rd": 15.3
+   },
+   {
+    "type": "매일 같은 양",
+    "gear": 1.45,
+    "meanCond": 65,
+    "meanEdge": 0,
+    "win": 11.2,
+    "endDivision": 2.11,
+    "in1st": 30.3,
+    "in3rd": 40.9
+   },
+   {
+    "type": "주 2회 꾸준",
+    "gear": 1.3,
+    "meanCond": 73,
+    "meanEdge": 0,
+    "win": 14.1,
+    "endDivision": 1.79,
+    "in1st": 42.4,
+    "in3rd": 21.2
+   },
+   {
+    "type": "주 1회",
+    "gear": 0.7,
+    "meanCond": 68.8,
+    "meanEdge": 0,
+    "win": 11.8,
+    "endDivision": 2.11,
+    "in1st": 24.2,
+    "in3rd": 34.8
+   },
+   {
+    "type": "들쭉날쭉(절반은 빼먹음)",
+    "gear": 1.2,
+    "meanCond": 68.9,
+    "meanEdge": 0,
+    "win": 12,
+    "endDivision": 2.08,
+    "in1st": 28.8,
+    "in3rd": 36.4
+   },
+   {
+    "type": "3주 달리고 3주 쉼",
+    "gear": 1.2,
+    "meanCond": 58.3,
+    "meanEdge": 0,
+    "win": 9.4,
+    "endDivision": 2.41,
+    "in1st": 16.7,
+    "in3rd": 57.6
+   },
+   {
+    "type": "6주 쉬고 리그 첫 주에 복귀",
+    "gear": 1.3,
+    "meanCond": 65,
+    "meanEdge": 0,
+    "win": 10.8,
+    "endDivision": 1.68,
+    "in1st": 51.5,
+    "in3rd": 19.7
+   }
+  ],
+  "2안(배당 최대 1 · 복귀 4주 0, 컨디션 새 식)": [
+   {
+    "type": "주 3회 꾸준",
+    "gear": 1.4,
+    "meanCond": 74.5,
+    "meanEdge": 0.41,
+    "win": 15.6,
+    "endDivision": 1.49,
+    "in1st": 62.5,
+    "in3rd": 11.1
+   },
+   {
+    "type": "주 5회(쉬는 날 있음)",
+    "gear": 1.45,
+    "meanCond": 74.5,
+    "meanEdge": 0.46,
+    "win": 16,
+    "endDivision": 1.44,
+    "in1st": 61.1,
+    "in3rd": 5.6
+   },
+   {
+    "type": "매일 같은 양",
+    "gear": 1.45,
+    "meanCond": 65,
+    "meanEdge": 0.5,
+    "win": 12.8,
+    "endDivision": 1.82,
+    "in1st": 39.4,
+    "in3rd": 21.2
+   },
+   {
+    "type": "주 2회 꾸준",
+    "gear": 1.3,
+    "meanCond": 73,
+    "meanEdge": 0.26,
+    "win": 13.5,
+    "endDivision": 1.67,
+    "in1st": 47,
+    "in3rd": 13.6
+   },
+   {
+    "type": "주 1회",
+    "gear": 0.7,
+    "meanCond": 68.8,
+    "meanEdge": 0.02,
+    "win": 10,
+    "endDivision": 2.42,
+    "in1st": 19.7,
+    "in3rd": 62.1
+   },
+   {
+    "type": "들쭉날쭉(절반은 빼먹음)",
+    "gear": 1.2,
+    "meanCond": 68.9,
+    "meanEdge": 0.26,
+    "win": 12.2,
+    "endDivision": 1.94,
+    "in1st": 34.8,
+    "in3rd": 28.8
+   },
+   {
+    "type": "3주 달리고 3주 쉼",
+    "gear": 1.2,
+    "meanCond": 58.3,
+    "meanEdge": 0.24,
+    "win": 9.3,
+    "endDivision": 2.5,
+    "in1st": 9.1,
+    "in3rd": 59.1
+   },
+   {
+    "type": "6주 쉬고 리그 첫 주에 복귀",
+    "gear": 1.3,
+    "meanCond": 65,
+    "meanEdge": 0.3,
+    "win": 11.2,
+    "endDivision": 1.48,
+    "in1st": 60.6,
+    "in3rd": 9.1
+   }
+  ]
+ },
+ "cup": [
+  {
+   "width": 6,
+   "group": "아래 3분의 1",
+   "top3": 0,
+   "top8": 0.3,
+   "topHalf": 5
+  },
+  {
+   "width": 6,
+   "group": "가운데",
+   "top3": 2,
+   "top8": 9.4,
+   "topHalf": 53.3
+  },
+  {
+   "width": 6,
+   "group": "위 3분의 1",
+   "top3": 27.8,
+   "top8": 69.3,
+   "topHalf": 95.8
+  },
+  {
+   "width": 10,
+   "group": "아래 3분의 1",
+   "top3": 0,
+   "top8": 0,
+   "topHalf": 1.2
+  },
+  {
+   "width": 10,
+   "group": "가운데",
+   "top3": 0.2,
+   "top8": 6.5,
+   "topHalf": 54.2
+  },
+  {
+   "width": 10,
+   "group": "위 3분의 1",
+   "top3": 29.8,
+   "top8": 72.8,
+   "topHalf": 99
+  }
+ ],
+ "seconds": 87
+}

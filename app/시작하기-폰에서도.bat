@@ -20,4 +20,12 @@ exit /b 1
 echo.
 echo  runee 앱을 시작합니다. 같은 와이파이의 폰에서도 열 수 있는 방식이에요.
 echo  이 PC에서: 아래 "주소" 줄. 포트가 겹치면 8781처럼 다음 번호로 바뀌어요.
-echo  폰에서: 아래 IPv4 주소의 숫자 + 주�
+echo  폰에서: 아래 IPv4 주소의 숫자 + 주소 줄의 포트 + /app/   예: http://192.168.0.12:8780/app/
+echo  Windows가 네트워크 허용을 물으면 "개인 네트워크"만 허용하세요.
+echo.
+ipconfig | findstr /i "IPv4"
+echo.
+%PY% app\core\serve.py 8780 lan open
+echo.
+echo  서버가 멈췄어요. 위의 메시지를 확인해 주세요.
+pause

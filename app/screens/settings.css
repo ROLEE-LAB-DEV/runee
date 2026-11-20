@@ -134,3 +134,14 @@
 }
 
 .rn-settings__data-actions .rn-btn { min-height: var(--tap-min); }
+
+.rn-settings__preference--info {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.rn-settings__preference--info .rn-settings__switch-row {
+  flex: 1;
+  min-width: 0;
+}

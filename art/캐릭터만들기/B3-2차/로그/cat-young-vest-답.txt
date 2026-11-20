@@ -1,0 +1,5 @@
+Saved the 1536 × 1024 image to [cat-young-vest.png](C:/Users/user/Documents/runee/art/캐릭터만들기/B3-2차/원본/cat-young-vest.png).
+
+The built-in image tool preserved the reference sheet’s poses and added the vest, but the collar tags remain visible despite the prompt to remove them.
+
+Prompt used: preserve the first reference’s cat and 2 × 2 layout, add the fluorescent yellow-green vest with two silver reflective stripes and a teal collar, and use the second reference for lighting and materials.

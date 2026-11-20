@@ -1,0 +1,5 @@
+Created and saved the 1536×1024 landscape at [far-finalHill.png](C:/Users/user/Documents/runee/art/캐릭터만들기/동작시험/배경/far-finalHill.png).
+
+The image matches the requested scene and uses the reference for style. The left and right edges are **not perfectly seamless**, so a visible join may appear when tiled.
+
+Created with the built-in image generation tool. The prompt specified a side-view running-game backdrop with blue-violet mountains, warm forested ridges, a pastel sky, a flat grass band, and no characters, vehicles, road, or text.

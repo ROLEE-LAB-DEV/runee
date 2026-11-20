@@ -1,0 +1,1419 @@
+{
+ "edgeTable": [
+  {
+   "e": -3,
+   "win": 0.4
+  },
+  {
+   "e": -2,
+   "win": 1.3
+  },
+  {
+   "e": -1.5,
+   "win": 3.3
+  },
+  {
+   "e": -1,
+   "win": 4.6
+  },
+  {
+   "e": -0.5,
+   "win": 8.2
+  },
+  {
+   "e": 0,
+   "win": 11.1
+  },
+  {
+   "e": 0.25,
+   "win": 14.6
+  },
+  {
+   "e": 0.5,
+   "win": 17.1
+  },
+  {
+   "e": 0.75,
+   "win": 19.3
+  },
+  {
+   "e": 1,
+   "win": 23.2
+  },
+  {
+   "e": 1.25,
+   "win": 24.1
+  },
+  {
+   "e": 1.5,
+   "win": 29.4
+  },
+  {
+   "e": 2,
+   "win": 35.9
+  },
+  {
+   "e": 3,
+   "win": 46.8
+  }
+ ],
+ "bandTable": {
+  "2": [
+   {
+    "p": -4,
+    "win": 0
+   },
+   {
+    "p": -3.5,
+    "win": 0
+   },
+   {
+    "p": -3,
+    "win": 0
+   },
+   {
+    "p": -2.5,
+    "win": 0.2
+   },
+   {
+    "p": -2,
+    "win": 0.4
+   },
+   {
+    "p": -1.5,
+    "win": 0.8
+   },
+   {
+    "p": -1,
+    "win": 1.5
+   },
+   {
+    "p": -0.5,
+    "win": 3.2
+   },
+   {
+    "p": 0,
+    "win": 5.8
+   },
+   {
+    "p": 0.5,
+    "win": 7.6
+   },
+   {
+    "p": 1,
+    "win": 11.8
+   },
+   {
+    "p": 1.5,
+    "win": 15.4
+   },
+   {
+    "p": 2,
+    "win": 23.6
+   }
+  ],
+  "3": [
+   {
+    "p": -4,
+    "win": 0
+   },
+   {
+    "p": -3.5,
+    "win": 0
+   },
+   {
+    "p": -3,
+    "win": 0
+   },
+   {
+    "p": -2.5,
+    "win": 0
+   },
+   {
+    "p": -2,
+    "win": 0
+   },
+   {
+    "p": -1.5,
+    "win": 0.5
+   },
+   {
+    "p": -1,
+    "win": 0.9
+   },
+   {
+    "p": -0.5,
+    "win": 1
+   },
+   {
+    "p": 0,
+    "win": 2.2
+   },
+   {
+    "p": 0.5,
+    "win": 4.9
+   },
+   {
+    "p": 1,
+    "win": 6.5
+   },
+   {
+    "p": 1.5,
+    "win": 11.3
+   },
+   {
+    "p": 2,
+    "win": 15.6
+   },
+   {
+    "p": 2.5,
+    "win": 21.1
+   },
+   {
+    "p": 3,
+    "win": 28.8
+   }
+  ],
+  "2.5": [
+   {
+    "p": -4,
+    "win": 0
+   },
+   {
+    "p": -3.5,
+    "win": 0.1
+   },
+   {
+    "p": -3,
+    "win": 0.1
+   },
+   {
+    "p": -2.5,
+    "win": 0.1
+   },
+   {
+    "p": -2,
+    "win": 0.2
+   },
+   {
+    "p": -1.5,
+    "win": 0.6
+   },
+   {
+    "p": -1,
+    "win": 1.1
+   },
+   {
+    "p": -0.5,
+    "win": 1.9
+   },
+   {
+    "p": 0,
+    "win": 3.5
+   },
+   {
+    "p": 0.5,
+    "win": 5.4
+   },
+   {
+    "p": 1,
+    "win": 9.2
+   },
+   {
+    "p": 1.5,
+    "win": 12.9
+   },
+   {
+    "p": 2,
+    "win": 19
+   },
+   {
+    "p": 2.5,
+    "win": 26.6
+   }
+  ]
+ },
+ "people": [
+  {
+   "name": "주 3회 꾸준",
+   "windows": {
+    "2~8주": {
+     "body": [
+      13.6,
+      25.8
+     ],
+     "1주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "2주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "4주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "4주 전·상한 1.5": {
+      "edge": 1.5,
+      "win": 29.4
+     },
+     "8주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "칸 2점": {
+      "win": 12.2,
+      "low": 6.1,
+      "high": 16.3,
+      "weeksPerRung": 1.2,
+      "promotions": 6,
+      "demotions": 0
+     },
+     "칸 2.5점": {
+      "win": 11.6,
+      "low": 30.6,
+      "high": 24.5,
+      "weeksPerRung": 1.4,
+      "promotions": 5,
+      "demotions": 0
+     },
+     "칸 3점": {
+      "win": 11,
+      "low": 38.8,
+      "high": 22.4,
+      "weeksPerRung": 1.8,
+      "promotions": 4,
+      "demotions": 0
+     }
+    },
+    "9~26주": {
+     "body": [
+      25.8,
+      38.5
+     ],
+     "1주 전·상한 1": {
+      "edge": 0.68,
+      "win": 19
+     },
+     "2주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "4주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "4주 전·상한 1.5": {
+      "edge": 1.5,
+      "win": 29.4
+     },
+     "8주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "칸 2점": {
+      "win": 12.6,
+      "low": 0,
+      "high": 19.8,
+      "weeksPerRung": 2.6,
+      "promotions": 7,
+      "demotions": 0
+     },
+     "칸 2.5점": {
+      "win": 11.9,
+      "low": 24.6,
+      "high": 19.8,
+      "weeksPerRung": 3.6,
+      "promotions": 5,
+      "demotions": 0
+     },
+     "칸 3점": {
+      "win": 12.3,
+      "low": 28.6,
+      "high": 25.4,
+      "weeksPerRung": 4.5,
+      "promotions": 4,
+      "demotions": 0
+     }
+    },
+    "27~52주": {
+     "body": [
+      38.4,
+      49.1
+     ],
+     "1주 전·상한 1": {
+      "edge": 0.37,
+      "win": 15.8
+     },
+     "2주 전·상한 1": {
+      "edge": 0.79,
+      "win": 20.1
+     },
+     "4주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "4주 전·상한 1.5": {
+      "edge": 1.47,
+      "win": 28.8
+     },
+     "8주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "칸 2점": {
+      "win": 12.1,
+      "low": 3.3,
+      "high": 15.4,
+      "weeksPerRung": 5.2,
+      "promotions": 5,
+      "demotions": 0
+     },
+     "칸 2.5점": {
+      "win": 12,
+      "low": 23.1,
+      "high": 20.9,
+      "weeksPerRung": 6.5,
+      "promotions": 4,
+      "demotions": 0
+     },
+     "칸 3점": {
+      "win": 13.3,
+      "low": 24.2,
+      "high": 29.7,
+      "weeksPerRung": 6.5,
+      "promotions": 4,
+      "demotions": 0
+     }
+    },
+    "2년 차": {
+     "body": [
+      49,
+      61.1
+     ],
+     "1주 전·상한 1": {
+      "edge": 0.19,
+      "win": 13.7
+     },
+     "2주 전·상한 1": {
+      "edge": 0.42,
+      "win": 16.3
+     },
+     "4주 전·상한 1": {
+      "edge": 0.85,
+      "win": 21.1
+     },
+     "4주 전·상한 1.5": {
+      "edge": 0.91,
+      "win": 21.3
+     },
+     "8주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "칸 2점": {
+      "win": 11.9,
+      "low": 4.7,
+      "high": 14.8,
+      "weeksPerRung": 8.7,
+      "promotions": 6,
+      "demotions": 0
+     },
+     "칸 2.5점": {
+      "win": 11.7,
+      "low": 26.6,
+      "high": 22,
+      "weeksPerRung": 10.4,
+      "promotions": 5,
+      "demotions": 0
+     },
+     "칸 3점": {
+      "win": 12.4,
+      "low": 28.3,
+      "high": 26.1,
+      "weeksPerRung": 13,
+      "promotions": 4,
+      "demotions": 0
+     }
+    },
+    "3년 차": {
+     "body": [
+      61,
+      67.7
+     ],
+     "1주 전·상한 1": {
+      "edge": 0.08,
+      "win": 12.3
+     },
+     "2주 전·상한 1": {
+      "edge": 0.21,
+      "win": 14
+     },
+     "4주 전·상한 1": {
+      "edge": 0.48,
+      "win": 16.8
+     },
+     "4주 전·상한 1.5": {
+      "edge": 0.48,
+      "win": 16.8
+     },
+     "8주 전·상한 1": {
+      "edge": 0.94,
+      "win": 22.3
+     },
+     "칸 2점": {
+      "win": 12.3,
+      "low": 4.1,
+      "high": 14.8,
+      "weeksPerRung": 17.3,
+      "promotions": 3,
+      "demotions": 0
+     },
+     "칸 2.5점": {
+      "win": 12.2,
+      "low": 25.3,
+      "high": 23.6,
+      "weeksPerRung": 17.3,
+      "promotions": 3,
+      "demotions": 0
+     },
+     "칸 3점": {
+      "win": 11.5,
+      "low": 36.5,
+      "high": 23.1,
+      "weeksPerRung": 26,
+      "promotions": 2,
+      "demotions": 0
+     }
+    }
+   }
+  },
+  {
+   "name": "주 2회 꾸준",
+   "windows": {
+    "2~8주": {
+     "body": [
+      12.2,
+      20.8
+     ],
+     "1주 전·상한 1": {
+      "edge": 0.97,
+      "win": 22.7
+     },
+     "2주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "4주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "4주 전·상한 1.5": {
+      "edge": 1.5,
+      "win": 29.4
+     },
+     "8주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "칸 2점": {
+      "win": 13.5,
+      "low": 0,
+      "high": 24.5,
+      "weeksPerRung": 1.8,
+      "promotions": 4,
+      "demotions": 0
+     },
+     "칸 2.5점": {
+      "win": 13.2,
+      "low": 26.5,
+      "high": 26.5,
+      "weeksPerRung": 1.8,
+      "promotions": 4,
+      "demotions": 0
+     },
+     "칸 3점": {
+      "win": 11.8,
+      "low": 28.6,
+      "high": 22.4,
+      "weeksPerRung": 2.3,
+      "promotions": 3,
+      "demotions": 0
+     }
+    },
+    "9~26주": {
+     "body": [
+      20.7,
+      30.4
+     ],
+     "1주 전·상한 1": {
+      "edge": 0.49,
+      "win": 16.9
+     },
+     "2주 전·상한 1": {
+      "edge": 0.92,
+      "win": 22
+     },
+     "4주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "4주 전·상한 1.5": {
+      "edge": 1.5,
+      "win": 29.4
+     },
+     "8주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "칸 2점": {
+      "win": 12,
+      "low": 5.6,
+      "high": 13.5,
+      "weeksPerRung": 3.6,
+      "promotions": 5,
+      "demotions": 0
+     },
+     "칸 2.5점": {
+      "win": 11.7,
+      "low": 26.2,
+      "high": 20.6,
+      "weeksPerRung": 4.5,
+      "promotions": 4,
+      "demotions": 0
+     },
+     "칸 3점": {
+      "win": 12.2,
+      "low": 27.8,
+      "high": 23,
+      "weeksPerRung": 6,
+      "promotions": 3,
+      "demotions": 0
+     }
+    },
+    "27~52주": {
+     "body": [
+      30.3,
+      38.6
+     ],
+     "1주 전·상한 1": {
+      "edge": 0.25,
+      "win": 14.5
+     },
+     "2주 전·상한 1": {
+      "edge": 0.57,
+      "win": 17.7
+     },
+     "4주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "4주 전·상한 1.5": {
+      "edge": 1.24,
+      "win": 25.1
+     },
+     "8주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "칸 2점": {
+      "win": 12,
+      "low": 3.8,
+      "high": 14.8,
+      "weeksPerRung": 6.5,
+      "promotions": 4,
+      "demotions": 0
+     },
+     "칸 2.5점": {
+      "win": 11.3,
+      "low": 26.9,
+      "high": 18.7,
+      "weeksPerRung": 8.7,
+      "promotions": 3,
+      "demotions": 0
+     },
+     "칸 3점": {
+      "win": 11.5,
+      "low": 33,
+      "high": 24.2,
+      "weeksPerRung": 8.7,
+      "promotions": 3,
+      "demotions": 0
+     }
+    },
+    "2년 차": {
+     "body": [
+      38.6,
+      49.7
+     ],
+     "1주 전·상한 1": {
+      "edge": 0.14,
+      "win": 13
+     },
+     "2주 전·상한 1": {
+      "edge": 0.35,
+      "win": 15.6
+     },
+     "4주 전·상한 1": {
+      "edge": 0.79,
+      "win": 20.1
+     },
+     "4주 전·상한 1.5": {
+      "edge": 0.79,
+      "win": 20.1
+     },
+     "8주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "칸 2점": {
+      "win": 11.7,
+      "low": 6.6,
+      "high": 12.1,
+      "weeksPerRung": 10.4,
+      "promotions": 5,
+      "demotions": 0
+     },
+     "칸 2.5점": {
+      "win": 11.9,
+      "low": 23.1,
+      "high": 20.1,
+      "weeksPerRung": 13,
+      "promotions": 4,
+      "demotions": 0
+     },
+     "칸 3점": {
+      "win": 12,
+      "low": 33.2,
+      "high": 25,
+      "weeksPerRung": 13,
+      "promotions": 4,
+      "demotions": 0
+     }
+    },
+    "3년 차": {
+     "body": [
+      49.6,
+      56.7
+     ],
+     "1주 전·상한 1": {
+      "edge": 0.06,
+      "win": 12
+     },
+     "2주 전·상한 1": {
+      "edge": 0.19,
+      "win": 13.8
+     },
+     "4주 전·상한 1": {
+      "edge": 0.47,
+      "win": 16.8
+     },
+     "4주 전·상한 1.5": {
+      "edge": 0.47,
+      "win": 16.8
+     },
+     "8주 전·상한 1": {
+      "edge": 0.96,
+      "win": 22.5
+     },
+     "칸 2점": {
+      "win": 11.5,
+      "low": 8,
+      "high": 13.7,
+      "weeksPerRung": 13,
+      "promotions": 4,
+      "demotions": 0
+     },
+     "칸 2.5점": {
+      "win": 11,
+      "low": 28.3,
+      "high": 16.8,
+      "weeksPerRung": 17.3,
+      "promotions": 3,
+      "demotions": 0
+     },
+     "칸 3점": {
+      "win": 11.2,
+      "low": 29.7,
+      "high": 19.2,
+      "weeksPerRung": 26,
+      "promotions": 2,
+      "demotions": 0
+     }
+    }
+   }
+  },
+  {
+   "name": "매일 30분",
+   "windows": {
+    "2~8주": {
+     "body": [
+      16.3,
+      31.6
+     ],
+     "1주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "2주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "4주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "4주 전·상한 1.5": {
+      "edge": 1.5,
+      "win": 29.4
+     },
+     "8주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "칸 2점": {
+      "win": 12.8,
+      "low": 2,
+      "high": 16.3,
+      "weeksPerRung": 0.9,
+      "promotions": 8,
+      "demotions": 0
+     },
+     "칸 2.5점": {
+      "win": 12,
+      "low": 22.4,
+      "high": 20.4,
+      "weeksPerRung": 1.2,
+      "promotions": 6,
+      "demotions": 0
+     },
+     "칸 3점": {
+      "win": 12.9,
+      "low": 26.5,
+      "high": 28.6,
+      "weeksPerRung": 1.2,
+      "promotions": 6,
+      "demotions": 0
+     }
+    },
+    "9~26주": {
+     "body": [
+      31.7,
+      47.3
+     ],
+     "1주 전·상한 1": {
+      "edge": 0.84,
+      "win": 20.9
+     },
+     "2주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "4주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "4주 전·상한 1.5": {
+      "edge": 1.5,
+      "win": 29.4
+     },
+     "8주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "칸 2점": {
+      "win": 12.2,
+      "low": 4,
+      "high": 16.7,
+      "weeksPerRung": 2.3,
+      "promotions": 8,
+      "demotions": 0
+     },
+     "칸 2.5점": {
+      "win": 12.6,
+      "low": 22.2,
+      "high": 25.4,
+      "weeksPerRung": 3,
+      "promotions": 6,
+      "demotions": 0
+     },
+     "칸 3점": {
+      "win": 12,
+      "low": 29.4,
+      "high": 23.8,
+      "weeksPerRung": 3.6,
+      "promotions": 5,
+      "demotions": 0
+     }
+    },
+    "27~52주": {
+     "body": [
+      47.4,
+      59.3
+     ],
+     "1주 전·상한 1": {
+      "edge": 0.47,
+      "win": 16.7
+     },
+     "2주 전·상한 1": {
+      "edge": 0.89,
+      "win": 21.5
+     },
+     "4주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "4주 전·상한 1.5": {
+      "edge": 1.49,
+      "win": 29.2
+     },
+     "8주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "칸 2점": {
+      "win": 12.2,
+      "low": 3.3,
+      "high": 15.4,
+      "weeksPerRung": 4.3,
+      "promotions": 6,
+      "demotions": 0
+     },
+     "칸 2.5점": {
+      "win": 12.1,
+      "low": 22.5,
+      "high": 20.9,
+      "weeksPerRung": 5.2,
+      "promotions": 5,
+      "demotions": 0
+     },
+     "칸 3점": {
+      "win": 12.3,
+      "low": 29.1,
+      "high": 25.3,
+      "weeksPerRung": 6.5,
+      "promotions": 4,
+      "demotions": 0
+     }
+    },
+    "2년 차": {
+     "body": [
+      59.3,
+      70.8
+     ],
+     "1주 전·상한 1": {
+      "edge": 0.22,
+      "win": 14.2
+     },
+     "2주 전·상한 1": {
+      "edge": 0.45,
+      "win": 16.5
+     },
+     "4주 전·상한 1": {
+      "edge": 0.85,
+      "win": 21
+     },
+     "4주 전·상한 1.5": {
+      "edge": 0.91,
+      "win": 21.4
+     },
+     "8주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "칸 2점": {
+      "win": 12.3,
+      "low": 3,
+      "high": 17.6,
+      "weeksPerRung": 8.7,
+      "promotions": 6,
+      "demotions": 0
+     },
+     "칸 2.5점": {
+      "win": 12.3,
+      "low": 26.1,
+      "high": 25.3,
+      "weeksPerRung": 10.4,
+      "promotions": 5,
+      "demotions": 0
+     },
+     "칸 3점": {
+      "win": 12.6,
+      "low": 30.5,
+      "high": 27.2,
+      "weeksPerRung": 13,
+      "promotions": 4,
+      "demotions": 0
+     }
+    },
+    "3년 차": {
+     "body": [
+      70.8,
+      76.5
+     ],
+     "1주 전·상한 1": {
+      "edge": 0.11,
+      "win": 12.7
+     },
+     "2주 전·상한 1": {
+      "edge": 0.22,
+      "win": 14.2
+     },
+     "4주 전·상한 1": {
+      "edge": 0.45,
+      "win": 16.6
+     },
+     "4주 전·상한 1.5": {
+      "edge": 0.45,
+      "win": 16.6
+     },
+     "8주 전·상한 1": {
+      "edge": 0.89,
+      "win": 21.5
+     },
+     "칸 2점": {
+      "win": 12.5,
+      "low": 3,
+      "high": 17.6,
+      "weeksPerRung": 17.3,
+      "promotions": 3,
+      "demotions": 0
+     },
+     "칸 2.5점": {
+      "win": 11.9,
+      "low": 20.9,
+      "high": 19.5,
+      "weeksPerRung": 26,
+      "promotions": 2,
+      "demotions": 0
+     },
+     "칸 3점": {
+      "win": 12.8,
+      "low": 26.6,
+      "high": 28,
+      "weeksPerRung": 26,
+      "promotions": 2,
+      "demotions": 0
+     }
+    }
+   }
+  },
+  {
+   "name": "1년 주 4회 뒤 주 1회로 줄임",
+   "windows": {
+    "줄인 뒤 1~8주": {
+     "body": [
+      54.8,
+      53
+     ],
+     "1주 전·상한 1": {
+      "edge": 0,
+      "win": 11.1
+     },
+     "2주 전·상한 1": {
+      "edge": 0.03,
+      "win": 11.5
+     },
+     "4주 전·상한 1": {
+      "edge": 0.15,
+      "win": 12.9
+     },
+     "4주 전·상한 1.5": {
+      "edge": 0.15,
+      "win": 12.9
+     },
+     "8주 전·상한 1": {
+      "edge": 0.43,
+      "win": 16.3
+     },
+     "칸 2점": {
+      "win": 4.7,
+      "low": 67.9,
+      "high": 0,
+      "weeksPerRung": null,
+      "promotions": 0,
+      "demotions": 0
+     },
+     "칸 2.5점": {
+      "win": 11.9,
+      "low": 14.3,
+      "high": 16.1,
+      "weeksPerRung": null,
+      "promotions": 0,
+      "demotions": 0
+     },
+     "칸 3점": {
+      "win": 13.9,
+      "low": 1.8,
+      "high": 26.8,
+      "weeksPerRung": null,
+      "promotions": 0,
+      "demotions": 0
+     }
+    },
+    "줄인 뒤 9~26주": {
+     "body": [
+      53,
+      52.7
+     ],
+     "1주 전·상한 1": {
+      "edge": 0,
+      "win": 11.1
+     },
+     "2주 전·상한 1": {
+      "edge": 0,
+      "win": 11.2
+     },
+     "4주 전·상한 1": {
+      "edge": 0.01,
+      "win": 11.2
+     },
+     "4주 전·상한 1.5": {
+      "edge": 0.01,
+      "win": 11.2
+     },
+     "8주 전·상한 1": {
+      "edge": 0,
+      "win": 11.1
+     },
+     "칸 2점": {
+      "win": 6.4,
+      "low": 16.7,
+      "high": 0,
+      "weeksPerRung": null,
+      "promotions": 0,
+      "demotions": 1
+     },
+     "칸 2.5점": {
+      "win": 3.5,
+      "low": 100,
+      "high": 0,
+      "weeksPerRung": null,
+      "promotions": 0,
+      "demotions": 0
+     },
+     "칸 3점": {
+      "win": 4.7,
+      "low": 96.8,
+      "high": 0,
+      "weeksPerRung": null,
+      "promotions": 0,
+      "demotions": 0
+     }
+    },
+    "줄인 뒤 27~52주": {
+     "body": [
+      52.7,
+      54.2
+     ],
+     "1주 전·상한 1": {
+      "edge": 0.01,
+      "win": 11.2
+     },
+     "2주 전·상한 1": {
+      "edge": 0.03,
+      "win": 11.5
+     },
+     "4주 전·상한 1": {
+      "edge": 0.09,
+      "win": 12.4
+     },
+     "4주 전·상한 1.5": {
+      "edge": 0.09,
+      "win": 12.4
+     },
+     "8주 전·상한 1": {
+      "edge": 0.29,
+      "win": 14.8
+     },
+     "칸 2점": {
+      "win": 12,
+      "low": 13.7,
+      "high": 10.4,
+      "weeksPerRung": 26,
+      "promotions": 1,
+      "demotions": 0
+     },
+     "칸 2.5점": {
+      "win": 8.4,
+      "low": 32.4,
+      "high": 0,
+      "weeksPerRung": null,
+      "promotions": 0,
+      "demotions": 0
+     },
+     "칸 3점": {
+      "win": 10.2,
+      "low": 15.9,
+      "high": 1.6,
+      "weeksPerRung": null,
+      "promotions": 0,
+      "demotions": 0
+     }
+    }
+   }
+  },
+  {
+   "name": "1년 주 4회 뒤 4주 쉼",
+   "windows": {
+    "돌아온 1~4주": {
+     "body": [
+      53.5,
+      56.2
+     ],
+     "1주 전·상한 1": {
+      "edge": 0,
+      "win": 11.1
+     },
+     "2주 전·상한 1": {
+      "edge": 0,
+      "win": 11.1
+     },
+     "4주 전·상한 1": {
+      "edge": 0,
+      "win": 11.1
+     },
+     "4주 전·상한 1.5": {
+      "edge": 0,
+      "win": 11.1
+     },
+     "8주 전·상한 1": {
+      "edge": 0,
+      "win": 11.1
+     },
+     "칸 2점": {
+      "win": 11.8,
+      "low": 21.4,
+      "high": 21.4,
+      "weeksPerRung": 4,
+      "promotions": 1,
+      "demotions": 0
+     },
+     "칸 2.5점": {
+      "win": 9.8,
+      "low": 21.4,
+      "high": 10.7,
+      "weeksPerRung": 4,
+      "promotions": 1,
+      "demotions": 0
+     },
+     "칸 3점": {
+      "win": 9.4,
+      "low": 39.3,
+      "high": 14.3,
+      "weeksPerRung": 4,
+      "promotions": 1,
+      "demotions": 0
+     }
+    },
+    "돌아온 5~12주": {
+     "body": [
+      56.3,
+      58.5
+     ],
+     "1주 전·상한 1": {
+      "edge": 0.26,
+      "win": 14.7
+     },
+     "2주 전·상한 1": {
+      "edge": 0.56,
+      "win": 17.6
+     },
+     "4주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "4주 전·상한 1.5": {
+      "edge": 1.22,
+      "win": 24.9
+     },
+     "8주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "칸 2점": {
+      "win": 11.4,
+      "low": 3.6,
+      "high": 14.3,
+      "weeksPerRung": 8,
+      "promotions": 1,
+      "demotions": 0
+     },
+     "칸 2.5점": {
+      "win": 11.4,
+      "low": 30.4,
+      "high": 21.4,
+      "weeksPerRung": 8,
+      "promotions": 1,
+      "demotions": 0
+     },
+     "칸 3점": {
+      "win": 13.9,
+      "low": 25,
+      "high": 32.1,
+      "weeksPerRung": 8,
+      "promotions": 1,
+      "demotions": 0
+     }
+    }
+   }
+  },
+  {
+   "name": "1년 주 4회 뒤 12주 쉼",
+   "windows": {
+    "돌아온 1~4주": {
+     "body": [
+      47.9,
+      55.8
+     ],
+     "1주 전·상한 1": {
+      "edge": 0,
+      "win": 11.1
+     },
+     "2주 전·상한 1": {
+      "edge": 0,
+      "win": 11.1
+     },
+     "4주 전·상한 1": {
+      "edge": 0,
+      "win": 11.1
+     },
+     "4주 전·상한 1.5": {
+      "edge": 0,
+      "win": 11.1
+     },
+     "8주 전·상한 1": {
+      "edge": 0,
+      "win": 11.1
+     },
+     "칸 2점": {
+      "win": 10.1,
+      "low": 28.6,
+      "high": 10.7,
+      "weeksPerRung": 2,
+      "promotions": 2,
+      "demotions": 1
+     },
+     "칸 2.5점": {
+      "win": 8.1,
+      "low": 50,
+      "high": 10.7,
+      "weeksPerRung": 2,
+      "promotions": 2,
+      "demotions": 1
+     },
+     "칸 3점": {
+      "win": 7.9,
+      "low": 60.7,
+      "high": 17.9,
+      "weeksPerRung": 2,
+      "promotions": 2,
+      "demotions": 1
+     }
+    },
+    "돌아온 5~12주": {
+     "body": [
+      56.1,
+      58.5
+     ],
+     "1주 전·상한 1": {
+      "edge": 0.29,
+      "win": 14.9
+     },
+     "2주 전·상한 1": {
+      "edge": 0.61,
+      "win": 18.2
+     },
+     "4주 전·상한 1": {
+      "edge": 0.93,
+      "win": 22.3
+     },
+     "4주 전·상한 1.5": {
+      "edge": 1.22,
+      "win": 25.4
+     },
+     "8주 전·상한 1": {
+      "edge": 0.93,
+      "win": 22.3
+     },
+     "칸 2점": {
+      "win": 11.3,
+      "low": 7.1,
+      "high": 14.3,
+      "weeksPerRung": 4,
+      "promotions": 2,
+      "demotions": 0
+     },
+     "칸 2.5점": {
+      "win": 11.2,
+      "low": 30.4,
+      "high": 21.4,
+      "weeksPerRung": 8,
+      "promotions": 1,
+      "demotions": 0
+     },
+     "칸 3점": {
+      "win": 13.7,
+      "low": 25,
+      "high": 32.1,
+      "weeksPerRung": 8,
+      "promotions": 1,
+      "demotions": 0
+     }
+    },
+    "돌아온 13~20주": {
+     "body": [
+      58.6,
+      60.5
+     ],
+     "1주 전·상한 1": {
+      "edge": 0.23,
+      "win": 14.2
+     },
+     "2주 전·상한 1": {
+      "edge": 0.48,
+      "win": 16.9
+     },
+     "4주 전·상한 1": {
+      "edge": 0.99,
+      "win": 23
+     },
+     "4주 전·상한 1.5": {
+      "edge": 1.02,
+      "win": 23.1
+     },
+     "8주 전·상한 1": {
+      "edge": 1,
+      "win": 23.2
+     },
+     "칸 2점": {
+      "win": 12.5,
+      "low": 1.8,
+      "high": 19.6,
+      "weeksPerRung": 8,
+      "promotions": 1,
+      "demotions": 0
+     },
+     "칸 2.5점": {
+      "win": 13.6,
+      "low": 26.8,
+      "high": 30.4,
+      "weeksPerRung": 8,
+      "promotions": 1,
+      "demotions": 0
+     },
+     "칸 3점": {
+      "win": 12,
+      "low": 14.3,
+      "high": 16.1,
+      "weeksPerRung": null,
+      "promotions": 0,
+      "demotions": 0
+     }
+    }
+   }
+  }
+ ],
+ "seconds": 44
+}

@@ -1,0 +1,5 @@
+Created and saved the 1536×1024 PNG using the built-in image generation tool:
+
+[dog-young-bandana.png](C:/Users/user/Documents/runee/art/캐릭터만들기/B3/원본/dog-young-bandana.png)
+
+The prompt used your three references for the dog’s identity, running poses, and art style, with the teal harness, red bandana, and nine-pose grid you specified.

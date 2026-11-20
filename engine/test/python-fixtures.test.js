@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { applyRun, battle, checkRun, rebuildBody, STAT_KEYS } from '../index.js';
+import { bend, formOf } from '../lib/body.js';
 
 const growthFixture = new URL('../../sim/v05/fixtures/growth.json', import.meta.url);
 const battleFixture = new URL('../../sim/v04/fixtures/battle.json', import.meta.url);
@@ -16,10 +17,16 @@ test('Python v05 growth fixtures', { skip: !existsSync(growthFixture) }, async (
   for (const { id, runs, now, expected } of cases) await t.test(id, () => {
     const actual = rebuildBody(runs, { now });
     assert.deepEqual(rebuildBody(runs.toReversed(), { now }), actual);
-    for (const type of ['mastery', 'training']) {
-      for (const key of STAT_KEYS) approximate(actual[type][key], expected[type][key], type + '.' + key);
+    // 파이썬 사례는 A3까지의 식(숙련 13·(…)^0.4, 단련 최대 8, 컨디션)으로 만든 것이다.
+    // A4에서 바뀐 것만 옮겨 견준다: 쌓은 기본기 = 곡선 끝을 눕힌 숙련, 폼 = 같은 평균을 새 크기로, 컨디션은 없앰.
+    // 하루 경험치까지의 계산(A3)은 그대로이므로 이 대조가 그것을 지킨다. 줄어드는 규칙은 a4-model.test.js 가 본다.
+    for (const key of STAT_KEYS) {
+      approximate(actual.mastery[key], bend(expected.mastery[key]), 'mastery.' + key);
+      const average = 40 * expected.training[key] / (7 * (8 - expected.training[key]));
+      approximate(actual.training[key], formOf(average), 'training.' + key);
+      assert.ok(actual.base[key] <= actual.mastery[key] + 1e-12, 'base.' + key);
     }
-    approximate(actual.condition, expected.condition, 'condition');
+    assert.equal(actual.condition, 50);
     assert.equal(actual.stage, expected.stage);
 
     // Find the last completed accepted fixture record, which owns the Python notice list.

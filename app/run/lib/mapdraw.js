@@ -1,6 +1,7 @@
 import { css, themes } from './theme.js';
 import { bboxForRoute } from './osmcompact.js';
 import { routeSegments, segmentAt } from './geo.js';
+import { frameAt } from './sprite.js';
 
 const METERS_PER_DEGREE = 111320;
 const RAD = Math.PI / 180;
@@ -646,7 +647,10 @@ function drawRunner(ctx, route, screen, view, progress, character, theme, ui) {
   progress = clamp(progress, start, segment.at(-1).d);
   const point = pointOnSegment(segment, progress);
   const { x, y } = screen.point(point);
-  const { img, flip, bob = 0 } = character;
+  const { flip, bob = 0 } = character;
+  // 움직임 컷(img.frames)이 있으면 phase로 컷을 고르고 위아래로 튀기지 않는다(컷 그림에 튀어 오름이 들어 있다)
+  const cut = character.img?.frames?.length ? frameAt(character.img, character.phase ?? 0) : null;
+  const img = cut ?? character.img;
   const height = character.heightPx > 0 ? character.heightPx : 128 * ui;
   const imageWidth = img?.naturalWidth ?? img?.videoWidth ?? img?.width;
   const imageHeight = img?.naturalHeight ?? img?.videoHeight ?? img?.height;
@@ -676,7 +680,7 @@ function drawRunner(ctx, route, screen, view, progress, character, theme, ui) {
   stroke(ctx, theme.player_ring, Math.max(1.4, 3 * ui), 0.95);
 
   if (width > 0 && img.complete !== false) {
-    const lift = (1 - Math.cos(bob * 2 * Math.PI)) * 4.5 * ui;
+    const lift = cut ? 0 : (1 - Math.cos(bob * 2 * Math.PI)) * 4.5 * ui;
     ctx.save();
     ctx.translate(x, y - lift);
     if (flip) ctx.scale(-1, 1);
@@ -788,7 +792,7 @@ export function drawScene(ctx, { w, h, view, map, theme = 'game', route, progres
   if (w <= 0 || h <= 0 || !Number.isFinite(view?.mpp) || view.mpp <= 0) return;
   if (view.gridOnly || route?.hideAll || route?.allHidden) map = null;
   const colors = typeof theme === 'string' ? (themes[theme] ?? themes.game) : (theme ?? themes.game);
-  const ui = clamp(Math.min(w, h) / 960, 0.42, 1.5);
+  const ui = options.ui ?? clamp(Math.min(w, h) / 960, 0.42, 1.5);
   const frame = options.frame !== false;
   const radius = clamp(options.frameRadius ?? (frame ? colors.radius * ui : 0), 0, Math.min(w, h) / 2);
   const screen = viewport(view, w, h);
@@ -802,8 +806,10 @@ export function drawScene(ctx, { w, h, view, map, theme = 'game', route, progres
     ctx.lineCap = 'round';
     ctx.setLineDash([]);
     const mapOpacity = clamp(options.mapOpacity ?? 1, 0, 1);
-    if (!map || mapOpacity < 1) drawGround(ctx, w, h, view, screen, colors, null, options);
-    if (map && mapOpacity > 0) {
+    // options.background === 'skip': 배경(땅·지도·지명)은 그리는 쪽이 미리 그려 둔 그림을 깔았다(배경 한 번만 그리기, 인증 품질 2차)
+    const skipBackground = options.background === 'skip';
+    if (!skipBackground && (!map || mapOpacity < 1)) drawGround(ctx, w, h, view, screen, colors, null, options);
+    if (!skipBackground && map && mapOpacity > 0) {
       ctx.save();
       try {
         ctx.globalAlpha *= mapOpacity;

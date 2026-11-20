@@ -1,0 +1,3 @@
+Created the 1536 × 1024 badge sheet using the built-in image generation tool and saved it as [badges2.png](</C:/Users/user/Documents/runee/art/캐릭터만들기/B3-2차/원본/badges2.png>).
+
+The prompt specified the ten badge designs, a 4 × 3 grid with the last two cells empty, the supplied style references, and a warm cream background without text or logos.

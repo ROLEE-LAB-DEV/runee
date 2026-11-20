@@ -6,7 +6,8 @@ export const manifest = {
   version: 'v1-preset',
   presets: { p01: true, p02: true, p03: true, p04: true, p05: true, p06: true },
   build: null,
-  items: Object.fromEntries([
+  items: {
+   ...Object.fromEntries([
     'shoes-1', 'shoes-2', 'shoes-3', 'shoes-4', 'shoes-5',
     'top-1', 'top-2', 'top-3', 'top-4', 'top-5',
     'acc-belt', 'acc-cap', 'acc-sunglasses', 'acc-watch', 'acc-headband',
@@ -14,4 +15,7 @@ export const manifest = {
     'tattoo-wing', 'tattoo-wave', 'tattoo-bolt', 'tattoo-mountain',
     'pet-dog', 'pet-cat', 'pet-rabbit', 'pet-bird', 'pet-turtle', 'pet-creature',
   ].map(id => [id, id + '.png'])),
+  // B3 2차(.webp, -s 작은 것): 웰시코기·코리안 숏헤어 아이콘, 한정 겉모습 아이콘
+  ...Object.fromEntries(['pet-corgi', 'pet-cat-ks', 'acc-dawn-cap', 'acc-seven-band', 'acc-newyear-band'].map(id => [id, id + '.webp'])),
+  },
 };

@@ -130,7 +130,7 @@
 .rn-btn--soon[aria-disabled="true"] { opacity: 1; }
 [data-theme="night"] .rn-btn--soon { --btn-bg: rgba(255,255,255,.06); --btn-fg: var(--ink-300); --btn-bd: rgba(255,255,255,.25); }
 .rn-btn--lg    { min-height: 56px; font-size: var(--fs-17); padding: 0 var(--sp-6); }
-.rn-btn--sm    { min-height: 36px; font-size: var(--fs-13); padding: 0 var(--sp-3); }
+.rn-btn--sm    { min-height: 44px; font-size: var(--fs-13); padding: 0 var(--sp-3); }
 .rn-btn--sm::after { content: ""; position: absolute; inset: -6px 0; }  /* 누르는 영역을 48px로 */
 .rn-btn--block { display: flex; width: 100%; }
 .rn-btn--icon  { width: var(--tap-min); min-height: var(--tap-min); padding: 0; --btn-bd: transparent; --btn-bg: transparent; }
@@ -209,7 +209,7 @@
   border-radius: var(--r-pill);
 }
 .rn-seg__item {
-  flex: 1; min-height: 38px; border: 0; border-radius: var(--r-pill);
+  flex: 1; min-height: 44px; border: 0; border-radius: var(--r-pill);
   background: transparent; color: var(--c-text-2);
   font-size: var(--fs-13); font-weight: var(--fw-bold);
   transition: background var(--dur-2) var(--ease-out), color var(--dur-2);
@@ -222,7 +222,7 @@
 .rn-chips::-webkit-scrollbar { display: none; }
 .rn-chip {
   flex: none; display: inline-flex; align-items: center; gap: 6px;
-  min-height: 36px; padding: 0 14px;
+  min-height: 44px; padding: 0 14px;
   border: 1.5px solid var(--c-line-strong); border-radius: var(--r-pill);
   background: var(--c-surface); color: var(--c-text-2);
   font-size: var(--fs-13); font-weight: var(--fw-bold);
@@ -245,7 +245,7 @@
 .rn-badge--solid   { background: var(--c-primary); color: #fff; }
 .rn-badge--dark    { background: var(--ink-900); color: #fff; }
 .rn-badge--glass   { background: rgba(255,255,255,.18); color: #fff; backdrop-filter: blur(8px); }
-.rn-badge--soon    { background: var(--ink-100); color: var(--ink-500); border: 1px dashed var(--ink-300); }  /* 준비 중 */
+.rn-badge--soon    { background: var(--ink-100); color: var(--ink-600); border: 1px dashed var(--ink-300); }  /* 준비 중 */
 .rn-badge--live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: rn-blink 1.4s infinite; }
 /* 등급 배지: data-grade="1~5" */
 .rn-badge[data-grade] { background: var(--g-soft); color: var(--g-ink); }
@@ -533,4 +533,48 @@
 .rn-stat__val small { transform-origin: 100% 50%; }
 @media (prefers-reduced-motion: reduce) {
   .rn-stat__bar::before, .rn-stat__bar::after, .rn-progress > i, .rn-ring, .rn-gain, .rn-stat__val small { animation: none !important; }
+}
+
+/* ---------- 22. ⓘ 설명 열기 (2026-11-19 화면 다듬기 1차) ----------
+   <button class="rn-info"> 제목 옆 작은 단추. 누르면 sheet(아래에서 올라오는 창)가 열린다. ui.info / ui.titleWithInfo. */
+.rn-info-row { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }
+.rn-info-row > :first-child { min-width: 0; }
+.rn-info {
+  position: relative; flex: none; display: inline-grid; place-items: center;
+  width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--c-text-3); cursor: pointer;
+}
+.rn-info::after { content: ""; position: absolute; inset: -8px; } /* 눌리는 자리는 44px */
+.rn-info .rn-icon { width: 18px; height: 18px; }
+.rn-info:hover { color: var(--c-text-2); background: var(--c-surface-2); }
+.rn-info:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 1px; }
+.rn-info__line { margin: 0; line-height: 1.55; }
+
+/* 성장 곡선 세 칸 그림 */
+.rn-curvefig { display: flex; flex-direction: column; gap: var(--sp-2); }
+.rn-curvefig__art { height: 56px; border-radius: var(--r-md); overflow: hidden; background: var(--c-surface-2); }
+.rn-curvefig__art svg { display: block; width: 100%; height: 100%; }
+.rn-curvefig__area { fill: var(--c-primary-soft); }
+.rn-curvefig__line { fill: none; stroke: var(--c-primary); stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.rn-curvefig__cells { display: grid; grid-template-columns: 1fr 1.25fr 1.1fr; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.rn-curvefig__cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-top: var(--sp-2); border-top: 4px solid var(--c-line-strong); }
+.rn-curvefig__cell[data-n="2"] { border-top-color: var(--c-primary); }
+.rn-curvefig__cell[data-n="3"] { border-top-color: var(--c-accent); }
+.rn-curvefig__cell b { font-size: var(--fs-13); line-height: 1.3; }
+.rn-curvefig__cell span { font-size: var(--fs-12); color: var(--c-text-2); line-height: 1.4; }
+body[data-large="1"] .rn-curvefig__cells { grid-template-columns: 1fr; }
+
+/* 글 입력칸 (2026-11-19 3차) */
+.rn-input {
+  display: block; width: 100%; min-height: var(--tap-min);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--c-line-strong); border-radius: var(--r-md);
+  background: var(--c-surface); color: var(--c-text); font: inherit;
+}
+.rn-input[aria-invalid="true"] { border-color: var(--c-danger); }
+.rn-input:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 1px; }
+
+/* 움직임 줄이기(4차): 창·알림·진행 막대도 움직이지 않게 */
+@media (prefers-reduced-motion: reduce) {
+  .rn-sheet, .rn-scrim, .rn-toast, .rn-info-row *, .rn-curvefig * { animation: none !important; transition: none !important; }
 }

@@ -59,3 +59,23 @@
 .rn-goals__pick .rn-item__title {
   white-space: normal;
 }
+
+.rn-goals__group + .rn-goals__group {
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--c-line);
+}
+
+.rn-goals__question {
+  margin: 0;
+  font-weight: var(--fw-heavy);
+}
+
+.rn-goals__rec {
+  padding: 0 var(--sp-2);
+  color: var(--c-accent-ink);
+  background: var(--c-accent-soft);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-heavy);
+  line-height: 1.6;
+}

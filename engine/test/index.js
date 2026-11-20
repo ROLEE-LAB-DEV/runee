@@ -3,3 +3,8 @@ import './battle.test.js';
 import './python-fixtures.test.js';
 import './welcome-back.test.js';
 import './b2-economy.test.js';
+import './a4-model.test.js';
+import './ladder.test.js';
+import './timezone.test.js';
+import './run-detection.test.js';
+import './gift.test.js';

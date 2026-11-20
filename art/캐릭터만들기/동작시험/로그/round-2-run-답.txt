@@ -1,0 +1,3 @@
+Created and saved the 1536 × 1024 sprite sheet at [round-2-run.png](C:/Users/user/Documents/runee/art/캐릭터만들기/동작시험/칸/round-2-run.png).
+
+The sheet has eight right-facing poses in a 4 × 2 grid. The generated poses and watch placement are not perfectly consistent across all frames, so the cycle may need adjustment before animation.
