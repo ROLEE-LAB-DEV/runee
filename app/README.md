@@ -256,7 +256,7 @@ ui.curveFigure(curve?)                                        // 성장 곡선 �
 | `badges` | `{ earned: { <id>: { at } }, revealed: [id] }` | 배지 보드. 한 번 받으면 남는다. |
 | `contestLog` | 판마다 한 줄(B3 4-6 모양, `raceId`가 같으면 한 번만) | `contestLog.sync`가 `battles`의 출전 장비를 옮긴다. 출전한 때 저장한 장비는 `gearCapturedAtEntry: true`, 알 수 없는 옛 장비는 `gearSummary: null`로 남긴다. |
 | `pets` | 기존 `{current, since, history}` + `kind, name, role('pace'\|'cheer'\|'hill'), roleChangedAt, companionSince, togetherSweat, companionWeekSweat` | 펫을 만난 주(한국 시간 월요일 기준)의 동행 몫은 `companionWeekSweat`에 저장한다. 그 주 전체 땀방울을 인정 부하 비율로 나눠 동행 몫을 다시 계산한다. |
-| `profile` | `{ starterGrant: {id, at}, onboarding: B3 6-4 모양 }` | 설문 답(`answers`·`lean`·`bodyRecommended`·`bodyPick`·`completedAt`)은 **저장만** 하고 성장 계산에는 쓰지 않는다. 처음 지급은 한 번만. |
+| `profile` | `{ starterGrant: {id, at}, onboarding: B3 6-4 모양 }` | 설문 답(`answers`·`lean`·`bodyRecommended`·`bodyPick`·`completedAt`)은 저장하고, 개발 5차 가(2026-11-20)부터 `onboarding.lean`으로 시작 몫(합 5점)을 만든다(아래 `growth` 칸). |
 | `onboardingDraft` | 단계 id와 지금까지 고른 것 | 처음 설정을 새로 고쳐도 이어지게. 끝나면 지운다. |
 
 **새 ctx**: `ctx.badges`(`evaluate`·`sync`·`revealPending`·`BADGES`), `ctx.contestLog`(`sync`·`summarize`·`MEDALS`·`rankText`), `ctx.appearance`(`read`·`setLock`·`setSkin`·`skinOf`), `ctx.pet`(`ROLES`·`FORMS`·`progress`·`setRole`·`rename`·`validName`·`adopt`), `ctx.onboardingLib`(설문 문항·`leanOf`·`bodyRecommended`·`goalHint`), **`ctx.shownCharacter(character)`**.
