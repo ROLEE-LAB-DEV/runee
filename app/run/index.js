@@ -1,5 +1,6 @@
 import { badge, button, card, h, icon, loadCss, note, section, soon } from '../core/ui.js';
 import { STATS, dateKo, timeRewardLine } from '../core/labels.js';
+import { collectionLine } from '../core/medals.js';
 import { addRunOnce, buildRun, computeStats, formatDuration, formatKm, formatPace, localIsoTime, playbackDistance, prepareRoute, timeAt, visibleRoute } from './lib/geo.js';
 import { parseRouteFile, readRouteFile } from './lib/gpx.js';
 import { createRecorder } from './lib/recorder.js';
@@ -77,6 +78,7 @@ export function growthSummary(result, {
     notices: exclusionLine ? feedback.notices.filter(notice => notice.code !== 'check-record') : feedback.notices,
     capMessage: feedback.hasCap ? '' : growthCapMessage(result.capped ?? {}),
     distanceLine: run ? runDistanceLine(run) : null, exclusionLine: exclusionLine || null,
+    collectionLine: result.collection?.length ? collectionLine(result.collection) : null,
     timeLine: run && Number.isFinite(run.durationSec) ? timeRewardLine({ durationSec: run.durationSec, sweat: result.sweat, gains: Object.fromEntries(Object.entries(result.gains ?? {}).filter(([stat]) => stats[stat])) }) : null,
     stage, sweat: result.sweat ?? 0 };
 }
@@ -390,6 +392,7 @@ function importPanel(ctx, signal, openRun, empty = false) {
       noticeStrip.show(displayedNotices);
     }
     updateButtons();
+    ctx.ui?.soundHold?.(state.status === 'recording' || state.status === 'paused');   // 달리기를 기록하는 중에는 효과음 없음
     readout(state.durationSec, state.distanceM);
     const message = state.error || state.warning || (state.status === 'recording' ? '위치를 기록하고 있어요.' : '');
     if (recorderMessage.textContent !== message) recorderMessage.textContent = message;
@@ -403,6 +406,7 @@ function importPanel(ctx, signal, openRun, empty = false) {
     unsubscribe();
     clearInterval(timer);
     recorder.stop({ check: false });
+    ctx.ui?.soundHold?.(false);
   }, { once: true });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden || recorder.state.status !== 'recording') return;
@@ -924,6 +928,7 @@ function growthCard(run, ctx, signal, share, pauseMap) {
       content.replaceChildren(...cleanKids(
         ...prominent.map(noticeText), growthBatteryLine(summary),
         summary.timeLine && h('p', { class: 'j4-caption', 'data-time-reward': 'true' }, summary.timeLine),
+        summary.collectionLine && note(summary.collectionLine),
         summary.capSaved && h('p', { class: 'j4-caption' }, summary.capSaved),
         gains.length ? h('ul', {}, gains) : h('p', {}, '이번 기록에서 오른 능력치가 없어요.'),
         ...summary.reasons.map(text => h('p', { class: 'j4-caption' }, text)),
@@ -1074,6 +1079,9 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   });
   const hideAll = switchRow('길 전체 숨기기', false, routeChanged);
   const hideNames = switchRow('장소 이름 숨기기', true, routeChanged);
+  // 6차: 낀 메달 이름을 닉네임 옆에 작게 넣는다(기본 켬, 끌 수 있음). 메달이 없으면 이 줄은 없다.
+  const equippedMedal = ctx.medals?.earned?.().find(medal => medal.id === ctx.store.get('character')?.equipped?.charm) ?? null;
+  const medalMark = equippedMedal ? switchRow('메달 표지 넣기', ctx.store.get('settings')?.showMedalMark !== false, changed) : null;
   const meters = h('select', { class: 'j4-input', onchange: routeChanged },
     [100, 200, 500].map(value => h('option', { value, selected: value === 200 }, `${value}m`)));
   const confirmed = h('input', { type: 'checkbox' });
@@ -1117,7 +1125,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
 
   function makeSpec() {
     return {
-      run, route, scene, map: mapState.map, theme: themeName(skins.theme), frame: skins.frame, nickname: nickname.value.trim(), growth, runnerType, isSampleRoute,
+      run, route, scene, map: mapState.map, theme: themeName(skins.theme), frame: skins.frame, nickname: nickname.value.trim(), medalMark: medalMark?.input.checked ? equippedMedal.name : null, growth, runnerType, isSampleRoute,
       size: cardSize(destination),
       character: { img: mapState.sprite, stand: mapState.stand, petEnd: mapState.petEnd }, stageName: stageName(ctx),
       options: { showPlace: !hideNames.input.checked },
@@ -1382,7 +1390,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   const sheet = h('dialog', { class: 'rn-sheet j4-share-sheet', 'aria-labelledby': 'j4-options-title' },
     h('div', { class: 'j4-row' }, h('h2', { class: 'rn-h2', id: 'j4-options-title' }, '더 보기'),
       actionIcon('close', '닫기', () => sheet.close())),
-    sheetEnds.row, h('label', { class: 'j4-option' }, '가릴 거리', meters), hideAll.row, hideNames.row,
+    sheetEnds.row, h('label', { class: 'j4-option' }, '가릴 거리', meters), hideAll.row, hideNames.row, medalMark?.row ?? null,
     h('label', { class: 'j4-option' }, '닉네임', nickname));
   sheet.addEventListener('click', event => {
     if (event.target !== sheet) return;

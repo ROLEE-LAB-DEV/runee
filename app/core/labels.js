@@ -28,10 +28,10 @@ export const STAGES = [
   { n: 5, name: '어디든 러너',      note: '어디서든 달릴 수 있어요' },
 ];
 
-// 칸 이름(화면). 코드 id는 그대로 두고 화면 이름만 B3(3-4)대로 바꿨다: medal=꾸준함 배지 칸, tattoo=훈련량 배지 칸, charm=완주 장신구 칸
+// 칸 이름(화면). 코드 id는 그대로 두고 화면 이름만 B3(3-4)대로 바꿨다: medal=꾸준함 배지 칸, tattoo=훈련량 배지 칸, charm=메달 칸
 export const SLOTS = {
   shoes: '신발', top: '의류', accessory: '액세서리',
-  medal: '꾸준함 배지', tattoo: '훈련량 배지', charm: '완주 장신구', pet: '펫', outfit: '겉모습',
+  medal: '꾸준함 배지', tattoo: '훈련량 배지', charm: '메달', pet: '펫', outfit: '겉모습',
 };
 export const GEAR_SLOTS = ['shoes', 'top', 'accessory'];
 export const HISTORY_SLOTS = ['medal', 'tattoo', 'charm'];

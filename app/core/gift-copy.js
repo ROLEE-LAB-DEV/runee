@@ -1,6 +1,6 @@
 // 완주 선물의 화면 문구는 여기 한 곳에만 둔다(개발 5차 라, 이름은 design/A5-다섯쟁점.md 3-8 사용자 결정).
 // 지킬 것: 다시 굴리기·광고·구매·선물하기·거래 안내를 두지 않는다. "다 받았어요" 화면에 상점 안내를 두지 않는다(원칙 5·9-1).
-export const NAME = { daily: '오늘의 완주 선물', weekly: '주간 완주 선물' };
+export const NAME = { daily: '오늘의 완주 선물', weekly: '주간 완주 선물', collection: '배지 수집 선물' };
 export const QUALITY = { plain: '일반', fine: '우수', select: '특선' };
 export const RARITY = { basic: '기본', rare: '희귀' };
 export const SLOT = { shoes: '신발', top: '의류', accessory: '액세서리' };

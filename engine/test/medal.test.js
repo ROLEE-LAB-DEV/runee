@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { OFFICIAL_WINDOW_DAYS, officialEntry } from '../index.js';
 import { BADGE_COLLECTION, GEAR_CAP, MEDALS, MEDAL_SLOT, badgeCollection, bestMedal, gearBonus, giftOdds, medalsFrom, rollGift } from '../index.js';
 
 const r = (rank, course = 'river-5k') => ({ rank, course });
@@ -61,4 +62,20 @@ test('수집 선물: 장비 하나와 겉모습 하나. 3개는 우수 이상, 6
   assert.throws(() => rollGift({ userId: 'c', kind: 'collection', key: 'badges-4' }), RangeError);
   assert.throws(() => rollGift({ userId: 'c', kind: 'collection', key: '2026-01-05' }), RangeError);
   assert.throws(() => rollGift({ userId: 'c', kind: 'daily', key: 'badges-3' }), RangeError);
+});
+
+test('공식 판은 오늘을 넣어 최근 7일 안에 달린 사람에게 열린다. 걸음과 짧은 기록은 세지 않는다', () => {
+  const run = (date, extra = {}) => ({ id: 'o-' + date, startedAt: date + 'T07:00:00+09:00', durationSec: 1500, distanceM: 3750,
+    zones: [2, 20, 3, 0, 0], source: 'health', ...extra });
+  const at = (date) => ({ now: date + 'T12:00:00+09:00' });
+  assert.equal(OFFICIAL_WINDOW_DAYS, 7);
+  assert.deepEqual(officialEntry([], at('2026-11-17')), { open: false, lastRunDay: null, openUntil: null });
+  const runs = [run('2026-11-10')];
+  assert.deepEqual(officialEntry(runs, at('2026-11-10')), { open: true, lastRunDay: '2026-11-10', openUntil: '2026-11-16' });
+  assert.equal(officialEntry(runs, at('2026-11-16')).open, true);
+  assert.equal(officialEntry(runs, at('2026-11-17')).open, false);
+  assert.equal(officialEntry([...runs, run('2026-11-17')], at('2026-11-17')).open, true);          // 다시 달리면 바로 열린다
+  for (const extra of [{ activity: 'walk' }, { runCadenceShare: 0 }, { recordingMethod: 'manual' }, { durationSec: 300, distanceM: 750, zones: [5, 0, 0, 0, 0] }]) {
+    assert.equal(officialEntry([...runs, run('2026-11-17', extra)], at('2026-11-17')).open, false, JSON.stringify(extra));
+  }
 });

@@ -1,10 +1,11 @@
 import { backupImporter } from './backup-transfer.js';
 
-const DEFAULT_ORDER = ['hair', 'hairColor', 'face', 'skin', 'eyewear', 'beard', 'build', 'bodyType'];
+const DEFAULT_ORDER = ['hair', 'hairColor', 'face', 'skin', 'eyewear', 'beard', 'build', 'height', 'bodyType'];
 const GROUPS = [
   { title: '헤어스타일과 머리색', keys: ['hair', 'hairColor'] },
   { title: '얼굴과 소품', keys: ['face', 'skin', 'eyewear', 'beard'] },
-  { title: '몸 모양', keys: ['build'] },
+  { title: '체격을 골라요', keys: ['build'] },
+  { title: '키를 골라요', keys: ['height'] },
   { title: '어떤 몸으로 시작할까요?', keys: ['bodyType'] },
 ];
 const NAMES = { hair: '헤어스타일', hairColor: '머리색', face: '얼굴', skin: '피부색', eyewear: '안경', beard: '수염' };
@@ -50,9 +51,10 @@ export function mount(container, ctx) {
   look.build ??= 'a';
   if (!allowsBeard(look.hair)) look.beard = null;
   const draft = {
-    id: 'me', bodyType: options.bodyType?.[0]?.id ?? 'round',
+    id: 'me', bodyType: options.bodyType?.[0]?.id ?? 'round', height: 'mid',
     stage: 1, outfit: 'basic', equipped: { ...DEFAULT_EQUIPMENT, pet: pets[0]?.id ?? null },
     ...existing, look,
+    height: savedDraft?.height ?? existing?.height ?? 'mid',
     ...(savedDraft?.bodyType ? { bodyType: savedDraft.bodyType } : {}),
     ...(savedDraft?.look ? { look: { ...look, ...savedDraft.look } } : {}),
     bodyChangeVisible: true,
@@ -128,7 +130,7 @@ export function mount(container, ctx) {
 
   function saveDraft() {
     if (redo || done) return;
-    store.set(DRAFT_KEY, { stepId: steps[step]?.id, name: runnerName, answers, bodyType: draft.bodyType, look: draft.look, pet: petDraft, at: new Date().toISOString() });
+    store.set(DRAFT_KEY, { stepId: steps[step]?.id, name: runnerName, answers, bodyType: draft.bodyType, height: draft.height, look: draft.look, pet: petDraft, at: new Date().toISOString() });
   }
 
   // 같은 자리를 연달아 두 번 눌러도(더블 탭) 한 단계만 가게 한다. 안 그러면 설문 문항을 건너뛴다.
@@ -184,9 +186,9 @@ export function mount(container, ctx) {
     return entries.map(([entry]) => entry);
   }
 
-  function picture(size, draw, fallback) {
+  function picture(size, draw, fallback, extraClass = '') {
     const slot = h('span', {
-      class: 'rn-onboarding__picture', 'data-loading': '', 'aria-hidden': 'true',
+      class: ('rn-onboarding__picture ' + extraClass).trim(), 'data-loading': '', 'aria-hidden': 'true',
       style: { '--picture-size': `${size}px` },
     });
     Promise.resolve().then(draw).then(canvas => {
@@ -198,17 +200,20 @@ export function mount(container, ctx) {
   }
 
   function pictureChoices(key, onSelect, recommended = null) {
-    const size = HEAD_SIZES[key] ?? 140;
+    const isHeight = key === 'height';
+    const size = HEAD_SIZES[key] ?? (key === 'build' ? 230 : isHeight ? 150 : 140);   // 체격은 전신 두 장을 크게 나란히
     const isHead = Boolean(HEAD_SIZES[key]);
-    const grid = h('div', { class: `rn-grid-${isHead ? 3 : 2} rn-onboarding__picture-grid` });
+    const grid = h('div', { class: `rn-grid-${isHead || isHeight ? 3 : 2} rn-onboarding__picture-grid` + (key === 'build' ? ' rn-onboarding__build-grid' : '') });
+    const current = () => (key === 'bodyType' ? draft.bodyType : isHeight ? draft.height : draft.look[key]);
     const choices = options[key].map(option => {
       return h('button', {
         type: 'button',
         class: 'rn-choice rn-onboarding__picture-choice',
         'aria-label': option.name,
-        'aria-pressed': String((key === 'bodyType' ? draft.bodyType : draft.look[key]) === option.id),
+        'aria-pressed': String(current() === option.id),
         onclick: event => {
           if (key === 'bodyType') draft.bodyType = option.id;
+          else if (isHeight) draft.height = option.id;
           else draft.look = { ...draft.look, [key]: option.id };
           if (!allowsBeard(draft.look.hair)) draft.look.beard = null;
           for (const choice of choices) choice.setAttribute('aria-pressed', String(choice === event.currentTarget));
@@ -221,12 +226,18 @@ export function mount(container, ctx) {
       options[key].forEach((option, index) => {
         const data = key === 'bodyType'
           ? { ...draft, bodyType: option.id }
-          : { ...draft, look: { ...draft.look, [key]: option.id } };
+          : isHeight ? { ...draft, height: option.id }
+            : { ...draft, look: { ...draft.look, [key]: option.id } };
         if (!allowsBeard(data.look.hair)) data.look = { ...data.look, beard: null };
         const draw = isHead
           ? () => character.headImage(data, { size, scale: character.pixelScale?.() ?? 1 })
-          : () => character.image({ ...data, stage: 1, equipped: {} }, 'stand', { size, scale: character.pixelScale?.() ?? 1 });
-        choices[index].replaceChildren(...[picture(size, draw, isHead ? option.name : String(index + 1)),
+          : isHeight
+            // 키는 세 그림을 바닥에 맞춰 나란히 놓아야 차이가 보인다(캔버스 크기를 그대로 CSS 높이로)
+            ? () => character.image({ ...data, stage: 1, equipped: {} }, 'stand', { size, scale: character.pixelScale?.() ?? 1 })
+              .then(canvas => { canvas.style.height = Math.round(size * (character.options?.heightScale?.(data) ?? 1)) + 'px'; canvas.style.maxHeight = 'none'; return canvas; })
+            : () => character.image({ ...data, stage: 1, equipped: {} }, 'stand', { size, scale: character.pixelScale?.() ?? 1 });
+        choices[index].replaceChildren(...[picture(size, draw, isHead ? option.name : String(index + 1), isHeight ? 'rn-onboarding__picture--height' : ''),
+          isHeight ? h('span', { class: 'rn-onboarding__height-name' }, option.name) : null,
           recommended && option.id === recommended ? h('span', { class: 'rn-onboarding__rec', 'aria-label': '고른 달리기와 어울리는 모습' }, '추천') : null].filter(Boolean));
       });
     }
@@ -273,13 +284,13 @@ export function mount(container, ctx) {
       }
     }
     return keys.map(key => {
-      if (key === 'build' || HEAD_SIZES[key]) {
+      if (key === 'build' || key === 'height' || HEAD_SIZES[key]) {
         const { grid, refresh } = pictureChoices(key, onSelect);
         refreshPictures.set(key, refresh);
-        if (key === 'build') {
+        if (key === 'build' || key === 'height') {
           grid.setAttribute('role', 'group');
-          grid.setAttribute('aria-label', '몸 모양');
-          return grid;
+          grid.setAttribute('aria-label', key === 'build' ? '체격' : '키');
+          return key === 'height' ? h('div', { class: 'rn-stack' }, grid, h('p', { class: 'rn-sub' }, '키는 겉모습만 달라요. 능력치와는 상관없어요.')) : grid;
         }
         return h('fieldset', { class: 'rn-onboarding__choices' }, h('legend', {}, NAMES[key]), grid);
       }
@@ -388,7 +399,7 @@ export function mount(container, ctx) {
 
   function save(name) {
     if (done) return;
-    const changes = { name: name ?? runnerName, look: draft.look, bodyType: draft.bodyType };
+    const changes = { name: name ?? runnerName, look: draft.look, bodyType: draft.bodyType, height: draft.height ?? 'mid' };
     if (existing) {
       done = true;
       store.set('character', { ...store.get('character'), ...changes });

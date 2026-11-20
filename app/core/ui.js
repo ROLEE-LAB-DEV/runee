@@ -1,5 +1,6 @@
 // 화면 공통 도우미. 색·글자 크기는 여기서 정하지 않고 theme.css(와 디자인 방의 tokens.css)의 값을 쓴다.
 import { STATS, STAT_KEYS, STAT_BAR_MAX } from './labels.js';
+import * as sfx from './sfx.js';
 
 /** 요소 만들기: h('div', {class:'x', onclick:fn}, '글', child ...) */
 export function h(tag, attrs, ...kids) {
@@ -45,7 +46,7 @@ export function itemImg(item, cls = '') {
   if (!item) return box;
   const img = new Image();
   let viaModule = null; try { viaModule = itemResolver?.(item.id) || null; } catch (e) { /* 아래 대체 경로 */ }
-  const chain = [viaModule, item.art ? `assets/${item.art}` : null, item.proto ? `../prototype/app/assets/${item.proto}.png` : null].filter(Boolean);
+  const chain = [item.medal ? null : viaModule, item.art ? `assets/${item.art}` : null, item.proto ? `../prototype/app/assets/${item.proto}.png` : null].filter(Boolean);
   let i = 0;
   const next = () => {
     if (i < chain.length) { img.src = chain[i++]; return; }
@@ -156,6 +157,11 @@ export function placeholder(title, text, ctx, backTo = 'home') {
 }
 
 export { STAT_KEYS };
+
+/** 효과음(core/sfx.js). 설정 "효과음"이 꺼져 있거나 달리기를 기록하는 중이면 조용히 넘어간다. */
+export const sound = (kind, settings) => sfx.play(kind, settings);
+export const soundHold = on => sfx.hold(on);
+export const giftSound = (quality, settings) => sfx.play(sfx.giftKind(quality), settings);
 
 /** 짧은 진동(안드로이드 지침: 적을수록 좋다). 성장 반영·외형 단계 오름·훈장 얻음 세 곳에서만 쓴다. 설정 "진동"이 꺼져 있거나 지원하지 않으면 조용히 넘어간다. */
 export function vibrate(kind, settings) {

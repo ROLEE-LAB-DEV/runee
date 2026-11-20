@@ -96,6 +96,12 @@ export function resultComparison(ctx, input, rank, at) {
     if (prior.rank > rank) return '4주 전의 나였다면 ' + prior.rank + '위였어요.';
   }
   const { gear } = input.entrants.find((runner) => runner.isMe);
+  // 메달 칸의 메달이 없었다면: 순위가 실제로 달라진 날에만 보인다(메달 능력치 때문에 졌다고 느끼지 않게)
+  const withoutMedal = gear.filter((item) => item.slot !== (engine.MEDAL_SLOT ?? 'charm'));
+  if (withoutMedal.length !== gear.length) {
+    const prior = engine.battleWhatIf(input, { gear: withoutMedal });
+    if (prior.rank !== rank) return '이 메달이 없었다면 ' + prior.rank + '위였어요.';
+  }
   const withoutShoes = gear.filter((item) => item.slot !== 'shoes');
   if (withoutShoes.length !== gear.length) {
     const prior = engine.battleWhatIf(input, { gear: withoutShoes });

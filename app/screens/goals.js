@@ -24,7 +24,7 @@ export function mount(container, ctx) {
   const sameChoice = (a, b) => Boolean(a && b && a.type === b.type && a.n === b.n);
   const labelOf = t => t && (TARGET_CHOICES.find(choice => sameChoice(choice, t))?.label ?? `주 ${t.n}${unit(t)}`);
 
-  function targetCard({ target, nextTarget }) {
+  function targetCard({ target, nextTarget, changeNow }) {
     const current = target ? `현재 목표 · 주 ${target.n}${unit(target)}` : null;
     const nextLabel = nextTarget ? labelOf(nextTarget) : null;
     const scheduled = nextLabel ? h('div', { class: 'rn-goals__scheduled rn-stack', role: 'status' },
@@ -82,7 +82,7 @@ export function mount(container, ctx) {
       changingTarget = false;
       picked = null;
       goals.setTarget(choice);
-      toast(firstPick ? `이번 주부터 ${choice.label}로 세요.` : sameChoice(choice, target) ? '목표를 바꾸지 않기로 했어요.' : `다음 주 월요일부터 ${choice.label}로 바뀌어요.`);
+      toast(firstPick ? `이번 주부터 ${choice.label}로 세요.` : sameChoice(choice, target) ? '목표를 바꾸지 않기로 했어요.' : changeNow ? `이번 주부터 ${choice.label}로 세요.` : `다음 주 월요일부터 ${choice.label}로 바뀌어요.`);
       page.querySelector('button')?.focus();
     }, 'primary');
     commit.disabled = unchanged;
@@ -95,7 +95,7 @@ export function mount(container, ctx) {
           page.querySelector('button')?.focus();
         }, 'ghost') : null),
       scheduled,
-      sub((target ? '바꾸면 다음 주 월요일부터 적용돼요. ' : '이번 주부터 적용돼요. ') + '어떤 목표를 골라도 보상은 같아요.'),
+      sub((target ? (changeNow ? '이번 주 안에는 바로 바뀌어요. ' : '바꾸면 다음 주 월요일부터 적용돼요. ') : '이번 주부터 적용돼요. ') + '어떤 목표를 골라도 보상은 같아요.'),
       group('days', '몇 번 달릴래요', avg ? `지난 4주 평균은 주 ${fmt(avg.days)}회예요` : ''),
       group('minutes', '얼마나 달릴래요', avg ? `지난 4주 평균은 주 ${fmt(avg.minutes)}분이에요` : ''),
       h('p', { class: 'rn-sub', role: 'status' }, picked ? `고른 목표 · ${picked.label}` : target ? '바꿀 목표를 골라 주세요.' : '목표를 하나 골라 주세요.'),

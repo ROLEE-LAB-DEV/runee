@@ -221,6 +221,25 @@ export function weeklyStreak(runs, options) {
     thisWeekRan: weeks.has(start), weekStart: dateLabel(start) };
 }
 
+/** 공식 판은 오늘을 넣어 최근 이만큼의 날 안에 도장 날이 있는 사람에게 열린다(2026-11-20 사용자 결정 "달린 사람만"). */
+export const OFFICIAL_WINDOW_DAYS = 7;
+
+/**
+ * 공식 판(메달·순위 보상이 걸린 판)에 나갈 수 있는가. 도장 날(하루 10분 이상 달린 날)이 오늘을 넣어 최근 7일 안에 있어야 한다.
+ * 닫혀 있어도 연습 판은 늘 열려 있다(앱의 일). 걷기로 판정된 기록과 손 입력은 세지 않는다.
+ * @param {Run[]} runs @param {Options} [options]
+ * @returns {{open: boolean, lastRunDay: string | null, openUntil: string | null}} openUntil = 더 달리지 않아도 열려 있는 마지막 날
+ */
+export function officialEntry(runs, options) {
+  const { asOf, sessions } = recordedSessions(runs, options);
+  const { days } = dailyCredits(sessions);
+  let last = -Infinity;
+  for (const [day, value] of days) if (value.stamp && day <= asOf && day > last) last = day;
+  if (last === -Infinity) return { open: false, lastRunDay: null, openUntil: null };
+  const until = last + OFFICIAL_WINDOW_DAYS - 1;
+  return { open: asOf <= until, lastRunDay: dateLabel(last), openUntil: dateLabel(until) };
+}
+
 /**
  * 달린 날의 선물을 받는 날짜들. 도장 날(하루 10분 이상 달린 날) 가운데 그 주의 앞 사흘까지다.
  * 걷기로 판정된 기록과 손 입력은 세지 않는다. 주간 목표 선물은 목표를 아는 쪽(앱)이 따로 준다.

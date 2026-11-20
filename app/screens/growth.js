@@ -67,12 +67,17 @@ export function mount(container, ctx) {
     const stageLabel = STAGES.find(entry => entry.n === shown);
     const { name, top } = ctx.runnerType();
     const art = h('div', { class: 'rn-stage__char rn-growth__art', 'aria-hidden': 'true' });
-    const stageView = h('div', { class: 'rn-stage rn-growth__stage' }, h('div', { class: 'rn-stage__floor' }), art);
+    // 6차: 늘 보이는 곳 — 낀 메달 표지(이름 옆), 칭호, 배지 수집 테두리(동·은). 설정에서 끌 수 있다.
+    const showMark = store.get('settings')?.showMedalMark !== false;
+    const collection = ctx.medals.collection();
+    const medal = ctx.medals.earned().find(m => m.id === store.get('character')?.equipped?.charm);
+    const stageView = h('div', { class: 'rn-stage rn-growth__stage' + (showMark && collection.frame ? ` rn-growth__stage--frame-${collection.frame}` : '') }, h('div', { class: 'rn-stage__floor' }), art);
     const hero = h('section', { class: 'rn-stack' },
       character ? stageView : null,
       h('div', { class: 'rn-growth__identity' },
         h('div', { class: 'rn-growth__name' },
-          h('h1', { class: 'rn-h1' }, character?.name || '내 러너'),
+          h('h1', { class: 'rn-h1' }, character?.name || '내 러너', showMark && medal ? h('span', { class: 'rn-growth__medalmark', title: medal.name }, ctx.medalImg(medal, { small: true }), h('span', { class: 'rn-sr' }, medal.name)) : null),
+          showMark && collection.title ? h('p', { class: 'rn-cap rn-growth__title' }, `칭호 · ${collection.title}`) : null,
           h('div', { class: 'rn-info-row' }, h('p', { class: 'rn-body' }, `내 유형 · ${name}`), info('내 유형', INFO.runnerType)),
           badge(`${shown}단계`, 'accent')),
         top.length ? h('div', {}, badge(top.map(key => STATS[key].name).join(' · '))) : null,
@@ -266,9 +271,21 @@ export function mount(container, ctx) {
     return tile;
   }
 
+  // 배지 수집 보상(3·6·10개): 지금 몇 개인지, 다음 보상까지 몇 개 남았는지, 단계 셋의 보상 미리 보기. 재촉하는 말은 없다.
+  function collectionBlock() {
+    const info = ctx.medals.collection();
+    const st = store.get('medals')?.collection ?? {};
+    const rewardText = tier => [`칭호 「${tier.title}」`, tier.frame ? (tier.frame === 'silver' ? '은 테두리' : '동 테두리') : null, '수집 선물'].filter(Boolean).join(' · ');
+    return h('div', { class: 'rn-stack' },
+      h('p', { class: 'rn-body rn-num' }, `배지 ${info.count}개${info.next ? ` · 다음 보상까지 ${info.left}개` : ' · 모든 보상을 받았어요'}`),
+      h('ul', { class: 'rn-growth__tiers' }, ctx.engine.BADGE_COLLECTION.map(tier => h('li', { class: 'rn-sub' }, `${st[String(tier.count)] ? '✓ ' : ''}배지 ${tier.count}개 · ${rewardText(tier)}`))),
+      h('p', { class: 'rn-cap' }, '배지를 모으면 칭호와 테두리, 선물을 받아요. 능력치는 올라가지 않아요.'));
+  }
+
   function renderMedals() {
     ctx.badges.sync(store);
     ctx.contestLog.sync(store);
+    try { ctx.medals.syncAll(); } catch (error) { console.warn('[medals]', error); }
     const state = store.get('badges') || { earned: {}, revealed: [] };
     const list = ctx.badges.evaluate(store);
     const open = list.filter(b => !b.hidden), secret = list.filter(b => b.hidden);
@@ -280,6 +297,7 @@ export function mount(container, ctx) {
     const boardSection = h('section', { class: 'rn-card rn-stack' },
       titleWithInfo(heading('배지 보드'), '배지', ['혼자 달려서 조건을 알고 얻는 것이 배지, 조건을 모르고 얻는 것이 숨은 배지예요.', '달린 날은 하루 10분 이상이고 한 주에 최대 4일까지 세어요. 직접 입력한 기록은 세지 않아요.', '한 번 얻은 배지는 보드에 계속 남아요.', '나머지 배지는 앞으로 더해져요.']),
       h('p', { class: 'rn-sub rn-num' }, `배지 ${earnedOpen} / ${open.length} · 숨은 배지 ${earnedSecret} / ${secret.length}`),
+      collectionBlock(),
       h('div', { class: 'rn-growth__badges' }, [...open, ...secret].map(b => badgeTile(b, state))),
       keepsakes.length ? h('div', { class: 'rn-stack' }, h('h3', { class: 'rn-body' }, '기록 기념'),
         h('ul', { class: 'rn-list' }, keepsakes.map(item => h('li', { class: 'rn-item' }, h('span', { class: 'rn-item__thumb', 'aria-hidden': 'true' }, ui.itemImg(item)),
@@ -288,24 +306,32 @@ export function mount(container, ctx) {
     // 메달과 내 대회 기록장: 하루 공식 3판 안의 판만 센다. 순위 옆에는 늘 판의 크기를 적는다("8명 중 2위").
     const log = store.get('contestLog') ?? [];
     const sum = ctx.contestLog.summarize(log, id => ctx.catalog.contestById(id)?.name ?? id);
-    const medalLines = sum.medals.map(m => {
-      const def = ctx.contestLog.MEDALS[m.id];
-      const medalId = m.courseId ? `medal-course-${m.courseId}` : `medal-${m.id}`;
-      return h('li', { class: 'rn-item' }, h('span', { class: 'rn-item__thumb', 'aria-hidden': 'true' }, badgeImage(medalId)),
-        h('span', { class: 'rn-item__body' }, h('span', { class: 'rn-item__title' }, def.name + (m.courseId ? ` · ${sum.byCourse[m.courseId]?.name ?? m.courseId}` : '')),
-          h('span', { class: 'rn-item__sub' }, `${labels.dateKo(m.at)} · ${def.how}`)));
+    // 메달 진열장: 딴 메달은 딴 순서와 날, 못 딴 메달은 조건(메달의 조건은 공개)과 진행. 능력치 숫자는 작게.
+    const wins = ctx.medals.courseWins();
+    const ownedMedals = new Map(ctx.medals.earned().map(m => [m.id, m]));
+    const wearing = store.get('character')?.equipped?.charm;
+    const medalLines = ctx.catalog.MEDAL_ITEMS.map(item => {
+      const got = ownedMedals.get(item.id);
+      const goal = ctx.engine.COURSE_MASTER_WINS ?? 5;
+      const progress = !got && item.kind === 'course' ? ` · ${Math.min(goal, wins[item.course] ?? 0)}/${goal}` : '';
+      return h('li', { class: 'rn-item rn-growth__medal-row' + (got ? '' : ' is-locked') },
+        ctx.medalImg(item),
+        h('span', { class: 'rn-item__body' }, h('span', { class: 'rn-item__title' }, item.name),
+          h('span', { class: 'rn-item__sub' }, got ? `${labels.dateKo(got.earnedAt)} · ${item.how}` : `${item.how}${progress}`),
+          h('span', { class: 'rn-cap rn-num' }, ctx.medals.lib.bonusText(item, STATS) + (wearing === item.id ? ' · 끼는 중' : ''))));
     });
     const recent = [...log].sort((a, b) => Date.parse(b.endedAt) - Date.parse(a.endedAt)).slice(0, 8);
     const logSection = h('section', { class: 'rn-card rn-stack' },
-      titleWithInfo(heading('메달과 대회 기록장'), '내 대회 기록장', ['캐릭터 대결의 판마다 순위가 이 기기에 남아요.', '오늘의 대결은 연습 상대와의 판이라 판마다 메달을 주지 않아요. 첫 시상대·첫 우승·코스의 주인만 메달이 돼요.', '순위는 늘 그 판의 인원과 함께 적어요. 전체 순위는 없어요.']),
-      sum.races ? h('p', { class: 'rn-sub rn-num' }, `공식 판 ${sum.races}판 · 우승 ${sum.wins}번 · 시상대 ${sum.podiums}번`) : null,
-      medalLines.length ? h('ul', { class: 'rn-list' }, medalLines) : h('p', { class: 'rn-sub' }, '아직 메달이 없어요. 대결에 나가면 기록장에 남아요.'),
-      recent.length ? h('div', { class: 'rn-stack' }, h('h3', { class: 'rn-body' }, '최근 판'),
+      titleWithInfo(heading('메달 진열장과 대회 기록장'), '내 대회 기록장', ['캐릭터 대결의 경기마다 순위가 이 기기에 남아요.', '공식 경기의 순위로 메달을 따요. 연습 경기는 세지 않아요.', '순위는 늘 그 경기의 인원과 함께 적어요. 전체 순위는 없어요.']),
+      sum.races ? h('p', { class: 'rn-sub rn-num' }, `공식 경기 ${sum.races}번 · 우승 ${sum.wins}번 · 시상대 ${sum.podiums}번`) : null,
+      h('ul', { class: 'rn-list' }, medalLines),
+      ownedMedals.size ? null : h('p', { class: 'rn-sub' }, '아직 딴 메달이 없어요. 공식 경기에 나가면 기록장에 남아요.'),
+      recent.length ? h('div', { class: 'rn-stack' }, h('h3', { class: 'rn-body' }, '최근 경기'),
         h('ul', { class: 'rn-list' }, recent.map(e => h('li', { class: 'rn-item' },
           h('span', { class: 'rn-item__body' }, h('span', { class: 'rn-item__title' }, ctx.catalog.contestById(e.contestId)?.name ?? e.contestId),
             h('span', { class: 'rn-item__sub' }, `${labels.dateKo(e.endedAt)}${e.rewardEligible ? '' : ' · 연습'}`)),
           h('span', { class: 'rn-item__end rn-num' }, ctx.contestLog.rankText(e)))))) : null,
-      h('p', { class: 'rn-sub' }, '리그·컵 순위권 메달은 서버가 열리면 이 칸에 더해져요.'));
+      h('p', { class: 'rn-sub' }, '리그·컵 순위권 메달은 서버가 열리면 더해져요.'));
     medalSection.replaceChildren(boardSection, logSection);
     medalSection.className = 'rn-stack-4';
   }

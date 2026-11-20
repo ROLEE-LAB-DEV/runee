@@ -130,8 +130,8 @@ function whiteEdge(src, r, color = '#fff') {
 export const pixelScale = () => Math.min(3, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) || 1));
 export async function image(ch, pose = 'stand', o = {}) {
   const size = o.size || 400;
-  const k = Math.min(4, Math.max(1, o.scale || 1)), px = size * k;
   const n = normalize(ch);
+  const k = Math.min(4, Math.max(1, o.scale || 1)), px = size * k * opts.heightScale(n);   // 키: 큰 편 +5%, 작은 편 −5%(그림 전체의 세로 배율)
   const r = resolve(n, pose, size);
   let c;
   if (r.assembled) {
@@ -158,6 +158,7 @@ export async function image(ch, pose = 'stand', o = {}) {
   }
   c.dataset.pose = pose;
   c.dataset.scale = String(k);
+  c.dataset.heightScale = String(opts.heightScale(n));
   return c;
 }
 
@@ -177,7 +178,7 @@ export async function runFrames(ch, o = {}) {
     out = Array.from({ length: count }, (_, i) => imgs[Math.floor(i * cyc / count)]);
   } else {
     const base = await image(n, 'run', { size, scale: k, outline: o.outline, outlineColor: o.outlineColor });
-    const px = size * k;
+    const px = base.height;
     const pad = Math.round(px * 0.08);
     out = [];
     for (let i = 0; i < count; i++) {
@@ -320,7 +321,8 @@ export function render(el, chData, o = {}) {
       ? await petFrames(petId, { size: Math.round(state.size * 0.3), scale: k, count: 8, outline: false, stage: o.petStage, wear: o.petWear }) : null;
     if (my !== token) return;
     stop();
-    const show = (cv) => { cv.style.height = cv.height === c.height ? state.size + 'px' : (cv.height / c.height * state.size) + 'px'; cv.style.width = 'auto'; return cv; };
+    const hs = opts.heightScale(n);
+    const show = (cv) => { cv.style.height = (cv.height === c.height ? state.size * hs : cv.height / c.height * state.size * hs) + 'px'; cv.style.width = 'auto'; return cv; };
     box.className = 'rn-char' + (state.pose === 'run' && !frames ? ' rn-run' : '');
     box.replaceChildren(show(c));
     box.setAttribute('aria-label', `${n.name || '내 캐릭터'} 캐릭터`);

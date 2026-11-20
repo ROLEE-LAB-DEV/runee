@@ -1,3 +1,4 @@
+import { MEDALS as ENGINE_MEDALS, MEDAL_SLOT as ENGINE_MEDAL_SLOT, COURSE_MASTER_WINS } from '../../engine/lib/medal.js';
 // 아이템·대회·상점의 견본 목록(앱에 들어 있는 고정 자료). 이용자가 가진 것은 store 'inventory'에 있다.
 // 수치(bonus)는 캐릭터 대결에서만 반영된다. 상한은 게임 방의 engine.gearBonus가 정한다.
 // art: app/assets/ 아래 경로(캐릭터 방이 채움). proto: 시제품 그림 이름(임시 대체, 없으면 글자 자리표시).
@@ -5,6 +6,15 @@ const ART_OF = { 'badge-steady-1': 'medal-5k', 'badge-steady-2': 'medal-10k', 'b
 const ART = Object.fromEntries(['shoes-1','shoes-2','shoes-3','shoes-4','top-1','top-2','top-3','top-4','acc-headband','acc-sunglasses','acc-cap','acc-watch','medal-5k','medal-10k','medal-win','medal-100days','tattoo-wing','tattoo-wave','tattoo-mountain','tattoo-bolt','pet-dog','pet-cat','pet-bird'].map(i => [i, i])); Object.assign(ART, ART_OF); // 그림 이름은 캐릭터 모듈(character.itemSrc)이 정한다. 그림체가 바뀌면 이 표만 본다
 const it = (id, slot, name, grade, bonus, proto, how, extra = {}) =>
   ({ id, slot, name, grade, bonus, art: ART[id] ? `items/${ART[id]}.png` : null, proto, how, source: extra.source || 'run', paid: false, ...extra });
+
+// 메달 아이템(엔진의 메달 표에서 만든다). art는 배지·메달 그림 폴더.
+const COURSE_NAME = { 'river-5k': '강변 5km', 'hill-5k': '언덕 5km', 'final-hill-10k': '막판 언덕 10km' };
+const medalItem = (id, name, bonus, how, art, extra = {}) => ({ id, slot: ENGINE_MEDAL_SLOT, name, grade: 0, bonus: { ...bonus }, art: `badges/${art}-s.webp`, proto: null, how, source: 'medal', paid: false, medal: true, contestMedal: true, ...extra });
+export const MEDAL_ITEMS = [
+  medalItem('medal-podium', ENGINE_MEDALS.podium.name, ENGINE_MEDALS.podium.bonus, '공식 경기에서 처음 3위 안', 'medal-first-podium', { kind: 'podium' }),
+  medalItem('medal-win', ENGINE_MEDALS.win.name, ENGINE_MEDALS.win.bonus, '공식 경기에서 처음 1위', 'medal-first-win', { kind: 'win' }),
+  ...Object.entries(ENGINE_MEDALS.course).map(([course, m]) => medalItem('medal-course-' + course, m.name, m.bonus, `${COURSE_NAME[course] ?? course} 공식 경기 1위 ${COURSE_MASTER_WINS}번`, 'medal-course-' + course, { kind: 'course', course })),
+];
 
 export const ITEMS = [
   // 성능 장비(B3 1-2, 3-2). 이름에는 등급 말을 넣지 않고 grade(0 입문·1 데일리·2 템포·3 레이스)를 따로 둔다. 코드 id는 그림 이름과 같아 그대로 둔다.
@@ -32,9 +42,9 @@ export const ITEMS = [
   // 기록 기념 표시(성능 0, B3 4-2): 첫 5km·10km는 배지 목록에 넣지 않고 그 기록에 붙는 기념으로만 남긴다
   it('medal-5k', 'medal', '첫 5km 기록 기념', 0, {}, 'medal-5k', '한 번에 5km 이상 달림', { source: 'keepsake', keepsake: true }),
   it('medal-10k', 'medal', '첫 10km 기록 기념', 0, {}, 'medal-10k', '한 번에 10km 이상 달림', { source: 'keepsake', keepsake: true }),
-  // 메달(대회, 성능 0): 판정은 core/contest-log.js가 대회 기록장에서 다시 센다. 아래 둘은 게임 방이 넣어 주는 id를 알아보려고 둔다.
-  it('medal-win', 'medal', '첫 우승 메달', 0, {}, 'medal-win', '캐릭터 대결 공식 판 첫 1위', { source: 'keepsake', keepsake: true, contestMedal: true }),
-  it('tattoo-bolt', 'tattoo', '코스의 주인 메달', 0, {}, 'tattoo-bolt', '같은 코스 공식 판 1위 5번', { source: 'keepsake', keepsake: true, contestMedal: true }),
+  // 메달(대회, 6차): 메달 칸(charm)에 하나만 낀다. 능력치는 엔진(engine/lib/medal.js)이 정한 값을 그대로 읽는다(여기에 숫자를 쓰지 않는다).
+  // 얻는 것은 core/medals.js가 공식 경기 기록장에서 다시 센다(보관함에 넣지 않는다). 그림은 assets/badges/.
+  ...MEDAL_ITEMS,
   // 펫(B3 5): 1차는 믹스견 하나. 능력치는 이용자가 고른 역할이 정하고(core/pet.js) 모습 단계(아기·어린·다 큰)에서 0.1 / 0.15 / 0.2.
   it('pet-dog', 'pet', '믹스견', 1, { tempo: 0.1 }, 'pet-dog', '처음 설정에서 만나요', { source: 'start', bondBonus: [0.1, 0.15, 0.2], bondAt: [0, 220, 1000] }),
   // 고양이·새는 1차 목록에서 숨긴다(이미 고른 사람은 한 번 다시 고르게 한다). 그림은 그대로 둔다.
@@ -59,7 +69,7 @@ export const ITEMS = [
   // 2차 한정 겉모습(숨은 배지 보상, 능력치 0, 팔지 않는다). look = 머리 덧그림 이름(character/assemble.js). 손목 밴드는 몸에 그리지 않고 기념 목록에만 둔다.
   it('acc-dawn-cap', 'skinAccessory', '새벽빛 러닝 캡', 0, {}, 'item-acc-visor', '숨은 배지 "해가 뜬 뒤의 길" 보상(한정)', { source: 'badge', lookSlot: 'accessory', look: 'cap-dawn', phase: 2, secret: true }),
   it('acc-newyear-band', 'skinAccessory', '새해 머리띠', 0, {}, 'item-acc-band', '숨은 배지 "새해 첫 발" 보상(한정)', { source: 'badge', lookSlot: 'accessory', look: 'headband-newyear', phase: 2, secret: true }),
-  it('acc-seven-band', 'charm', '일곱 요일 손목 밴드', 0, {}, 'item-acc-watch', '숨은 배지 "일주일을 한 바퀴" 보상(한정)', { source: 'badge', keepsake: true, phase: 2, secret: true }),
+  it('acc-seven-band', 'keepsake', '일곱 요일 손목 밴드', 0, {}, 'item-acc-watch', '숨은 배지 "일주일을 한 바퀴" 보상(한정)', { source: 'badge', keepsake: true, phase: 2, secret: true }),
   it('frame-dawn', 'frame', '새벽빛 인증 틀', 0, {}, null, '숨은 배지 "열 장의 길" 보상(한정)', { source: 'badge', phase: 2, secret: true }),
   it('skin-acc-blue', 'skinAccessory', '파랑 액세서리', 0, {}, 'item-acc-visor', '땀방울 100', { source: 'shop', color: '#3b82f6', sweat: 100, lookSlot: 'accessory' }),
   // 완주 선물의 겉모습 조각(개발 5차 라, A5 3-1). 능력치 0, 팔지 않는다(상점 목록에 없음). rarity: 'basic' 80% · 'rare' 20%(엔진이 정함).

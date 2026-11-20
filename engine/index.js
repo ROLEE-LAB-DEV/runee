@@ -1,6 +1,6 @@
 ﻿export { VERSION, RUN_CADENCE_SPM, RUN_CADENCE_MIN_SHARE, STAT_KEYS, STAT_LABELS, STRATEGIES, COURSES, GEAR_CAP, GEAR_ORDER, STAGE_THRESHOLDS } from './lib/constants.js';
 export { newBody, stageOf, stageProgress, displayStats, statParts } from './lib/body.js';
-export { applyRun, checkRun, rebuildBody, growthBattery, weeklyStreak, giftDays } from './lib/growth.js';
+export { applyRun, checkRun, rebuildBody, growthBattery, weeklyStreak, giftDays, officialEntry, OFFICIAL_WINDOW_DAYS } from './lib/growth.js';
 export { GIFT, giftOdds, newGiftPity, rollGift } from './lib/gift.js';
 export { MEDALS, MEDAL_SLOT, COURSE_MASTER_WINS, BADGE_COLLECTION, medalsFrom, bestMedal, badgeCollection } from './lib/medal.js';
 export { gearBonus } from './lib/gear.js';

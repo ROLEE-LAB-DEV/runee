@@ -18,6 +18,9 @@ import * as appearance from './appearance.js';
 import * as petLib from './pet.js';
 import * as features from './features.js';
 import * as onboardingLib from './onboarding-data.js';
+import { installUnlock as installSoundUnlock } from './sfx.js';
+import * as medalsLib from './medals.js';
+import { openMedalMoment as openMedalMomentUi, medalImg } from '../screens/medal-moment.js';
 import { runnerType as runnerTypeOf, TYPES as RUNNER_TYPES } from './runner-type.js';
 import * as linesLib from './lines.js';
 import * as giftsLib from './gifts.js';
@@ -109,6 +112,17 @@ function buildCtx(route, params) {
     growthBattery, weeklyStreak, milestones,
     /** B3: 배지·숨은 배지, 내 대회 기록장, 겉모습 두 겹·내 모습 고정, 펫, 처음 설정 설문 값 */
     badges, contestLog, appearance, pet: petLib, onboardingLib,
+    /** 6차: 메달(공식 경기에서 딴 것, 메달 칸)과 배지 수집 보상. syncAll()은 메달 칸 맞추기 + 수집 단계 주기 */
+    medals: {
+      lib: medalsLib,
+      earned: () => medalsLib.earned(store, shared.engine),
+      sync: () => medalsLib.sync(store, shared.engine),
+      syncAll: () => { const m = medalsLib.sync(store, shared.engine); const c = medalsLib.grantCollection(store, shared.engine); return { ...m, collection: c }; },
+      markSeen: ids => medalsLib.markSeen(store, ids), resetPick: () => medalsLib.resetPick(store),
+      courseWins: () => medalsLib.courseWins(store),
+      collection: () => medalsLib.collectionStatus(store, shared.engine),
+      takeNew: () => { const { newMedals } = medalsLib.sync(store, shared.engine); if (newMedals.length) medalsLib.markSeen(store, newMedals.map(m => m.id)); return newMedals; },
+    },
     /** 기능 스위치(core/features.js). ctx.petsPhase2() = 2차 펫이 켜졌나 */
     features, petsPhase2: () => features.petsPhase2(store),
     /** 캐릭터를 그릴 때 쓰는 자료: 고정한 단계가 있으면 그 단계 모습(성장·단계 이름은 그대로) */
@@ -125,6 +139,8 @@ function buildCtx(route, params) {
     /** 완주 선물(개발 5차 라): 아직 건네받지 않은 선물 목록, 건네받는 창 열기(entries 없으면 아직 안 본 것 모두) */
     giftsUnseen: () => giftsLib.unseen(store),
     openGifts: entries => openGiftSheet(entries),
+    /** 6차: 메달 획득 연출(list = 새로 딴 메달), 메달 그림 */
+    openMedalMoment: list => openMedalMomentUi(ctx, list), medalImg: (item, opts) => medalImg(ctx, item, opts),
     /** 결과·홈에 끼우는 선물 카드(건네받을 선물이 없고 weekFull도 아니면 null) */
     giftCard: opts => giftCard(ctx, opts),
     /** 아직 보여 주지 않은 승급(core/ladder-seen.js): pending() → { from, to, league, leagueUp, steps } | null, acknowledge()는 축하를 보여 준 뒤 */
@@ -152,7 +168,9 @@ function buildCtx(route, params) {
 function ownedItems() {
   const pets = store.get('pets');
   // 완주 선물 장비는 바탕 장비(from)의 그림·칸을 빌리고 이름·품질·수치는 자기 것(core/gift-grant.js resolveOwned)
-  return resolveOwned(store.get('inventory', []) || [])
+  const medalOwned = shared?.status?.engine === 'real' ? medalsLib.earned(store, shared.engine) : [];
+  const medalIds = new Set(medalOwned.map(m => m.id));
+  return [...resolveOwned(store.get('inventory', []) || []).filter(i => !medalIds.has(i.id)), ...medalOwned]
     // 펫의 능력치는 이용자가 고른 역할과 모습 단계가 정한다(B3 5-5). 엔진은 그대로 두고 bonus만 바꿔 넘긴다.
     .map(i => (i.slot === 'pet' && pets && (pets.kind || pets.current) === i.id ? { ...i, bonus: petLib.bonusOf(pets) || i.bonus } : i));
 }
@@ -212,11 +230,14 @@ function applyRunDraft(store, engine, runId) {
   { const a = store.get('app', {}) || {}; store.set('app', { ...a, lastRun: { at: new Date().toISOString(), runId, curve: result.curve || null, reasons: result.reasons || [] } }); }
   const newItems = milestones.grant(store);
   badges.sync(store);
+  // 배지 수집(3·6·10개): 새 단계의 칭호·테두리·수집 선물을 한 번씩
+  let collection = [];
+  try { collection = medalsLib.grantCollection(store, engine); } catch (e) { console.warn('[collection]', e); }
   // 완주 선물: 성장 반영과 같은 저장 묶음에서 굴려 원장에 잠그고 받은 것을 넣는다(실패하면 다음에 앱을 열 때 다시)
   let gifts = [], giftWeekFull = false;
   try { gifts = grantGifts(store, engine); giftWeekFull = !gifts.some(g => g.kind === 'daily') && weekFullFor(store, engine, run); }
   catch (e) { console.warn('[gifts] 선물을 정하지 못했어요', e); gifts = []; }
-  return { gifts, giftWeekFull, newItems, notices, curve: result.curve || null, gains: result.gains || {}, reasons: result.reasons || [], capped: result.capped || {}, stageUp, sweat: gained, sweatFull: sweat > gained };
+  return { gifts, giftWeekFull, collection, newItems, notices, curve: result.curve || null, gains: result.gains || {}, reasons: result.reasons || [], capped: result.capped || {}, stageUp, sweat: gained, sweatFull: sweat > gained };
 }
 
 /** 반영 대기 기록을 다시 계산해 본다. 반영된 개수를 돌려준다 */
@@ -348,6 +369,7 @@ export function settleOnStart(store, now = new Date(), engine = null) {
   goalsLib.make(store, walletLib.make(store)).settle(store.get('runs', []) || [], now);
   badges.sync(store, now);
   contestLog.sync(store);
+  if (engine) { try { store.transaction(draft => { medalsLib.sync(draft, engine); medalsLib.grantCollection(draft, engine, { now }); }); } catch (e) { console.warn('[medals]', e); } }
   // 늦게 들어온 기록·주간 목표로 생긴 완주 선물(한 묶음으로 저장)
   if (engine) { try { store.transaction(draft => grantGifts(draft, engine, { now })); } catch (e) { console.warn('[gifts] 선물을 정하지 못했어요', e); } }
 }
@@ -382,6 +404,7 @@ export async function start() {
   // 다른 방의 파일이 나중에 생겼는지도 슬롯 이동 때마다 다시 확인한다.
   // 달리기·대결 모듈은 그 화면을 열 때 불러온다(처음 열 때 받는 파일을 줄이려고 여기서 미리 받지 않는다). 설정의 연결 상태는 ctx.refreshModuleStatus가 그때 확인한다.
   window.addEventListener('hashchange', render);
+  installSoundUnlock(); // 첫 누름에서 효과음 오디오를 깨운다
   fitPhone();
   window.addEventListener('resize', fitPhone);
   window.runee = { store, navigate, get ctx() { return ctx; } }; // 점검용

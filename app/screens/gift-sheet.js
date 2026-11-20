@@ -6,7 +6,7 @@ import * as gifts from '../core/gifts.js';
 import { NAME, QUALITY, RARITY, STAT, CATEGORY, TEXT, guaranteeLines, pct } from '../core/gift-copy.js';
 
 const dateText = key => { const [, m, d] = key.split('-').map(Number); return `${m}월 ${d}일`; };
-const keyText = e => (e.kind === 'weekly' ? `${dateText(e.key)}이 든 주` : dateText(e.key));
+const keyText = e => (e.kind === 'weekly' ? `${dateText(e.key)}이 든 주` : e.kind === 'collection' ? `배지 ${String(e.key).replace('badges-', '')}개` : dateText(e.key));
 
 /** 이 선물을 열 때의 확률: 원장에 남긴 odds, 없으면 바로 앞 줄의 pity로 엔진에 다시 묻는다 */
 function oddsOf(ctx, entry) {
@@ -14,7 +14,7 @@ function oddsOf(ctx, entry) {
   const list = gifts.read(ctx.store);
   const i = list.findIndex(e => e.kind === entry.kind && e.key === entry.key);
   const before = i > 0 ? gifts.lastPity(list.slice(0, i)) : null;
-  try { return ctx.engine.giftOdds(entry.kind, before ?? ctx.engine.newGiftPity()); } catch { return null; }
+  try { return ctx.engine.giftOdds(entry.kind, before ?? ctx.engine.newGiftPity(), entry.kind === 'collection' ? entry.key : undefined); } catch { return null; }
 }
 
 function oddsTable(title, rows) {
@@ -95,6 +95,10 @@ export function openGifts(ctx, list) {
       wrap.focus({ preventScroll: true });
       return;
     }
+    // 열 때 소리: 수집 선물은 수집 소리, 그 밖에는 품질이 높을수록 소리가 길다(효과음 설정을 따른다)
+    const best = entry.items.some(item => item.quality === 'select') ? 'select'
+      : entry.items.some(item => item.quality === 'fine' || item.rarity === 'rare') ? 'fine' : 'plain';
+    ctx.ui?.[entry.kind === 'collection' ? 'sound' : 'giftSound']?.(entry.kind === 'collection' ? 'collection' : best, ctx.store.get('settings'));
     const odds = h('div', { hidden: true });
     const oddsBtn = button(TEXT.oddsButton, () => {
       if (odds.hidden) odds.replaceChildren(oddsPanel(ctx, entry));

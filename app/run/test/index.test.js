@@ -47,6 +47,7 @@ test('성장 요약은 두 엔진의 이유와 한도를 읽고 설정에 따라
     capMessage: '오늘은 여기까지 올랐어요, 내일 또 오를 수 있어요. 기록과 인증은 그대로 남아요.',
     distanceLine: null,
     exclusionLine: null,
+    collectionLine: null,
     timeLine: null,
     stage: '축하해요! 외형이 2단계로 올랐어요.',
     sweat: 12,

@@ -168,3 +168,16 @@
 }
 
 .rn-growth__silhouette .rn-icon { width: 26px; height: 26px; }
+
+/* 6차: 프로필의 메달 표지·수집 테두리 */
+.rn-growth__medalmark { display: inline-grid; vertical-align: middle; margin-left: var(--sp-2); }
+.rn-growth__medalmark .mm-img { width: 26px; height: 26px; }
+.rn-growth__title { margin: 0; }
+.rn-growth__stage--frame-bronze { box-shadow: 0 0 0 3px #c9884a, 0 0 0 6px rgba(201, 136, 74, .25); border-radius: var(--r-xl, 24px); }
+.rn-growth__stage--frame-silver { box-shadow: 0 0 0 3px #b9c2cf, 0 0 0 6px rgba(185, 194, 207, .35); border-radius: var(--r-xl, 24px); }
+.rn-growth__showcase { display: grid; gap: var(--sp-2); }
+.rn-growth__medal-row { display: flex; align-items: center; gap: var(--sp-3); }
+.rn-growth__medal-row .mm-img { width: 48px; height: 48px; flex: none; }
+.rn-growth__medal-row.is-locked .mm-img { filter: grayscale(1); opacity: .45; }
+.rn-growth__tiers { display: grid; gap: var(--sp-1); }
+.rn-growth__medal-row .rn-item__body > span { display: block; }

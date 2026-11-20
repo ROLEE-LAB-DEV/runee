@@ -11,7 +11,7 @@ const player = { id: 'me', name: '내 러너', stats, strategy: 'even', gear: [s
 const rival = { id: 'rival', name: '상대', stats, strategy: 'even' };
 
 test('B2 pays each official placing, the third-battle bonus and zero for practice', () => {
-  assert.equal(VERSION, 'runee-engine/2.4');
+  assert.equal(VERSION, 'runee-engine/2.5');
   const expected = [10, 8, 6, 4, 4, 4, 4, 4, 4];
   const result = { course, places: expected.map((_, i) => ({ id: String(i), rank: i + 1 })) };
   expected.forEach((points, i) => {

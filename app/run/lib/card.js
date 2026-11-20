@@ -101,7 +101,7 @@ function header(ctx, spec, layout, showPlace) {
   // 공유되는 글은 사용자가 이 화면에서 직접 쓴 문구(nickname)뿐이다.
   const title = run.source === "gpx" ? null : run.title;
   const place = [...new Set([title, run.place].filter(Boolean))].join(" · ");
-  const subtitle = [showPlace && place, nickname].filter(Boolean).join(" · ");
+  const subtitle = [showPlace && place, spec.medalMark, nickname].filter(Boolean).join(" · ");
   if (subtitle) {
     const square = destination === "square";
     text(ctx, subtitle, square ? width - inset : inset, square ? logo.y : dateY + 46, 32, night.sub, {

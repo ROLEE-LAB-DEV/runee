@@ -59,8 +59,8 @@ export function make(store, wallet) {
     setTarget(choice, now = new Date()) {
       const g = read() || { startedWeek: weekKey(now), settled: [], achieved: 0, pending: [], picks: [], swapWeek: null };
       promote(g, now);
-      // 처음 고르면 바로, 이미 목표가 있으면 다음 주 월요일부터 적용한다
-      if (!g.target) g.target = { type: choice.type, n: choice.n };
+      // 처음 고르면 바로, 처음 고른 주 안에서 바꿔도 바로(본기지 결정 11-20), 그 뒤로는 다음 주 월요일부터 적용한다
+      if (!g.target || g.startedWeek === weekKey(now)) { g.target = { type: choice.type, n: choice.n }; delete g.nextTarget; }
       else if (g.target.type === choice.type && g.target.n === choice.n) delete g.nextTarget;
       else g.nextTarget = { type: choice.type, n: choice.n, from: nextMonday(now) };
       return write(g);
@@ -68,7 +68,7 @@ export function make(store, wallet) {
     status(runs, now = new Date()) {
       const g = read(); if (g && promote(g, now)) write(g);
       const wk = weekKey(now); const st = weekStats(runs, wk);
-      return { goals: g, weekStart: wk, ...st, target: g?.target || null, nextTarget: g?.nextTarget || null, met: met(g?.target, st) };
+      return { goals: g, weekStart: wk, ...st, target: g?.target || null, nextTarget: g?.nextTarget || null, changeNow: !g?.target || g.startedWeek === wk, met: met(g?.target, st) };
     },
     /** 끝난 주(다음 주 월요일 23:59가 지난 주)를 한 번씩 정산한다. 새로 달성한 횟수를 돌려준다 */
     settle(runs, now = new Date()) {

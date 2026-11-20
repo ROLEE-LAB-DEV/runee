@@ -80,6 +80,7 @@ export function showGrowthMoment({ ctx, result, summary, runId, signal, returnFo
   const bodyChangeVisible = ctx.store.get('settings')?.bodyChangeVisible !== false;
   const { stage, biggest, title } = growthMoment(result, { stats, stages: ctx.labels?.STAGES, bodyChangeVisible });
   const heading = !stage && !biggest && summary.exclusionLine ? '이번 달리기 성장 요약' : title;
+  ctx.ui?.sound?.(result.ladder?.leagueUp ? 'promotion' : result.stageUp ? 'stage' : 'growth', ctx.store.get('settings'));
   const body = ctx.store.get('body');
   const stand = h('div', { class: 'j4-moment-character rn-anim-pop' },
     h('img', { src: standUrl.href, alt: '내 캐릭터' }));
@@ -123,6 +124,7 @@ export function showGrowthMoment({ ctx, result, summary, runId, signal, returnFo
       h('h1', { class: 'rn-h1', id: 'j4-moment-title', tabindex: '-1' }, heading),
       summary.distanceLine && h('p', { class: 'j4-caption' }, summary.distanceLine),
       summary.timeLine && h('p', { class: 'j4-caption', 'data-time-reward': 'true' }, summary.timeLine),
+      summary.collectionLine && h('p', { class: 'j4-caption', 'data-collection': 'true' }, summary.collectionLine),
       growthBatteryLine(summary, sequence.quiet),
       summary.activityLine && h('p', { class: 'j4-caption' }, summary.activityLine),
       h('div', { class: 'j4-moment-stage' },

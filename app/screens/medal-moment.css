@@ -1,0 +1,11 @@
+.mm { display: grid; justify-items: center; gap: var(--sp-2); text-align: center; }
+.mm__stage { display: grid; place-items: center; width: 168px; height: 168px; border-radius: 50%; background: radial-gradient(circle, #fff6d6 0%, rgba(255, 214, 120, .25) 62%, transparent 72%); }
+.mm-img { display: inline-grid; place-items: center; width: 56px; height: 56px; }
+.mm-img img { width: 100%; height: 100%; object-fit: contain; }
+.mm-img.is-empty { border-radius: 50%; background: var(--c-surface-2); font-weight: var(--fw-heavy); }
+.mm__img--big { width: 132px; height: 132px; animation: mm-shine 1.4s ease-out both; }
+.mm__name { margin: 0; font-size: var(--fs-20, 20px); font-weight: var(--fw-heavy); }
+.mm__stat { margin: 0; font-size: var(--fs-12); color: var(--c-ink-3, #6b6e82); }
+.mm__stat--cut { color: var(--c-ink-3, #8a8d9c); }
+@keyframes mm-shine { 0% { transform: scale(.4) rotate(-12deg); opacity: 0; } 55% { transform: scale(1.08) rotate(3deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+@media (prefers-reduced-motion: reduce) { .mm__img--big { animation: none; } }

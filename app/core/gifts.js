@@ -6,8 +6,8 @@
 //   kind: 'daily'(오늘의 완주 선물) | 'weekly'(주간 완주 선물), key: 'YYYY-MM-DD'(달린 날 또는 그 주 월요일)
 //   같은 kind + key는 한 번만 들어간다. 한 번 잠근 결과는 바꾸지 않는다(다시 굴리기 없음).
 // 가입일은 store 'profile'.joinedAt(ISO 시각). 선물 시작 = startAt(joinedAt, since)의 날짜(한국 시간). 그 앞의 날짜에는 선물이 없다.
-export const KINDS = ['daily', 'weekly'];
-const KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const KINDS = ['daily', 'weekly', 'collection'];
+const KEY_RE = /^(\d{4}-\d{2}-\d{2}|badges-\d+)$/; // 날짜(달린 날·주) 또는 배지 수집 단계
 const KST = 540;
 
 /** ISO 시각(또는 Date) → 그 시간대의 날짜 'YYYY-MM-DD'. 기본 한국 시간. */

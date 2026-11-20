@@ -27,24 +27,26 @@ function fakeStore(init = {}) {
   };
 }
 
-test('1. 주간 목표: 처음 고르면 이번 주부터, 바꾸면 다음 주 월요일부터이고 같은 값을 다시 고르면 바꾸기가 취소된다', () => {
+test('1. 주간 목표: 처음 고른 주 안에서는 바로 바뀌고, 그 뒤로는 다음 주 월요일부터이며 같은 값을 다시 고르면 바꾸기가 취소된다', () => {
   const store = fakeStore();
   const goals = goalsLib.make(store, null);
-  const now = new Date('2026-11-18T12:00:00+09:00'); // 수요일
-  goals.setTarget({ type: 'days', n: 3 }, now);
+  const wed = new Date('2026-11-18T12:00:00+09:00'); // 수요일: 처음 고른 주
+  goals.setTarget({ type: 'days', n: 3 }, wed);
   assert.deepEqual(goals.read().target, { type: 'days', n: 3 });
+  assert.equal(goals.status([], wed).changeNow, true);
+  goals.setTarget({ type: 'minutes', n: 90 }, wed); // 같은 주 안에서는 바로 바뀐다
+  assert.deepEqual(goals.read().target, { type: 'minutes', n: 90 });
   assert.equal(goals.read().nextTarget, undefined);
-  goals.setTarget({ type: 'minutes', n: 90 }, now);
-  assert.deepEqual(goals.read().target, { type: 'days', n: 3 }, '이번 주 목표는 그대로');
-  assert.equal(goals.read().nextTarget.type, 'minutes');
-  assert.equal(goals.read().nextTarget.from, '2026-11-23');
-  goals.setTarget({ type: 'days', n: 3 }, now); // 지금 목표를 다시 고르면 바꾸기 취소
+  // 다음 주부터는 다음 주 월요일부터 바뀐다
+  const nextWed = new Date('2026-11-25T12:00:00+09:00');
+  assert.equal(goals.status([], nextWed).changeNow, false);
+  goals.setTarget({ type: 'days', n: 4 }, nextWed);
+  assert.deepEqual(goals.read().target, { type: 'minutes', n: 90 }, '이번 주 목표는 그대로');
+  assert.equal(goals.read().nextTarget.from, '2026-11-30');
+  goals.setTarget({ type: 'minutes', n: 90 }, nextWed); // 지금 목표를 다시 고르면 바꾸기 취소
   assert.equal(goals.read().nextTarget, undefined);
-  // 월요일이 되면 바뀐 목표가 현재 목표가 된다
-  goals.setTarget({ type: 'minutes', n: 90 }, now);
-  const monday = new Date('2026-11-23T09:00:00+09:00');
-  assert.deepEqual(goals.status([], monday).target, { type: 'minutes', n: 90 });
-  assert.equal(goals.status([], monday).nextTarget, null);
+  goals.setTarget({ type: 'days', n: 4 }, nextWed);
+  assert.deepEqual(goals.status([], new Date('2026-11-30T09:00:00+09:00')).target, { type: 'days', n: 4 });
 });
 
 test('2. 주간 목표 장비 고르기: 이미 가진 장비는 후보에 없다(고르고도 아무것도 못 받는 일 방지)', () => {

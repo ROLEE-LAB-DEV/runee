@@ -324,3 +324,9 @@ body[data-route="onboarding"] #screen > .rn-mount:has(> .rn-onboarding) {
   font-weight: var(--fw-heavy);
 }
 .rn-onboarding__picture-choice { position: relative; }
+
+/* 6차: 체격 전신 두 장을 크게 나란히, 키 세 장을 바닥에 맞춰 */
+.rn-onboarding__build-grid .rn-onboarding__picture { border-radius: var(--r-lg); background: var(--c-surface-2); }
+.rn-onboarding__picture--height { height: calc(var(--picture-size) * 1.07); place-items: end center; }
+.rn-onboarding__picture--height canvas { max-width: none; }
+.rn-onboarding__height-name { display: block; padding-top: var(--sp-1); font-weight: var(--fw-bold); font-size: var(--fs-13); }

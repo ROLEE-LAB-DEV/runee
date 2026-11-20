@@ -101,12 +101,12 @@ export function mount(container, ctx) {
 
   // 등급은 이름 앞의 작은 표지로 따로 보여 준다(B3 3-2). 겉모습·기념·메달은 등급 표지 없이 "능력치 없음"으로 안내한다.
   function gradeBadge(item) {
-    if (item.slot === 'outfit' || item.lookSlot || item.keepsake) return null;
+    if (item.slot === 'outfit' || item.lookSlot || item.keepsake || item.medal) return null;
     return h('span', { class: 'rn-badge', 'data-grade': (item.grade ?? 0) + 1 }, GRADES[item.grade ?? 0]);
   }
 
   function itemBadges(item) {
-    return [gradeBadge(item), item.quality && ctx.giftCopy ? badge(ctx.giftCopy.QUALITY[item.quality], item.quality === 'select' ? 'solid' : item.quality === 'fine' ? 'primary' : '') : null, item.paid ? badge('구매품') : null, item.keepsake ? badge(item.contestMedal ? '메달' : '기록 기념') : null];
+    return [gradeBadge(item), item.quality && ctx.giftCopy ? badge(ctx.giftCopy.QUALITY[item.quality], item.quality === 'select' ? 'solid' : item.quality === 'fine' ? 'primary' : '') : null, item.paid ? badge('구매품') : null, item.keepsake || item.medal ? badge(item.contestMedal ? '메달' : '기록 기념') : null];
   }
 
   const statAmount = (key, value) => (STATS[key]?.name ?? key) + ' +' + Number(value.toFixed(2));
@@ -411,8 +411,19 @@ export function mount(container, ctx) {
       cutNote(gear)));
   }
 
-  // 배지 칸: 꾸준함 배지 칸·훈련량 배지 칸(성능이 붙는 배지), 완주 장신구 칸(계절 완주 행사, 그다음). 모음은 성장 화면의 배지 보드.
+  // 메달 칸(6차): 공식 경기에서 딴 메달 하나를 낀다. 처음에는 엔진이 추천하는 메달이 자동으로 끼워지고, 바꾸면 그 선택을 저장한다.
+  function medalCard(items, gear, owned) {
+    const medals = ctx.catalog.ITEMS.filter(item => item.slot === 'charm' && item.medal);
+    const auto = ui.button('자동으로 끼우기', () => { ctx.medals.resetPick(); ctx.medals.sync(); ctx.toast('추천 메달을 끼웠어요'); }, 'ghost');
+    return card(h('section', { class: 'rn-stack' },
+      ui.titleWithInfo(heading('메달 칸'), '메달', ['메달은 캐릭터 대결 공식 경기의 순위로 따요. 한 번 따면 계속 남아요.', '칸에는 메달 하나가 들어가고, 능력치는 작게 더해져요. 장비 보정 상한은 그대로예요.', '메달은 사고팔 수 없어요.']),
+      h('ul', { class: 'rn-list' }, medals.map(item => owned.has(item.id) ? equipmentRow(owned.get(item.id), gear) : lockedRow(item))),
+      medals.some(item => owned.has(item.id)) ? auto : h('p', { class: 'rn-sub' }, '공식 경기에서 순위권에 들면 메달을 따요.')));
+  }
+
+  // 배지 칸: 꾸준함 배지 칸·훈련량 배지 칸(성능이 붙는 배지)과 메달 칸. 모음은 성장 화면의 배지 보드.
   function renderHistory(items, character) {
+    try { ctx.medals.sync(); } catch { /* 메달을 못 맞춰도 화면은 열린다 */ }
     const gear = equippedBonuses(items, character);
     const badgesBySlot = slot => ctx.catalog.ITEMS.filter(item => item.slot === slot && item.badge);
     const owned = new Map(items.map(item => [item.id, item]));
@@ -422,9 +433,8 @@ export function mount(container, ctx) {
         h('ul', { class: 'rn-list' }, badgesBySlot('medal').map(row)))),
       card(h('section', { class: 'rn-stack' }, ui.titleWithInfo(heading('훈련량 배지 칸'), '훈련량 배지', ['달린 시간과 힘든 정도가 쌓이면 얻어요(달리기 땀방울 누적).']),
         h('ul', { class: 'rn-list' }, badgesBySlot('tattoo').map(row)))),
-      card(h('section', { class: 'rn-stack' }, heading('완주 장신구 칸'),
-        h('p', { class: 'rn-sub' }, '계절 완주 행사에서 얻어요. 행사는 서버가 열린 뒤에 열려요.'), soon('나중에'))),
-      h('p', { class: 'rn-sub' }, '배지 모음과 메달은 성장 화면에서 볼 수 있어요.'),
+      medalCard(items, gear, owned),
+      h('p', { class: 'rn-sub' }, '배지 모음과 메달 진열장은 성장 화면에서 볼 수 있어요.'),
     ];
   }
 

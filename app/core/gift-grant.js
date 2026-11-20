@@ -71,6 +71,7 @@ export function pickLook(rarity, ownedIds, seed) {
 }
 
 /** 받은 것 하나를 보관함·지갑에 넣고, 화면에 보일 칸(itemId·name·first·added 등)을 더해 돌려준다 */
+export function deliverGift(s, gift, item, index, userId, now) { return deliver(s, gift, item, index, userId, now); }
 function deliver(s, gift, item, index, userId, now) {
   const inventory = s.get('inventory', []) || [];
   const got = iso(now);

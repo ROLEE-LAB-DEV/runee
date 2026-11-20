@@ -111,6 +111,11 @@ export function watch(ctx, draft, result, onFinish, onClose) {
       button('결과 바로 보기', onFinish, 'rn-btn--glass')),
     closeAnnouncement);
 
+  // 출발선 이름표의 메달 표지(6차): 내가 메달을 끼었으면 내 이름표에, 이 코스의 주인이면 이름표가 금빛. 칸의 러너 가운데 일부(러너 번호로 정해짐)도 표지를 단다. 표지만 달고 능력치는 바꾸지 않는다.
+  const myMedal = (() => { try { return ctx.medals?.earned?.().find((medal) => medal.id === ctx.store.get('character')?.equipped?.charm) ?? null; } catch { return null; } })();
+  const idHash = (text) => [...String(text)].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const medalMarkOf = (id) => (id === meId ? (myMedal ? (myMedal.kind === 'course' && myMedal.course === course.id ? 'master' : 'mine') : null)
+    : idHash(id) % 10 < 3 ? 'other' : null);
   entrants.forEach(({ id, name }) => {
     const mine = id === meId;
     const { look, sample } = looks.get(id);
@@ -151,7 +156,9 @@ export function watch(ctx, draft, result, onFinish, onClose) {
       const fullLabel = label + suffix;
       if (runner.tag.title !== fullLabel) {
         runner.tag.title = fullLabel;
-        runner.tag.replaceChildren(el('span', { className: 'rg-runner-name' }, label), suffix);
+        const markKind = medalMarkOf(id);
+        runner.tag.classList.toggle('is-master', markKind === 'master');
+        runner.tag.replaceChildren(...[markKind ? el('i', { className: 'rg-medal-dot', 'aria-label': '메달' }) : null, el('span', { className: 'rg-runner-name' }, label), suffix].filter(Boolean));
       }
       if (!runner.loading && ctx.character && runner.look) {
         runner.loading = true;

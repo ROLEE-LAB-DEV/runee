@@ -153,7 +153,8 @@ export function mount(container, ctx) {
       }));
     const courses = engine.COURSES.map((option) => button([
       el('span', { className: 'rg-option-copy' },
-        el('strong', {}, option.name), el('span', { className: 'rn-cap' }, option.hint)),
+        el('strong', {}, option.name), el('span', { className: 'rn-cap' }, option.hint),
+        el('span', { className: 'rn-cap rn-num rg-course-wins' }, '이 코스 1위 ' + Math.min(engine.COURSE_MASTER_WINS ?? 5, ctx.medals?.courseWins?.()[option.id] ?? 0) + '/' + (engine.COURSE_MASTER_WINS ?? 5))),
       profile(option),
     ], () => {
       if (course.id !== option.id) {
@@ -264,6 +265,8 @@ export function mount(container, ctx) {
           });
           const newTitle = recordBattle({ store, engine, draft, result, rewards, history, at, contestId,
             strategy: selected, todayCount: slot.count });
+          // 메달 칸을 맞추고 새로 딴 메달을 꺼낸다(결과 화면에서 한 번 보여 준다)
+          try { newMedals = ctx.medals?.syncAll?.().newMedals ?? []; } catch (error) { console.warn('[runee] 메달 정산 오류', error); newMedals = []; }
           if (disposed) return;
           const viewing = watch(ctx, draft, result, () => {
             if (!disposed && phase === 'watch') results(result, rewards, newTitle, at, comparison);
@@ -287,6 +290,7 @@ export function mount(container, ctx) {
       button('출전 화면으로', () => entry(), 'rn-btn--block'), localNotice()), undefined, focus);
   }
 
+  let newMedals = [];
   function results(result, rewards, newTitle, at, comparison) {
     const screen = resultScreen(ctx, draft, result, rewards, newTitle, (id) => plans[id]?.name ?? id,
       () => entry(), [
@@ -298,6 +302,12 @@ export function mount(container, ctx) {
       button('대회 목록으로', () => ctx.navigate('contests'), 'rn-btn--block'),
     ], at, comparison);
     show('result', screen.content, screen.dispose);
+    if (newMedals.length) {
+      const got = newMedals;
+      newMedals = [];
+      ctx.medals.markSeen(got.map(medal => medal.id));
+      ctx.openMedalMoment?.(got);
+    }
   }
 
   entry(false);

@@ -106,12 +106,21 @@ export const presets = [
   { id: 'p08', name: '짧은 머리',  look: { hair: 'buzz',          hairColor: 'black', face: 'f1', skin: 's3', eyewear: null,      beard: null, build: 'a' },      bodyType: 'round' },
 ];
 
+// 키(겉모습만, 능력치와 무관). 그림 전체의 세로 배율. 6차(2026-11-20 사용자 결정): 큰 편·보통·작은 편.
+export const height = [
+  { id: 'tall', name: '큰 편' },
+  { id: 'mid', name: '보통' },
+  { id: 'short', name: '작은 편' },
+];
+export const HEIGHT_SCALE = { tall: 1.05, mid: 1, short: 0.95 };
+export const heightScale = ch => HEIGHT_SCALE[ch?.height] ?? 1;
+
 export const defaultCharacter = {
-  id: 'me', name: '새벽바람',
+  id: 'me', name: '새벽바람', height: 'mid',
   look: { hair: 'short-up', hairColor: 'black', face: 'f1', skin: 's2', eyewear: null, beard: null, build: 'a' },
   bodyType: 'round', stage: 1, outfit: 'basic',
   equipped: { shoes: null, top: null, accessory: null, medal: null, tattoo: null, charm: null, pet: null },
 };
 
 // 처음 설정 화면이 묻는 순서
-export const onboardingOrder = ['hair', 'hairColor', 'face', 'skin', 'eyewear', 'beard', 'build', 'bodyType'];
+export const onboardingOrder = ['hair', 'hairColor', 'face', 'skin', 'eyewear', 'beard', 'build', 'height', 'bodyType'];

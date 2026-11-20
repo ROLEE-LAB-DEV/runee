@@ -504,3 +504,7 @@
 /* 결과 시상대: 펫이 화면 밖으로 잘리지 않게 캐릭터 발치 안쪽에 세운다(360px) */
 .rg-root .rg-podium-place .rn-char .rn-pet { right: -14%; height: 20%; }
 .rg-root .rg-podium-place { overflow: visible; }
+
+/* 6차: 출발선 이름표의 메달 표지. 이 코스의 주인은 이름표가 금빛 */
+.rg-medal-dot { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: #f5c542; box-shadow: 0 0 0 1px rgba(0, 0, 0, .25); flex: none; }
+.rg-runner-tag.is-master { background: linear-gradient(135deg, #ffe08a, #e0a526); color: #3a2a00; }

@@ -146,6 +146,7 @@ export function mount(container, ctx) {
   warning.classList.add('rn-settings__warning');
   const BODY_INFO = ['지금까지 열린 단계 가운데 원하는 모습으로 그림을 고정해요.', '성장과 단계 이름은 그대로 올라요. 몸 모양을 바꾸는 것이 아니라 그림만 고정해요.'];
   const LOAD_NOTICE_INFO = ['내 최근 기록만 기준으로 해요.', '건강을 판단하지 않아요.', '최근 기록이 쌓인 뒤부터 보여요.'];
+  const SOUND_INFO = ['성장 반영, 단계가 오를 때, 선물을 받을 때, 메달을 땄을 때 짧은 소리가 나요.', '달리기를 기록하는 중에는 나지 않아요.'];
   const VIBRATION_INFO = ['성장 반영, 외형 단계가 오를 때, 배지를 얻을 때 짧게 울려요.', '달리는 중에는 울리지 않아요.'];
   const largeTextExplanation = sub('화면 글자를 조금 키워요.');
   largeTextExplanation.id = 'rn-settings-large-text-explanation';
@@ -171,7 +172,7 @@ export function mount(container, ctx) {
     try {
       const json = JSON.stringify(exportData(store, includeRoute.checked), null, 2);
       url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-      link = h('a', { href: url, download: `runee-내기록-${localDateStamp()}.json`, hidden: true });
+      link = h('a', { href: url, download: `runee-기록요약-${localDateStamp()}.json`, hidden: true });
       document.body.append(link);
       link.click();
       if (exportStatus.contains(event.currentTarget)) downloadButton.focus();
@@ -186,7 +187,7 @@ export function mount(container, ctx) {
       if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
   }
-  const downloadButton = button('내려받기', downloadRecords, 'block');
+  const downloadButton = button('요약 내려받기', downloadRecords, 'block');
 
   const importer = backupImporter(ctx, 'block');
   const backupRoute = h('input', { type: 'checkbox' });
@@ -245,7 +246,7 @@ export function mount(container, ctx) {
           h('p', {}, '동의했을 때만 지도 조각을 바깥에서 받아 와요. 이 근처 범위가 지도 서버에 전달돼요.')),
         h('td', {}, '건강 기록은 광고·분석·협찬에 쓰지 않아요.')))),
     h('div', { class: 'rn-settings__data-actions' },
-      button('내 기록 내려받기', () => goToControl(downloadButton), 'ghost'),
+      button('기록 요약 내려받기', () => goToControl(downloadButton), 'ghost'),
       button('자료 지우기', () => goToControl(erase), 'ghost')));
 
   const back = button(icon('back'), () => { if (history.length > 1) history.back(); else navigate('records'); }, 'icon');
@@ -303,11 +304,13 @@ export function mount(container, ctx) {
       note('건강 기록은 광고, 구매 권유, 협찬사 제공에 쓰지 않아요.', 'shield')),
     section('알림·성장 안내',
       settingSwitch('loadNotices', '평소보다 많이 달렸을 때 알려 줘요(내 최근 기록과 견줘요)', true, null, LOAD_NOTICE_INFO),
-      settingSwitch('vibration', '진동', true, null, VIBRATION_INFO)),
+      settingSwitch('vibration', '진동', true, null, VIBRATION_INFO),
+      settingSwitch('sound', '효과음', true, null, SOUND_INFO)),
     section('인증·경로',
       settingSwitch('hideRouteEnds', '공유할 때 출발·도착 구간 가리기', true, warning),
       settingSwitch('showPlaceName', '인증 그림에 장소 이름 넣기', false)),
-    section('화면', settingSwitch('largeText', '글자 크게', false, largeTextExplanation)),
+    section('화면', settingSwitch('largeText', '글자 크게', false, largeTextExplanation),
+      settingSwitch('showMedalMark', '메달 표지와 수집 테두리 보이기', true, null, ['성장 화면의 이름 옆 메달 표지, 칭호, 캐릭터 둘레의 수집 테두리를 보여요.', '끄면 이 기기 화면에서만 숨겨요. 메달과 보상은 그대로 남아요.'])),
     lookLockSection(),
     section('캐릭터',
       button('이름 바꾸기', renameSheet, 'block'),
@@ -316,10 +319,11 @@ export function mount(container, ctx) {
     (ctx.character?.artPacks?.length > 1) ? section('그림체 미리보기', artPackPicker(),
       sub('고르는 중인 그림체를 미리 보는 기능이에요. 일부 그림은 지금 그림체로 보일 수 있어요.')) : null,
     section('견본 자료(시연용)', sampleStatus, sampleButton('empty'), sampleButton('active')),
-    section('내 기록 내려받기',
-      h('label', { class: 'rn-settings__export-option' }, includeRoute, '경로 좌표도 포함'),
+    section('기록 요약 내려받기',
+      sub('달린 기록과 캐릭터를 읽기 쉽게 정리한 파일이에요. 모든 자료를 옮기려면 아래 "자료 옮기기"를 써요.'),
+      h('label', { class: 'rn-settings__export-option' }, includeRoute, '달린 길 좌표도 포함'),
       downloadButton, exportStatus,
-      sub('내 기록은 언제든 이렇게 가져갈 수 있어요. 경로는 이 기기 안에서만 다뤄요.')),
+      sub('달린 길은 이 기기 안에서만 다뤄요.')),
     section('자료 옮기기',
       sub(BACKUP_WARNING),
       h('label', { class: 'rn-settings__export-option' }, backupRoute, '경로도 포함'),

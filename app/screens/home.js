@@ -139,6 +139,8 @@ export function mount(container, ctx) {
     if (!result.pending) {
       const settings = store.get('settings');
       ui.vibrate('growth', settings);
+      ui.sound(result.ladder?.leagueUp ? 'promotion' : result.stageUp ? 'stage' : 'growth', settings);
+      if (result.collection?.length) setTimeout(() => ui.sound('collection', settings), 700);
       // 진동 패턴이 서로 끊기지 않도록 이어서 울려요.
       vibrationTimers.forEach(clearTimeout);
       vibrationTimers = [];
@@ -204,6 +206,7 @@ export function mount(container, ctx) {
         h('span', { class: 'rn-sub' }, '오늘 성장 배터리'), batteryCells(4, true))
         : battery ? h('p', { class: 'rn-sub rn-num' }, `오늘 성장 배터리 ${Math.round(battery.before)}% → ${Math.round(battery.after)}%`) : null,
       result.sweatFull && !cappedToday ? ui.note('땀방울이 가득 찼어요. 쓰면 다시 쌓여요.') : null,
+      result.collection?.length ? ui.note(ctx.medals.lib.collectionLine(result.collection)) : null,
       newItems.length ? ui.note(['새 이력 아이템을 얻었어요', itemNames.length ? ` · ${itemNames.join(', ')}` : null]) : null,
       cappedToday ? ui.note(CAP_COPY)
         : week || distance
