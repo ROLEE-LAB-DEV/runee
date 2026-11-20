@@ -464,7 +464,9 @@ export function mount(container, ctx) {
       h('p', { class: 'rn-sub' }, '처음 만난 뒤 7일 안에 한 번 바꿀 수 있어요. 이름과 함께한 달리기는 그대로예요.'),
       h('div', { class: 'rn-stack', role: 'group', 'aria-label': '펫 종류' }, ctx.catalog.petChoices(true).filter(id => id !== (pets.kind || pets.current)).map(id => {
         const choice = ctx.catalog.itemById(id);
-        return ui.button(`${ctx.catalog.petLabel(choice, true)}로 바꾸기`, () => {
+        const label = ctx.catalog.petLabel(choice, true);
+        const batchim = (label.charCodeAt(label.length - 1) - 0xAC00) % 28; // 받침이 있으면(ㄹ 제외) 으로
+        return ui.button(`${label}${batchim > 0 && batchim !== 8 ? '으로' : '로'} 바꾸기`, () => {
           if (!ctx.pet.canRepickKind(store.get('pets'))) return;
           ctx.pet.repick(store, id, { once: true }); ctx.toast('모습을 바꿨어요');
         }, 'block');

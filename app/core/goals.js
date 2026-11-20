@@ -91,7 +91,8 @@ export function make(store, wallet) {
     /** 이번 고르기에서 고를 수 있는 아이템: 그 등급이 아직 아닌 칸의 같은 등급 아이템 */
     options(entry, items) {
       const g = read(); const doneSlots = new Set((g?.picks || []).filter(p => p.grade === entry.grade).map(p => p.slot));
-      return items.filter(i => ['shoes', 'top', 'accessory'].includes(i.slot) && i.grade === entry.grade && !doneSlots.has(i.slot) && !i.later);
+      const owned = new Set((store.get('inventory', []) || []).map(x => x.id)); // 이미 가진 장비를 또 고르면 보상이 사라진다
+      return items.filter(i => ['shoes', 'top', 'accessory'].includes(i.slot) && i.grade === entry.grade && !doneSlots.has(i.slot) && !i.later && !owned.has(i.id));
     },
     choose(no, item) {
       const g = read(); const i = g.pending.findIndex(p => p.no === no); if (i < 0) return false;

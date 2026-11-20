@@ -1,25 +1,24 @@
 // 배지·숨은 배지 (B3 4장, 첫 시험 1차 10개). 모든 조건은 "기록 전체로 처음부터 다시 셈해도 같은 값"이다.
-//  - 실제로 달린 기록만(직접 입력 제외, 반영한 기록), 도장 날 = 그날 달린 시간이 10분 이상인 날(한국 시간이 아닌 기기 날짜, 한 주 최대 4일)
+//  - 실제로 달린 기록만(직접 입력 제외, 반영한 기록), 도장 날 = 그날 달린 시간이 10분 이상인 날(한국 시간 기준, 한 주 최대 4일)
 //  - 폭염·한밤·긴 거리·하루 여러 번·날 단위 연속·속도 조건은 쓰지 않는다. 이어 달리기는 주 단위.
 //  - 성능이 붙는 꾸준함·훈련량 배지는 아이템(catalog badge-steady-*, badge-volume-*)이고 core/milestones.js가 inventory에 넣는다.
 // store 'badges' = { earned: { <id>: { at } }, revealed: [<숨은 배지 id>] } — 한 번 받으면 보드에 남는다(다시 셈해 내려가도 지우지 않는다).
-import { weekKey } from './goals.js';
+import { kstDay, kstMonday, kstWeekday } from './kst.js';
 import { stampDays } from './milestones.js';
 import { isAppliedRun } from './run-eligibility.js';
 import { ITEMS } from './catalog.js';
 import { petsPhase2 } from './features.js';
 import { countsWith } from './pet.js';
 
-const dayKey = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 const real = runs => (runs || []).filter(isAppliedRun);
 
-/** 도장 날 목록: [{ t: Date(그날 첫 기록 시각), min }] 그날 달린 합이 10분 이상인 날만 */
+/** 도장 날 목록: [{ t: Date(그날 첫 기록 시각), day: 한국 날짜, min }] 그날(한국 시간) 달린 합이 10분 이상인 날만 */
 export function stampDates(runs) {
   const perDay = new Map();
   for (const r of real(runs)) {
-    const t = new Date(r.startedAt); const k = dayKey(t);
+    const t = new Date(r.startedAt); const k = kstDay(t); if (!k) continue;
     const cur = perDay.get(k);
-    perDay.set(k, { t: cur && cur.t < t ? cur.t : t, min: (cur?.min || 0) + (r.durationSec || 0) / 60 });
+    perDay.set(k, { t: cur && cur.t < t ? cur.t : t, day: k, min: (cur?.min || 0) + (r.durationSec || 0) / 60 });
   }
   return [...perDay.values()].filter(d => d.min >= 10).sort((a, b) => a.t - b.t);
 }
@@ -27,14 +26,14 @@ export function stampDates(runs) {
 /** 기록 전체에서 가장 길었던 "주 단위 이어 달리기"(주에 도장 날이 하나 이상인 주가 이어진 수) */
 export function longestWeekStreak(runs) {
   const WEEK = 7 * 86400000;
-  const weeks = [...new Set(stampDates(runs).map(d => new Date(weekKey(d.t) + 'T00:00:00').getTime()))].sort((a, b) => a - b);
+  const weeks = [...new Set(stampDates(runs).map(d => Date.parse(kstMonday(d.day) + 'T00:00:00Z')))].sort((a, b) => a - b);
   let best = 0, run = 0, prev = null;
   for (const w of weeks) { run = prev !== null && Math.round((w - prev) / WEEK) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = w; }
   return best;
 }
 export const totalKm = runs => real(runs).reduce((s, r) => s + (r.distanceM || 0), 0) / 1000;
 /** 도장 날이 월~일 서로 다른 요일 7개를 모두 채웠는가(기간 제한 없음) */
-export const weekdaysCovered = runs => new Set(stampDates(runs).map(d => d.t.getDay())).size;
+export const weekdaysCovered = runs => new Set(stampDates(runs).map(d => kstWeekday(d.day))).size;
 
 // ── 2차 숨은 배지(B3 4-3, 기능 스위치 petsPhase2가 켜졌을 때만 센다). 모두 성능 0, 보상은 한정 겉모습·펫 꾸미기·인증 틀(rewardItem). 한국 시간(KST) 기준. ──
 const KST = 9 * 3600000;
@@ -53,7 +52,7 @@ export function newYearDays(runs) {
 /** 펫과 함께한 도장 날(같은 날 여러 번 달려도 하루) */
 export const petStampDays = (runs, pets) => stampDates((runs || []).filter(r => countsWith(pets, r))).length;
 /** 인증 그림·영상을 서로 다른 날 저장한 횟수 */
-export const shareDays = certs => new Set((certs || []).map(c => { const t = new Date(c.at); return `${t.getFullYear()}-${t.getMonth() + 1}-${t.getDate()}`; })).size;
+export const shareDays = certs => new Set((certs || []).map(c => { return kstDay(c.at); })).size;
 
 // kind: 'item' = 성능이 붙은 배지(아이템과 같은 id, 조건은 아이템 unlock) / 'plain' = 칭호·기록만
 // hint: 숨은 배지 화면 힌트 [첫 줄, 더 보기]

@@ -36,6 +36,16 @@
       ],
       "port": 8803,
       "autoPort": false
+    },
+    {
+      "name": "runee-char-q",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "art/캐릭터만들기/도구/save_server.py",
+        "8792"
+      ],
+      "port": 8792,
+      "autoPort": false
     }
   ]
 }

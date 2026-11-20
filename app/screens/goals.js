@@ -14,20 +14,31 @@ export function mount(container, ctx) {
   const unit = target => target.type === 'days' ? '회' : '분';
   const page = h('div', { class: 'rn-page rn-goals' });
   let changingTarget = false;
+  let picked = null;
   let closeSheet;
 
   ui.loadCss(import.meta.url, 'goals.css');
   container.replaceChildren(page);
   if (goals.settle(runs()) > 0) toast(`지난주 목표를 달성했어요! 땀방울 +${GOAL_SWEAT}`);
 
+  const sameChoice = (a, b) => Boolean(a && b && a.type === b.type && a.n === b.n);
+  const labelOf = t => t && (TARGET_CHOICES.find(choice => sameChoice(choice, t))?.label ?? `주 ${t.n}${unit(t)}`);
+
   function targetCard({ target, nextTarget }) {
     const current = target ? `현재 목표 · 주 ${target.n}${unit(target)}` : null;
-    const next = nextTarget && TARGET_CHOICES.find(choice => choice.type === nextTarget.type && choice.n === nextTarget.n);
-    const scheduled = next ? sub(`다음 주 월요일부터 ${next.label}로 바뀌어요`) : null;
+    const nextLabel = nextTarget ? labelOf(nextTarget) : null;
+    const scheduled = nextLabel ? h('div', { class: 'rn-goals__scheduled rn-stack', role: 'status' },
+      h('p', { class: 'rn-body' }, `다음 주 월요일부터 ${nextLabel}로 바뀌어요`),
+      h('p', { class: 'rn-sub' }, '이번 주는 지금 목표로 세요.'),
+      button('바꾸기 취소', () => {
+        goals.setTarget(target);
+        toast('목표를 바꾸지 않기로 했어요.');
+      }, 'ghost')) : null;
     if (target && !changingTarget) {
       return card(h('div', { class: 'rn-stack' },
         h('div', { class: 'rn-between' }, heading(current), button('바꾸기', () => {
           changingTarget = true;
+          picked = null;
           render();
           page.querySelector('.rn-choice[aria-pressed="true"]')?.focus();
         }, 'ghost')),
@@ -37,37 +48,58 @@ export function mount(container, ctx) {
     }
 
     const avg = recentAverage(runs());
+    const hint = avg ? null : ctx.onboardingLib?.goalHint?.(store.get('profile')?.onboarding?.answers ?? {});
+    const effective = nextTarget ?? target;
+    const shown = picked ?? effective;
+    const pick = choice => {
+      picked = choice;
+      render();
+      page.querySelector('.rn-choice[aria-pressed="true"]')?.focus();
+    };
     const group = (type, question, avgText) => {
-      const recommended = recommendedChoice(runs(), type);
+      const hinted = hint?.type === type ? TARGET_CHOICES.find(choice => sameChoice(choice, hint)) : null;
+      const recommended = recommendedChoice(runs(), type) ?? hinted;
       return h('section', { class: 'rn-stack rn-goals__group', 'aria-label': question },
         h('div', { class: 'rn-info-row' }, h('h3', { class: 'rn-body rn-goals__question' }, question), info(question, INFO[type === 'days' ? 'goalCount' : 'goalMinutes'])),
         sub(EXAMPLE[type]),
-        avg ? sub(avgText) : sub('아직 지난 4주 기록이 없어서 추천은 없어요.'),
+        avg ? sub(avgText) : hinted ? sub('아직 지난 4주 기록이 없어서, 처음 설정의 답으로 추천했어요.') : sub('아직 지난 4주 기록이 없어서 추천은 없어요.'),
         h('div', { class: 'rn-grid-3 rn-goals__choices' }, TARGET_CHOICES.filter(choice => choice.type === type).map(choice => {
           const isRec = recommended && recommended.n === choice.n;
+          const isNow = sameChoice(choice, target);
           return h('button', {
             class: 'rn-choice', type: 'button',
-            'aria-pressed': target ? String(target.type === choice.type && target.n === choice.n) : null,
-            onclick: () => {
-              changingTarget = false;
-              goals.setTarget(choice);
-              page.querySelector('button')?.focus();
-            },
-          }, h('span', {}, choice.label), isRec ? h('span', { class: 'rn-goals__rec' }, '추천') : null);
+            'aria-pressed': String(sameChoice(choice, shown)),
+            onclick: () => pick(choice),
+          }, h('span', {}, choice.label), isNow ? h('span', { class: 'rn-goals__rec' }, '지금 목표') : isRec ? h('span', { class: 'rn-goals__rec' }, '추천') : null);
         })));
     };
     const fmt = n => String(Math.round(n * 10) / 10);
+    const unchanged = !picked || sameChoice(picked, effective);
+    const commit = button(target ? '이 목표로 바꾸기' : '이 목표로 정하기', () => {
+      if (!picked) return;
+      const choice = picked;
+      const firstPick = !target;
+      changingTarget = false;
+      picked = null;
+      goals.setTarget(choice);
+      toast(firstPick ? `이번 주부터 ${choice.label}로 세요.` : sameChoice(choice, target) ? '목표를 바꾸지 않기로 했어요.' : `다음 주 월요일부터 ${choice.label}로 바뀌어요.`);
+      page.querySelector('button')?.focus();
+    }, 'primary');
+    commit.disabled = unchanged;
     return card(h('div', { class: 'rn-stack' },
       h('div', { class: 'rn-between' }, heading(current || '목표 고르기'),
         target ? button('취소', () => {
           changingTarget = false;
+          picked = null;
           render();
           page.querySelector('button')?.focus();
         }, 'ghost') : null),
       scheduled,
       sub((target ? '바꾸면 다음 주 월요일부터 적용돼요. ' : '이번 주부터 적용돼요. ') + '어떤 목표를 골라도 보상은 같아요.'),
       group('days', '몇 번 달릴래요', avg ? `지난 4주 평균은 주 ${fmt(avg.days)}회예요` : ''),
-      group('minutes', '얼마나 달릴래요', avg ? `지난 4주 평균은 주 ${fmt(avg.minutes)}분이에요` : '')));
+      group('minutes', '얼마나 달릴래요', avg ? `지난 4주 평균은 주 ${fmt(avg.minutes)}분이에요` : ''),
+      h('p', { class: 'rn-sub', role: 'status' }, picked ? `고른 목표 · ${picked.label}` : target ? '바꿀 목표를 골라 주세요.' : '목표를 하나 골라 주세요.'),
+      commit));
   }
 
   function progressCard({ target, days, minutes, met }) {

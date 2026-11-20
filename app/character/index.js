@@ -125,8 +125,12 @@ function whiteEdge(src, r, color = '#fff') {
   return c;
 }
 
+// o.scale: 화면 픽셀 배율(폰은 window.devicePixelRatio 2~3). 캔버스를 size × scale 픽셀로 그리고, 테두리·작은 그림 기준은 size(화면 크기)로 정한다.
+//   화면에 넣을 때는 CSS 높이를 size로 두면 또렷하다(2026-11-20 품질 올리기). 기본 1 = 예전과 같음.
+export const pixelScale = () => Math.min(3, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) || 1));
 export async function image(ch, pose = 'stand', o = {}) {
   const size = o.size || 400;
+  const k = Math.min(4, Math.max(1, o.scale || 1)), px = size * k;
   const n = normalize(ch);
   const r = resolve(n, pose, size);
   let c;
@@ -134,12 +138,12 @@ export async function image(ch, pose = 'stand', o = {}) {
     const A = await assemble(n, pose, parts.tints, o.frame || 0);
     const f = A.frame;
     c = document.createElement('canvas');
-    c.height = Math.round(size); c.width = Math.max(1, Math.round(f.w * size / f.h));
+    c.height = Math.round(px); c.width = Math.max(1, Math.round(f.w * px / f.h));
     const g = c.getContext('2d');
     g.imageSmoothingQuality = 'high';
     // 많이 줄일 때는 두 번에 나눠 줄여야 덜 거칠다
     let src = A.canvas, sx = f.x, sy = f.y, sw = f.w, sh = f.h;
-    if (sh / size > 2.5) {
+    if (sh / px > 2.5) {
       const mid = document.createElement('canvas');
       mid.width = Math.round(sw / 2); mid.height = Math.round(sh / 2);
       const mg = mid.getContext('2d'); mg.imageSmoothingQuality = 'high';
@@ -148,11 +152,12 @@ export async function image(ch, pose = 'stand', o = {}) {
     }
     g.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
     const outline = o.outline ?? (A.edge || outlineDefault);
-    if (outline && size <= 200) c = whiteEdge(c, Math.max(1.5, size / 60), o.outlineColor);   // 지도·대결 크기에서 배경과 떨어져 보이게
+    if (outline && size <= 200) c = whiteEdge(c, Math.max(1.5, size / 60) * k, o.outlineColor);   // 지도·대결 크기에서 배경과 떨어져 보이게
   } else {
-    c = await compose(r, size);
+    c = await compose(r, px);
   }
   c.dataset.pose = pose;
+  c.dataset.scale = String(k);
   return c;
 }
 
@@ -162,31 +167,33 @@ export async function image(ch, pose = 'stand', o = {}) {
 //  o.withPet: true면 장착한 펫(컷 그림이 있는 것)이 캐릭터 뒤에서 함께 달리는 그림으로 만든다. o.petStage·o.petWear로 펫 모습·꾸미기(petFrames와 같은 값)
 export async function runFrames(ch, o = {}) {
   const size = o.size || 160, count = o.count || 8;
+  const k = Math.min(4, Math.max(1, o.scale || 1));
   const n = normalize(ch);
   const cyc = cycleOf(n);
   let out;
   if (cyc && !resolve(n, 'run', size).approx) {
     const imgs = await Promise.all(Array.from({ length: cyc }, (_, i) =>
-      image(n, 'run', { size, outline: o.outline, outlineColor: o.outlineColor, frame: i + 1 })));
+      image(n, 'run', { size, scale: k, outline: o.outline, outlineColor: o.outlineColor, frame: i + 1 })));
     out = Array.from({ length: count }, (_, i) => imgs[Math.floor(i * cyc / count)]);
   } else {
-    const base = await image(n, 'run', { size, outline: o.outline, outlineColor: o.outlineColor });
-    const pad = Math.round(size * 0.08);
+    const base = await image(n, 'run', { size, scale: k, outline: o.outline, outlineColor: o.outlineColor });
+    const px = size * k;
+    const pad = Math.round(px * 0.08);
     out = [];
     for (let i = 0; i < count; i++) {
       const t = i / count;
       const bounce = Math.abs(Math.sin(t * Math.PI * 2)) * pad;      // 한 바퀴에 두 번 튄다
       const squash = 1 - 0.03 * Math.cos(t * Math.PI * 4);
       const c = document.createElement('canvas');
-      c.width = base.width; c.height = size + pad;
+      c.width = base.width; c.height = px + pad;
       const g = c.getContext('2d');
-      const h = size * squash;
-      g.drawImage(base, 0, pad - bounce + (size - h), base.width, h);
+      const h = px * squash;
+      g.drawImage(base, 0, pad - bounce + (px - h), base.width, h);
       out.push(c);
     }
   }
   if (o.withPet && n.equipped.pet) {
-    const pets = await petFrames(n.equipped.pet, { size: Math.round(size * PET_RATIO), count, outline: o.outline, stage: o.petStage, wear: o.petWear });
+    const pets = await petFrames(n.equipped.pet, { size: Math.round(size * PET_RATIO), scale: k, count, outline: o.outline, stage: o.petStage, wear: o.petWear });
     if (pets.length) out = out.map((c, i) => withPet(c, pets[i]));
   }
   return out;
@@ -241,15 +248,16 @@ export async function petFrames(petId, o = {}) {
   if (!P || !PET_SET[petId].run) return [];   // 고양이는 달리지 않는다(petImageSrc의 pose로 서 있기·기다리기·마중을 쓴다)
   const k = 8, count = o.count || k;
   const size = Math.max(8, Math.round((o.size || 60) * PET_STAGE_SCALE[P.stage]));
-  const suf = size <= 96 ? '-s' : '';
+  const ks = Math.min(4, Math.max(1, o.scale || 1)), px = size * ks;
+  const suf = px <= 96 ? '-s' : '';
   const ims = await Promise.all(Array.from({ length: k }, (_, i) =>
     loadImg(new URL(`${P.base}-run-${i + 1}${suf}.webp`, BASE).href)));
   const cv = ims.map(im => {
     let c = document.createElement('canvas');
-    c.height = Math.round(size); c.width = Math.max(1, Math.round(im.naturalWidth * size / im.naturalHeight));
+    c.height = Math.round(px); c.width = Math.max(1, Math.round(im.naturalWidth * px / im.naturalHeight));
     const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
     g.drawImage(im, 0, 0, c.width, c.height);
-    if ((o.outline ?? outlineDefault) && size <= 120) c = whiteEdge(c, Math.max(1.2, size / 40), o.outlineColor);
+    if ((o.outline ?? outlineDefault) && size <= 120) c = whiteEdge(c, Math.max(1.2, size / 40) * ks, o.outlineColor);
     return c;
   });
   return Array.from({ length: count }, (_, i) => cv[Math.floor(i * k / count)]);
@@ -303,11 +311,13 @@ export function render(el, chData, o = {}) {
     const my = ++token;
     const n = normalize(data);
     const cycle = state.pose === 'run' && cycleOf(n) > 0;
-    const frames = cycle ? await runFrames(data, { size: state.size, count: 8 }) : null;
-    const c = frames ? frames[0] : await image(data, state.pose, { size: state.size });
+    // 폰 화면은 픽셀이 2~3배라 캔버스를 그만큼 크게 그리고 CSS 크기는 그대로 둔다(2026-11-20 품질 올리기: 예전에는 1배로 그려 흐렸다)
+    const k = o.scale || pixelScale();
+    const frames = cycle ? await runFrames(data, { size: state.size, scale: k, count: 8 }) : null;
+    const c = frames ? frames[0] : await image(data, state.pose, { size: state.size, scale: k });
     const petId = n.equipped.pet;
     const petCuts = state.pose === 'run' && petId && hasPetFrames(petId)
-      ? await petFrames(petId, { size: Math.round(state.size * 0.3), count: 8, outline: false, stage: o.petStage, wear: o.petWear }) : null;
+      ? await petFrames(petId, { size: Math.round(state.size * 0.3), scale: k, count: 8, outline: false, stage: o.petStage, wear: o.petWear }) : null;
     if (my !== token) return;
     stop();
     const show = (cv) => { cv.style.height = cv.height === c.height ? state.size + 'px' : (cv.height / c.height * state.size) + 'px'; cv.style.width = 'auto'; return cv; };
@@ -318,7 +328,7 @@ export function render(el, chData, o = {}) {
     if (petCuts && petCuts.length) {
       petEl = petCuts[0]; petEl.className = 'rn-pet rn-pet--run'; box.appendChild(petEl);
     } else {
-      const pet = petId && (hasPetFrames(petId) ? petImageSrc(petId, { stage: o.petStage, wear: o.petWear, small: state.size <= 200, pose: petRuns(petId) ? undefined : (o.petPose || 'sit') }) : petSrc(petId));   // 고양이는 달리지 않고 옆에 앉아 기다린다
+      const pet = petId && (hasPetFrames(petId) ? petImageSrc(petId, { stage: o.petStage, wear: o.petWear, small: state.size * k <= 266, pose: petRuns(petId) ? undefined : (o.petPose || 'sit') }) : petSrc(petId));   // 고양이는 달리지 않고 옆에 앉아 기다린다
       if (pet && state.pose !== 'portrait') {
         const p = document.createElement('img');
         p.className = 'rn-pet' + (petId && hasPetFrames(petId) && !petRuns(petId) ? ' rn-pet--cat' : ''); p.src = pet; p.alt = '';
@@ -369,7 +379,7 @@ export function stageOf(ch) {
 export async function headImage(ch, o = {}) {
   const n = normalize(ch);
   if (!o.accessory) n.equipped = { ...n.equipped, accessory: null };
-  return headCanvas(n, o.size || 160);
+  return headCanvas(n, Math.round((o.size || 160) * Math.min(4, Math.max(1, o.scale || 1))));   // o.scale: image()와 같음
 }
 
 // 그림 파일로 내려받기·공유용 (PNG Blob). 캐릭터는 부품 번호·색 번호(store 'character')로 저장되므로 언제든 다시 만들 수 있다.

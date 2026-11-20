@@ -35,12 +35,12 @@ function closeFinishWindow({ replay, places }, duration) {
 
 async function runnerFrames(character, look, withPet = false, pet = {}) {
   try {
-    const frames = await character.runFrames?.(look, { size: 130, count: 8, withPet, petStage: pet.petStage, petWear: pet.petWear });
+    const frames = await character.runFrames?.(look, { size: 130, scale: character.pixelScale?.() ?? 1, count: 8, withPet, petStage: pet.petStage, petWear: pet.petWear });
     if (frames?.length) return frames;
   } catch {
     // A still image can work even when the animation is unavailable.
   }
-  const image = await character.image?.(look, 'run', { size: 130 });
+  const image = await character.image?.(look, 'run', { size: 130, scale: character.pixelScale?.() ?? 1 });
   return image ? [image] : [];
 }
 

@@ -3,7 +3,7 @@
 //  달리기 땀방울 누적: 지갑의 runSweatEarned
 //  기념: 한 번에 5km·10km 이상 달린 기록이 있으면
 import { ITEMS } from './catalog.js';
-import { weekKey } from './goals.js';
+import { kstDay, kstMonday } from './kst.js';
 import { isAppliedRun } from './run-eligibility.js';
 
 export function stampDays(runs) {
@@ -11,11 +11,11 @@ export function stampDays(runs) {
   for (const r of runs || []) {
     if (!isAppliedRun(r)) continue;
     const t = new Date(r.startedAt);
-    const k = `${t.getFullYear()}-${t.getMonth() + 1}-${t.getDate()}`;
+    const k = kstDay(t); if (!k) continue; // 한국 시간 날짜
     perDay.set(k, { t, min: (perDay.get(k)?.min || 0) + (r.durationSec || 0) / 60 });
   }
   const perWeek = new Map();
-  for (const { t, min } of perDay.values()) if (min >= 10) perWeek.set(weekKey(t), (perWeek.get(weekKey(t)) || 0) + 1);
+  for (const [day, { min }] of perDay) if (min >= 10) perWeek.set(kstMonday(day), (perWeek.get(kstMonday(day)) || 0) + 1);
   return [...perWeek.values()].reduce((a, n) => a + Math.min(4, n), 0);
 }
 export function longestRunM(runs) {

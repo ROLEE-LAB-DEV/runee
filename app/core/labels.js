@@ -99,3 +99,10 @@ export const REST_COPY = {
   welcomeBack: league => `오랜만이에요. ${league}까지 오르셨죠. 오늘은 지금 캐릭터에 맞는 러너들과 시작해요.`,
   toRegain: total => `되찾을 몫 ${total.toFixed(1)}점 · 다시 달리면 3배 빠르게 되찾아요. 내 리그와 모습, 배지, 기록은 그대로예요.`,
 };
+
+/** 달린 시간이 보상에 들어간 것을 한 줄로: 엔진 결과(gains)·지갑(sweat)의 실제 값. 문구는 임시(말투 다시 쓰는 작업이 다듬는다). */
+export function timeRewardLine({ durationSec, sweat, gains } = {}) {
+  const minutes = Math.round((Number(durationSec) || 0) / 60);
+  const growth = Object.values(gains ?? {}).reduce((sum, value) => sum + (Number.isFinite(value) && value > 0 ? value : 0), 0);
+  return `오늘 달린 시간 ${minutes}분으로 땀방울 +${Math.max(0, Number(sweat) || 0)}, 성장 +${growth.toFixed(1)}`;
+}

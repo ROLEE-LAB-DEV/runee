@@ -68,7 +68,7 @@ export function mount(container, ctx) {
       h('div', { class: 'rn-between' },
         titleWithInfo(h('h2', { class: 'rn-h2' }, '오늘의 한 판'), '비슷한 실력끼리 붙어요', INFO.match),
         h('span', { class: 'rn-item__thumb' }, icon('swords'))),
-      h('p', { class: 'rn-row' }, icon('clock'), '오늘 오후 8시'),
+      h('p', { class: 'rn-row' }, icon('clock'), daily.when),
       h('p', { class: 'rn-sub' }, '달려서 키운 능력치와 장착 아이템의 수치로 겨뤄요'),
       h('p', { class: 'rn-row rn-contests__reward' }, icon('gift'), '보상 ', rewardsText(daily)),
       button('대결 보기', () => goToBattle(daily.id), 'primary block'));

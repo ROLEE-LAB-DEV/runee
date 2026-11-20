@@ -53,7 +53,7 @@ export function playerData(ctx) {
   const saved = store.get('character') ?? {};
   const actualLook = {
     ...saved,
-    stage: engine.stageOf(body),
+    stage: ctx.stageNow?.() ?? engine.stageOf(body),
     bodyChangeVisible: store.get('settings')?.bodyChangeVisible,
   };
   const look = ctx.shownCharacter ? ctx.shownCharacter(actualLook) : actualLook;
@@ -67,7 +67,8 @@ export function playerData(ctx) {
   };
   const cell = body.cell ?? engine.cellOf(engine.power(me.stats));
   const peakCell = body.peakPower == null ? cell : engine.cellOf(body.peakPower);
-  return { look, me, cell, peakCell, bonus: engine.gearBonus(gear) };
+  // stage: 진짜 외형 단계(단계 바닥 포함). 내 모습 고정은 그림만 바꾸므로 글자는 진짜 단계를 쓴다
+  return { look, me, cell, peakCell, bonus: engine.gearBonus(gear), stage: ctx.stageNow?.() ?? engine.stageOf(body) };
 }
 
 export function battleField(engine, { me, cell, course, seed, official }) {

@@ -197,6 +197,19 @@ function onlyMask(src, mask, ch) {
   return c;
 }
 
+// onlyMask의 한 띠(y0~y1)만 계산하는 판(목 이음새 v2용, 빠르게). 띠 밖은 비어 있다
+function onlyMaskBand(src, mask, ch, y0, y1) {
+  const w = src.width, h = Math.max(1, y1 - y0);
+  const c = canvas(w, src.height), g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(src, 0, y0, w, h, 0, y0, w, h);
+  const m = canvas(w, h).getContext('2d', { willReadFrequently: true });
+  m.drawImage(mask, 0, y0 * mask.height / src.height, mask.width, h * mask.height / src.height, 0, 0, w, h);
+  const d = g.getImageData(0, y0, w, h), mk = m.getImageData(0, 0, w, h).data;
+  for (let i = 0; i < d.data.length; i += 4) d.data[i + 3] = d.data[i + 3] * mk[i + ch] / 255;
+  g.putImageData(d, 0, y0);
+  return c;
+}
+
 const fullCache = new Map();
 
 // 몸 그림 크기(높이 900)의 조립 캔버스. 결과는 { canvas, frame } — frame은 몸 좌표계에서의 틀
@@ -235,18 +248,27 @@ export async function assemble(ch, pose, tints = {}, frame = 0) {
     const drawBody = (img, x0 = 0, y0 = 0) => {
       g.drawImage(img, tx(x0), ty(y0), img.width * sx, img.height * sy);
     };
-    drawBody(body);
     const s = P.headScale(B);
     const hx = tx(B.collar[0]) - H.neck[0] * s;
     const hy = ty(B.collar[1]) + Hh * P.sink - H.neck[1] * s;
-    g.drawImage(head, hx, hy, H.w * s, H.h * s);
-    // 옷깃 덮개: 색을 바꾼 몸에서 옷깃 부분만 머리 위에 다시 그린다
-    const cp = B.collarPart;
-    const col = canvas(cImg.naturalWidth, cImg.naturalHeight), cg = col.getContext('2d');
-    cg.drawImage(body, cp.x, cp.y, col.width, col.height, 0, 0, col.width, col.height);
-    cg.globalCompositeOperation = 'destination-in';
-    cg.drawImage(cImg, 0, 0);
-    drawBody(col, cp.x, cp.y);
+    // v2는 목 정보(옷깃·목 폭)와 캔버스 기능(그라디언트·필터)이 있을 때만. 없거나 도중에 실패하면 v1로 그린다
+    // (seamV2는 마지막에야 g에 그리므로 실패해도 g는 깨끗하다)
+    let seamDone = false;
+    if (SEAM === 'v2' && P.pack === 'default' && seamReady(g, body, bMask, B, H)) {
+      try { seamV2(g, { out, body, bMask, head, hMask, B, H, s, hx, hy, tx, ty, sx, sy, Hh, W, padS, padT, run: P.bp === 'run' }); seamDone = true; }
+      catch (e) { seamDone = false; }
+    }
+    if (!seamDone) {
+      drawBody(body);
+      g.drawImage(head, hx, hy, H.w * s, H.h * s);
+      // 옷깃 덮개: 색을 바꾼 몸에서 옷깃 부분만 머리 위에 다시 그린다
+      const cp = B.collarPart;
+      const col = canvas(cImg.naturalWidth, cImg.naturalHeight), cg = col.getContext('2d');
+      cg.drawImage(body, cp.x, cp.y, col.width, col.height, 0, 0, col.width, col.height);
+      cg.globalCompositeOperation = 'destination-in';
+      cg.drawImage(cImg, 0, 0);
+      drawBody(col, cp.x, cp.y);
+    }
     // 머리카락(과 덧그림)은 옷깃보다 앞에 (어깨로 내려오는 긴 머리)
     g.drawImage(onlyMask(head, hMask, 0), hx, hy, H.w * s, H.h * s);
     // 훈장: 옷깃 아래 가슴에 건다(서 있기·상반신)
@@ -265,6 +287,120 @@ export async function assemble(ch, pose, tints = {}, frame = 0) {
   fullCache.set(key, job);
   job.catch(() => fullCache.delete(key));
   return job;
+}
+
+// ---- 목 이음새 (2026-11-20 품질 올리기) ----
+// v1(옛): 몸 → 머리 → 옷깃 덮개. 머리 그림의 목이 옷깃 바로 위에서 수평으로 끊기고, 몸에 남은 목 토막과 폭·색이 달라 계단이 생겼다.
+// v2: 목을 옷 속까지 이어 그리고(머리 그림 목 아랫단을 늘임) 몸(옷)을 그 위에 덮는다. 몸의 목 토막은 머리 목 색에 맞춰 밑에 깔고,
+//     옷깃 바로 위 목에 옷이 드리우는 옅은 그늘을 넣는다. 옷깃 덮개 그림(-collar)은 쓰지 않는다.
+let SEAM = 'v2';
+export function setSeamMode(m) { SEAM = m === 'v1' ? 'v1' : 'v2'; fullCache.clear(); }
+
+function seamReady(g, body, bMask, B, H) {
+  const num = v => Number.isFinite(v);
+  return !!(g && typeof g.createLinearGradient === 'function' && typeof g.fillRect === 'function'
+    && body && num(body.width) && num(body.height) && bMask
+    && B && Array.isArray(B.collar) && num(B.collar[0]) && num(B.collar[1]) && B.neckW > 0
+    && H && Array.isArray(H.neck) && num(H.neck[0]) && num(H.neck[1]) && H.w > 0 && H.h > 0);
+}
+
+function seamV2(g, o) {
+  const { out, body, bMask, head, hMask, B, H, s, hx, hy, tx, ty, sx, sy, Hh } = o;
+  const OW = out.width, OH = out.height;
+  const bw = body.width, bh = body.height;
+  // 1) 몸을 "목 토막(옷깃 근처 피부)"과 나머지로 나눈다
+  const yLim = Math.min(bh, Math.round(B.collar[1] + bh * 0.02));   // 목 토막은 옷깃 높이 위에만 있다 → 그 위만 읽는다
+  const mk = canvas(bw, yLim).getContext('2d', { willReadFrequently: true });
+  mk.drawImage(bMask, 0, 0, bw, bh);
+  const md = mk.getImageData(0, 0, bw, yLim).data;
+  // 늘인 목이 옷 밖(달리기 자세의 옆구리 등)으로 삐져나오지 않게: 몸 윤곽 ∪ 목 자리(잘린 선 위)로 자른다
+  const clip = canvas(OW, OH), cg2 = clip.getContext('2d');
+  cg2.fillRect(0, 0, OW, ty(B.cut ?? B.collar[1]));
+  cg2.drawImage(body, tx(0), ty(0), bw * sx, bh * sy);
+  const bg = body.getContext('2d', { willReadFrequently: true });
+  const bd = bg.getImageData(0, 0, bw, yLim), bp = bd.data;
+  const stub = canvas(bw, yLim), sgx = stub.getContext('2d');
+  const sd = sgx.createImageData(bw, yLim), sp = sd.data;
+  const xr = Math.max(B.neckW, bw * 0.12) * 1.3;
+  const x0 = Math.max(0, Math.round(B.collar[0] - xr)), x1 = Math.min(bw, Math.round(B.collar[0] + xr));
+  let sr = 0, sgc = 0, sb = 0, sn = 0;
+  for (let y = 0; y < yLim; y++) for (let x = x0; x < x1; x++) {
+    const i = (y * bw + x) * 4;
+    if (bp[i + 3] === 0 || md[i + 1] < 40) continue;
+    sp[i] = bp[i]; sp[i + 1] = bp[i + 1]; sp[i + 2] = bp[i + 2]; sp[i + 3] = bp[i + 3];
+    if (bp[i + 3] > 250) { sr += bp[i]; sgc += bp[i + 1]; sb += bp[i + 2]; sn++; }
+    bp[i + 3] = 0;
+  }
+  bg.putImageData(bd, 0, 0);
+  // 2) 머리 그림의 목 아랫단(피부만, 흐려지기 전 구간)
+  const by1 = Math.round(H.neck[1] - H.h * 0.04), by0 = Math.round(by1 - H.h * 0.03);
+  const hs = onlyMaskBand(head, hMask, 1, by0, by1);   // 목 아랫단 줄만(피부만)
+  const hd = hs.getContext('2d', { willReadFrequently: true }).getImageData(0, by0, hs.width, by1 - by0).data;
+  // 목 가운데에서 좌우로 이어진 피부만 잰다(떨어진 귀걸이·머리카락 틈의 피부는 빼고)
+  let nx0 = hs.width, nx1 = -1, hr = 0, hgc = 0, hb = 0, hn = 0;
+  const ncx = Math.round(H.neck[0]);
+  for (let y = 0; y < by1 - by0; y++) {
+    const at = x => hd[(y * hs.width + x) * 4 + 3] >= 200;
+    if (!at(ncx)) continue;
+    let a = ncx, b = ncx;
+    while (a > 0 && at(a - 1)) a--;
+    while (b < hs.width - 1 && at(b + 1)) b++;
+    if (a < nx0) nx0 = a; if (b > nx1) nx1 = b;
+    for (let x = a; x <= b; x++) { const i = (y * hs.width + x) * 4; hr += hd[i]; hgc += hd[i + 1]; hb += hd[i + 2]; hn++; }
+  }
+  // 3) 목 토막을 머리 목 색에 맞춘다
+  if (sn && hn) {
+    const k = [hr / hn / (sr / sn), hgc / hn / (sgc / sn), hb / hn / (sb / sn)].map(v => Math.min(1.3, Math.max(0.77, v)));
+    for (let i = 0; i < sp.length; i += 4) if (sp[i + 3]) { sp[i] = Math.min(255, sp[i] * k[0]); sp[i + 1] = Math.min(255, sp[i + 1] * k[1]); sp[i + 2] = Math.min(255, sp[i + 2] * k[2]); }
+  }
+  sgx.putImageData(sd, 0, 0);
+  // 4) 목 층: 목 토막 → 늘인 목 → 머리
+  const L = canvas(OW, OH), lg = L.getContext('2d');
+  lg.imageSmoothingQuality = 'high';
+  lg.drawImage(stub, tx(0), ty(0), bw * sx, yLim * sy);
+  const collarY = ty(B.collar[1]);
+  if (nx1 > nx0) {
+    const srcW = nx1 - nx0 + 1;
+    const dw = Math.max(srcW * s * 0.98, B.neckW * sx * 1.05);
+    const cxN = hx + (nx0 + nx1) / 2 * s;
+    const yA = hy + by0 * s, yB = collarY + Hh * 0.035;
+    if (yB > yA) {
+      const E = canvas(OW, OH), eg = E.getContext('2d');
+      eg.imageSmoothingQuality = 'high';
+      eg.drawImage(hs, nx0, by0, srcW, by1 - by0, cxN - dw / 2, yA, dw, yB - yA);
+      eg.globalCompositeOperation = 'destination-in';
+      eg.drawImage(clip, 0, 0);
+      lg.drawImage(E, 0, 0);
+    }
+  }
+  lg.drawImage(head, hx, hy, H.w * s, H.h * s);
+  // 5) 옷깃 바로 위 목에 옅은 그늘(목 층 안에서만)
+  lg.globalCompositeOperation = 'source-atop';
+  const gr = lg.createLinearGradient(0, collarY - Hh * 0.035, 0, collarY + Hh * 0.01);
+  gr.addColorStop(0, 'rgba(120,52,30,0)'); gr.addColorStop(1, 'rgba(120,52,30,0.22)');
+  lg.fillStyle = gr;
+  const nx = tx(B.collar[0]), nw = Math.max(B.neckW, bw * 0.12) * sx * 1.4;
+  lg.fillRect(nx - nw, collarY - Hh * 0.035, nw * 2, Hh * 0.08);
+  //    옷이 목에 드리우는 그늘: 옷 윤곽을 흐리게 위로 조금 올려 찍는다
+  const shH = Math.min(bh, Math.round(B.collar[1] + bh * 0.08));   // 그늘은 옷깃 근처만
+  const sh = canvas(bw, shH), shg = sh.getContext('2d');
+  shg.drawImage(body, 0, 0); shg.globalCompositeOperation = 'source-in'; shg.fillStyle = '#6a3424'; shg.fillRect(0, 0, bw, shH);
+  lg.globalAlpha = 0.32;
+  lg.filter = `blur(${Math.max(1, Hh * 0.004).toFixed(1)}px)`;
+  lg.drawImage(sh, tx(0), ty(0) - Hh * 0.006, bw * sx, shH * sy);
+  lg.filter = 'none'; lg.globalAlpha = 1;
+  // 달리기(3/4 옆모습)는 머리 그림의 목 아랫단이 좁은 어깨 밖으로 삐져나온다 → 옷깃 높이 아래는 몸 윤곽 안만 남긴다
+  if (o.run) {
+    const c2 = canvas(OW, OH), q = c2.getContext('2d');
+    q.fillRect(0, 0, OW, collarY - Hh * 0.004);
+    q.drawImage(clip, 0, 0);
+    lg.globalCompositeOperation = 'destination-in';
+    lg.drawImage(c2, 0, 0);
+  }
+  lg.globalCompositeOperation = 'source-over';
+  g.drawImage(L, 0, 0);
+  // 6) 옷(몸 나머지)을 목 위에 덮는다
+  g.drawImage(body, tx(0), ty(0), bw * sx, bh * sy);
 }
 
 function drawPatches(context, parts, images, colors, accessoryHex) {

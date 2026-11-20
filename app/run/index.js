@@ -1,5 +1,5 @@
 import { badge, button, card, h, icon, loadCss, note, section, soon } from '../core/ui.js';
-import { STATS, dateKo } from '../core/labels.js';
+import { STATS, dateKo, timeRewardLine } from '../core/labels.js';
 import { addRunOnce, buildRun, computeStats, formatDuration, formatKm, formatPace, localIsoTime, playbackDistance, prepareRoute, timeAt, visibleRoute } from './lib/geo.js';
 import { parseRouteFile, readRouteFile } from './lib/gpx.js';
 import { createRecorder } from './lib/recorder.js';
@@ -77,6 +77,7 @@ export function growthSummary(result, {
     notices: exclusionLine ? feedback.notices.filter(notice => notice.code !== 'check-record') : feedback.notices,
     capMessage: feedback.hasCap ? '' : growthCapMessage(result.capped ?? {}),
     distanceLine: run ? runDistanceLine(run) : null, exclusionLine: exclusionLine || null,
+    timeLine: run && Number.isFinite(run.durationSec) ? timeRewardLine({ durationSec: run.durationSec, sweat: result.sweat, gains: Object.fromEntries(Object.entries(result.gains ?? {}).filter(([stat]) => stats[stat])) }) : null,
     stage, sweat: result.sweat ?? 0 };
 }
 
@@ -190,11 +191,11 @@ async function waitingRunner(ctx) {
   if (!character) return null;
   const runner = { ...character, bodyChangeVisible: ctx.store.get('settings')?.bodyChangeVisible !== false };
   try {
-    const frames = await ctx.character?.runFrames?.(runner, { size: 56, count: 1 });
+    const frames = await ctx.character?.runFrames?.(runner, { size: 56, scale: ctx.character?.pixelScale?.() ?? 1, count: 1 });
     if (frames?.[0]) return frames[0];
   } catch { /* Try the still image. */ }
   try {
-    return await ctx.character?.image?.(runner, 'run', { size: 56 });
+    return await ctx.character?.image?.(runner, 'run', { size: 56, scale: ctx.character?.pixelScale?.() ?? 1 });
   } catch {
     return null;
   }
@@ -528,7 +529,7 @@ export function runMapRoutes(run, prepared, hideEnds) {
   return { route, shared, requestPoints: shared.pts };
 }
 
-function todayMap({ route, requestPoints }, ctx, signal, controls, canRequestMap, hideEnds, scene, sampleRoute) {
+function todayMap({ route, requestPoints }, ctx, signal, controls, canRequestMap, hideEnds, scene, sampleRoute, timedRoute) {
   const canvas = h('canvas', { 'aria-label': sampleRoute ? '견본 길 지도' : '오늘 달린 길 지도', role: 'img' });
   const sceneBubble = h('div', { class: 'j4-scene-bubble', role: 'status' });
   const context = canvas.getContext('2d');
@@ -597,9 +598,10 @@ function todayMap({ route, requestPoints }, ctx, signal, controls, canRequestMap
   };
   const playback = createPlayback({
     draw, speeds: [1, 2, 4], onPlay: finishIntro, signal,
-    clock: sampleRoute && {
-      duration: sampleRoute.durationSec,
-      elapsed: progress => timeAt(sampleRoute.pts, playbackDistance(route, progress)),
+    // 시간 표시는 견본 길뿐 아니라 시간이 든 모든 길(GPX·위치 기록·견본 기록)에서 달린 시간으로 보인다(없으면 재생 길이 8초가 보였다).
+    clock: (sampleRoute ?? timedRoute) && {
+      duration: (sampleRoute ?? timedRoute).durationSec,
+      elapsed: progress => timeAt((sampleRoute ?? timedRoute).pts, playbackDistance(route, progress)),
     },
     sceneAt: scene ? scene.distanceM / route.totalM : undefined,
     onScene(state) {
@@ -921,6 +923,7 @@ function growthCard(run, ctx, signal, share, pauseMap) {
       share.classList.add('rn-btn--primary');
       content.replaceChildren(...cleanKids(
         ...prominent.map(noticeText), growthBatteryLine(summary),
+        summary.timeLine && h('p', { class: 'j4-caption', 'data-time-reward': 'true' }, summary.timeLine),
         summary.capSaved && h('p', { class: 'j4-caption' }, summary.capSaved),
         gains.length ? h('ul', {}, gains) : h('p', {}, '이번 기록에서 오른 능력치가 없어요.'),
         ...summary.reasons.map(text => h('p', { class: 'j4-caption' }, text)),
@@ -984,7 +987,8 @@ function runScreen(ctx, signal, runs, run, prepared, isSampleRoute) {
   const mapRoutes = hasRoute ? runMapRoutes(run, prepared, hideEnds) : null;
   const moment = stats ? savedScene(run, prepared, stats, ctx.store, mapRoutes.shared).scene : null;
   const scene = mapRoutes
-    ? todayMap(mapRoutes, ctx, signal, top, run.source !== 'sample', hideEnds, moment, isSampleRoute ? prepared : null) : null;
+    ? todayMap(mapRoutes, ctx, signal, top, run.source !== 'sample', hideEnds, moment, isSampleRoute ? prepared : null,
+      !isSampleRoute && Number.isFinite(prepared.durationSec) && prepared.durationSec > 0 ? prepared : null) : null;
   const notice = importNotices.get(ctx.store);
   importNotices.delete(ctx.store);
   const finishedNotices = notice?.id === run.id && notice.notices?.length ? recordingNoticeStrip(signal) : null;

@@ -101,13 +101,13 @@ export function mount(container, ctx) {
   }
 
   function prepare() {
-    const { me, look, bonus, cell, peakCell } = playerData(ctx);
+    const { me, look, bonus, cell, peakCell, stage: realStage } = playerData(ctx);
     const at = new Date().toISOString();
     const slot = currentSlot(at, me.id, store.get('battles') ?? []);
     const seed = slot.official ? seedOf(slot.day, slot.count + 1, me.id)
       : seedOf(slot.day, at, me.id, ++practiceNumber);
     const field = battleField(engine, { me, cell, course, seed, official: slot.official });
-    return { ...slot, me, look, bonus, cell, peakCell, seed, ...field, retry: false };
+    return { ...slot, me, look, realStage, bonus, cell, peakCell, seed, ...field, retry: false };
   }
 
   function modeLabel() {
@@ -117,7 +117,7 @@ export function mount(container, ctx) {
 
   function entry(focus = true, focusCourse = false) {
     draft = prepare();
-    const { me, look, bonus, cell, peakCell, standing, official } = draft;
+    const { me, look, realStage, bonus, cell, peakCell, standing, official } = draft;
     const opponentLabel = official ? '칸 러너' : '연습 상대';
     const runner = el('div', { className: 'rg-hero-figure', role: 'img', 'aria-label': '서 있는 내 캐릭터' });
     const stopPortrait = portrait(runner, ctx.character, look, 'stand', 104, 0);
@@ -193,7 +193,7 @@ export function mount(container, ctx) {
       el('section', { className: 'rn-card rg-hero' },
         el('div', { className: 'rg-hero-top' }, el('div', {}, el('p', { className: 'rn-eyebrow' }, '내 러너'),
           title(me.name), el('p', { className: 'rn-sub' }, runnerTypeName(ctx, me.stats)),
-          el('p', { className: 'rn-sub' }, '외형 ' + look.stage + '단계')), runner),
+          el('p', { className: 'rn-sub' }, '외형 ' + (realStage ?? look.stage) + '단계')), runner),
         stats),
       gearDetails,
       el('section', { className: 'rg-section' }, title('코스 고르기'), el('div', { className: 'rn-chips rg-courses', role: 'group', 'aria-label': '코스' }, courses)),

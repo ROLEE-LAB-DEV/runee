@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>목 이음새 확인</title>
+<style>body{margin:0;background:#f3ece2;font:12px sans-serif} .row{display:flex;gap:8px;flex-wrap:wrap;padding:6px} figure{margin:0;background:#fff;padding:4px} canvas{display:block;image-rendering:auto}</style>
+<div id="out"></div>
+<script type="module">
+const { assemble, setSeamMode } = await import('/app/character/assemble.js?t=' + Date.now());
+const MODE = new URLSearchParams(location.search).get('mode') || 'v2'; setSeamMode(MODE);
+import { parts } from '/app/character/parts.js';
+const base = { look: { hair: 'short-up', hairColor: 'black', skin: 's2', face: 'f1', build: 'a' }, bodyType: 'round', stage: 2, equipped: {} };
+const combos = (window.COMBOS || [
+  [{ hair: 'short-up' }, 'round', 2, 'stand', 0],
+  [{ hair: 'ponytail', build: 'b' }, 'slim', 1, 'stand', 0],
+  [{ hair: 'bob', build: 'b' }, 'round', 3, 'run', 1],
+  [{ hair: 'buzz' }, 'slim', 4, 'run', 3],
+  [{ hair: 'side-part', skin: 's3' }, 'round', 1, 'stand', 0],
+  [{ hair: 'long-straight', build: 'b' }, 'slim', 2, 'stand', 0],
+  [{ hair: 'short-up' }, 'round', 1, 'run', 5],
+  [{ hair: 'ponytail', build: 'b' }, 'slim', 3, 'run', 2],
+]);
+const out = document.getElementById('out');
+window.crops = [];
+for (const [look, bt, st, pose, fr] of combos) {
+  const ch = { ...base, look: { ...base.look, ...look }, bodyType: bt, stage: st };
+  const A = await assemble(ch, pose, parts.tints, fr);
+  const P = A.parts, B = P.body;
+  const padT = Math.round(B.h * P.padTop), padS = Math.round(B.w * 0.16);
+  const cx = padS + B.collar[0], cy = padT + B.collar[1];
+  const r = Math.round(B.h * 0.13);
+  const c = document.createElement('canvas'); c.width = r * 2; c.height = r * 2;
+  c.getContext('2d').drawImage(A.canvas, cx - r, cy - r * 1.1, r * 2, r * 2, 0, 0, r * 2, r * 2);
+  c.style.width = '300px';
+  const full = A.canvas; full.style.height = '300px';
+  const f = document.createElement('figure');
+  f.append(full, c, Object.assign(document.createElement('figcaption'), { textContent: `${look.hair} ${P.bodyId} 원본틀 ${A.canvas.width}x${A.canvas.height}` }));
+  const row = document.createElement('div'); row.className = 'row'; row.append(f); out.append(row);
+  const tag = `${look.hair}_${P.bodyId}`.replace(/[@]/g,'-');
+  await fetch(`/save/${MODE}-목-${tag}.png`, { method: 'POST', body: c.toDataURL('image/png') });
+  await fetch(`/save/${MODE}-전체-${tag}.png`, { method: 'POST', body: A.canvas.toDataURL('image/png') });
+}
+window.done = true;
+</script>

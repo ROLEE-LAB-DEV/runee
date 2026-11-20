@@ -17,7 +17,7 @@ import * as engine from './engine/index.js';
 ## 0. 공통
 
 ```js
-engine.VERSION                 // 'runee-engine/2.3' — 결과 자료에 함께 저장한다
+engine.VERSION                 // 'runee-engine/2.4' — 결과 자료에 함께 저장한다
 engine.STAT_KEYS               // ['cardio', 'tempo', 'endurance', 'sprint', 'legs']
 engine.STAT_LABELS             // { cardio: '심폐력', tempo: '지속력', endurance: '지구력', sprint: '스퍼트', legs: '각력' }
 engine.STRATEGIES              // [{ id: 'front', label: '선행', hint: '...' }, { id: 'even', label: '균형', ... }, { id: 'closer', label: '추입', ... }]
@@ -297,6 +297,25 @@ engine.giftOdds('daily', pity)          // 이번 선물의 실제 확률과 보
 - **보장(`pity`).** 장비가 다섯 번 이어서 안 나오면 여섯째는 장비, 장비 열 개 안에 특선이 없으면 다음 장비는 특선, 겉모습 기본이 세 번 이어지면 다음은 희귀. 처음은 `newGiftPity()`.
 - 확률표를 바꾸면 `GIFT.version`을 올린다. 이미 잠근 결과는 바뀌지 않는다.
 
+## 4-3. 메달의 능력치와 배지 수집 보상 — `medalsFrom`, `bestMedal`, `badgeCollection`, `MEDALS`, `BADGE_COLLECTION` (2.4)
+
+설계는 `design/A6-메달·배지.md`(2026-11-20 사용자 결정 "메달에도 능력치").
+
+```js
+const medals = engine.medalsFrom(officialResults)   // [{ rank, course }] 공식 판을 오래된 것부터. 연습 판은 넣지 않는다
+// → [{ id: 'medal-podium', slot: 'charm', kind: 'podium', name, bonus: { cardio: 0.05 }, at: 1 }, ...]
+const equipped = engine.bestMedal(medals, displayStats)   // 메달 칸에 자동으로 끼울 하나(없으면 null)
+engine.gearBonus([...gear, equipped])                     // 그대로 넣는다
+engine.badgeCollection(badgeCount)                        // { reached: [...], next, left }
+engine.rollGift({ userId, kind: 'collection', key: 'badges-6', grades, pity })
+```
+
+- **메달 칸은 `charm` 칸이다**(옛 이름 완주 장신구 칸, 최대 0.2). 하나만 낀다. 장비 보정 상한(총 +2, 능력치 하나당 +1)은 그대로이고, 상한에 닿으면 `GEAR_ORDER`의 뒤 칸부터 잘린다.
+- **메달과 값.** 첫 시상대(공식 판 첫 3위 안) 심폐력 +0.05 · 첫 우승 스퍼트 +0.1 · 코스의 주인(같은 코스 1위 `COURSE_MASTER_WINS` = 5번) +0.15(강변 지속력, 언덕 각력, 막판 언덕 10km 지구력). 리그·컵 순위권(+0.2)은 그다음 버전.
+- `bestMedal`은 값이 가장 큰 것, 같으면 내 몸에서 가장 센 능력치를 올리는 것, 그래도 같으면 나중에 얻은 것을 고른다. 이용자가 다른 메달로 바꿔 낄 수 있다(앱의 일).
+- **배지 수집.** 배지 보드에 모은 배지 수(메달은 세지 않는다)가 3·6·10에 닿을 때 한 번씩: 칭호, 프로필 테두리(6개 동, 10개 은), 수집 선물. 능력치를 직접 주지 않는다. 수집 선물은 장비 하나 + 겉모습 조각 하나이고, `badges-3`은 주간 선물과 같은 확률(우수 70 · 특선 30), `badges-6`·`badges-10`은 특선과 희귀 겉모습이 정해져 있다. 등급은 내가 연 등급 그대로다. 달린 날 선물의 장비 보장 횟수는 건드리지 않는다.
+- `giftOdds('collection', pity, key)`로 그 단계의 실제 확률을 본다.
+
 ## 5. 돌리는 법
 
 프로젝트 맨 위에서 Node.js 24로 실행한다. 패키지 설치와 빌드가 필요 없다.
@@ -333,6 +352,7 @@ node --input-type=module -e "import('./engine/index.js').then(e=>console.log(Obj
 | 2026-11-19 | 1.8 | 경주 해설 36개와 결과의 다음 한 수를 추가했다. 활동 기록에 표시된 걷기·달리기 종류를 성장에서 먼저 확인한다. |
 
 | 2026-11-20 | 2.0 | **A4 성장 모델.** 능력치 = 10 + 시작 몫 + 지금 기본기 + 폼. 기본기 곡선의 끝을 눕힘(35점 위, 최대 75). 쉼 규칙 "나"(28일 뒤부터 줄고 바닥 80%, 되찾기 3배). 컨디션을 없앰(늘 50). 달리기 힘과 리그 칸(`power`, `cellOf`, `leagueOf`, `ladderAt`, `cellRoster`, `pickLineup`, `cellStanding`), `statParts`, `battleWhatIf`, `applyRun().ladder`를 더함. 몸 자료의 판은 `runee-body/2`(칸 `base`, `start`, `power`, `peakPower`, `cell`이 늘었다). 옛 몸 자료는 `rebuildBody`로 다시 만든다. |
+| 2026-11-20 | 2.4 | 메달의 능력치와 배지 수집 보상: `medalsFrom`, `bestMedal`, `badgeCollection`, `MEDALS`, `BADGE_COLLECTION`, `rollGift`의 `kind: 'collection'`(4-3). 성장·대결·기존 선물의 결과는 2.3과 같다. |
 | 2026-11-20 | 2.3 | 달려서 받는 선물: `giftDays`, `rollGift`, `giftOdds`, `newGiftPity`, `GIFT`(4-2). 성장·대결의 결과는 2.2와 같다. |
 | 2026-11-20 | 2.2 | 달리기 판정 세 겹: `activity`에 `'treadmill'`·`'other'`, `recordingMethod`, `runCadenceShare`를 받는다. 값을 주지 않으면 결과는 2.1과 같다. `RUN_CADENCE_SPM`, `RUN_CADENCE_MIN_SHARE`를 내보낸다. |
 | 2026-11-20 | 2.1 | 하루·주의 경계를 한 곳(`lib/dates.js`)에서 정한다. `options.utcOffsetMinutes`와 기록의 `utcOffsetMinutes`를 받는다(없으면 한국 시간, 결과는 2.0과 같다). **폼의 식을 `min(12, 14 × (w/100)^0.75)`로 넓혔다**(2.0은 `12 × w/(w+40)`. `design/A5-다섯쟁점.md` 1장). 같은 기록의 능력치가 2.0보다 조금 높게 나온다. |

@@ -1,5 +1,6 @@
 // 달려서 받는 무료 선물(설계: design/A5-다섯쟁점.md 3장). 돈·재화와 닿지 않고, 같은 입력이면 늘 같은 결과다.
 // 달린 날의 선물(daily): 도장 날에 하나, 주 3개까지. 주간 목표 선물(weekly): 목표를 채운 주에 하나.
+// 배지 수집 선물(collection): 배지를 3·6·10개 모았을 때 한 번씩(lib/medal.js의 BADGE_COLLECTION).
 // 무작위인 것은 장비의 칸·종류·품질, 겉모습 조각의 희귀, 땀방울의 양. 등급은 무작위가 아니다(내가 이미 연 등급).
 import { seededRandom } from './rng.js';
 
@@ -11,6 +12,8 @@ export const GIFT = freeze({
   sweat: freeze([5, 15]),
   quality: freeze({ plain: 0.6, fine: 0.3, select: 0.1 }),        // 일반 · 우수 · 특선
   weeklyQuality: freeze({ plain: 0, fine: 0.7, select: 0.3 }),
+  // 배지 수집 선물의 열쇠. 첫 단계는 주간 선물과 같은 확률, 그 뒤는 특선과 희귀 겉모습이 정해져 있다.
+  collection: freeze({ 'badges-3': false, 'badges-6': true, 'badges-10': true }),
   // 품질의 덤. 어떤 특선도 같은 칸의 다음 등급 일반을 넘지 않게 잡았다(액세서리는 등급 사이가 0.05라 덤이 작다).
   qualityBonus: freeze({ shoes: freeze({ plain: 0, fine: 0.03, select: 0.06 }), top: freeze({ plain: 0, fine: 0.03, select: 0.06 }),
     accessory: freeze({ plain: 0, fine: 0.02, select: 0.04 }) }),
@@ -36,22 +39,30 @@ function readPity(pity = newGiftPity()) {
   return { noGear: pity.noGear, noSelect: pity.noSelect, basicLooks: pity.basicLooks };
 }
 
-/** @param {'daily' | 'weekly'} kind */
+/** @param {'daily' | 'weekly' | 'collection'} kind */
 function readKind(kind) {
-  if (kind !== 'daily' && kind !== 'weekly') throw new RangeError('Invalid gift kind');
+  if (kind !== 'daily' && kind !== 'weekly' && kind !== 'collection') throw new RangeError('Invalid gift kind');
   return kind;
+}
+
+/** 열쇠: 달린 날·주간은 날짜, 수집은 'badges-3' 같은 단계 이름. @param {string} kind @param {unknown} key */
+function readKey(kind, key) {
+  const ok = typeof key === 'string' && (kind === 'collection' ? Object.hasOwn(GIFT.collection, key) : /^\d{4}-\d\d-\d\d$/.test(key));
+  if (!ok) throw new RangeError('Invalid gift key');
+  return key;
 }
 
 /**
  * 이번 선물의 실제 확률(보장을 넣은 값). 화면에 그대로 보여 준다.
- * @param {'daily' | 'weekly'} kind @param {Pity} [pity]
+ * @param {'daily' | 'weekly' | 'collection'} kind @param {Pity} [pity] @param {string} [key] 수집 선물의 단계(없으면 첫 단계)
  */
-export function giftOdds(kind, pity) {
+export function giftOdds(kind, pity, key) {
   const p = readPity(pity);
-  const weekly = readKind(kind) === 'weekly';
+  const fixed = readKind(kind) === 'collection' && GIFT.collection[readKey(kind, key ?? 'badges-3')];
+  const weekly = kind !== 'daily';
   const category = weekly ? { gear: 1, look: 1, sweat: 0 } : p.noGear >= GIFT.pity.gear ? { gear: 1, look: 0, sweat: 0 } : { ...GIFT.daily };
-  const quality = p.noSelect >= GIFT.pity.select ? { plain: 0, fine: 0, select: 1 } : { ...(weekly ? GIFT.weeklyQuality : GIFT.quality) };
-  const look = p.basicLooks >= GIFT.pity.rare ? { basic: 0, rare: 1 } : { ...GIFT.look };
+  const quality = fixed || p.noSelect >= GIFT.pity.select ? { plain: 0, fine: 0, select: 1 } : { ...(weekly ? GIFT.weeklyQuality : GIFT.quality) };
+  const look = fixed || p.basicLooks >= GIFT.pity.rare ? { basic: 0, rare: 1 } : { ...GIFT.look };
   return { category, quality, look,
     left: { gear: Math.max(0, GIFT.pity.gear - p.noGear), select: Math.max(0, GIFT.pity.select - p.noSelect), rare: Math.max(0, GIFT.pity.rare - p.basicLooks) } };
 }
@@ -72,19 +83,20 @@ function pick(odds, roll) {
 /**
  * 선물 하나를 연다. 결과는 `이용자 번호 + 종류 + 날짜(주간은 주의 월요일) + 확률표 버전`으로 정해진다(다시 굴릴 수 없다).
  * 받은 결과와 돌려받은 `pity`를 원장에 잠그고, 다음 선물에 그 `pity`를 넘긴다.
- * @param {{userId: string, kind: 'daily' | 'weekly', key: string, grades?: {shoes?: number, top?: number, accessory?: number}, pity?: Pity}} input
- *   key: 달린 날은 'YYYY-MM-DD', 주간은 그 주 월요일. grades: 칸마다 내가 연 등급(0 입문 ~ 3 레이스, 없으면 0).
+ * @param {{userId: string, kind: 'daily' | 'weekly' | 'collection', key: string, grades?: {shoes?: number, top?: number, accessory?: number}, pity?: Pity}} input
+ *   key: 달린 날은 'YYYY-MM-DD', 주간은 그 주 월요일, 수집은 'badges-3'·'badges-6'·'badges-10'. grades: 칸마다 내가 연 등급(0 입문 ~ 3 레이스, 없으면 0).
  */
 export function rollGift(input) {
-  if (!input || typeof input.userId !== 'string' || !input.userId || !/^\d{4}-\d\d-\d\d$/.test(input.key ?? '')) throw new RangeError('Invalid gift input');
+  if (!input || typeof input.userId !== 'string' || !input.userId) throw new RangeError('Invalid gift input');
   const kind = readKind(input.kind);
+  readKey(kind, input.key);
   const pity = readPity(input.pity);
   const grades = Object.fromEntries(SLOTS.map((slot) => {
     const grade = input.grades?.[slot] ?? 0;
     if (!Number.isInteger(grade) || grade < 0 || grade >= GIFT.base[slot].length) throw new RangeError('Invalid gift grade');
     return [slot, grade];
   }));
-  const odds = giftOdds(kind, pity);
+  const odds = giftOdds(kind, pity, kind === 'collection' ? input.key : undefined);
   const random = seededRandom(['gift', input.userId, kind, input.key, GIFT.version].join('|'));
   // 어떤 것이 나오든 같은 순서로 같은 개수를 뽑는다(확률표가 같으면 결과가 흔들리지 않게).
   const rolls = { category: random(), slot: random(), variant: random(), quality: random(), look: random(), sweat: random() };
@@ -105,7 +117,7 @@ export function rollGift(input) {
   };
 
   let items;
-  if (kind === 'weekly') {
+  if (kind !== 'daily') {
     items = [gear(), look()];
   } else {
     const category = pick(odds.category, rolls.category);

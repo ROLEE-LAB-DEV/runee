@@ -120,5 +120,9 @@ export function activeState(engine) {
 export function loadSample(store, kind, engine) {
   const s = kind === 'active' ? activeState(engine) : JSON.parse(JSON.stringify(EMPTY_STATE));
   s.inventory = s.inventory.filter((v, i, a) => a.findIndex(x => x.id === v.id) === i);
-  for (const [k, v] of Object.entries(s)) store.set(k, v);
+  // 견본에 없는 칸(배지·내 모습 고정·인증 틀·승급 기록 등)에 이전 자료가 남지 않게 함께 지운다(개발용 스위치 'dev'는 둔다). 한 번에 저장한다.
+  store.transaction(draft => {
+    for (const key of store.keys()) if (!(key in s) && key !== 'dev') draft.set(key, undefined);
+    for (const [k, v] of Object.entries(s)) draft.set(k, v);
+  });
 }

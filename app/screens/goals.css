@@ -79,3 +79,13 @@
   font-weight: var(--fw-heavy);
   line-height: 1.6;
 }
+
+.rn-goals__scheduled {
+  padding: var(--sp-3);
+  background: var(--c-accent-soft);
+  border-radius: var(--r-md, 12px);
+}
+
+.rn-goals__scheduled p {
+  margin: 0;
+}

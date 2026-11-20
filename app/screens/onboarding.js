@@ -131,7 +131,12 @@ export function mount(container, ctx) {
     store.set(DRAFT_KEY, { stepId: steps[step]?.id, name: runnerName, answers, bodyType: draft.bodyType, look: draft.look, pet: petDraft, at: new Date().toISOString() });
   }
 
+  // 같은 자리를 연달아 두 번 눌러도(더블 탭) 한 단계만 가게 한다. 안 그러면 설문 문항을 건너뛴다.
+  let lastGoAt = 0;
   function go(index) {
+    const now = Date.now();
+    if (index > step && now - lastGoAt < 300) return;
+    lastGoAt = now;
     step = index;
     saveDraft();
     draw();
@@ -219,8 +224,8 @@ export function mount(container, ctx) {
           : { ...draft, look: { ...draft.look, [key]: option.id } };
         if (!allowsBeard(data.look.hair)) data.look = { ...data.look, beard: null };
         const draw = isHead
-          ? () => character.headImage(data, { size })
-          : () => character.image({ ...data, stage: 1, equipped: {} }, 'stand', { size });
+          ? () => character.headImage(data, { size, scale: character.pixelScale?.() ?? 1 })
+          : () => character.image({ ...data, stage: 1, equipped: {} }, 'stand', { size, scale: character.pixelScale?.() ?? 1 });
         choices[index].replaceChildren(...[picture(size, draw, isHead ? option.name : String(index + 1)),
           recommended && option.id === recommended ? h('span', { class: 'rn-onboarding__rec', 'aria-label': '고른 달리기와 어울리는 모습' }, '추천') : null].filter(Boolean));
       });
@@ -241,7 +246,7 @@ export function mount(container, ctx) {
         const label = `${shownStage(data)}단계`;
         if (examples.childElementCount) examples.append(icon('chevron'));
         examples.append(h('div', { class: 'rn-onboarding__mini' },
-          picture(52, () => character.image(data, 'stand', { size: 52 }), '—'), label));
+          picture(52, () => character.image(data, 'stand', { size: 52, scale: character.pixelScale?.() ?? 1 }), '—'), label));
       }
     }
     refreshExamples();
@@ -339,7 +344,7 @@ export function mount(container, ctx) {
       onsubmit: event => {
         event.preventDefault();
         const name = input.value.trim().normalize();
-        const max = redo ? 8 : 10;
+        const max = 10;
         if (!name || [...name].length > max) {
           error.textContent = `이름을 1~${max}자로 적어 주세요.`;
           input.setAttribute('aria-invalid', 'true');
@@ -351,7 +356,7 @@ export function mount(container, ctx) {
         else go(step + 1);
       },
     }, h('label', { for: input.id }, '러너 이름'), input,
-    h('p', { id: 'rn-onboarding-name-hint', class: 'rn-sub' }, redo ? '1~8자로 적어 주세요.' : '1~10자로 적어 주세요. 설정에서 언제든 바꿀 수 있어요.'), error);
+    h('p', { id: 'rn-onboarding-name-hint', class: 'rn-sub' }, '1~10자로 적어 주세요. 설정에서 언제든 바꿀 수 있어요.'), error);
   }
 
   function surveyContent(index) {
@@ -363,7 +368,7 @@ export function mount(container, ctx) {
         return btn;
       }));
     return [h('p', { class: 'rn-sub' }, `${index + 1} / ${OB.QUESTIONS.length} · ${q.use}`), list,
-      h('p', { class: 'rn-cap' }, '몸을 묻지 않아요. 답은 지금 성장 계산에 쓰이지 않아요.')];
+      h('p', { class: 'rn-cap' }, '몸을 묻지 않아요. 답은 시작 몫과 추천에만 쓰고, 그 뒤의 성장은 달린 기록으로만 정해져요.')];
   }
 
   function healthContent() {

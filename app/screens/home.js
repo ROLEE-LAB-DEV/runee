@@ -116,7 +116,7 @@ export function mount(container, ctx) {
         closeSheet = null;
         apply(runId);
       }))
-      : growthResult(result, notice, restLine(regainBefore, gapBefore));
+      : growthResult(result, notice, restLine(regainBefore, gapBefore), runId);
     // 이번 주 선물을 다 받은 날: 조용한 한 줄(상점 안내 없음). 받은 선물은 창을 닫으면 홈의 카드에서 건네받는다
     if (!result.pending && result.giftWeekFull) content.append(h('p', { class: 'rn-sub' }, ctx.giftCopy.TEXT.weekFull));
     closeSheet = ui.sheet({
@@ -165,13 +165,16 @@ export function mount(container, ctx) {
     return gapBefore != null && gapBefore >= 14 ? labels.REST_COPY.formBack : null;
   }
 
-  function growthResult(result, notice, restText) {
+  function growthResult(result, notice, restText, runId) {
     const { day, daily, week, distance, dayCap } = result.capped ?? {};
     const battery = result.curve?.battery;
     const cappedToday = dayCap || result.curve?.dayCapHit;
     const newItems = result.newItems ?? [];
     const itemNames = newItems.map(id => ctx.catalog.itemById(id)?.name).filter(Boolean);
     const compact = notice?.level >= 2;
+    const appliedRun = (store.get('runs') ?? []).find(run => run.id === runId);
+    const timeLine = appliedRun && Number.isFinite(appliedRun.durationSec)
+      ? labels.timeRewardLine({ durationSec: appliedRun.durationSec, sweat: result.sweat, gains: result.gains }) : null;
 
     return h('div', { class: 'rn-stack home-result' },
       notice ? loadNotice(h, notice) : null,
@@ -193,7 +196,8 @@ export function mount(container, ctx) {
                 style: { animationDelay: `${delay}ms` },
               }, `+${gain.toFixed(1)}`) : null));
         })),
-        h('p', { class: 'rn-row' }, icon('sweat'), h('strong', {}, `땀방울 +${result.sweat ?? 0}`))),
+        h('p', { class: 'rn-row' }, icon('sweat'), h('strong', {}, `땀방울 +${result.sweat ?? 0}`)),
+        timeLine ? h('p', { class: 'rn-sub', 'data-time-reward': 'true' }, timeLine) : null),
       (result.reasons ?? []).map(({ text }) => h('p', { class: 'rn-sub', 'data-reason': 'true' }, text)),
       restText ? h('p', { class: 'rn-sub', 'data-rest': 'true' }, restText) : null,
       cappedToday ? h('div', { class: 'rn-between' },
@@ -299,8 +303,17 @@ export function mount(container, ctx) {
 
   function nextStep(newRun, battleAvailable, nextStage, weeklyDays, openBattle) {
     let step;
+    // 처음 설정의 "가장 해 보고 싶은 것" 답을 순서에 쓴다(새 기록 반영이 늘 먼저). 답이 없으면 아래 기본 순서.
+    const aim = store.get('profile')?.onboarding?.answers?.aim;
+    const lastRun = [...(store.get('runs') ?? [])].filter(run => run?.startedAt).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt)).at(-1);
     if (newRun) {
       step = button('새 기록 반영하기', () => apply(newRun.id), 'primary lg block');
+    } else if (aim === 'share' && lastRun) {
+      step = button('인증 만들기', () => navigate('share', { runId: lastRun.id }), 'primary lg block');
+    } else if (aim === 'habit' && !ctx.goals.status(store.get('runs') ?? []).target) {
+      step = button('주간 목표 정하기', () => navigate('goals'), 'primary lg block');
+    } else if (aim === 'character' && nextStage) {
+      step = button(`${nextStage.name}까지 조금 남았어요`, () => navigate('growth'), 'primary lg block');
     } else if (battleAvailable) {
       step = button('오늘의 대결', openBattle, 'primary lg block');
     } else if (nextStage) {

@@ -586,3 +586,7 @@ body[data-large="1"] .rn-curvefig__cells { grid-template-columns: 1fr; }
 @media (prefers-reduced-motion: reduce) {
   .rn-sheet, .rn-scrim, .rn-toast, .rn-info-row *, .rn-curvefig * { animation: none !important; transition: none !important; }
 }
+
+/* 전체 화면 모달 창(<dialog>) 안에서 여는 아래 창: 창 위에 고정으로 덮는다 */
+.rn-sheet-host { position: fixed; inset: 0; z-index: var(--z-sheet); }
+dialog > .rn-toast { position: fixed; }

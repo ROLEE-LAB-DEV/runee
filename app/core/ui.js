@@ -110,7 +110,9 @@ let toastTimer;
 export function toast(text) {
   document.getElementById('rn-toast')?.remove();
   const t = h('div', { id: 'rn-toast', class: 'rn-toast', role: 'status', 'aria-live': 'polite' }, h('span', {}, text));
-  document.getElementById('device')?.append(t);
+  // 전체 화면 모달 창이 열려 있으면 그 안에 띄운다(바깥은 창 아래에 깔려 안 보인다)
+  const modal = [...document.querySelectorAll('dialog[open]')].find(d => { try { return d.matches(':modal'); } catch { return false; } });
+  (modal ?? document.getElementById('device'))?.append(t);
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.remove(), 2600);
 }
@@ -120,7 +122,8 @@ export function sheet({ title, body, actions = [] }) {
   const device = document.getElementById('device');
   const opener = document.activeElement;
   const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
-  const close = () => { document.removeEventListener('keydown', onKey); scrim.remove(); box.remove(); if (opener && opener.isConnected) opener.focus?.(); };
+  let host = null;
+  const close = () => { document.removeEventListener('keydown', onKey); scrim.remove(); box.remove(); host?.remove(); if (opener && opener.isConnected) opener.focus?.(); };
   const scrim = h('div', { class: 'rn-scrim', onclick: close });
   const box = h('div', { class: 'rn-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title || '안내', tabindex: '-1' },
     title ? h('h2', { class: 'rn-h2', style: { marginBottom: '12px' } }, title) : null,
@@ -128,7 +131,9 @@ export function sheet({ title, body, actions = [] }) {
     h('div', { class: 'rn-stack', style: { marginTop: '16px' } },
       ...actions.map(a => h('button', { type: 'button', class: 'rn-btn rn-btn--block ' + (a.cls ? a.cls.split(/\s+/).map(m => 'rn-btn--' + m).join(' ') : ''), onclick: () => { if (a.onclick?.() !== false) close(); } }, a.label)),
       actions.length ? null : h('button', { type: 'button', class: 'rn-btn rn-btn--block', onclick: close }, '닫기')));
-  device.append(scrim, box);
+  // 달리기 결과 같은 전체 화면 창(<dialog> 모달)이 열려 있으면 그 안에 띄워야 보이고 눌린다(바깥은 눌리지 않고 창 아래에 깔린다).
+  const modal = [...document.querySelectorAll('dialog[open]')].find(d => { try { return d.matches(':modal'); } catch { return false; } });
+  if (modal) { host = h('div', { class: 'rn-sheet-host' }, scrim, box); modal.append(host); } else device.append(scrim, box);
   document.addEventListener('keydown', onKey);
   box.focus();
   return close;

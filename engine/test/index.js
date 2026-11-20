@@ -8,3 +8,4 @@ import './ladder.test.js';
 import './timezone.test.js';
 import './run-detection.test.js';
 import './gift.test.js';
+import './medal.test.js';

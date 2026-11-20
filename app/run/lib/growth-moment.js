@@ -122,6 +122,7 @@ export function showGrowthMoment({ ctx, result, summary, runId, signal, returnFo
     dialog.replaceChildren(h('div', { class: 'j4-moment-inner' },
       h('h1', { class: 'rn-h1', id: 'j4-moment-title', tabindex: '-1' }, heading),
       summary.distanceLine && h('p', { class: 'j4-caption' }, summary.distanceLine),
+      summary.timeLine && h('p', { class: 'j4-caption', 'data-time-reward': 'true' }, summary.timeLine),
       growthBatteryLine(summary, sequence.quiet),
       summary.activityLine && h('p', { class: 'j4-caption' }, summary.activityLine),
       h('div', { class: 'j4-moment-stage' },
@@ -182,7 +183,7 @@ export function showGrowthMoment({ ctx, result, summary, runId, signal, returnFo
   if (character && ctx.character?.image) {
     Promise.resolve().then(() => ctx.character.image({
       ...character, ...(stage && { stage }), bodyChangeVisible,
-    }, 'stand')).then(image => {
+    }, 'stand', { scale: ctx.character.pixelScale?.() ?? 1 })).then(image => {
       if (!image?.nodeType || !dialog.open || !dialog.isConnected) return;
       image.setAttribute('role', 'img');
       image.setAttribute('aria-label', '내 캐릭터');
