@@ -35,6 +35,8 @@ import * as growthProfile from './growth-profile.js';
 import { engineOptions, cleanBody, isBodyV2, rebuildStoredBody, stageWithFloor } from './growth-profile.js';
 import { migrate as migrateStore } from './migrate.js';
 import { restoreBackup } from './backup.js';
+import { installErrorLog, logError } from './error-log.js';
+import { consolidateStore } from './run-merge.js';
 
 // 앱 안에서 만든 화면(app/screens/*.js). 각 파일은 mount(container, ctx)를 내보낸다.
 const SCREENS = {
@@ -114,6 +116,8 @@ function buildCtx(route, params) {
     moduleStatus: modules.status,
     refreshModuleStatus: modules.refreshStatus,
     applyRun, ownedItems, stageNow, retryPending, pendingRuns,
+    /** 잡은 오류를 기기 안 오류 모음에 남긴다(설정 > 문제 보내기) */
+    reportError: (error, where) => logError(error, 'caught', { where }),
     wallet: walletLib.make(store), goals: goalsLib.make(store, walletLib.make(store)), goalsLib,
     growthBattery, weeklyStreak, milestones,
     /** B3: 배지·숨은 배지, 내 대회 기록장, 겉모습 두 겹·내 모습 고정, 펫, 처음 설정 설문 값 */
@@ -443,11 +447,16 @@ function openGiftSheet(entries) {
 
 // ───── 시작 ─────
 export async function start() {
+  installErrorLog(); // 전역 오류·약속 거부를 기기 안에 최근 200개까지 모은다
+  // 저장 한도에 닿아 저장하지 못했을 때(store.js가 알림): 이미 저장된 기록은 그대로다
+  window.addEventListener('runee:storage-full', () => toast('저장 공간이 가득 차서 저장하지 못했어요. 이미 저장한 기록은 그대로예요. 설정에서 백업 파일을 만들어 두고 다시 시도해 주세요.'));
   ensureInitialState();
   shared = await modules.loadShared();
   if (shared.status.engine === 'real') {
     try { migrateStore(store, shared.engine); } catch (e) { console.warn('[migrate] 저장 형식을 옮기지 못했어요', e); }
   }
+  // 시간이 겹쳐 같은 달리기로 보이는 기록은 하나로 합친다(앱 GPS ↔ 헬스 커넥트). 몸은 바로 아래 refreshBody가 다시 센다.
+  try { consolidateStore(store); } catch (e) { logError(e, 'consolidate'); console.warn('[merge] 기록을 합치지 못했어요', e); }
   try { giftsLib.ensureSince(store); } catch (e) { console.warn('[gifts] 원장 시작일을 저장하지 못했어요', e); }
   applyLargeText();
   store.subscribe('settings', applyLargeText);

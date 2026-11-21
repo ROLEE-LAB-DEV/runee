@@ -4,6 +4,9 @@ import { loadSample } from '../core/sample.js';
 import { PERMISSIONS as ASKABLE, browserState, recorded } from '../core/permissions.js';
 import { APP_VERSION, makeBackup } from '../core/backup.js';
 import * as native from '../core/native.js';
+import { saveJson } from '../core/save-json.js';
+import { buildDiagnostics } from '../core/diagnostics.js';
+import { readBuildInfo, buildLabel } from '../core/build-info.js';
 import * as health from '../core/health.js';
 import { BACKUP_WARNING, backupImporter } from './backup-transfer.js';
 
@@ -175,25 +178,18 @@ export function mount(container, ctx) {
 
   const includeRoute = h('input', { type: 'checkbox' });
   const exportStatus = h('div');
-  function downloadRecords(event) {
-    let url;
-    let link;
+  async function downloadRecords(event) {
+    const moveFocus = exportStatus.contains(event?.currentTarget);
     try {
       const json = JSON.stringify(exportData(store, includeRoute.checked), null, 2);
-      url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-      link = h('a', { href: url, download: `runee-기록요약-${localDateStamp()}.json`, hidden: true });
-      document.body.append(link);
-      link.click();
-      if (exportStatus.contains(event.currentTarget)) downloadButton.focus();
-      exportStatus.replaceChildren();
-    } catch {
+      const out = await saveJson(`runee-기록요약-${localDateStamp()}.json`, json, { title: 'runee 기록 요약' });
+      exportStatus.replaceChildren(out.hint && out.ok ? sub(out.hint) : '');
+      if (moveFocus) downloadButton.focus();
+    } catch (error) {
+      ctx.reportError?.(error, 'export-records');
       const retry = button('다시 시도', downloadRecords);
-      const moveFocus = exportStatus.contains(event.currentTarget);
       exportStatus.replaceChildren(ui.errorBox('파일을 만들지 못했어요', retry));
       if (moveFocus) retry.focus();
-    } finally {
-      link?.remove();
-      if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
   }
   const downloadButton = button('요약 내려받기', downloadRecords, 'block');
@@ -201,25 +197,18 @@ export function mount(container, ctx) {
   const importer = backupImporter(ctx, 'block');
   const backupRoute = h('input', { type: 'checkbox' });
   const backupStatus = h('div');
-  function downloadBackup() {
-    let url;
-    let link;
+  async function downloadBackup() {
+    const moveFocus = backupStatus.contains(document.activeElement);
     try {
       const json = JSON.stringify(makeBackup(store, { includeRoute: backupRoute.checked }));
-      url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-      link = h('a', { href: url, download: `runee-백업-${localDateStamp()}.json`, hidden: true });
-      document.body.append(link);
-      link.click();
-      if (backupStatus.contains(document.activeElement)) backupButton.focus();
-      backupStatus.replaceChildren();
-    } catch {
+      const out = await saveJson(`runee-백업-${localDateStamp()}.json`, json, { title: 'runee 백업' });
+      backupStatus.replaceChildren(out.hint && out.ok ? sub(out.hint) : '');
+      if (moveFocus) backupButton.focus();
+    } catch (error) {
+      ctx.reportError?.(error, 'export-backup');
       const retry = button('다시 시도', downloadBackup);
-      const moveFocus = backupStatus.contains(document.activeElement);
       backupStatus.replaceChildren(ui.errorBox('백업 파일을 만들지 못했어요', retry));
       if (moveFocus) retry.focus();
-    } finally {
-      link?.remove();
-      if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
   }
   const backupButton = button('백업 파일 만들기', downloadBackup, 'block');
@@ -299,6 +288,45 @@ export function mount(container, ctx) {
     });
   }
 
+  // 판 번호: 폰 앱은 빌드마다 올라가는 번호·시각, 웹은 "웹 판"
+  const buildLine = h('p', { class: 'rn-cap' }, `runee 시험판 ${APP_VERSION}`);
+  readBuildInfo().then(info => { if (mounted) buildLine.textContent = `runee 시험판 ${APP_VERSION} · ${buildLabel(info)}`; });
+
+  // 문제 보내기: 진단 파일(빌드 번호·폰 기종·안드로이드·웹뷰 버전·화면 크기·최근 오류·헬스 가져오기 요약)을 보여 주고, 확인하면 공유 창(웹은 내려받기)으로 보낸다.
+  // 건강 기록 내용·달린 길·이름은 넣지 않는다(core/diagnostics.js).
+  const reportStatus = h('div', { 'aria-live': 'polite' });
+  async function openReport() {
+    try {
+      const diag = await buildDiagnostics({ runs: store.get('runs', []) });
+      const usage = store.usage?.();
+      if (usage) diag.storage = { chars: usage.chars, limit: usage.limit };
+      const json = JSON.stringify(diag, null, 2);
+      closeSheet?.();
+      closeSheet = ui.sheet({
+        title: '이 내용을 보낼까요?',
+        body: [
+          h('p', {}, '아래 내용만 파일로 보내요. 건강 기록 내용, 달린 길, 이름은 들어 있지 않아요.'),
+          h('pre', { class: 'rn-settings__report', tabindex: '0' }, json),
+        ],
+        actions: [
+          { label: '취소' },
+          { label: '보내기', cls: 'primary', onclick: async () => {
+            try {
+              const out = await saveJson(`runee-문제보고-${localDateStamp()}.json`, json, { title: 'runee 문제 보고' });
+              reportStatus.replaceChildren(out.ok ? sub(out.hint ?? '파일을 만들었어요.') : '');
+            } catch (error) {
+              ctx.reportError?.(error, 'send-report');
+              reportStatus.replaceChildren(ui.errorBox('진단 파일을 보내지 못했어요', button('다시 시도', openReport)));
+            }
+          } },
+        ],
+      });
+    } catch (error) {
+      ctx.reportError?.(error, 'open-report');
+      reportStatus.replaceChildren(ui.errorBox('진단 내용을 만들지 못했어요', button('다시 시도', openReport)));
+    }
+  }
+
   const page = h('div', { class: 'rn-page rn-settings' },
     h('div', { class: 'rn-settings__header' }, back, ui.header('설정')),
     dataUse,
@@ -345,7 +373,10 @@ export function mount(container, ctx) {
       sub('계정이 생기면 웹에서도 삭제를 요청할 수 있어요. 지금은 위의 자료 지우기로 모두 지워요.')),
     section('시험판 안내',
       sub('지금 앱은 개발 중인 시험판이에요. 결제, 온라인 대회, 헬스 커넥트 연결, 알림, 계정은 준비 중이고, 견본 기록이 들어 있어요.')),
-    section('개발 연결 상태', status, h('p', { class: 'rn-cap' }, `runee 시험판 ${APP_VERSION}`)),
+    section('개발 연결 상태', status, buildLine),
+    section('문제 보내기',
+      sub('앱이 잘 안 될 때 진단 파일을 만들어 보낼 수 있어요. 보내기 전에 내용을 먼저 보여 줘요.'),
+      button('문제 보내기', openReport, 'block'), reportStatus),
     // 개발용 칸: 기본으로는 보이지 않는다(주소에 ?dev=1 이 있거나 2차 펫이 이미 켜져 있을 때만). 2차 펫 스위치는 core/features.js.
     ctx.features?.showDevPanel(store) ? section('개발용', sub('2차(러닝 조끼, 한정 스킨, 숨은 배지)는 지인 시험 1차 뒤에 열려요. 확인용 스위치예요.'),
       button(ctx.features.petsPhase2(store) ? '2차 끄기' : '2차 켜기', () => { ctx.features.setPetsPhase2(store, !ctx.features.petsPhase2(store)); toast(ctx.features.petsPhase2(store) ? '2차를 켰어요' : '2차를 껐어요'); ctx.reload(); }, 'block'),

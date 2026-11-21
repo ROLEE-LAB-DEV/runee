@@ -205,6 +205,7 @@ export function mount(container, ctx) {
             .find(row => row.dataset.recordId === String(run.id));
           updated?.querySelector('.records-row-action')?.focus({ preventScroll: true });
         }, 'sm soft')),
+      run.mergedFrom?.length ? h('p', { class: 'rn-item__sub' }, '같은 달리기로 합쳤어요') : null,
       run.source === 'manual' ? h('p', { class: 'rn-item__sub' }, '대회에는 쓰이지 않아요') : null);
     row.dataset.recordId = run.id;
     return row;

@@ -17,6 +17,8 @@ export const HEALTH_COPY = {
   get failed() { return `${S()}에서 기록을 읽지 못했어요. 앱에 있는 기록은 그대로예요. 잠시 뒤 다시 눌러 주세요.`; },
   added: n => `달린 기록 ${n}개를 가져왔어요.`,
   addedPending: n => `달린 기록 ${n}개를 가져왔어요. 홈의 새 기록에서 성장에 반영할 수 있어요.`,
+  manualNote: n => `직접 입력한 기록 ${n}개는 성장에 쓰지 않아요.`,
+  mergedNote: n => `같은 달리기로 보이는 기록 ${n}개는 하나로 합쳤어요.`,
   webSoon: '폰 앱에서 쓸 수 있어요.',
 };
 
@@ -35,7 +37,8 @@ export function healthImportBody(ctx, { signal } = {}) {
       if (!(await ensure(ctx, 'health', { signal }))) { status.textContent = HEALTH_COPY.denied; return; }
       const result = await importHealthRuns(ctx, { weeks: 8 });
       if (result.error) { status.textContent = HEALTH_COPY.failed; return; }
-      status.textContent = !result.added ? (native.healthReadsHidden() ? HEALTH_COPY.noneIos : HEALTH_COPY.none) : result.applied ? HEALTH_COPY.added(result.added) : HEALTH_COPY.addedPending(result.added);
+      const base = !result.added ? (native.healthReadsHidden() ? HEALTH_COPY.noneIos : HEALTH_COPY.none) : result.applied ? HEALTH_COPY.added(result.added) : HEALTH_COPY.addedPending(result.added);
+      status.textContent = [base, result.manual && HEALTH_COPY.manualNote(result.manual), result.merged && HEALTH_COPY.mergedNote(result.merged)].filter(Boolean).join(' ');
     } finally {
       go.disabled = false;
     }

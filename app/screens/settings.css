@@ -145,3 +145,5 @@
   flex: 1;
   min-width: 0;
 }
+
+.rn-settings__report { max-height: 40vh; overflow: auto; font-size: 11px; line-height: 1.4; white-space: pre-wrap; word-break: break-all; background: var(--rn-surface-2, #f4efe9); padding: 8px; border-radius: 8px; }

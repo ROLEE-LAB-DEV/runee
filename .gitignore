@@ -6,3 +6,6 @@ _chrome_profile/
 
 # 자동 점검 도구의 결과(돌릴 때마다 새로 만듦)
 tools/smoke/결과/
+
+# 안드로이드 디버그 서명 키 백업(키가 바뀌면 폰 안 자료가 사라지므로 따로 보관, git에 올리지 않음)
+mobile/keystore-backup/

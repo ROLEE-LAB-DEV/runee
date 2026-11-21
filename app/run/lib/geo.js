@@ -1,4 +1,8 @@
-﻿const EARTH_M = 6371008.8;
+﻿import { slimRoute } from './route-slim.js';
+const SLIM_FROM_POINTS = 200;
+import { consolidateInto, transact } from '../../core/run-merge.js';
+
+const EARTH_M = 6371008.8;
 const RAD = Math.PI / 180;
 const KM_EPSILON = 1e-6;
 
@@ -448,9 +452,18 @@ export function addRunOnce(store, run) {
     makeRunId('gpx', untimedRouteKey(record.route, record.distanceM)) === run.id));
   if (existing) return { added: false, run: existing };
   try {
-    store.set('runs', [...runs, run]);
-    const saved = store.get('runs')?.find(({ id }) => id === run.id);
-    if (saved) return { added: true, run: saved };
+    // 저장 한도를 아끼려고 달린 길을 줄여 저장한다(run/lib/route-slim.js). 같은 시간대의 기록(GPS ↔ 헬스 커넥트)은 하나로 합친다(core/run-merge.js).
+    const stored = run.route?.length > SLIM_FROM_POINTS ? { ...run, route: slimRoute(run.route) } : run; // 짧은 길은 그대로(몇 KB)
+    const { merged } = transact(store, draft => {
+      draft.set('runs', [...runs, stored]);
+      return consolidateInto(draft);
+    });
+    const now = store.get('runs') ?? [];
+    const saved = now.find(({ id }) => id === run.id);
+    if (saved) return { added: true, run: saved, ...(merged.length && { merged: merged.length }) };
+    const into = merged.find(({ id }) => id === run.id)?.into; // 이 기록이 더 믿을 만한 같은 달리기에 합쳐졌다
+    const keeper = into && now.find(({ id }) => id === into);
+    if (keeper) return { added: false, merged: true, run: keeper };
   } catch {
     // Some stores throw on quota failure, while others leave the old value in place.
   }

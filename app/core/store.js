@@ -7,6 +7,21 @@ const listeners = new Map(); // key → Set<fn>
 const memory = new Map();    // localStorage 접근이 차단된 환경에서의 대체
 let cachedRaw, cachedSnapshot;
 
+// 저장 한도: 크롬·안드로이드 웹뷰는 주소(origin)마다 localStorage에 약 5MB(글자 약 5백만 개; 글자당 2바이트로 세는 10MiB 한도)까지 둔다.
+// 이 값은 크롬 문서 기준의 가정이다(폰에서 [폰 확인]). 저장소 전체가 한 칸(__transaction)이라 기록·경로가 쌓이면 이 값에 닿는다.
+// 경로는 저장 전에 run/lib/route-slim.js로 줄인다(1시간 기록 약 300KB → 약 9KB).
+export const STORAGE_LIMIT_CHARS = 5_000_000;
+export const STORAGE_WARN_SHARE = 0.8;
+
+const isQuotaError = e => e?.name === 'QuotaExceededError' || e?.code === 22 || e?.code === 1014 || /quota/i.test(String(e?.message ?? ''));
+/** 저장이 한도 때문에 실패하면 앱이 사용자에게 알릴 수 있게 알리고(runee:storage-full), 오류는 그대로 호출자에게 던진다. 이전 값은 바뀌지 않는다. */
+function guard(write) {
+  try { return write(); } catch (e) {
+    if (isQuotaError(e)) { try { globalThis.dispatchEvent?.(new CustomEvent('runee:storage-full')); } catch { /* 알림 실패는 무시 */ } }
+    throw e;
+  }
+}
+
 function storage() {
   try { return globalThis.localStorage; } catch { return undefined; }
 }
@@ -41,7 +56,7 @@ function commit(backend, saved, changes) {
     Object.defineProperty(next, key, { enumerable: true, configurable: true, value: value === undefined ? [] : [value] });
   }
   const raw = JSON.stringify(next);
-  backend.setItem(SNAPSHOT, raw); // 유일한 커밋 지점. 용량 오류는 호출자에게 전달한다.
+  guard(() => backend.setItem(SNAPSHOT, raw)); // 유일한 커밋 지점. 용량 오류는 호출자에게 전달한다.
   cachedRaw = raw;
   cachedSnapshot = next;
   for (const key of changes.keys()) {
@@ -76,7 +91,7 @@ export const store = {
     const saved = snapshot(backend);
     if (!backend || Object.hasOwn(saved, key)) commit(backend, saved, new Map([[key, clone(value)]]));
     else if (value === undefined) backend.removeItem(PREFIX + key);
-    else backend.setItem(PREFIX + key, JSON.stringify(value));
+    else guard(() => backend.setItem(PREFIX + key, JSON.stringify(value)));
     notify(key);
     return value;
   },
@@ -122,6 +137,17 @@ export const store = {
       }
     }
     return [...out];
+  },
+  /** 저장한 글자 수와 한도 대비 비율. 한도를 못 읽는 환경(메모리 대체)은 null */
+  usage() {
+    const backend = storage();
+    if (!backend) return null;
+    let chars = 0;
+    for (let i = 0; i < backend.length; i++) {
+      const key = backend.key(i);
+      if (key?.startsWith('runee')) chars += key.length + (backend.getItem(key)?.length ?? 0);
+    }
+    return { chars, limit: STORAGE_LIMIT_CHARS, share: chars / STORAGE_LIMIT_CHARS, warn: chars / STORAGE_LIMIT_CHARS >= STORAGE_WARN_SHARE };
   },
   /** 모든 자료를 지운다(설정 > 자료 지우기). */
   clearAll() {

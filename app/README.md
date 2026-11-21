@@ -348,3 +348,11 @@ character.render(el, ch, { pose, size, petStage, petWear })
 - `core/backup.js`의 `makeBackup(store, { includeRoute, now })`는 `{ format: 'runee-backup', storeVersion, createdAt, appVersion, data }`를 만든다. `data`에는 `store.keys()`의 모든 값이 들어간다. 기본은 각 기록의 `route`를 `null`로 둔다. ‘경로도 포함’을 켜면 좌표까지 담긴다. 보관 범위는 앱 store이며 지도 캐시와 이전에 내려받은 인증 파일은 각 기기에 남는다.
 - `readBackup(json)`은 백업 형식과 저장 판을 확인한다. `ctx.restoreBackup(backup)`은 파일에 없는 현재 키를 지우고, 옛 판을 옮기거나 앱 시작 때와 같은 함수로 몸을 다시 계산해 한 번에 저장한다. 선물 원장·배지·대회 기록장·지갑은 백업 값을 적용한다. 추가 store 키는 없다.
 - 경로를 뺀 백업은 거리·시간 등 남은 기록을 기준으로 몸을 다시 계산한다. 구간별 속도가 성장에 쓰였던 기록은 계산 결과가 달라질 수 있다.
+
+## 20. 사람 시험 전 묶음 가 (2026-11-21)
+
+- **내려받기**: `core/save-json.js` `saveJson(name, json, { title })` — 폰 앱이면 공유 창(`native.saveFile`), 웹이면 `<a download>`. 설정의 백업·기록 요약·문제 보내기가 쓴다. 백업 불러오기의 파일 고르기는 폰 앱에서 `accept='*/*'`(안드로이드 파일 선택기가 .json을 못 알아보는 기기 대비, 내용은 `readBackup`이 검사).
+- **같은 달리기 합치기** `core/run-merge.js`: 시간이 겹친 기록(짧은 쪽의 50% 이상)을 하나로 합친다. 둘 다 달린 길이 있으면(앱 GPS·GPX 끼리) 합치지 않는다. 남기는 순서: 달린 길 있음 → 기록 방식(직접>자동>모름>손 입력) → 더 긴 쪽 → 이미 반영한 쪽. 진 기록은 `runs`에서 빠지고 store 새 키 `mergedRuns: [{ id, into }]`(최근 500개)에 남아 다시 가져와도 되살아나지 않는다. 남긴 기록에 `mergedFrom: [{ id, source, sourceName, recordingMethod }]`(기록장이 "같은 달리기로 합쳤어요"). `health-import.mergeRuns`·`run/lib/geo.js addRunOnce`가 저장하면서, 앱을 열 때 `consolidateStore`가 합친다(옛 자료 바로잡기).
+- **오류 모음** `core/error-log.js`: 전역 오류·약속 거부·`ctx.reportError(error, where)`를 localStorage `runee.errors`(store와 따로, 최근 200개·약 120KB)에 둔다. **진단 파일** `core/diagnostics.js`(설정 > 문제 보내기): 빌드·기종·안드로이드·웹뷰 버전·화면 크기·최근 오류 50개·헬스 가져오기 요약(개수·기록 방식별·출처별). 건강 기록 내용·달린 길·이름은 넣지 않는다.
+- **빌드 번호** `core/build-info.js`: `mobile/scripts/build-debug.mjs`가 빌드마다 `versionCode`(1970년부터 지난 분)·`versionName`(`0.1.YYYYMMDD`)·시각을 gradle과 `app/build-info.json`(앱 파일 안에만 생김)에 넣는다. 웹은 파일이 없어 "웹 판".
+- **저장 한도** `core/store.js`: `store.usage()`(글자 수·한도 5백만 대비)와 한도 초과 시 `runee:storage-full` 알림(앱이 안내 토스트). 달린 길은 점이 200개를 넘으면 `run/lib/route-slim.js`로 줄여 저장(소수 6자리 + 오차 2m 이내 점 빼기, 시작·끝·시각·구간 끊김 유지).

@@ -1,4 +1,5 @@
 import { BackupError, readBackup } from '../core/backup.js';
+import * as native from '../core/native.js';
 
 export const BACKUP_WARNING = '백업 파일에는 달린 기록이 들어 있어요. 다른 사람에게 보내지 마세요.';
 
@@ -8,7 +9,7 @@ export function backupImporter(ctx, buttonStyle) {
   let disposed = false;
   let closeSheet;
   const status = h('div');
-  const input = h('input', { type: 'file', accept: '.json,application/json', hidden: true });
+  const input = h('input', { type: 'file', accept: native.isNative() ? '*/*' : '.json,application/json', hidden: true });
   const pick = () => input.click();
   const trigger = button('백업 불러오기', pick, buttonStyle);
 

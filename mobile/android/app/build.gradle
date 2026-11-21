@@ -7,8 +7,9 @@ android {
         applicationId "app.runee.dev"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // npm run build:debug 가 빌드마다 올라가는 값을 -PruneeVersionCode·-PruneeVersionName 으로 넘긴다(mobile/scripts/build-debug.mjs). 직접 빌드하면 아래 기본값.
+        versionCode Integer.parseInt((project.findProperty("runeeVersionCode") ?: "1").toString())
+        versionName "${project.findProperty("runeeVersionName") ?: "1.0"}"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

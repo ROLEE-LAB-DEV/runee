@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import * as native from '../native.js';
 import * as health from '../health.js';
 import { mergeRuns, toRun, importHealthRuns } from '../health-import.js';
+import { recordingMethod } from '../health.js';
 import { isRecordedRun } from '../run-eligibility.js';
 
 function fakeCapacitor(plugins, { isNative = true } = {}) {
@@ -205,4 +206,47 @@ test('권한 문구는 한 곳(copy/permission-text.js)에서 오고, iOS Info.p
   if (!existsSync(plist)) return;   // mobile 폴더가 없는 사본에서는 건너뛴다
   const text = readFileSync(plist, 'utf8');
   for (const s of [T.health(T.STORE_NAME.ios).short, T.LOCATION.short, T.PHOTO.short]) assert.ok(text.includes(s), s);
+});
+
+// ───────────── 기록 방식(손 입력 걸러내기, 2026-11-21) ─────────────
+test('기록 방식: 안드로이드 recordingMethod와 아이폰 HKWasUserEntered를 엔진 값으로 바꾼다', () => {
+  assert.equal(recordingMethod({ recordingMethod: 'manual' }), 'manual');
+  assert.equal(recordingMethod({ recordingMethod: 'active' }), 'active');
+  assert.equal(recordingMethod({ recordingMethod: 'auto' }), 'auto');
+  assert.equal(recordingMethod({ recordingMethod: 'unknown' }), 'unknown');
+  assert.equal(recordingMethod({ metadata: { HKWasUserEntered: '1' } }), 'manual');      // 아이폰: 손 입력 true
+  assert.equal(recordingMethod({ metadata: { HKWasUserEntered: 'true' } }), 'manual');
+  assert.equal(recordingMethod({ metadata: { HKWasUserEntered: '0' } }), 'active');
+  assert.equal(recordingMethod({}), 'unknown');                                           // 값이 없으면 모름
+  assert.equal(recordingMethod({ recordingMethod: '???' }), 'unknown');
+});
+
+test('기록 방식: readRuns가 방식을 싣고, 가져온 run에 들어가며, 손 입력은 엔진이 성장에서 뺀다', async () => {
+  const w = (platformId, extra, hour) => ({ platformId, workoutType: 'running', startDate: `2026-11-1${hour}T21:00:00.000Z`, endDate: `2026-11-1${hour}T21:30:00.000Z`, duration: 1800, totalDistance: 5000, sourceName: 'Fit', ...extra });
+  const { env } = fakeCapacitor({ Health: {
+    queryWorkouts: async () => ({ workouts: [w('a', { recordingMethod: 'active' }, 1), w('b', { recordingMethod: 'manual' }, 2), w('c', { recordingMethod: 'auto' }, 3), w('d', { metadata: { HKWasUserEntered: '1' } }, 4), w('e', {}, 5)] }),
+    readSamples: async () => ({ samples: [] }),
+  } });
+  const items = await health.health.readRuns(env, { weeks: 8, now: Date.parse('2026-11-20T00:00:00Z') });
+  assert.deepEqual(items.map(i => i.recordingMethod), ['active', 'manual', 'auto', 'manual', 'unknown']);
+  const values = {};
+  const store = { get: (k, fb) => values[k] ?? fb, set: (k, v) => { values[k] = v; } };
+  const out = mergeRuns(store, items);
+  assert.equal(out.added, 5);
+  assert.equal(out.manual, 2);
+  assert.deepEqual(values.runs.map(r => r.recordingMethod), ['active', 'manual', 'auto', 'manual', 'unknown']);
+});
+
+test('기록 방식: 예전에 unknown으로 들어온 기록은 다시 가져올 때 방식이 채워지고, 이미 아는 값은 그대로다', () => {
+  // x와 y는 시간이 겹치지 않게 다른 날로 둔다(겹치면 같은 달리기로 합쳐진다: prelaunch-a.test.js)
+  const item = (id, method) => ({ platformId: id, workoutType: 'running', startedAt: id === 'y' ? '2026-11-11T21:00:00.000Z' : '2026-11-10T21:00:00.000Z', durationSec: 1800, distanceM: 5000, recordingMethod: method });
+  const values = {};
+  const store = { get: (k, fb) => values[k] ?? fb, set: (k, v) => { values[k] = v; } };
+  mergeRuns(store, [item('x', 'unknown'), item('y', 'active')]);
+  assert.deepEqual(values.runs.map(r => r.recordingMethod), ['unknown', 'active']);
+  const again = mergeRuns(store, [item('x', 'manual'), item('y', 'manual')]);
+  assert.equal(again.added, 0);
+  assert.equal(again.updated, 1);
+  assert.deepEqual(values.runs.map(r => r.recordingMethod), ['manual', 'active']);   // y는 이미 active라 바뀌지 않는다
+  assert.equal(mergeRuns(store, [item('x', 'unknown')]).updated, 0);                  // unknown으로 되돌아가지 않는다
 });

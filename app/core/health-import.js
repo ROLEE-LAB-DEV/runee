@@ -4,6 +4,8 @@
 // 성장 반영은 앱을 열 때·기록 화면의 기존 경로(ctx.applyRun / refreshBody)가 한다. 하루·주간 한도는 그대로 적용된다.
 import { buildRun, localIsoTime } from '../run/lib/geo.js';
 import * as health from './health.js';
+import { recordingMethod } from './health.js';
+import { consolidateInto, mergedIds, transact } from './run-merge.js';
 
 const MIN_DISTANCE_M = 100;
 const ACTIVITY = { running: 'run', trackAndField: 'run', runningTreadmill: 'treadmill' };
@@ -21,28 +23,46 @@ export function toRun(item) {
   const run = buildRun({
     source: 'health', title: '헬스 커넥트 달리기', startedAt, points: null, durationSec, distanceM, key,
     activity: ACTIVITY[item.workoutType] ?? 'run',
-    // 기록 방식(직접 시작·자동 감지·손 입력)은 플러그인이 알려 주지 않는다 → 'unknown'(손 입력도 못 거른다. 결과 문서 참고)
-    recordingMethod: 'unknown',
+    // 기록 방식(직접 시작·자동 감지·손 입력): 고친 플러그인(안드로이드)·HKWasUserEntered(아이폰)에서 읽는다. 모르면 'unknown'. 손 입력(manual)은 엔진이 성장에서 뺀다.
+    recordingMethod: recordingMethod(item),
   });
   if (Number.isFinite(item.avgHeartRate)) run.avgHeartRate = item.avgHeartRate;
   if (item.sourceName) run.sourceName = String(item.sourceName);
   return run;
 }
 
-/** 읽은 기록들을 저장소에 합친다. 이미 있는 것은 건너뛴다. → { added, skipped, total } */
+/**
+ * 읽은 기록들을 저장소에 합친다. 이미 있는 것은 건너뛴다.
+ * 단, 이미 들어와 있는데 기록 방식이 'unknown'(예전 가져오기)이면 이번에 읽은 방식으로 채운다(`updated`).
+ * → { added, skipped, total, updated, manual(이번에 읽은 것 중 손 입력으로 보는 기록 수), merged(같은 달리기로 합친 기록 수), ids }
+ */
 export function mergeRuns(store, items) {
   const existing = store.get('runs') ?? [];
   const ids = new Set(existing.map(r => r.id));
+  const gone = mergedIds(store); // 이미 같은 달리기로 합쳐서 치운 기록은 다시 가져와도 되살리지 않는다
   const fresh = [];
-  let skipped = 0;
+  const byId = new Map(existing.map(r => [r.id, r]));
+  let skipped = 0, updated = 0, manual = 0;
   for (const item of items) {
     const run = toRun(item);
-    if (!run || ids.has(run.id)) { skipped++; continue; }
+    if (run?.recordingMethod === 'manual') manual++;
+    if (run && ids.has(run.id)) {
+      const old = byId.get(run.id);
+      if (old && (!old.recordingMethod || old.recordingMethod === 'unknown') && run.recordingMethod !== 'unknown') { old.recordingMethod = run.recordingMethod; updated++; }
+    }
+    if (!run || ids.has(run.id) || gone.has(run.id)) { skipped++; continue; }
     ids.add(run.id);
     fresh.push(run);
   }
-  if (fresh.length) store.set('runs', [...existing, ...fresh]);
-  return { added: fresh.length, skipped, total: items.length, ids: fresh.map(r => r.id) };
+  if (!fresh.length && !updated) return { added: 0, skipped, total: items.length, updated, manual, merged: 0, ids: [] };
+  // 시간이 겹치는 기록(앱 GPS ↔ 헬스 커넥트, 헬스 커넥트 안의 다른 출처)은 한 번에 저장하면서 하나로 합친다(core/run-merge.js)
+  const { merged } = transact(store, draft => {
+    draft.set('runs', [...existing, ...fresh]);
+    return consolidateInto(draft);
+  });
+  const left = new Map((store.get('runs') ?? []).map(r => [r.id, r]));
+  const added = fresh.filter(r => left.has(r.id));
+  return { added: added.length, skipped, total: items.length, updated, manual, merged: merged.length, ids: added.filter(r => !left.get(r.id).applied).map(r => r.id) };
 }
 
 /**

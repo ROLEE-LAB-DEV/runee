@@ -17,9 +17,17 @@ const run = (cmd, args, cwd) => {
 };
 writeFileSync(join(mobile, 'android', 'local.properties'), `sdk.dir=${env.ANDROID_HOME.split(String.fromCharCode(92)).join('/')}\n`);
 run('node', ['scripts/sync-web.mjs'], mobile);
+// 빌드 번호: versionCode = 1970년부터 지난 분(빌드마다 커지고 int 범위 안), 화면에서 읽을 수 있게 같은 값을 앱 파일 안에 넣는다(app/core/build-info.js가 읽음, 웹에는 없음 → "웹 판")
+const now = new Date();
+const p2 = n => String(n).padStart(2, '0');
+const versionCode = Math.floor(now.getTime() / 60000);
+const versionName = `0.1.${now.getFullYear()}${p2(now.getMonth() + 1)}${p2(now.getDate())}`;
+const builtAt = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())} ${p2(now.getHours())}:${p2(now.getMinutes())}`;
+writeFileSync(join(mobile, 'www', 'app', 'build-info.json'), JSON.stringify({ versionCode, versionName, builtAt }));
+console.log(`빌드 번호: ${versionCode} (${versionName}, ${builtAt})`);
 run('npx', ['cap', 'sync'], mobile);
 const android = join(mobile, 'android');
-run(`"${join(android, process.platform === 'win32' ? 'gradlew.bat' : 'gradlew')}"`, ['assembleDebug'], android);
+run(`"${join(android, process.platform === 'win32' ? 'gradlew.bat' : 'gradlew')}"`, ['assembleDebug', `-PruneeVersionCode=${versionCode}`, `-PruneeVersionName=${versionName}`], android);
 const apk = join(mobile, 'android', 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk');
 mkdirSync(join(mobile, 'out'), { recursive: true });
 copyFileSync(apk, join(mobile, 'out', 'runee-debug.apk'));

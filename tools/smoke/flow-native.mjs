@@ -1,0 +1,257 @@
+// "폰 앱 흉내" 흐름: 가짜 window.Capacitor(fake-phone.mjs)를 넣은 채 폰에서 쓰는 길을 차례로 밟는다.
+// 처음 설정 → 헬스 커넥트 지난 8주 가져오기 → 성장 연출 → 다시 가져오기(중복 없음) → 위치 기록 → 인증 공유·저장 → 백업·요약 내보내기.
+// 앱이 아직 못 고친 곳은 실패로 남기고(무엇이 실패인지 글로), 실패해도 다음 묶음은 이어서 돈다.
+// 폰 실기기 웹뷰에서도 같은 흐름을 쓴다(fakePhone: false). 그때는 헬스 커넥트가 진짜 기록을 주므로 개수는 확인하지 않는다.
+import { setTimeout as sleep } from 'node:timers/promises';
+import { until } from './browser.mjs';
+import { findControl } from './flow.mjs';
+import { clearCalls, readCalls } from './fake-phone.mjs';
+import { driveRoute, makeRoute } from './route.mjs';
+
+export async function flowNative(page, url, step, options = {}) {
+  const { fakePhone = true, routeKm = 0.5, routeStepM = 8, routeIntervalMs = 700, notes = [] } = options;   // 길 점 간격(m)·보내는 간격(ms)
+  const note = (text) => notes.push(text);
+  const wait = (expression, description, timeout) => until(async () => {
+    try { return await page.eval(expression); }
+    catch (error) {
+      if (!/context was destroyed|Cannot find context/i.test(error.message)) throw error;
+      return false;
+    }
+  }, description, timeout);
+  const control = (label, scope = 'body', click = true, timeout) =>
+    wait(`(${findControl})(${JSON.stringify(label)}, ${JSON.stringify(scope)}, ${click})`, `‘${label}’ 버튼`, timeout);
+  const route = id => wait(`document.body?.dataset.route === ${JSON.stringify(id)}
+    && Boolean(document.querySelector('#screen .rn-mount > *'))`, `${id} 화면`);
+  const heading = label => wait(`Array.from(document.querySelectorAll('#screen h1, #screen h2, #screen h3')).some(
+    el => el.textContent.trim() === ${JSON.stringify(label)})`, `‘${label}’ 제목`);
+  const navigate = async hash => {
+    const result = await page.send('Page.navigate', { url: url + hash });
+    if (result.errorText) throw new Error(result.errorText);
+  };
+  const to = async (id, label, scope = '#tabs') => { await control(label, scope); await route(id); };
+  const escape = async () => {
+    for (const type of ['keyDown', 'keyUp']) {
+      await page.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    }
+  };
+  const group = async task => {
+    try { await task(); } catch (error) { if (error.name !== 'SmokeStepError') throw error; }
+  };
+  const progress = "document.querySelector('.rn-onboarding__dots')?.getAttribute('aria-label')";
+  // 가져오기 단추 바로 아래 글(화면에 role=status 가 여럿이라 단추 기준으로 찾는다)
+  const status = `(() => { const b = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === '지난 8주 가져오기'); return b?.parentElement.querySelector('[role="status"]')?.textContent.trim() ?? ''; })()`;
+  const calls = async (plugin, method) => (await readCalls(page)).filter(c => c.plugin === plugin && (!method || c.method === method));
+  /** 달리기 탭 → (기록이 이미 있으면 가장 최근 기록 화면이 열리므로) 기록 추가 화면 */
+  const openImport = async () => {
+    await to('run', '달리기');
+    const has = () => page.eval(`Boolean([...document.querySelectorAll('#screen button')].find(b => b.textContent.trim() === '지난 8주 가져오기'))`);
+    if (!await has()) await control('기록 추가', '#screen');
+    await wait(`Boolean([...document.querySelectorAll('#screen button')].find(b => b.textContent.trim() === '지난 8주 가져오기'))`, '기록 추가 화면');
+  };
+  const sheetOpen = "Boolean(document.querySelector('#device .rn-sheet'))";
+
+  /** 시스템 허락 창 앞의 우리 안내 창이 뜨면 '계속'을 누른다(이미 물었으면 뜨지 않는다) */
+  const continueNotice = async (timeout = 2500) => {
+    try { await until(() => page.eval(sheetOpen), '안내 창', timeout); } catch { return false; }
+    // 시트가 둘 이상일 수 있어 모든 시트에서 찾는다
+    const click = `(() => { const b = [...document.querySelectorAll('#device .rn-sheet button')].find(x => x.textContent.trim() === '계속' && x.getClientRects().length); if (b) b.click(); return Boolean(b); })()`;
+    try { await until(() => page.eval(click), '‘계속’ 버튼', 3000); } catch { return false; }
+    return true;
+  };
+
+  /** 지난 8주 가져오기 단추를 누르고 결과 글을 돌려준다 */
+  const importHealth = async scope => {
+    await control('지난 8주 가져오기', scope);
+    await continueNotice();
+    return wait(`(() => { const t = ${status}; return t && !t.includes('읽는 중') ? t : false; })()`, '가져오기 결과 글', 20_000);
+  };
+
+  // ───── 1. 처음 설정 + 헬스 커넥트 연결 ─────
+  let healthText = '';
+  await group(async () => {
+    let current;
+    let count;
+    const readProgress = async expected => {
+      const label = await wait(progress, '처음 설정 진행 단계');
+      const [, total, index] = label.match(/^전체 (\d+)단계 중 (\d+)단계$/) ?? [];
+      if (Number(index) !== expected) throw new Error(`처음 설정 ${expected}단계를 읽지 못했어요. (${label})`);
+      current = label;
+      return Number(total);
+    };
+    await step('폰 흉내 처음 설정 01', true, async () => {
+      if (fakePhone) await clearCalls(page).catch(() => {});
+      await navigate('');
+      await route('onboarding');
+      count = await readProgress(1);
+      const platform = await page.eval('window.Capacitor?.getPlatform?.() ?? "web"');
+      if (fakePhone && platform !== 'android') throw new Error(`가짜 폰이 안 들어갔어요. (${platform})`);
+    });
+    const advance = () => page.eval(`(() => {
+      const page = document.querySelector('.rn-onboarding');
+      const name = page.querySelector('#rn-onboarding-name');
+      const answer = page.querySelector('[role="group"] button.rn-choice:not(.rn-onboarding__picture-choice)');
+      if (name) { name.value = '점검러너'; name.dispatchEvent(new Event('input', { bubbles: true })); }
+      answer?.click();
+      return page.querySelector('footer button')?.textContent.trim() ?? [...page.querySelectorAll('button')].at(-1)?.textContent.trim();
+    })()`).then(next => {
+      if (!['다음', '캐릭터 만들기', '나중에', '시작하기'].includes(next)) throw new Error(`처음 설정 진행 버튼을 찾지 못했어요. (${next})`);
+      return control(next, '.rn-onboarding');
+    });
+    for (let index = 2; index <= count; index++) {
+      await step(`폰 흉내 처음 설정 ${String(index).padStart(2, '0')}`, true, async () => {
+        const hasHealth = await page.eval(`Boolean([...document.querySelectorAll('.rn-onboarding button')].find(b => b.textContent.trim() === '지난 8주 가져오기'))`);
+        if (hasHealth && !healthText) {
+          healthText = await importHealth('.rn-onboarding');
+          note(`처음 설정 헬스 커넥트 가져오기 결과 글: ${healthText}`);
+        }
+        const previous = current;
+        await advance();
+        await wait(`Boolean((${progress}) && (${progress}) !== ${JSON.stringify(previous)})`, '다음 설정 단계');
+        await readProgress(index);
+      });
+    }
+    await step('폰 흉내 첫 선물', true, async () => {
+      await advance();
+      await heading('첫 선물');
+      await wait("window.runee?.store.get('app')?.onboarded", '처음 설정 저장');
+      if (!healthText) throw new Error('처음 설정에서 ‘지난 8주 가져오기’ 단추를 못 찾았어요.');
+    });
+    await step('폰 흉내 홈', false, async () => {
+      await control('홈으로', '#screen');
+      await route('home');
+    });
+  });
+  if (!await page.eval("Boolean(window.runee?.store.get('app')?.onboarded)").catch(() => false)) return;
+
+  // ───── 2. 성장 연출 ─────
+  await group(async () => {
+    await step('가져온 기록 확인 + 성장 연출', true, async () => {
+      const runs = await page.eval(`(window.runee.store.get('runs') ?? []).filter(r => r.source === 'health').map(r => ({ id: r.id, d: r.distanceM, s: r.durationSec, m: r.recordingMethod, at: r.startedAt, src: r.sourceName }))`);
+      note(`가져온 기록 ${runs.length}개 · 손 입력 ${runs.filter(r => r.m === 'manual').length}개 · ${runs.map(r => `${r.src}:${Math.round(r.d)}m:${r.m}`).join(', ')}`);
+      if (fakePhone) {
+        if (runs.some(r => r.d < 100)) throw new Error('너무 짧은 기록(60m)이 들어왔어요.');
+        if (runs.some(r => r.d >= 15000)) throw new Error('달리기가 아닌 기록(자전거)이 들어왔어요.');
+        if (runs.length < 7) throw new Error(`가져온 기록이 적어요. (${runs.length}개, 기대 8개 안팎)`);
+        const near = runs.filter((a, i) => runs.some((b, j) => i < j && Math.abs(Date.parse(a.at) - Date.parse(b.at)) < 5 * 60_000));
+        if (near.length) throw new Error(`겹치는 기록 ${near.length}쌍이 둘 다 들어왔어요(같은 달리기를 두 앱이 올린 것). 성장에 두 번 반영돼요.`);
+        if (!/손|직접/.test(healthText)) note('손 입력 기록 안내 문구가 가져오기 결과 글에 없어요.');
+      }
+      let applied = 0;
+      for (let i = 0; i < 12; i++) {
+        if (!await page.eval(`(${findControl})('성장에 반영하기', '#screen', true)`)) break;
+        await wait(`Boolean(document.querySelector('#device .rn-sheet'))`, '성장 연출 창');
+        applied++;
+        if (applied === 1) {
+          const text = await page.eval("document.querySelector('#device .rn-sheet')?.textContent.replace(/\\s+/g, ' ').trim().slice(0, 200)");
+          note(`성장 연출 첫 창: ${text}`);
+        }
+        await escape();
+        await wait(`!${sheetOpen}`, '성장 연출 창 닫기');
+        await page.eval('void 0');
+        await new Promise(r => setTimeout(r, 400));
+      }
+      if (!applied) throw new Error('홈에 ‘성장에 반영하기’ 단추가 없어요(가져온 기록이 성장에 반영되지 않음).');
+      note(`성장에 반영한 기록 ${applied}개`);
+    });
+  });
+
+  // ───── 3. 다시 가져오기: 중복이 없어야 한다 ─────
+  await group(async () => {
+    await step('다시 가져오기(중복 없음)', true, async () => {
+      await openImport();
+      const before = await page.eval("(window.runee.store.get('runs') ?? []).length");
+      const text = await importHealth('#screen');
+      const after = await page.eval("(window.runee.store.get('runs') ?? []).length");
+      note(`다시 가져오기 결과 글: ${text}`);
+      if (fakePhone && after !== before) throw new Error(`같은 기록을 다시 가져왔더니 기록이 ${before}개 → ${after}개로 늘었어요.`);
+    });
+  });
+
+  // ───── 4. 위치 기록(가짜 경로) ─────
+  let recorded = false;
+  await group(async () => {
+    await step('위치 기록 시작', true, async () => {
+      await openImport();
+      await control('시작', '#screen');
+      await continueNotice();
+      await wait("/위치를 기록하고 있어요/.test(document.querySelector('#screen')?.textContent ?? '')", '위치 기록 시작 글', 15_000);
+    });
+    await step('위치 기록 중(가짜 경로)', true, async () => {
+      const points = makeRoute({ km: routeKm, stepM: routeStepM });
+      await driveRoute((method, params) => page.send(method, params), points, { intervalMs: routeIntervalMs });
+      const text = await page.eval("document.querySelector('.j4-recording')?.textContent.trim()");
+      note(`위치 기록 화면 값(${(routeKm * 1000)}m 길): ${text}`);
+    });
+    await step('위치 기록 끝 → 저장', true, async () => {
+      await control('종료', '#screen');
+      await wait(`(window.runee.store.get('runs') ?? []).some(r => r.source === 'gps')`, '달린 길 저장', 15_000);
+      recorded = true;
+    });
+  });
+
+  // ───── 5. 인증 카드: 공유·저장은 시스템 공유 창으로 ─────
+  await group(async () => {
+    await step('인증 만들기(폰)', true, async () => {
+      if (!recorded) throw new Error('위치 기록이 저장되지 않아 이 단계를 건너뛰어요.');
+      await control('인증 만들기', '#screen');
+      await route('share');
+      await wait(`(() => {
+        const box = document.querySelector('.j4-confirm input');
+        if (!box) return false;
+        if (!box.checked) box.click();
+        return box.checked;
+      })()`, '가려진 결과 확인');
+    });
+    await step('인증 공유하기 → 공유 창 호출', true, async () => {
+      await clearCalls(page);
+      await control('공유하기', 'body', true, 25_000);
+      await continueNotice(15_000);   // 인증 그림을 만든 뒤에야 허락 안내가 떠서 오래 기다린다
+      if (!fakePhone) {   // 실기기: 폰의 진짜 공유 창이 뜬다. 뜬 것은 tools/phone 이 앞 화면을 보고 확인·닫는다(조작기록.md)
+        await sleep(5000);
+        note('실기기: 공유하기를 눌렀어요. 공유 창이 떴는지는 조작기록.md 와 캡처로 확인해요.');
+        return;
+      }
+      await wait(`JSON.parse(sessionStorage.getItem('__phoneCalls') || '[]').some(c => c.plugin === 'Share')`, '공유 호출', 20_000)
+        .catch(async () => {
+          const seen = (await readCalls(page)).map(c => `${c.plugin}.${c.method}`).join(',') || '호출 없음';
+          const text = await page.eval("document.querySelector('.j4-caption[role=status]')?.textContent ?? ''");
+          throw new Error(`공유하기를 눌렀는데 폰 공유 창(Share.share) 호출이 없어요. 호출: ${seen} · 화면 글: ${text}`);
+        });
+      const share = (await calls('Share', 'share')).at(-1);
+      const file = (await calls('Filesystem', 'writeFile')).at(-1);
+      note(`공유 호출: 파일 ${share.info.files}개, 이름 ${file?.info.path}, 변환 글자 수 ${file?.info.base64Chars}`);
+      if (!file?.info.base64Chars) throw new Error('공유할 파일이 비어 있어요.');
+    });
+    await step('인증 저장하기 → 공유 창 호출', true, async () => {
+      await clearCalls(page);
+      await control('저장', 'body', true, 25_000);
+      if (!fakePhone) { await sleep(5000); note('실기기: 저장하기를 눌렀어요(공유 창 → 조작기록.md).'); return; }
+      await wait(`JSON.parse(sessionStorage.getItem('__phoneCalls') || '[]').some(c => c.plugin === 'Share' || c.method === 'anchor-download')`, '저장 호출', 20_000);
+      if ((await calls('web', 'anchor-download')).length && !(await calls('Share')).length) {
+        throw new Error('저장이 <a download> 로 가요. 폰 웹뷰에서는 저장되지 않아요.');
+      }
+    });
+  });
+
+  // ───── 6. 설정: 백업 파일·요약 내보내기 ─────
+  await group(async () => {
+    await step('설정 열기(폰)', false, async () => {
+      if (await page.eval("Boolean(document.body?.dataset.immersive)")) { await navigate('#/home'); await route('home'); }
+      await to('settings', '설정', '#screen');
+      await heading('설정');
+    });
+    for (const [label, what] of [['백업 파일 만들기', '백업 파일'], ['요약 내려받기', '기록 요약']]) {
+      await step(`${what} 내보내기`, true, async () => {
+        await clearCalls(page);
+        await control(label, '#screen');
+        await new Promise(r => setTimeout(r, 1200));
+        if (!fakePhone) { await sleep(4000); note(`${what}: 실기기에서 눌렀어요(공유 창 → 조작기록.md).`); return; }
+        const share = (await calls('Share', 'share')).length;
+        const anchor = (await calls('web', 'anchor-download'))[0];
+        if (share) { note(`${what}: 폰 공유 창 호출됨`); return; }
+        if (anchor) throw new Error(`${what}가 <a download>(${anchor.info.name})로만 가요. 폰 웹뷰에서는 저장되지 않으니 공유 창(native.saveFile)로 보내야 해요.`);
+        throw new Error(`${what}를 눌렀는데 공유·내려받기 호출이 아무것도 없어요.`);
+      });
+    }
+  });
+}

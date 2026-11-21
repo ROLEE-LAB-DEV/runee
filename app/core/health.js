@@ -4,7 +4,7 @@
 //   · 과거 접근(30일 넘는 기록)은 헬스 커넥트에만 있는 권한이다(HealthKit은 제한 없음 → 요청하지 않는다).
 //   · HealthKit은 "읽기를 거부했는지"를 앱에 알려 주지 않는다(개인정보 보호). 그래서 아이폰에서는 허락 창을 띄운 뒤
 //     허용 여부를 알 수 없고(required: null), 가져오기가 빈 결과로 돌아오면 "기록이 없거나 건강 앱에서 허용하지 않았어요"로 안내한다.
-//   · 플러그인이 기록 방식(직접·자동·손 입력)과 경로를 알려 주지 않는 한계는 두 플랫폼이 같다.
+//   · 기록 방식(직접·자동·손 입력)은 안드로이드는 mobile/patches의 고침이 recordingMethod로, 아이폰은 플러그인이 싣는 metadata.HKWasUserEntered로 읽는다(recordingMethod 함수). 경로를 알려 주지 않는 한계는 두 플랫폼이 같다.
 import { getPlugin, platform } from './native.js';
 
 // ───────────────────────── 헬스 커넥트(안드로이드) · 건강(아이폰) ─────────────────────────
@@ -87,6 +87,7 @@ export const health = {
         distanceM,
         ...(avgHeartRate != null && { avgHeartRate }),
         sourceName: w.sourceName ?? null,
+        recordingMethod: recordingMethod(w),
       });
     }
     return runs;
@@ -94,6 +95,20 @@ export const health = {
 
   async openSettings(env) { return (await getPlugin('Health', env)).api?.openHealthConnectSettings?.(); },
 };
+
+/**
+ * 플러그인이 준 운동 기록 한 줄 → 엔진의 recordingMethod('active'|'auto'|'manual'|'unknown').
+ * 안드로이드: 고친 플러그인의 w.recordingMethod(active·auto·manual·unknown). 아이폰: w.metadata.HKWasUserEntered('1'·'true'면 손 입력).
+ * 값이 없거나 모르는 값이면 'unknown'(엔진이 성장에 쓰되 손 입력으로 보지 않는다).
+ */
+export function recordingMethod(w) {
+  const raw = String(w?.recordingMethod ?? '').toLowerCase();
+  if (raw === 'active' || raw === 'auto' || raw === 'manual') return raw;
+  const entered = w?.metadata?.HKWasUserEntered;
+  if (entered === true || entered === 1 || entered === '1' || String(entered).toLowerCase() === 'true') return 'manual';
+  if (entered === false || entered === 0 || entered === '0' || String(entered).toLowerCase() === 'false') return 'active';
+  return 'unknown';
+}
 
 export const RUN_TYPES = new Set(['running', 'runningTreadmill', 'trackAndField']);
 

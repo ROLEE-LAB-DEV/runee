@@ -1,7 +1,7 @@
 import { until } from './browser.mjs';
 
 // These helpers execute inside the app tab through Runtime.evaluate.
-function findControl(label, scope, action) {
+export function findControl(label, scope, action) {
   const root = document.querySelector(scope);
   if (!root) return false;
   const button = [...root.querySelectorAll('button, a[href], [role="button"]')].find(el => {

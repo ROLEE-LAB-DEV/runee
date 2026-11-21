@@ -5,6 +5,10 @@ import { cpSync, rmSync, mkdirSync, writeFileSync, readdirSync, statSync } from 
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyPlist, privacyHtml } from './apply-permission-copy.mjs';
+import { applyPatches } from './apply-patches.mjs';
+
+// 플러그인 고침(손 입력 기록 구분 등)을 먼저 덮어쓴다. 맞지 않으면 여기서 멈춘다.
+try { applyPatches(); } catch (e) { console.error('플러그인 고침 실패:', e.message); process.exit(1); }
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const www = join(root, 'mobile', 'www');

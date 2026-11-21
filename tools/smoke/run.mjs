@@ -1,127 +1,43 @@
 import { mkdir, readdir, unlink, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { withBrowser } from './browser.mjs';
+import { firstLine, measure, monitor, report } from './lib.mjs';
 import { flow } from './flow.mjs';
+import { flowNative } from './flow-native.mjs';
+import { installFakePhone } from './fake-phone.mjs';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 const output = fileURLToPath(new URL('./결과/', import.meta.url));
 const screens = 'onboarding home growth wardrobe goals shop contests battle run share records settings'.split(' ');
 const sizes = { 360: 780, 412: 915 };
-const firstLine = value => String(value ?? '').split(/\r?\n/, 1)[0];
-const md = value => String(value).replace(/[<>|]/g, character => ({ '<': '&lt;', '>': '&gt;', '|': '&#124;' })[character]);
-
-function monitor(page) {
-  const requests = new Map();
-  let active;
-  let lastChange = 0;
-  page.onEvent = (event, data) => {
-    if (event === 'Network.requestWillBeSent') {
-      requests.set(data.requestId, { url: data.request.url, row: active });
-      lastChange = Date.now();
-    }
-    if (event === 'Network.responseReceived' && data.response.status >= 400) {
-      const row = requests.get(data.requestId)?.row ?? active;
-      row?.requests.add(`HTTP ${data.response.status} ${data.response.url}`);
-    }
-    if (event === 'Network.loadingFinished' || event === 'Network.loadingFailed') {
-      const request = requests.get(data.requestId);
-      requests.delete(data.requestId);
-      lastChange = Date.now();
-      if (event === 'Network.loadingFailed') {
-        // Chrome denies the app's save download. The blob preview is verified separately.
-        if (data.canceled && request?.url.startsWith('blob:')) return;
-        (request?.row ?? active)?.requests.add(`${data.errorText} ${request?.url ?? data.requestId}`);
-      }
-    }
-    if (event === 'Runtime.exceptionThrown') {
-      const info = data.exceptionDetails;
-      active?.errors.push(firstLine(info.exception?.description ?? info.text));
-    }
-    if (event === 'Runtime.consoleAPICalled' && data.type === 'error') {
-      active?.errors.push(data.args.map(arg => firstLine(arg.value ?? arg.description ?? arg.type)).join(' '));
-    }
-    if (event === 'Log.entryAdded' && data.entry.level === 'error') {
-      const { text, url } = data.entry;
-      active?.errors.push(firstLine(text) + (url ? ` (${url})` : ''));
-    }
-  };
-  return {
-    begin(row) { active = row; lastChange = Date.now(); },
-    async settle() {
-      const until = Date.now() + 1800;
-      while (Date.now() < until && (requests.size || Date.now() - lastChange < 250)) await delay(80);
-    },
-  };
-}
-
-function measure() {
-  const width = window.innerWidth;
-  const scrollWidth = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
-  const controls = document.querySelectorAll(
-    'button, a[href], input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="tab"], [role="radio"], [role="switch"], [role="checkbox"]',
-  );
-  const modal = document.querySelector('dialog[open]');
-  const small = [...controls].filter(el => {
-    if (modal && !modal.contains(el)) return false;
-    if (el.closest('[inert], [aria-hidden="true"]') || el.matches(':disabled, [aria-disabled="true"]')) return false;
-    const { width, height } = el.getBoundingClientRect();
-    return width > 1 && height > 1 && (width < 44 || height < 44) && getComputedStyle(el).visibility === 'visible';
-  }).length;
-  const title = document.querySelector('#screen h1')?.textContent.trim();
-  const appError = document.querySelector('#screen .rn-err')?.textContent.trim();
-  return { width, scrollWidth, small, title, appError };
-}
-
-function report(rows, width, height, only) {
-  const issues = rows.filter(row => row.errors.length || row.requests.size || row.failure || row.scrollWidth > row.width);
-  const shown = rows.filter(row => row.capture || issues.includes(row));
-  const lines = [
-    '# 앱 자동 흐름 점검', '',
-    `- 실행 시각 ${new Date().toLocaleString('sv-SE')}`,
-    `- 화면 크기 ${width} × ${height} CSS px`,
-    `- 범위 ${only ? [...only].join(', ') : '전체'}`,
-    `- 점검 ${shown.length}개 · 오류 화면 또는 단계 ${issues.length}개`, '',
-    '| 화면 | 오류 | 실패한 요청 | 넘침 | 작은 단추 | 캡처 파일 |',
-    '| --- | ---: | ---: | --- | ---: | --- |',
-    ...shown.map(row => {
-      const overflow = row.width ? row.scrollWidth > row.width ? `있음 (${row.scrollWidth} / ${row.width}px)` : '없음' : '—';
-      const label = row.title && row.name.startsWith('처음 설정 ') ? `${row.name} · ${row.title}` : row.name;
-      const errors = row.failure ? `${row.errors.length} + 흐름 실패` : row.errors.length;
-      return `| ${md(label)} | ${errors} | ${row.requests.size} | ${overflow} | ${row.small ?? '—'} | ${row.capture ? `[${row.capture}](${row.capture})` : '—'} |`;
-    }), '',
-  ];
-  for (const row of issues) {
-    lines.push(`### ${md(row.name)}`, '');
-    if (row.failure) {
-      const [message, ...detail] = row.failure.split(/\r?\n/).filter(Boolean);
-      lines.push(`- 흐름 실패 · ${md(message)}`);
-      for (const line of detail) lines.push(`  - ${md(line)}`);
-    }
-    if (row.scrollWidth > row.width) lines.push(`- 가로 넘침 · ${row.scrollWidth}px > ${row.width}px`);
-    for (const error of row.errors) lines.push(`- 콘솔 · ${md(error)}`);
-    for (const request of row.requests) lines.push(`- 요청 · ${md(request)}`);
-    lines.push('');
-  }
-  if (!issues.length) lines.push('콘솔 오류, 요청 실패, 가로 넘침, 흐름 실패가 없었습니다.', '');
-  return { markdown: lines.join('\n'), issueCount: issues.length };
-}
-
 async function main() {
   const { values } = parseArgs({ options: {
     width: { type: 'string', default: '360' },
     only: { type: 'string' },
+    native: { type: 'boolean' },          // 폰 앱(Capacitor) 흉내 모드
+    phone: { type: 'boolean' },           // 실제 폰의 웹뷰에 연결(tools/phone)
+    km: { type: 'string', default: '0.5' },
+    'step-m': { type: 'string', default: '8' },
+    'interval-ms': { type: 'string', default: '700' },
+    out: { type: 'string' },              // 결과를 둘 폴더(기본 tools/smoke/결과)
     help: { type: 'boolean', short: 'h' },
   } });
   if (values.help) {
-    console.log(`node tools/smoke/run.mjs [--width 360|412] [--only ${screens.join(',')}]`);
+    console.log(`node tools/smoke/run.mjs [--width 360|412] [--only ${screens.join(',')}]
+node tools/smoke/run.mjs --native [--width 412] [--km 0.5]   (폰 앱 흉내)
+node tools/smoke/run.mjs --phone   (USB로 꽂은 폰의 runee 웹뷰, tools/phone/README.md)`);
     return;
   }
-  const width = Number(values.width);
-  const height = sizes[width];
-  if (!height) throw new Error('--width는 360 또는 412를 지정해 주세요.');
+  const mode = values.phone ? 'phone' : values.native ? 'native' : 'web';
+  let width = Number(values.width);
+  let height = sizes[width];
+  if (mode !== 'phone' && !height) throw new Error('--width는 360 또는 412를 지정해 주세요.');
+  const outDir = values.out ? resolve(values.out) : output;
+  const prefix = mode === 'web' ? '화면' : mode === 'native' ? '폰흉내' : '폰';
+  const notes = [];
   const only = values.only === undefined ? null : new Set(values.only.split(',').map(id => id.trim()));
   if (only && [...only].some(id => !screens.includes(id))) throw new Error(`--only 화면 이름: ${screens.join(', ')}`);
 
@@ -137,11 +53,24 @@ async function main() {
   };
   const images = new Map();
   try {
-    await withBrowser(repo, width, height, abort.signal, async (page, browser, url) => {
+    const withTarget = mode === 'phone'
+      ? (await import('../phone/webview.mjs')).withPhoneWebview.bind(null, abort.signal)
+      : run => withBrowser(repo, width, height, abort.signal, run);
+    await withTarget(async (page, browser, url) => {
       const events = monitor(page);
       const startup = newRow('브라우저 초기화');
       events.begin(startup);
       await Promise.all(['Page', 'Runtime', 'Log', 'Network'].map(domain => page.send(`${domain}.enable`)));
+      if (mode === 'phone') {
+        // 폰은 화면 크기를 바꾸지 않는다: 지금 폭을 기준으로 삼는다
+        width = await page.eval('window.innerWidth');
+        height = await page.eval('window.innerHeight');
+      }
+      if (mode === 'native') {
+        await installFakePhone(page, 'android');
+        // 위치 읽기(navigator.geolocation)는 크롬이 허락한 것으로 둔다(폰에서는 안드로이드 권한이 같은 일을 한다)
+        await browser.send('Browser.grantPermissions', { origin: new URL(url).origin, permissions: ['geolocation'] });
+      }
       const step = async (name, capture, action) => {
         abort.signal.throwIfAborted();
         const row = newRow(name);
@@ -154,7 +83,7 @@ async function main() {
             Object.assign(row, await page.eval(`(${measure})()`));
             if (row.appError && !row.failure) row.failure = firstLine(row.appError);
             if (row.width !== width && !row.failure) row.failure = `뷰포트가 ${width}px 대신 ${row.width}px로 열렸어요.`;
-            const name = `화면-${String(images.size + 1).padStart(2, '0')}.png`;
+            const name = `${prefix}-${String(images.size + 1).padStart(2, '0')}.png`;
             const { data } = await page.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
             images.set(name, Buffer.from(data, 'base64'));
             row.capture = name;
@@ -163,7 +92,11 @@ async function main() {
         if (capture || row.failure) console.log(`${row.failure ? '실패' : '확인'} · ${name}${row.failure ? ' · ' + row.failure : ''}`);
         if (row.failure) throw Object.assign(new Error(row.failure), { name: 'SmokeStepError' });
       };
-      await flow(page, url, only, step);
+      if (mode === 'native') {
+        await flowNative(page, url, step, { fakePhone: true, routeKm: Number(values.km), routeStepM: Number(values['step-m']), routeIntervalMs: Number(values['interval-ms']), notes });
+      } else if (mode === 'phone') {
+        await flowNative(page, url, step, { fakePhone: false, routeKm: Number(values.km), routeStepM: Number(values['step-m']), routeIntervalMs: Number(values['interval-ms']), notes });
+      } else await flow(page, url, only, step);
       await events.settle();
     });
   } catch (error) {
@@ -173,14 +106,17 @@ async function main() {
     process.off('SIGTERM', interrupt);
   }
 
-  const { markdown, issueCount } = report(rows, width, height, only);
-  await mkdir(output, { recursive: true });
-  for (const [name, data] of images) await writeFile(join(output, name), data);
-  for (const name of await readdir(output)) {
-    if (/^화면-\d+\.png$/.test(name) && !images.has(name)) await unlink(join(output, name));
+  if (notes.length) rows.push({ name: '관찰 기록', errors: [], requests: new Set(), notes });
+  const title = { web: '앱 자동 흐름 점검', native: '앱 자동 흐름 점검 · 폰 앱 흉내(가짜 Capacitor)', phone: '앱 자동 흐름 점검 · 실제 폰 웹뷰' }[mode];
+  const { markdown, issueCount } = report(rows, width, height, only, { title });
+  const reportName = { web: '최근.md', native: '최근-폰흉내.md', phone: '흐름점검.md' }[mode];
+  await mkdir(outDir, { recursive: true });
+  for (const [name, data] of images) await writeFile(join(outDir, name), data);
+  for (const name of await readdir(outDir)) {
+    if (name.startsWith(`${prefix}-`) && /^.+-\d+\.png$/.test(name) && !images.has(name)) await unlink(join(outDir, name));
   }
-  await writeFile(join(output, '최근.md'), markdown, 'utf8');
-  console.log(`결과 · tools/smoke/결과/최근.md · 문제 ${issueCount}개 화면 또는 단계`);
+  await writeFile(join(outDir, reportName), markdown, 'utf8');
+  console.log(`결과 · ${join(outDir, reportName)} · 문제 ${issueCount}개 화면 또는 단계`);
   process.exitCode = issueCount ? 1 : 0;
 }
 

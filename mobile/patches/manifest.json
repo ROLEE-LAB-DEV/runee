@@ -1,0 +1,13 @@
+{
+  "package": "@capgo/capacitor-health",
+  "version": "8.13.0",
+  "why": "헬스 커넥트 운동 기록의 recordingMethod(직접·자동·손 입력)를 queryWorkouts 결과에 싣는다. 원칙 7: 손 입력 기록은 성장·대회에 쓰지 않는다. 아이폰은 플러그인이 이미 metadata(HKWasUserEntered)를 싣고 있어 고치지 않는다.",
+  "files": [
+    {
+      "target": "android/src/main/java/app/capgo/plugin/health/HealthManager.kt",
+      "patch": "HealthManager.kt",
+      "originalSha256": "7722d86917380f894cab0b5713f3afc99b991234c39d7619fa9c722109093c90",
+      "patchedSha256": "7121994c767914dfe935e70f2f1503524845f2a2f06fdb5cbbd8b1bb74e0ffa5"
+    }
+  ]
+}

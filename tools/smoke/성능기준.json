@@ -1,0 +1,77 @@
+{
+  "when": "2026-11-21T12:00:08.499Z",
+  "slow": 4,
+  "viewport": "412x915",
+  "metrics": {
+    "처음 켠 폰(처음 설정) · 화면이 뜰 때까지(ms)": {
+      "value": 1071,
+      "unit": "ms",
+      "lowerIsBetter": true
+    },
+    "기록이 쌓인 폰(홈) · 화면이 뜰 때까지(ms)": {
+      "value": 525,
+      "unit": "ms",
+      "lowerIsBetter": true
+    },
+    "기록이 쌓인 폰(홈) · 첫 그림(FCP, ms)": {
+      "value": 848,
+      "unit": "ms",
+      "lowerIsBetter": true
+    },
+    "JS 메모리 · 홈(MB)": {
+      "value": 12.7,
+      "unit": "MB",
+      "lowerIsBetter": true
+    },
+    "대결 관전 · 평균 프레임(fps)": {
+      "value": 7.6,
+      "unit": "fps",
+      "lowerIsBetter": false
+    },
+    "대결 관전 · 느린 5% 프레임 시간(ms)": {
+      "value": 366.4,
+      "unit": "ms",
+      "lowerIsBetter": true
+    },
+    "대결 관전 · 가장 느린 프레임(ms)": {
+      "value": 1616,
+      "unit": "ms",
+      "lowerIsBetter": true
+    },
+    "대결 관전 · 33ms 넘는 프레임 비율(%)": {
+      "value": 40,
+      "unit": "%",
+      "lowerIsBetter": true
+    },
+    "JS 메모리 · 경주 뒤(MB)": {
+      "value": 3.8,
+      "unit": "MB",
+      "lowerIsBetter": true
+    },
+    "인증 그림 만들기(ms)": {
+      "value": 1852,
+      "unit": "ms",
+      "lowerIsBetter": true
+    },
+    "인증 영상 만들기(ms)": {
+      "value": 8450,
+      "unit": "ms",
+      "lowerIsBetter": true
+    },
+    "인증 GIF 만들기(ms)": {
+      "value": 32478,
+      "unit": "ms",
+      "lowerIsBetter": true
+    },
+    "JS 메모리 · 인증 만든 뒤(MB)": {
+      "value": 6.6,
+      "unit": "MB",
+      "lowerIsBetter": true
+    }
+  },
+  "notes": [
+    "그림: PNG 만들기 완료 0.9초 걸렸어요 · 1.3 MB",
+    "영상: MP4 만들기 완료 8.1초 걸렸어요 · 882 KB",
+    "GIF: GIF 만들기 완료 32.3초 걸렸어요 · 5.4 MB"
+  ]
+}
