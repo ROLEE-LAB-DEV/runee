@@ -1,18 +1,18 @@
+import * as native from './native.js';
+import * as health from './health.js';
+import * as TEXT from '../copy/permission-text.js';
 // 권한을 "그 기능을 처음 쓰는 순간" 묻는다 (원칙 10, 2026-11-19 화면 다듬기 2차).
 // 순서: 짧은 안내(우리 창) → 브라우저 권한 요청 → 결과를 settings.permissionsAsked[key]에 기록.
 // 기록 값: 'granted' 허용 / 'denied' 허용 안 함 / 'informed' 안내만 봄(브라우저에 따로 묻는 창이 없는 것) / 없음 = 아직 안 물음.
 // 거부해도 그 기능 말고는 모두 계속 쓸 수 있다. 쓰는 곳이 아직 없는 권한(알림·심박)은 묻지 않는다.
 export const PERMISSIONS = {
-  route: {
-    title: '위치', ask: '위치를 써도 될까요?',
-    notice: ['달리는 동안 위치를 이 기기에서 받아 달린 길을 기록해요.', '달린 길은 이 기기에만 저장돼요. 공유할 때는 출발·도착 근처가 자동으로 가려져요.', '허용하지 않아도 견본 기록과 파일 가져오기는 쓸 수 있어요.'],
-    how: '브라우저 주소창 왼쪽의 자물쇠(또는 설정 아이콘)를 누르고 "위치"를 "허용"으로 바꿔 주세요.',
-  },
-  photo: {
-    title: '사진(저장·공유)', ask: '인증 그림을 저장하거나 보내도 될까요?',
-    notice: ['만든 인증 그림·영상은 이 기기에 내려받거나 다른 앱으로 보내요.', '웹에서는 따로 허락 창이 뜨지 않아요. 폰 앱에서는 사진 보관함 허락을 한 번 물어요.'],
-    how: '웹에서는 따로 허락할 것이 없어요. 파일 저장은 브라우저의 다운로드 설정을 따라요.',
-  },
+  route: { title: TEXT.LOCATION.title, ask: TEXT.LOCATION.ask, notice: TEXT.LOCATION.notice, how: TEXT.LOCATION.how },
+  photo: { title: TEXT.PHOTO.title, ask: TEXT.PHOTO.ask, notice: TEXT.PHOTO.notice, how: TEXT.PHOTO.how },
+};
+
+// 폰 앱(감싸기) 안에서만 묻는 필수 권한. 설정 화면의 선택 권한 목록(PERMISSIONS)에는 넣지 않는다. 문구는 copy/permission-text.js.
+export const NATIVE_PERMISSIONS = {
+  get health() { return TEXT.health(native.healthStoreName()); },
 };
 
 const read = ctx => ctx.store.get('settings')?.permissionsAsked ?? {};
@@ -24,7 +24,7 @@ function record(ctx, key, value) {
 
 /** 우리 안내 창. 계속이면 true, 나중에·닫기면 false */
 function askNotice(ctx, key, signal) {
-  const spec = PERMISSIONS[key];
+  const spec = PERMISSIONS[key] ?? NATIVE_PERMISSIONS[key];
   return new Promise(resolve => {
     const device = document.getElementById('device');
     let done = false;
@@ -60,11 +60,24 @@ export async function browserState(key) {
  */
 export async function ensure(ctx, key, { signal } = {}) {
   if (signal?.aborted) return false;
-  if (!PERMISSIONS[key]) return true;
+  if (!PERMISSIONS[key] && !(NATIVE_PERMISSIONS[key] && native.isNative())) return true;
   const before = recorded(ctx, key);
   if (before) return true;
   if (!(await askNotice(ctx, key, signal)) || signal?.aborted) return false;
+  if (key === 'health') {
+    const got = await health.health.request(undefined, { heartRate: false, history: true });
+    if (signal?.aborted) return false;
+    if (got.required === false) { record(ctx, key, 'denied'); ctx.toast(`달린 기록을 읽지 못했어요. ${native.healthStoreName()}에서 다시 허용할 수 있어요.`); return false; }
+    record(ctx, key, got.required === null ? 'informed' : 'granted');   // 아이폰은 허용 여부를 알 수 없다
+    return true;
+  }
   if (key === 'route') {
+    // 폰 앱: 안드로이드 위치 권한을 먼저 묻는다(웹뷰의 위치 읽기는 그 권한을 쓴다)
+    if (native.isNative()) {
+      const asked = await native.location.request();
+      if (signal?.aborted) return false;
+      if (asked === 'denied') { record(ctx, key, 'denied'); ctx.toast('위치를 허용하지 않았어요. 견본 기록과 파일 가져오기는 그대로 쓸 수 있어요.'); return false; }
+    }
     const state = await browserState('route');
     if (signal?.aborted) return false;
     if (state === 'granted') { record(ctx, key, 'granted'); return true; }

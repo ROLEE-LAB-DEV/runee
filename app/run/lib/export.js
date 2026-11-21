@@ -1,3 +1,4 @@
+import {videoFormats as nativeVideoFormats, shareFiles as nativeShareFiles} from '../../core/native.js';
 import {CERT_EXPORT} from '../../copy/run-8.js';
 import {renderCard, renderStill} from './card.js';
 import {cardSize} from './card-layout.js';
@@ -147,9 +148,11 @@ export async function exportGif(spec, {width = 540, fps = 12, seconds = 8, onPro
   return {blob, ms: api.now() - start, bytes: blob.size, frames: result.frames};
 }
 
-function supportedVideoTypes(MediaRecorder, canvas) {
+function supportedVideoTypes(MediaRecorder, canvas, env) {
   if (typeof canvas?.captureStream !== 'function' || typeof MediaRecorder?.isTypeSupported !== 'function') return [];
-  return VIDEO_TYPES.filter(type => MediaRecorder.isTypeSupported(type));
+  // 기기가 지원하는 형식만, MP4 먼저. 아이폰 웹뷰는 MP4만 받는다(native.videoFormats). 하나도 없으면 호출한 쪽이 GIF를 안내한다.
+  const allowed = nativeVideoFormats(env);
+  return VIDEO_TYPES.filter(type => allowed.includes(type.startsWith('video/mp4') ? 'mp4' : 'webm') && MediaRecorder.isTypeSupported(type));
 }
 
 function openRecorder(MediaRecorder, stream, types) {
@@ -270,7 +273,7 @@ export async function exportVideo(spec, {fps = 30, seconds = 8, onProgress, sign
   const api = services(env);
   const start = api.now();
   const canvas = api.createCanvas(...sizeOf(spec), {capture: true});
-  const types = supportedVideoTypes(api.MediaRecorder, canvas);
+  const types = supportedVideoTypes(api.MediaRecorder, canvas, env);
   if (!types.length) throw new Error(VIDEO_UNAVAILABLE);
   // WebCodecs VideoEncoder could render faster than real time with a container muxer.
   const ctx = openContext(canvas);
@@ -303,6 +306,9 @@ export async function shareFiles(files, {title, text, env} = {}) {
   const api = services(env);
   const list = Array.from(files);
   if (!list.length) return {method: 'download', ok: false};
+  // 폰 앱(감싸기) 안이면 시스템 공유 창으로 보낸다(안드로이드 웹뷰에는 파일 공유가 없다). 못 보내면 아래 웹 방식으로.
+  const viaApp = await nativeShareFiles(list, {title, text, env});
+  if (viaApp) return {method: 'share', ok: viaApp.ok};
   try {
     if (canShareFiles(api.navigator, list)) {
       await api.navigator.share({files: list, title, text});
@@ -346,7 +352,7 @@ export function suggestFileName(run, kind = 'png') {
 
 export function describeSupport(options = {}) {
   const api = services(options.env ?? options);
-  const types = supportedVideoTypes(api.MediaRecorder, api.createCanvas(1, 1, {capture: true}));
+  const types = supportedVideoTypes(api.MediaRecorder, api.createCanvas(1, 1, {capture: true}), options.env ?? options);
   const formats = [...new Set(types.map(type => type.startsWith('video/mp4') ? 'MP4' : 'WebM'))];
   const video = formats.length ? `${formats.join(' 또는 ')} 영상으로 저장할 수 있어요.` : VIDEO_UNAVAILABLE;
   const canShare = typeof api.File === 'function'

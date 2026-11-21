@@ -1,3 +1,4 @@
+import { shareFiles as nativeShareFiles } from '../../core/native.js';
 import { dayOf } from './data.js';
 import { button, el, fallbackPicture, formatTime, icon, runnerName } from './ui.js';
 import { competition as copy } from '../../copy/competition.js';
@@ -111,6 +112,9 @@ function pngOf(canvas) {
 async function savePicture(blob, filename) {
   try {
     const files = [new File([blob], filename, { type: 'image/png' })];
+    // 폰 앱(감싸기) 안이면 시스템 공유 창으로 보낸다
+    const viaApp = await nativeShareFiles(files, { title: 'runee 대결 결과' });
+    if (viaApp) return '';
     if (navigator.share && navigator.canShare?.({ files })) {
       await navigator.share({ files, title: 'runee 대결 결과' });
       return '';

@@ -1,0 +1,208 @@
+// 안드로이드 감싸기 1차(2026-11-21): 폰 기능 다리(native.js)와 헬스 커넥트 기록 가져오기(health-import.js).
+// 실제 폰에서 도는 것은 시험하지 못하므로 감싸기가 넣어 주는 window.Capacitor를 가짜로 만들어 호출 모양과 변환을 확인한다.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import * as native from '../native.js';
+import * as health from '../health.js';
+import { mergeRuns, toRun, importHealthRuns } from '../health-import.js';
+import { isRecordedRun } from '../run-eligibility.js';
+
+function fakeCapacitor(plugins, { isNative = true } = {}) {
+  const calls = [];
+  const proxy = name => new Proxy({}, { get: (_, method) => async (...args) => {
+    calls.push([name, method, ...args]);
+    const fn = plugins[name]?.[method];
+    if (!fn) throw new Error(`no ${name}.${method}`);
+    return fn(...args);
+  } });
+  return { env: { Capacitor: { isNativePlatform: () => isNative, getPlatform: () => (isNative ? 'android' : 'web'), registerPlugin: proxy } }, calls };
+}
+
+const workout = (over = {}) => ({
+  workoutType: 'running', duration: 1800, totalDistance: 5000,
+  startDate: '2026-11-10T21:00:00.000Z', endDate: '2026-11-10T21:30:00.000Z', platformId: 'abc-123', sourceName: 'Fit', ...over,
+});
+
+test('웹(감싸기 밖)에서는 폰 기능이 꺼져 있고 웹 방식을 쓰라고 알린다', async () => {
+  assert.equal(native.isNative({}), false);
+  assert.equal(native.isNative(fakeCapacitor({}, { isNative: false }).env), false);
+  assert.equal(await native.shareFiles([{ name: 'a.png' }], { env: {} }), null);
+  assert.equal(await native.location.status({}), 'unknown');
+  assert.deepEqual(await health.health.readRuns({}), []);
+  assert.equal((await health.health.available({})).available, false);
+});
+
+test('공유: 파일을 캐시에 쓴 뒤 시스템 공유 창으로 보낸다', async () => {
+  const { env, calls } = fakeCapacitor({
+    Filesystem: { writeFile: async o => ({ uri: 'file:///cache/' + o.path }) },
+    Share: { share: async () => ({}) },
+  });
+  const out = await native.shareFiles([{ name: 'runee 5.2km?.png' }], { title: '제목', env, toBase64: async () => 'QUJD' });
+  assert.deepEqual(out, { ok: true, method: 'native-share' });
+  const write = calls.find(c => c[1] === 'writeFile')[2];
+  assert.equal(write.directory, 'CACHE');
+  assert.equal(write.data, 'QUJD');
+  assert.match(write.path, /^share\/\d+-0-runee 5\.2km_\.png$/);
+  assert.deepEqual(calls.find(c => c[1] === 'share')[2].files, ['file:///cache/' + write.path]);
+});
+
+test('공유: 사용자가 창을 닫으면 ok:false, 다른 오류면 null(웹 방식으로 물러남)', async () => {
+  const mk = err => fakeCapacitor({ Filesystem: { writeFile: async () => ({ uri: 'u' }) }, Share: { share: async () => { throw new Error(err); } } }).env;
+  assert.deepEqual(await native.shareFiles([{ name: 'a' }], { env: mk('Share canceled'), toBase64: async () => '' }), { ok: false, method: 'native-share' });
+  assert.equal(await native.shareFiles([{ name: 'a' }], { env: mk('boom'), toBase64: async () => '' }), null);
+});
+
+test('위치 권한: 허용·거부·묻기 전을 돌려준다', async () => {
+  const mk = (check, request) => fakeCapacitor({ Geolocation: { checkPermissions: async () => ({ location: check }), requestPermissions: async () => ({ location: request }) } }).env;
+  assert.equal(await native.location.status(mk('prompt', 'granted')), 'prompt');
+  assert.equal(await native.location.request(mk('prompt', 'granted')), 'granted');
+  assert.equal(await native.location.request(mk('prompt', 'denied')), 'denied');
+});
+
+test('헬스 커넥트: 읽기 권한만 요청하고(쓰기 없음), 필수는 달린 기록·거리, 심박은 선택', async () => {
+  const { env, calls } = fakeCapacitor({ Health: {
+    requestAuthorization: async o => ({ readAuthorized: o.read.filter(t => t !== 'heartRate'), readDenied: [], writeAuthorized: [], writeDenied: [], historyAccessAuthorized: true }),
+    checkAuthorization: async () => ({ readAuthorized: ['workouts'], readDenied: ['distance'], writeAuthorized: [], writeDenied: [] }),
+  } });
+  const got = await health.health.request(env, { heartRate: true });
+  assert.equal(got.required, true);
+  assert.equal(got.heartRate, false);          // 심박만 거부해도 필수는 허용
+  assert.equal(got.history, true);
+  const req = calls.find(c => c[1] === 'requestAuthorization')[2];
+  assert.deepEqual(req.read, ['workouts', 'distance', 'heartRate']);
+  assert.deepEqual(req.write, []);
+  assert.equal(req.requestHistoryAccess, true);
+  const st = await health.health.status(env);
+  assert.equal(st.required, false);            // distance 거부 → 필수 미충족
+});
+
+test('헬스 커넥트: 지난 8주를 쪽 단위로 읽고 달리기만 거른다(거리가 없으면 거리 기록을 합산)', async () => {
+  const pages = [
+    { workouts: [workout(), workout({ workoutType: 'walking', platformId: 'w' })], anchor: 'p2' },
+    { workouts: [workout({ platformId: 'no-dist', totalDistance: undefined, startDate: '2026-11-12T21:00:00.000Z', endDate: '2026-11-12T21:30:00.000Z' })] },
+  ];
+  const { env, calls } = fakeCapacitor({ Health: {
+    queryWorkouts: async o => (o.anchor ? pages[1] : pages[0]),
+    readSamples: async o => ({ samples: o.dataType === 'distance' ? [{ value: 3000 }, { value: 2100 }] : [{ value: 150 }, { value: 160 }] }),
+  } });
+  const now = Date.parse('2026-11-20T00:00:00Z');
+  const runs = await health.health.readRuns(env, { weeks: 8, now });
+  assert.equal(runs.length, 2);
+  assert.equal(runs[0].distanceM, 5000);
+  assert.equal(runs[1].distanceM, 5100);
+  assert.equal(runs[0].avgHeartRate, 155);
+  const first = calls.find(c => c[1] === 'queryWorkouts')[2];
+  assert.equal(Date.parse(first.endDate) - Date.parse(first.startDate), 8 * 7 * 86_400_000);
+});
+
+test('가져오기: 시간·거리가 없는 기록은 버리고, 같은 기록을 두 번 가져와도 한 번만 들어간다', () => {
+  const items = [
+    { platformId: 'abc-123', workoutType: 'running', startedAt: '2026-11-10T21:00:00.000Z', durationSec: 1800, distanceM: 5000, sourceName: 'Fit' },
+    { platformId: 'tm', workoutType: 'runningTreadmill', startedAt: '2026-11-11T21:00:00.000Z', durationSec: 1200, distanceM: 3000 },
+    { platformId: 'short', workoutType: 'running', startedAt: '2026-11-12T21:00:00.000Z', durationSec: 30, distanceM: 20 },
+    { platformId: 'bad', workoutType: 'running', startedAt: 'x', durationSec: 1800, distanceM: 5000 },
+  ];
+  const values = {};
+  const store = { get: (k, fb) => values[k] ?? fb, set: (k, v) => { values[k] = v; } };
+  const first = mergeRuns(store, items);
+  assert.equal(first.added, 2);
+  assert.equal(first.skipped, 2);
+  const again = mergeRuns(store, items);
+  assert.equal(again.added, 0);
+  assert.equal(values.runs.length, 2);
+  const [run, tm] = values.runs;
+  assert.equal(run.source, 'health');
+  assert.equal(run.activity, 'run');
+  assert.equal(tm.activity, 'treadmill');
+  assert.equal(run.route, null);
+  assert.equal(run.applied, false);
+  assert.equal(run.durationSec, 1800);
+  assert.equal(isRecordedRun(run), true);
+  assert.equal(toRun(items[0]).id, run.id);   // 같은 입력은 같은 id
+});
+
+test('가져오기: 처음 설정을 마친 뒤에는 오래된 기록부터 성장에 반영한다', async () => {
+  const values = { app: { onboarded: true } };
+  const store = { get: (k, fb) => values[k] ?? fb, set: (k, v) => { values[k] = v; } };
+  const order = [];
+  const ctx = { store, applyRun: id => { order.push(id); return {}; } };
+  const { env } = fakeCapacitor({ Health: {
+    queryWorkouts: async () => ({ workouts: [workout({ platformId: 'late', startDate: '2026-11-15T21:00:00.000Z', endDate: '2026-11-15T21:30:00.000Z' }), workout({ platformId: 'early' })] }),
+    readSamples: async () => ({ samples: [] }),
+  } });
+  const out = await importHealthRuns(ctx, { env });
+  assert.equal(out.added, 2);
+  assert.equal(out.applied, 2);
+  assert.deepEqual(order.map(id => id.replace('health-', '')), ['early', 'late']);
+  // 처음 설정 중이면 반영하지 않고 홈의 "새 기록"에 둔다
+  values.app = { onboarded: false };
+  values.runs = [];
+  order.length = 0;
+  const during = await importHealthRuns(ctx, { env });
+  assert.equal(during.applied, 0);
+  assert.equal(order.length, 0);
+});
+
+test('가져오기: 읽기가 실패하면 { error }를 돌려주고 저장된 기록은 그대로다', async () => {
+  const values = { runs: [{ id: 'keep' }] };
+  const store = { get: (k, fb) => values[k] ?? fb, set: (k, v) => { values[k] = v; } };
+  const { env } = fakeCapacitor({ Health: { queryWorkouts: async () => { throw new Error('denied'); } } });
+  const out = await importHealthRuns({ store }, { env });
+  assert.match(out.error, /denied/);
+  assert.deepEqual(values.runs, [{ id: 'keep' }]);
+});
+
+test('기본 다리에 registerPlugin이 없으면 @capacitor/core 단독판을 불러 온 뒤 쓴다', async () => {
+  let loaded = 0;
+  const bridgeOnly = { isNativePlatform: () => true, toNative() {} };
+  const env = {
+    Capacitor: bridgeOnly,
+    loadCore: c => { loaded++; c.registerPlugin = name => ({ checkPermissions: async () => ({ location: name === 'Geolocation' ? 'granted' : 'denied' }) }); return c; },
+  };
+  assert.equal(await native.location.status(env), 'granted');
+  assert.equal(await native.location.status(env), 'granted');
+  assert.equal(loaded, 1);   // 한 번만 불러 온다
+});
+
+const iosEnv = plugins => { const f = fakeCapacitor(plugins); f.env.Capacitor.getPlatform = () => 'ios'; return f; };
+
+test('플랫폼 이름으로 갈라지는 것: 영상 형식·저장 안내·건강 저장소 이름은 native.js가 준다', () => {
+  const android = fakeCapacitor({}).env;
+  const ios = iosEnv({}).env;
+  assert.deepEqual(native.videoFormats(android), ['mp4', 'webm']);
+  assert.deepEqual(native.videoFormats(ios), ['mp4']);            // 아이폰은 MP4만
+  assert.deepEqual(native.videoFormats({}), ['mp4', 'webm']);     // 웹
+  assert.equal(native.healthStoreName(android), '헬스 커넥트');
+  assert.equal(native.healthStoreName(ios), '건강 앱');
+  assert.equal(native.healthReadsHidden(ios), true);
+  assert.equal(native.healthReadsHidden(android), false);
+});
+
+test('저장: 감싸기 안이면 공유 창으로 보내고 플랫폼별 안내를 돌려준다, 밖이면 null', async () => {
+  const plugins = { Filesystem: { writeFile: async o => ({ uri: 'u/' + o.path }) }, Share: { share: async () => ({}) } };
+  const a = await native.saveFile({ name: 'a.png' }, { env: fakeCapacitor(plugins).env, toBase64: async () => '' });
+  assert.equal(a.ok, true);
+  assert.match(a.hint, /저장할 곳/);
+  const i = await native.saveFile({ name: 'a.png' }, { env: iosEnv(plugins).env, toBase64: async () => '' });
+  assert.match(i.hint, /이미지 저장/);
+  assert.equal(await native.saveFile({ name: 'a.png' }, { env: {} }), null);
+});
+
+test('아이폰 건강: 과거 접근을 요청하지 않고, 허용 여부를 알 수 없으면 required가 null', async () => {
+  const { env, calls } = iosEnv({ Health: { requestAuthorization: async () => ({ readAuthorized: [], readDenied: [], writeAuthorized: [], writeDenied: [] }), checkAuthorization: async () => ({ readAuthorized: [] }) } });
+  const got = await health.health.request(env, { history: true });
+  assert.equal(got.required, null);
+  assert.equal('requestHistoryAccess' in calls.find(c => c[1] === 'requestAuthorization')[2], false);
+  assert.equal((await health.health.status(env)).required, null);
+});
+
+test('권한 문구는 한 곳(copy/permission-text.js)에서 오고, iOS Info.plist 세 칸이 그 문구와 같다', async () => {
+  const T = await import('../../copy/permission-text.js');
+  const { readFileSync, existsSync } = await import('node:fs');
+  assert.match(T.health(T.STORE_NAME.ios).short, /건강 앱/);
+  assert.match(T.health(T.STORE_NAME.android).ask, /헬스 커넥트/);
+  const plist = new URL('../../../mobile/ios/App/App/Info.plist', import.meta.url);
+  if (!existsSync(plist)) return;   // mobile 폴더가 없는 사본에서는 건너뛴다
+  const text = readFileSync(plist, 'utf8');
+  for (const s of [T.health(T.STORE_NAME.ios).short, T.LOCATION.short, T.PHOTO.short]) assert.ok(text.includes(s), s);
+});

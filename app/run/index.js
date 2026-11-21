@@ -24,6 +24,8 @@ import { GROWTH, LIMITS } from '../copy/ko.js';
 import { josa } from '../copy/josa.js';
 import { reasonText } from '../copy/engine-text.js';
 import { ensure as ensurePermission } from '../core/permissions.js';
+import * as native from '../core/native.js';
+import { healthImportBody } from '../core/health-ui.js';
 import { FRAMES, MAP_THEMES, ownedSkinIds, resolveSkins, themeName, visibleSkins, preloadFrameSkin, watchMapTheme } from './lib/skins.js';
 import { fixFutureSampleRun, isSampleRouteCandidate, loadSampleRoute, sampleStartMs } from './lib/sample-route.js';
 
@@ -550,7 +552,7 @@ function importPanel(ctx, signal, openRun, empty = false) {
         h('div', { class: 'j4-row' }, h('h3', { class: 'rn-item__title' }, '지금 달리며 기록하기'), badge('실험 기능', 'primary')),
         h('p', { class: 'rn-item__sub' }, '화면을 켜 둔 상태에서만 기록돼요. 다른 앱으로 가거나 화면이 꺼지면 기록이 멈출 수 있어요.'),
         beforeRun, noticeStrip.element, recorded, recorderMessage, h('div', { class: 'j4-actions' }, begin, pause, stop))),
-      h('div', { class: 'rn-item' }, h('div', { class: 'rn-item__body' }, h('h3', { class: 'rn-item__title' }, '헬스 커넥트 연결')), soon()))));
+      h('div', { class: 'rn-item' }, h('div', { class: 'rn-item__body j4-stack' }, h('h3', { class: 'rn-item__title' }, '헬스 커넥트 연결'), ...healthImportBody(ctx, { signal }))))));
 }
 
 function routePrivacyMessage(route) {
@@ -1369,6 +1371,13 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     // A cached file can reach the native share sheet in the original tap.
     const ready = saved.get(key) ?? await create(key);
     if (!ready || signal.aborted || saved.get(key) !== ready || format !== key) return;
+    if (action === 'save' && native.isNative()) {
+      // 폰 앱: 웹뷰는 파일 내려받기가 안 되므로 공유 창으로 보낸다(안내 문구는 플랫폼마다 native.saveFile이 준다)
+      const saving = await native.saveFile(ready.file, shareCopy(run.distanceM));
+      if (signal.aborted || saved.get(key) !== ready || format !== key) return;
+      if (saving?.ok) { message.textContent = saving.hint; recordExport(key); } else message.textContent = '파일을 저장하지 못했어요.';
+      return;
+    }
     if (action === 'save') {
       const link = h('a', { href: ready.url, download: ready.file.name });
       document.body.append(link);
@@ -1378,7 +1387,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
       recordExport(key);
       return;
     }
-    if (canShareFiles(navigator, [ready.file]) && navigator.userActivation?.isActive === false) {
+    if (!native.isNative() && canShareFiles(navigator, [ready.file]) && navigator.userActivation?.isActive === false) {
       message.textContent = '인증을 만들었어요. 공유하기를 한 번 더 눌러 주세요.';
       return;
     }

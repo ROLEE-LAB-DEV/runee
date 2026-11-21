@@ -3,6 +3,8 @@ import { levelOneEnabled } from '../run/lib/notices.js';
 import { loadSample } from '../core/sample.js';
 import { PERMISSIONS as ASKABLE, browserState, recorded } from '../core/permissions.js';
 import { APP_VERSION, makeBackup } from '../core/backup.js';
+import * as native from '../core/native.js';
+import * as health from '../core/health.js';
 import { BACKUP_WARNING, backupImporter } from './backup-transfer.js';
 
 // 지금 앱에서 쓰는 선택 권한(경로·사진)과 폰 앱에서 열릴 것(심박·알림). 쓰는 곳이 없는 권한은 묻지 않는다.
@@ -82,7 +84,11 @@ export function mount(container, ctx) {
       h('p', { class: 'rn-cap' }, description));
   }
 
-  const requiredStatus = ui.soon('폰 앱에서 쓸 수 있어요');
+  let requiredStatus = ui.soon('폰 앱에서 쓸 수 있어요');
+  if (native.isNative()) {
+    requiredStatus = ui.badge('확인하는 중');
+    health.health.status().then(s => requiredStatus.replaceWith(ui.badge(s.required === null ? `${native.healthStoreName()}에서 확인해 주세요` : s.required ? '허용했어요' : '아직 허용 전이에요')));
+  }
   const optionalPermissions = h('ul', { class: 'rn-settings__permissions' });
   let routeBrowser = 'unknown';
   function permissionStatus(key) {

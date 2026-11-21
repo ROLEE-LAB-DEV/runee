@@ -1,4 +1,6 @@
 import { backupImporter } from './backup-transfer.js';
+import * as native from '../core/native.js';
+import { healthImportBody } from '../core/health-ui.js';
 import { josa } from '../copy/josa.js';
 import { BUILD_COMPARE } from '../copy/run-8.js';
 
@@ -351,15 +353,17 @@ export function mount(container, ctx) {
   function healthContent() {
     return [
       h('p', {}, '달린 기록은 안드로이드의 헬스 커넥트에서 읽어요. 폰 앱에서 쓸 수 있어요.'),
-      note('지금은 웹 시험판이라 연결은 준비 중이에요. 견본 기록, 파일 가져오기, 위치 기록은 지금 쓸 수 있어요.'),
+      ...(native.isNative()
+        ? [h('div', { class: 'rn-stack' }, ...healthImportBody(ctx))]
+        : [note('지금은 웹 시험판이라 연결은 준비 중이에요. 견본 기록, 파일 가져오기, 위치 기록은 지금 쓸 수 있어요.')]),
       h('p', { class: 'rn-sub' }, '위치·심박 같은 선택 권한은 그 기능을 처음 쓸 때 따로 물어요. 허락하지 않아도 앱은 계속 쓸 수 있어요.'),
     ];
   }
 
   function importContent() {
     return [
-      h('p', {}, '헬스 커넥트를 연결하면 지난 8주 달리기도 성장에 반영해요(하루·주간 한도는 똑같이 적용돼요). 지금은 준비 중이에요.'),
-      h('p', { class: 'rn-sub' }, '지금은 오늘부터 시작해요.'),
+      h('p', {}, '헬스 커넥트를 연결하면 지난 8주 달리기도 성장에 반영해요(하루·주간 한도는 똑같이 적용돼요).' + (native.isNative() ? '' : ' 지금은 준비 중이에요.')),
+      h('p', { class: 'rn-sub' }, native.isNative() ? '앞 단계에서 가져오지 않았다면 처음 설정을 마친 뒤 오늘의 훈련에서 가져올 수 있어요.' : '지금은 오늘부터 시작해요.'),
     ];
   }
 

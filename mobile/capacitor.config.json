@@ -1,0 +1,9 @@
+{
+  "appId": "app.runee.dev",
+  "appName": "runee",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 0 }
+  }
+}

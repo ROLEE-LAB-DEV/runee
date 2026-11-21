@@ -1,0 +1,39 @@
+// 권한 설명 문구 — 플랫폼 공통 한 곳 (2026-11-21).
+// 앱 안 안내 창(core/permissions.js), iOS Info.plist(`mobile/scripts/apply-permission-copy.mjs`가 이 값을 써 넣음),
+// 헬스 커넥트 개인정보 안내 페이지(`mobile/scripts/sync-web.mjs`가 만듦)가 모두 이 파일을 읽는다. 문구를 고칠 때는 여기만 고친다.
+// 이 파일은 import 없이 순수 값만 둔다(node 스크립트에서도 불러짐). 말투는 design/D1-말투기준.md(해요체).
+
+export const STORE_NAME = { android: '헬스 커넥트', ios: '건강 앱' };
+
+export const LOCATION = {
+  title: '위치', ask: '위치를 써도 될까요?',
+  // 한 줄 요약: iOS NSLocationWhenInUseUsageDescription
+  short: '달리는 동안 달린 길을 이 기기에 기록해요. 공유할 때는 출발·도착 근처가 가려져요.',
+  notice: ['달리는 동안 위치를 이 기기에서 받아 달린 길을 기록해요.', '달린 길은 이 기기에만 저장돼요. 공유할 때는 출발·도착 근처가 자동으로 가려져요.', '허용하지 않아도 견본 기록과 파일 가져오기는 쓸 수 있어요.'],
+  how: '브라우저 주소창 왼쪽의 자물쇠(또는 설정 아이콘)를 누르고 "위치"를 "허용"으로 바꿔 주세요.',
+  howApp: '폰 설정 → 앱 → runee → 권한 → 위치에서 허용해 주세요.',
+};
+
+export const PHOTO = {
+  title: '사진(저장·공유)', ask: '인증 그림을 저장하거나 보내도 될까요?',
+  // iOS NSPhotoLibraryAddUsageDescription
+  short: '만든 인증 그림과 영상을 사진 보관함에 저장해요.',
+  notice: ['만든 인증 그림·영상은 이 기기에 내려받거나 다른 앱으로 보내요.', '웹에서는 따로 허락 창이 뜨지 않아요. 폰 앱에서는 공유 창에서 저장할 곳을 골라요.'],
+  how: '웹에서는 따로 허락할 것이 없어요. 파일 저장은 브라우저의 다운로드 설정을 따라요.',
+};
+
+/** 건강 기록 읽기. store = 플랫폼의 저장소 이름(헬스 커넥트 / 건강 앱) */
+export const health = store => ({
+  title: '달린 기록 읽기', ask: `${store}에서 달린 기록을 읽어도 될까요?`,
+  // iOS NSHealthShareUsageDescription
+  short: `달린 시간과 거리를 ${store}에서 읽어 캐릭터 성장에 반영해요. 읽기만 하고, 건강 기록은 광고나 구매 권유에 쓰지 않아요.`,
+  notice: [`달린 시간과 거리를 ${store}에서 읽어요. 읽기만 하고, ${store}에 쓰지는 않아요.`, '지난 8주 기록도 읽어 성장에 반영해요. 하루·주간 한도는 똑같이 적용돼요.', '심박은 선택이에요. 허용하지 않아도 앱은 그대로 쓸 수 있어요.', '건강 기록은 광고, 구매 권유, 협찬사 제공에 쓰지 않아요.'],
+  how: `${store}의 "앱 권한"(또는 앱별 접근 설정)에서 runee를 골라 허용해 주세요.`,
+});
+
+/** 권한 목록 — 어느 플랫폼 항목이 어느 문구를 쓰는지(결과 문서의 표와 같다) */
+export const MANIFEST_MAP = [
+  { need: '위치(필수 아님·선택)', android: 'ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION', ios: 'NSLocationWhenInUseUsageDescription', text: 'LOCATION.short' },
+  { need: '건강 기록 읽기', android: 'health.READ_EXERCISE, READ_DISTANCE, READ_HEART_RATE, READ_HEALTH_DATA_HISTORY', ios: 'NSHealthShareUsageDescription', text: 'health(store).short' },
+  { need: '사진 저장', android: '(필요 없음 — 공유 창 사용)', ios: 'NSPhotoLibraryAddUsageDescription', text: 'PHOTO.short' },
+];

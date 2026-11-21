@@ -5,7 +5,7 @@ export const RUN_NOTICE = {
 
 export const CERT_EXPORT = {
   noRoute: '달린 길 기록 없음',
-  videoUnavailable: '이 브라우저에서는 영상을 저장할 수 없어요. GIF로 저장해 주세요.',
+  videoUnavailable: '이 기기에서는 영상을 저장할 수 없어요. GIF로 저장해 주세요.',
   videoFailed: '영상을 만들지 못했어요. 달린 기록은 그대로 있어요. GIF로 저장해 주세요.',
   gif: 'GIF 선택하기',
   downloaded: '인증 파일 저장을 시작했어요.',
