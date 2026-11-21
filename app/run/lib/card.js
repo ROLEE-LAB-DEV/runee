@@ -1,3 +1,4 @@
+import { CERT_EXPORT } from '../../copy/run-8.js';
 import { drawScene, fitView, pointAt, project } from "./mapdraw.js";
 import { playbackDistance, segmentAt, visibleRoute } from "./geo.js";
 
@@ -101,11 +102,18 @@ function header(ctx, spec, layout, showPlace) {
   // 공유되는 글은 사용자가 이 화면에서 직접 쓴 문구(nickname)뿐이다.
   const title = run.source === "gpx" ? null : run.title;
   const place = [...new Set([title, run.place].filter(Boolean))].join(" · ");
-  const subtitle = [showPlace && place, spec.medalMark, nickname].filter(Boolean).join(" · ");
+  const subtitle = [showPlace && place, nickname].filter(Boolean).join(" · ");
+  const medal = spec.medalMark;
+  const medalSize = 66;
+  const medalWidth = medal?.naturalWidth ? medalSize + 12 : 0;
+  const square = destination === "square";
+  if (medalWidth) {
+    const x = square ? width - inset - medalSize : logo.align === "right" ? logo.x - wordmarkWidth - medalSize - 14 : logo.x + wordmarkWidth + 14;
+    ctx.drawImage(medal, x, logo.y - 46, medalSize, medalSize);
+  }
   if (subtitle) {
-    const square = destination === "square";
-    text(ctx, subtitle, square ? width - inset : inset, square ? logo.y : dateY + 46, 32, night.sub, {
-      align: square ? "right" : "left", maxWidth: square ? width - inset * 2 - wordmarkWidth - 42 : width - 2 * inset, weight: 600,
+    text(ctx, subtitle, square ? width - inset - medalWidth : inset, square ? logo.y : dateY + 46, 32, night.sub, {
+      align: square ? "right" : "left", maxWidth: square ? width - inset * 2 - wordmarkWidth - 42 - medalWidth : width - 2 * inset, weight: 600,
     });
   }
 }
@@ -318,8 +326,8 @@ function popText(ctx, value, [x, y, w, h]) {
 }
 
 // 영상 마지막 장면: 지도 위를 어둡게 덮고 내 러너(서 있는 모습) + "오늘의 러너" + 외형 단계 이름. 비교·순위·링크 없음.
-function finale(ctx, spec, layout, [x, y, w, h], k) {
-  const e = k * k * (3 - 2 * k);
+function finale(ctx, spec, layout, [x, y, w, h], k, persistent = false) {
+  const e = persistent ? 1 : k * k * (3 - 2 * k);
   ctx.save();
   ctx.globalAlpha = 0.72 * e;
   ctx.fillStyle = night.bg;
@@ -330,14 +338,17 @@ function finale(ctx, spec, layout, [x, y, w, h], k) {
   const label = spec.stageName ? "오늘의 러너: " + spec.stageName : "오늘의 러너";
   const textY = y + h * 0.86;
   if (iw > 0 && ih > 0) {
-    const H = Math.min(h * 0.62, 520), W = H * iw / ih;
-    ctx.drawImage(img, x + (w - W) / 2, textY - 64 - H + (1 - e) * 30, W, H);
-    // 2차 고양이: 러너 곁에서 기다리다(앉기) 러너가 서면 마중한다(일어서서 손 흔들기). 고양이가 아니면 petEnd가 없다.
-    const cat = spec.character?.petEnd && (k < 0.45 ? spec.character.petEnd.sit : spec.character.petEnd.greet);
-    if (cat?.naturalWidth > 0) {
-      const ch = H * (k < 0.45 ? 0.42 : 0.6), cw = ch * cat.naturalWidth / cat.naturalHeight;
-      ctx.drawImage(cat, x + (w + W) / 2 - cw * 0.35, textY - 64 - ch + (1 - e) * 30, cw, ch);
-    }
+    const petEnd = spec.character?.petEnd;
+    const pet = (k < 0.45 ? petEnd?.sit : k < 0.7 ? petEnd?.rise ?? petEnd?.greet : petEnd?.greet) ?? petEnd?.stand;
+    const petWidth = pet?.naturalWidth ?? pet?.width;
+    const petHeight = pet?.naturalHeight ?? pet?.height;
+    const petScale = petWidth > 0 && petHeight > 0 ? (petEnd.scale ?? 0.52) : 0;
+    const petAspect = petScale ? petWidth / petHeight : 0;
+    const H = Math.min(h * 0.68, 620, (w - 2 * layout.inset) / (iw / ih + petScale * petAspect));
+    const W = H * iw / ih, ph = H * petScale, pw = ph * petAspect;
+    const left = x + (w - W - pw) / 2, ground = textY - 60 + (1 - e) * 30;
+    ctx.drawImage(img, left, ground - H, W, H);
+    if (petScale) ctx.drawImage(pet, left + W, ground - ph, pw, ph);
   }
   const size = 52;
   const tw = textWidth(ctx, label, size, 900);
@@ -383,10 +394,18 @@ export function renderCard(ctx, spec, t) {
     const animated = !spec.still && !reducedMotion && !hidden;
     const zoom = animated ? Math.min(clamp((time - INTRO_END) / 0.1), clamp((RUN_END - time) / 0.08)) : 0;
     paintMap(ctx, spec, route, mapBox, progress === 1 ? null : progressM, runnerDistance, character, showPlace, moving, zoom);
-  } else {
-    text(ctx, "달린 길 기록 없음", width / 2, height * .38, 42, night.sub, { align: "center" });
   }
   shade(ctx, layout, mapBox);
+  const ending = !spec.still && time >= FINISH_END;
+  if (!points.length || ending) {
+    const hasCharacter = spec.character?.stand || spec.character?.img;
+    if (hasCharacter) {
+      const arrival = !points.length ? (time >= FINISH_END ? 1 : 0.4) : clamp((time - FINISH_END) / 0.08);
+      finale(ctx, spec, layout, mapBox, arrival, !points.length);
+    } else if (!hidden && !points.length) {
+      text(ctx, CERT_EXPORT.noRoute, width / 2, height * .38, 42, night.sub, { align: "center" });
+    }
+  }
   header(ctx, spec, layout, showPlace);
   if (spec.isSampleRoute) {
     const x = width - layout.inset;
@@ -398,10 +417,8 @@ export function renderCard(ctx, spec, t) {
   }
   if (points.length && time < INTRO_END) popText(ctx, "출발!", mapBox);
   if (points.length && time >= RUN_END && time < FINISH_END) popText(ctx, "완주!", mapBox);
-  const ending = !spec.still && time >= FINISH_END && points.length > 0;
   // 마지막 장면에서는 숫자를 거리·시간·페이스 3개로만 둔다(성장 숫자는 빼고, research/44 7번)
   record(ctx, stats, ending ? null : spec.growth, runnerType, layout, moving);
-  if (ending) finale(ctx, spec, layout, mapBox, clamp((time - FINISH_END) / 0.08));
   const note = showNote ? hideNote(route) : "";
   if (note) text(ctx, note, layout.inset, Math.min(layout.bottom + 53, height - layout.inset * .55), 22, night.sub, { weight: 600 });
   if (time >= FINISH_END && sceneIsVisible(spec.scene, route)) {

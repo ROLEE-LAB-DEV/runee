@@ -1,17 +1,19 @@
 import { runnerLooks } from './data.js';
 import { memorialName } from '../../copy/engine-text.js';
-import { resultShare } from './share.js';
+import { competition as copy } from '../../copy/competition.js';
+import { podiumPlaces, resultShare } from './share.js';
 import { badge, card, closeButton, distance, el, formatGap, formatTime, hint, icon,
   localNotice, portrait, profile, runnerName, title, titleWithMatchInfo } from './ui.js';
 
-export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabel, onClose, actions, at, comparison) {
+export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabel, onClose, actions, at, comparison, newMedals) {
   const { places, decisive, course } = result;
   const me = places.find(({ id }) => id === draft.me.id);
   const tip = ctx.engine.nextTip?.({ result, meId: me.id, stats: draft.me.stats, course, strategy: me.strategy });
   const looks = runnerLooks(ctx.character, draft);
   const cleanups = [];
   const nameOf = ({ id, name }) => id === me.id ? name : runnerName(name);
-  const share = resultShare(ctx.character, { course, places, decisive, me, at, official: rewards.official }, looks.get(me.id));
+  const wornMedal = ctx.medals?.lib?.biggest(newMedals ?? []) ?? draft.me.gear.find(item => item.medal);
+  const share = resultShare(ctx.character, { course, places, me, at, official: rewards.official }, looks, wornMedal);
   cleanups.push(share.dispose);
 
   function figure(place, size) {
@@ -19,12 +21,15 @@ export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabe
     const holder = el('div', { className: 'rg-result-figure', 'aria-hidden': 'true' });
     holder.style.height = size + 'px';
     cleanups.push(portrait(holder, ctx.character, look, 'stand', size, sample));
+    if (place.id === me.id && wornMedal && ctx.medalImg) {
+      holder.append(ctx.medalImg(wornMedal, { small: true, cls: 'rg-result-pendant' }));
+    }
     return holder;
   }
 
-  const finalists = [2, 1, 3].map((rank) => places.find((place) => place.rank === rank)).filter(Boolean);
+  const finalists = podiumPlaces(places);
   const stage = me.rank <= 3
-    ? el('section', { className: 'rg-podium', 'aria-label': '시상대' }, finalists.map((place) =>
+    ? el('section', { className: 'rg-podium', 'aria-label': copy.podium }, finalists.map((place) =>
       el('div', { className: 'rg-podium-place rg-podium-place--' + place.rank },
         figure(place, place.rank === 1 ? 152 : 134),
         el('div', { className: 'rg-podium-block' },
@@ -62,6 +67,7 @@ export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabe
         icon('medal'), el('strong', {}, memorialName(rewards.keepsake.name)), badge('기념')) : null)
     : el('p', { className: 'rn-sub' }, '연습 — 보상 없음');
   const gap = me.rank === 1 ? '1위 기록' : '1위와 ' + formatGap(me.gapSec) + ' 차이';
+  const rival = rewards.official && places.find(place => place.id === draft.rival?.id);
   const content = el('div', { className: 'rg-screen rg-result', 'data-theme': 'night' },
     el('header', { className: 'rg-immersive-head' }, closeButton(onClose), titleWithMatchInfo(ctx, title('대결 결과', 1), rewards.official),
       badge(rewards.official ? '공식 대결' : '연습 대결')),
@@ -70,7 +76,8 @@ export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabe
       el('strong', { className: 'rn-num rg-result-rank' }, String(me.rank), el('small', {}, '위')),
       el('p', { className: 'rn-row rg-result-time' }, icon('flag'),
         el('strong', { className: 'rn-num' }, formatTime(me.timeSec, true)), el('span', { className: 'rn-cap' }, gap)),
-      hint('같은 리그 러너 ' + draft.standing.of + '명 가운데 내 예상 기록은 ' + draft.standing.rank + '번째였어요.'),
+      hint(copy.aheadCount(draft.standing)),
+      rival ? hint(copy.rivalResult({ name: runnerName(rival.name), gapSec: me.timeSec - rival.timeSec })) : null,
       comparison ? hint(comparison) : null),
     stage,
     lossNote,

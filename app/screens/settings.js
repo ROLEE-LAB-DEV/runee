@@ -1,3 +1,5 @@
+import { RUN_NOTICE } from '../copy/run-8.js';
+import { levelOneEnabled } from '../run/lib/notices.js';
 import { loadSample } from '../core/sample.js';
 import { PERMISSIONS as ASKABLE, browserState, recorded } from '../core/permissions.js';
 import { APP_VERSION, makeBackup } from '../core/backup.js';
@@ -104,12 +106,14 @@ export function mount(container, ctx) {
   browserState('route').then(state => { routeBrowser = state; if (mounted) showPermissions(); });
 
   function settingSwitch(key, text, defaultValue, description, infoLines) {
-    const read = prefs => prefs?.[key] ?? defaultValue;
+    const read = prefs => key === 'loadNotices' ? levelOneEnabled(prefs) : prefs?.[key] ?? defaultValue;
     const id = 'rn-setting-' + key;
     const input = h('input', {
       id, type: 'checkbox', class: 'rn-switch', role: 'switch',
       onchange: () => {
-        store.set('settings', { ...store.get('settings'), [key]: input.checked });
+        const prefs = { ...store.get('settings'), [key]: input.checked };
+        if (key === 'loadNotices') delete prefs.hideLevel1Notices;
+        store.set('settings', prefs);
         toast('저장했어요');
       },
     });
@@ -145,7 +149,6 @@ export function mount(container, ctx) {
   warning.id = 'rn-settings-route-warning';
   warning.classList.add('rn-settings__warning');
   const BODY_INFO = ['지금까지 열린 단계 가운데 원하는 모습으로 그림을 고정해요.', '그림만 고정돼요. 성장과 단계 이름은 그대로 올라가요.'];
-  const LOAD_NOTICE_INFO = ['내 최근 기록만 기준으로 해요.', '참고용 알림이에요.', '최근 기록이 쌓인 뒤부터 보여요.'];
   const SOUND_INFO = ['성장 반영, 단계가 오를 때, 선물을 받을 때, 메달을 땄을 때 짧은 소리가 나요.', '달리기를 기록하는 중에는 나지 않아요.'];
   const VIBRATION_INFO = ['성장 반영, 단계가 오를 때, 배지를 받을 때 짧게 울려요.', '달리는 중에는 울리지 않아요.'];
   const largeTextExplanation = sub('화면 글자를 조금 키워요.');
@@ -303,7 +306,7 @@ export function mount(container, ctx) {
         ui.info('권한 안내', ['위치는 처음 위치 기록을 시작할 때, 사진은 처음 인증을 저장·공유할 때 짧게 안내하고 물어요.', '심박·알림은 폰 앱에서 쓸 수 있어서 지금은 묻지 않아요.', '필수 권한은 달린 기록 읽기 하나예요. 폰 앱에서 물어요.'])),
       note('건강 기록은 광고, 구매 권유, 협찬사 제공에 쓰지 않아요.', 'shield')),
     section('알림·성장 안내',
-      settingSwitch('loadNotices', '평소보다 많이 달렸을 때 알려 줘요(내 최근 기록과 견줘요)', true, null, LOAD_NOTICE_INFO),
+      settingSwitch('loadNotices', RUN_NOTICE.setting, true, null, RUN_NOTICE.info),
       settingSwitch('vibration', '진동', true, null, VIBRATION_INFO),
       settingSwitch('sound', '효과음', true, null, SOUND_INFO)),
     section('인증·달린 길',

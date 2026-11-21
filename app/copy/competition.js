@@ -1,0 +1,33 @@
+export const competition = {
+  standing: ({ ahead, of }) => `같은 리그 러너 ${of}명 중 예상 기록으로 ${ahead}명 앞서요.`,
+  aheadCount: ({ ahead, of }) => `예상 기록 · ${of}명 중 ${ahead}명 앞섬`,
+  gap: (seconds) => {
+    const gap = Math.round(Math.abs(seconds) * 10) / 10;
+    return gap === 0 ? '같은 기록' : `${gap}초 ${seconds > 0 ? '뒤' : '앞'}`;
+  },
+  rival: (name, gap) => `라이벌 ${name} · 예상 ${competition.gap(gap)}`,
+  rivalTrend: (gaps) => `지난 경기 · ${gaps.map(competition.gap).join(' → ')}`,
+  rivalResult: ({ name, gapSec }) => `라이벌 ${name} · ${competition.gap(gapSec)}`,
+  pastRank: rank => `4주 전의 나였다면 ${rank}위였을 거예요.`,
+  pastTime: seconds => `4주 전의 나보다 ${seconds}초 빨랐어요.`,
+  bestByCourse: '코스별 최고 기록',
+  growthTitle: '4주 전과 지금',
+  growthPast: '4주 전',
+  growthNow: '지금',
+  growthUnavailable: '시작한 지 4주가 되면 비교할 수 있어요.',
+  expectedRiver: '강변 5km 예상 기록',
+  meanStats: '평균 능력치',
+  runDays: '최근 4주 달린 날',
+  days: count => `${count}일`,
+  collectionSkin: name => `한정 스킨 「${name}」`,
+  podium: '시상대',
+  personalFinish: '내 기록',
+  rivalTag: '라이벌',
+  medal: '메달',
+  medalWon: name => `${name} 땄어요`,
+  otherMedalsWon: names => `${names.join(', ')}도 땄어요`,
+  medalEquipped: '장착했어요',
+  medalCapped: '상한에 닿아 보정이 줄었어요',
+  changeMedal: '꾸미기에서 메달을 바꿔 장착할 수 있어요.',
+  confirm: '확인',
+};

@@ -1,9 +1,12 @@
 import { LIMITS, SAVED } from '../copy/ko.js';
 import { josa } from '../copy/josa.js';
-import { noticeText, reasonText } from '../copy/engine-text.js';
+import { reasonText } from '../copy/engine-text.js';
+import { recentLevelThree, selectNotices } from '../run/lib/notices.js';
+import { legacyRepickChoices, repickLegacy, resting } from '../core/pet.js';
+import { recordDay } from '../core/kst.js';
+import { PET_REPICK } from '../copy/run-8.js';
 
 const AVATAR_SIZE = 260;
-const NOTICE_DURATION = 3 * 24 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const VISIT_KEY = 'runee.home.visits';
 const CAP_COPY = LIMITS.day;
@@ -54,7 +57,7 @@ const sumOf = obj => Object.values(obj ?? {}).reduce((a, b) => a + b, 0);
 
 function loadNotice(h, notice, closeButton = null) {
   return h('div', { class: 'rn-note home-load-notice', 'data-level': notice.level },
-    h('p', {}, noticeText(notice)), closeButton);
+    h('p', {}, notice.text), closeButton);
 }
 
 function weekOf(now, runs) {
@@ -69,10 +72,8 @@ function weekOf(now, runs) {
   });
 
   return boundaries.slice(0, 7).map((date, i) => {
-    const dailyRuns = runs.filter(run => {
-      const started = new Date(run.startedAt);
-      return started >= date && started < boundaries[i + 1];
-    });
+    const key = new Date(calendarDay(date) * DAY_MS).toISOString().slice(0, 10);
+    const dailyRuns = runs.filter(run => recordDay(run) === key);
     return { date, count: dailyRuns.length, meters: dailyRuns.reduce((sum, run) => sum + (run.distanceM ?? 0), 0) };
   });
 }
@@ -103,6 +104,7 @@ export function mount(container, ctx) {
     const beforeParts = ctx.engine.statParts?.(store.get('body'));
     const regainBefore = beforeParts ? sumOf(Object.fromEntries(labels.STAT_KEYS.map(key => [key, beforeParts[key].toRegain]))) : 0;
     const gapBefore = restDaysOf(new Date(), (store.get('runs') ?? []).filter(run => run.id !== runId));
+    const firstGoalBefore = store.get('goals')?.firstMetWeek;
     try { result = ctx.applyRun(runId); }
     catch { result = { pending: true }; }
     if (!result) {
@@ -110,8 +112,8 @@ export function mount(container, ctx) {
       return;
     }
 
-    const showLevelOne = store.get('settings')?.loadNotices !== false;
-    const notice = result.notices?.find(item => showLevelOne || item.level !== 1);
+    const notice = selectNotices(result.notices, store.get('settings'))[0];
+    const meeting = !firstGoalBefore && store.get('goals')?.firstMetWeek && result.petQueue?.find(entry => entry.kind === 'basic');
     const content = result.pending
       ? ui.errorBox('성장을 반영하지 못했어요', button('다시 시도', () => {
         sheetObserver?.disconnect();
@@ -136,6 +138,10 @@ export function mount(container, ctx) {
       sheetObserver = null;
       closeSheet = null;
       draw();
+      if (meeting && ctx.pets.queue().some(entry => entry.key === meeting.key)) {
+        ctx.pets.openMeet(meeting);
+        return;
+      }
       const next = container.querySelector('.home-next-step');
       (next?.querySelector('button') ?? next)?.focus({ preventScroll: true });
     });
@@ -222,24 +228,22 @@ export function mount(container, ctx) {
   function noticeCard(now) {
     const app = store.get('app');
     const lastNotice = app?.lastNotice;
-    const notice = lastNotice?.items?.[0];
+    const notice = selectNotices(lastNotice?.items)[0];
     if (notice?.level === 2 && labels.isToday(lastNotice.at)) {
       const midnight = new Date(now);
       midnight.setHours(24, 0, 0, 0);
       noticeTimer = setTimeout(scheduleDraw, midnight - now);
       return loadNotice(h, notice);
     }
-    if (notice?.level !== 3) return null;
-
-    const at = Date.parse(lastNotice.at);
-    const expires = at + NOTICE_DURATION;
-    if (!(now >= at && now < expires) || Date.parse(app.noticeDismissed) > at) return null;
+    const activeNotice = recentLevelThree(app, now);
+    if (!activeNotice || Date.parse(app.noticeDismissed) >= activeNotice.at) return null;
+    const { item, expires } = activeNotice;
     noticeTimer = setTimeout(scheduleDraw, expires - now);
     const dismiss = button('✕', () => {
       store.set('app', { ...store.get('app'), noticeDismissed: new Date().toISOString() });
     }, 'ghost icon');
     dismiss.setAttribute('aria-label', '홈 알림 닫기');
-    return loadNotice(h, notice, dismiss);
+    return loadNotice(h, item, dismiss);
   }
 
   function batteryCells(step, flash = false) {
@@ -366,11 +370,11 @@ export function mount(container, ctx) {
 
     const now = new Date();
     const character = store.get('character');
-    // 오늘 달린 기록이 없으면 펫이 낮잠을 자요(쉬는 날 그림). 달린 날에는 캐릭터 옆에 서 있어요. 쉬는 것을 벌처럼 보이게 하지 않는다.
     const petId = character?.equipped?.pet;
     const ranToday = (store.get('runs') ?? []).some(run => run.source !== 'manual' && run.startedAt && labels.isToday(run.startedAt));
-    const napping = Boolean(petId && !ranToday && ctx.character.petImageSrc);
-    const characterData = ctx.shownCharacter(napping ? { ...character, equipped: { ...character.equipped, pet: null } } : character);
+    const napPet = resting(store).find(pet => ctx.character.petNapSrc?.(pet.id));
+    const characterData = ctx.shownCharacter(character);
+    const repick = legacyRepickChoices(store, ctx.engine, ctx.pets.isOpen);
     const body = store.get('body') ?? ctx.engine.newBody?.();
     const runs = store.get('runs') ?? [];
     const battery = ctx.growthBattery?.();
@@ -417,7 +421,7 @@ export function mount(container, ctx) {
       h('section', { class: 'rn-stage rn-stage--float home-stage' },
         h('div', { class: 'rn-stage__floor', 'aria-hidden': 'true' }),
         figure,
-        napping ? h('img', { class: 'home-nap', src: ctx.character.petImageSrc(petId, { pose: 'nap', small: false }), alt: `${josa(ctx.pet.active(store)?.name ?? '펫', '이/가')} 낮잠을 자요`,
+        napPet ? h('img', { class: 'home-nap', src: ctx.character.petNapSrc(napPet.id), alt: `${josa(napPet.name, '이/가')} 낮잠을 자요`,
           onerror: event => event.currentTarget.remove() }) : null,
         h('p', { class: 'rn-bubble home-bubble' }, speech),
         h('div', { class: 'home-stage-info' },
@@ -430,6 +434,13 @@ export function mount(container, ctx) {
           h('p', { class: 'home-stage-next rn-num' }, nextLabel))),
       nextStep(newRun, battleAvailable, nextStage, week.filter(day => day.count > 0).length, openBattle),
       ctx.giftCard?.() ?? null,   // 완주 선물: 건네받을 선물이 있을 때만
+      repick.length ? button(PET_REPICK.title, () => ui.sheet({
+        title: PET_REPICK.title,
+        body: h('p', {}, PET_REPICK.explanation),
+        actions: repick.map(({ id, name }) => ({
+          label: name, onclick: () => { repickLegacy(store, id, ctx.engine, ctx.pets.isOpen); draw(); },
+        })),
+      }), 'block') : null,
       ctx.pets.card({ compact: true }),   // 친구가 기다려요(건너뛴 만남이 있을 때만)
       league,
       weekCard(week, runs, store.get('app')?.onboardedAt),
@@ -465,7 +476,7 @@ export function mount(container, ctx) {
 
     if (character) {
       // 고양이(2차)는 달리지 않는다: 달린 날 돌아온 캐릭터를 일어서서 마중하고, 그 밖에는 옆에 앉아 기다린다(character/index.js render가 앉기를 기본으로 쓴다)
-      avatar = ctx.character.render(figure, characterData, { pose: 'stand', size: AVATAR_SIZE, ...ctx.petLook(), ...(petId === 'pet-cat' && ranToday ? { petPose: 'greet-2' } : {}) });
+      avatar = ctx.character.render(figure, characterData, { pose: 'stand', size: AVATAR_SIZE, ...ctx.petLook(), ...(ctx.character.petPoses?.(petId)?.includes('greet-2') && ranToday ? { petPose: 'greet-2' } : {}) });
     } else {
       figure.hidden = true;
     }

@@ -1,5 +1,7 @@
 import { dayOf } from './data.js';
-import { button, distance, el, fallbackPicture, formatTime, icon, points, runnerName, title } from './ui.js';
+import { button, el, fallbackPicture, formatTime, icon, runnerName } from './ui.js';
+import { competition as copy } from '../../copy/competition.js';
+import { medalSource } from './medal-moment.js';
 
 const WIDTH = 1080;
 const HEIGHT = 1350;
@@ -19,15 +21,21 @@ function write(g, value, x, y, size, color, { weight = 600, align = 'left', widt
   g.fillText(value, x, y, width);
 }
 
-function drawRunner(g, runner) {
+function drawRunner(g, runner, x, foot, maxWidth, maxHeight) {
   const width = runner?.naturalWidth ?? runner?.width;
   const height = runner?.naturalHeight ?? runner?.height;
   if (!width || !height) return;
-  const scale = Math.min(396 / width, 440 / height);
-  g.drawImage(runner, 747 - width * scale / 2, 640 - height * scale, width * scale, height * scale);
+  const scale = Math.min(maxWidth / width, maxHeight / height);
+  const top = foot - height * scale;
+  g.drawImage(runner, x - width * scale / 2, top, width * scale, height * scale);
+  return { top, height: height * scale };
 }
 
-export function drawBattleCard(data, { hideNames = true, runner } = {}) {
+export function podiumPlaces(places) {
+  return [2, 1, 3].map(rank => places.find(place => place.rank === rank)).filter(Boolean);
+}
+
+export function drawBattleCard(data, { hideNames = true, runners = new Map(), medal } = {}) {
   const canvas = globalThis.document?.createElement('canvas');
   if (!canvas) return null;
   canvas.width = WIDTH;
@@ -35,7 +43,7 @@ export function drawBattleCard(data, { hideNames = true, runner } = {}) {
   const g = canvas.getContext('2d');
   if (!g) return null;
 
-  const { course, places, decisive, me, at, official } = data;
+  const { course, places, me, at, official } = data;
   const opponentLabel = official ? '리그 러너' : '연습 상대';
   const bg = g.createLinearGradient(0, 0, WIDTH, HEIGHT);
   bg.addColorStop(0, '#28214d');
@@ -50,40 +58,33 @@ export function drawBattleCard(data, { hideNames = true, runner } = {}) {
   write(g, course.name, 80, 122, 56, white, { weight: 800, width: 680 });
   write(g, dayOf(at), 1000, 122, 30, soft, { align: 'right', width: 225 });
 
-  box(g, 80, 168, 920, 512, 44, '#3b3265');
-  box(g, 544, 216, 406, 432, 204, '#504178');
-  drawRunner(g, runner);
-  write(g, me.rank + '위', 126, 398, 144, peach, { weight: 900, width: 412 });
-  write(g, '내 기록', 130, 480, 30, soft);
-  write(g, formatTime(me.timeSec, true), 126, 556, 70, white, { weight: 800, width: 412 });
-  const gap = me.rank === 1 ? '1위 기록' : `1위와 ${points(me.gapSec)}초 차이`;
-  write(g, gap, 130, 610, 30, soft, { width: 412 });
-
-  write(g, '상위 3명', 80, 750, 36, white, { weight: 800 });
-  const top = places.slice(0, 3);
-  const rows = top.some(({ id }) => id === me.id) ? top : [...top, me];
-  let opponent = 0;
-  rows.forEach((place, index) => {
+  box(g, 80, 168, 920, 842, 44, '#3b3265');
+  box(g, 310, 240, 460, 460, 230, '#504178');
+  write(g, copy.podium, 540, 231, 34, soft, { align: 'center' });
+  const bottom = me.rank <= 3 ? 947 : 776;
+  for (const place of podiumPlaces(places)) {
     const mine = place.id === me.id;
-    const name = mine ? place.name + ' (나)' : hideNames ? opponentLabel + ' ' + ++opponent : runnerName(place.name);
-    const y = 772 + index * 75;
+    const x = { 1: 540, 2: 244, 3: 836 }[place.rank];
+    const top = bottom - { 1: 230, 2: 187, 3: 155 }[place.rank];
+    const maxHeight = mine ? 440 : me.rank <= 3 ? 370 : 300;
     const color = mine ? dark : white;
-    box(g, 80, y, 920, 64, 18, mine ? peach : '#332b55');
-    write(g, place.rank + '위', 107, y + 43, 30, color, { weight: 800, width: 94 });
-    write(g, name, 216, y + 43, 32, color, { weight: mine ? 800 : 600, width: 510 });
-    write(g, formatTime(place.timeSec, true), 970, y + 43, 32, color, { align: 'right', width: 215 });
-  });
-
-  write(g, `승부가 갈린 구간  ${distance(decisive.fromM)} ~ ${distance(decisive.toM)}`, 80, 1112, 28, soft);
-  // 이유 한 줄(길면 두 줄로 나눔). 상대 이름은 들어가지 않는 문장이다.
-  g.font = `600 30px ${FONT}`;
-  const words = String(decisive.text || '').split(' ');
-  const lines = [''];
-  for (const word of words) {
-    const next = lines.at(-1) ? lines.at(-1) + ' ' + word : word;
-    if (g.measureText(next).width > 920 && lines.at(-1)) lines.push(word); else lines[lines.length - 1] = next;
+    const name = mine ? place.name + ' (나)' : hideNames ? opponentLabel : runnerName(place.name);
+    box(g, x - 145, top, 290, bottom - top, 18, mine ? peach : '#332b55');
+    const figure = drawRunner(g, runners.get(place.id), x, top + 8, 280, maxHeight);
+    if (mine && medal && figure) g.drawImage(medal, x - 32, figure.top + figure.height * .36, 64, 64);
+    write(g, `${place.rank}위`, x, top + 62, 47, color, { weight: 900, align: 'center' });
+    write(g, name, x, top + 100, 31, color, { align: 'center', width: 250 });
+    write(g, formatTime(place.timeSec, true), x, top + 137, 28, color, { align: 'center' });
   }
-  lines.slice(0, 2).forEach((line, i) => write(g, line, 80, 1156 + i * 40, 30, white));
+  if (me.rank > 3) {
+    box(g, 110, 800, 860, 390, 30, '#332b55');
+    const figure = drawRunner(g, runners.get(me.id), 705, 1176, 390, 360);
+    if (medal && figure) g.drawImage(medal, 673, figure.top + figure.height * .36, 64, 64);
+    write(g, me.name, 152, 900, 34, soft, { width: 370 });
+  }
+  const labelY = me.rank <= 3 ? 1085 : 974;
+  write(g, copy.personalFinish, 152, labelY, 34, soft);
+  write(g, `${me.rank}위 · ${formatTime(me.timeSec, true)}`, 152, labelY + 72, 54, white, { weight: 800 });
   g.fillStyle = '#635778';
   g.fillRect(80, 1228, 920, 2);
   write(g, 'runee', 80, 1290, 38, peach, { weight: 900 });
@@ -130,10 +131,10 @@ async function savePicture(blob, filename) {
   return '그림 내려받기를 시작했어요.';
 }
 
-export function resultShare(character, data, { look, sample }) {
+export function resultShare(character, data, looks, wornMedal) {
   const { course, me, at } = data;
   const filename = `runee-battle-${dayOf(at).replaceAll('-', '')}-${course.id}-${me.rank}.png`;
-  let runner;
+  let art;
   let png;
   let previewUrl;
   let revision = 0;
@@ -179,13 +180,13 @@ export function resultShare(character, data, { look, sample }) {
     clearPreview();
     status.textContent = '그림을 만들고 있어요.';
     try {
-      runner ??= standingImage(character, look, sample).catch((error) => {
-        runner = undefined;
+      art ??= loadArt().catch((error) => {
+        art = undefined;
         throw error;
       });
-      const image = await runner;
+      const { runners, medal } = await art;
       if (current !== revision || !dialog.open) return;
-      const canvas = drawBattleCard(data, { hideNames: hideNames.checked, runner: image });
+      const canvas = drawBattleCard(data, { hideNames: hideNames.checked, runners, medal });
       const blob = canvas && await pngOf(canvas);
       if (current !== revision || !dialog.open) return;
       if (!blob) throw new Error('PNG unavailable');
@@ -198,6 +199,26 @@ export function resultShare(character, data, { look, sample }) {
     } catch {
       if (current === revision && dialog.open) status.textContent = '그림을 만들지 못했어요. 닫고 다시 열어 주세요.';
     }
+  }
+
+  async function loadArt() {
+    const runners = new Map();
+    const ids = new Set([...podiumPlaces(data.places).map(place => place.id), me.id]);
+    let medal;
+    await Promise.all([
+      ...Array.from(ids, async id => {
+        const { look, sample } = looks.get(id);
+        runners.set(id, await standingImage(character, look, sample));
+      }),
+      (async () => {
+        const src = wornMedal && medalSource(character, wornMedal);
+        if (!src) return;
+        const image = new Image();
+        image.src = src;
+        try { await image.decode(); medal = image; } catch { /* 선수 그림은 계속 저장한다 */ }
+      })(),
+    ]);
+    return { runners, medal };
   }
 
   function reset() {

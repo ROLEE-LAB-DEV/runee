@@ -1,5 +1,6 @@
 import { backupImporter } from './backup-transfer.js';
 import { josa } from '../copy/josa.js';
+import { BUILD_COMPARE } from '../copy/run-8.js';
 
 const DEFAULT_ORDER = ['hair', 'hairColor', 'face', 'skin', 'eyewear', 'beard', 'build', 'height', 'bodyType'];
 const GROUPS = [
@@ -199,7 +200,8 @@ export function mount(container, ctx) {
 
   function pictureChoices(key, onSelect, recommended = null) {
     const isHeight = key === 'height';
-    const size = HEAD_SIZES[key] ?? (key === 'build' ? 230 : isHeight ? 150 : 140);   // 체격은 전신 두 장을 크게 나란히
+    const isBuild = key === 'build';
+    const size = HEAD_SIZES[key] ?? (isBuild ? 280 : isHeight ? 150 : 140);   // 체격은 전신 두 장을 크게 나란히
     const isHead = Boolean(HEAD_SIZES[key]);
     const grid = h('div', { class: `rn-grid-${isHead || isHeight ? 3 : 2} rn-onboarding__picture-grid` + (key === 'build' ? ' rn-onboarding__build-grid' : '') });
     const current = () => (key === 'bodyType' ? draft.bodyType : isHeight ? draft.height : draft.look[key]);
@@ -226,6 +228,7 @@ export function mount(container, ctx) {
           ? { ...draft, bodyType: option.id }
           : isHeight ? { ...draft, height: option.id }
             : { ...draft, look: { ...draft.look, [key]: option.id } };
+        if (isBuild) data.height = 'mid';
         if (!allowsBeard(data.look.hair)) data.look = { ...data.look, beard: null };
         const draw = isHead
           ? () => character.headImage(data, { size, scale: character.pixelScale?.() ?? 1 })
@@ -233,9 +236,9 @@ export function mount(container, ctx) {
             // 키는 세 그림을 바닥에 맞춰 나란히 놓아야 차이가 보인다(캔버스 크기를 그대로 CSS 높이로)
             ? () => character.image({ ...data, stage: 1, equipped: {} }, 'stand', { size, scale: character.pixelScale?.() ?? 1 })
               .then(canvas => { canvas.style.height = Math.round(size * (character.options?.heightScale?.(data) ?? 1)) + 'px'; canvas.style.maxHeight = 'none'; return canvas; })
-            : () => character.image({ ...data, stage: 1, equipped: {} }, 'stand', { size, scale: character.pixelScale?.() ?? 1 });
+            : () => character.image({ ...data, stage: 1, equipped: {} }, 'stand', { size, scale: character.pixelScale?.() ?? 1, ...(isBuild && { full: false }) });
         choices[index].replaceChildren(...[picture(size, draw, isHead ? option.name : String(index + 1), isHeight ? 'rn-onboarding__picture--height' : ''),
-          isHeight ? h('span', { class: 'rn-onboarding__height-name' }, option.name) : null,
+          (isHeight || isBuild) ? h('span', { class: 'rn-onboarding__height-name' }, option.name) : null,
           recommended && option.id === recommended ? h('span', { class: 'rn-onboarding__rec', 'aria-label': '고른 답에 어울리는 체형' }, '추천') : null].filter(Boolean));
       });
     }
@@ -287,8 +290,8 @@ export function mount(container, ctx) {
         refreshPictures.set(key, refresh);
         if (key === 'build' || key === 'height') {
           grid.setAttribute('role', 'group');
-          grid.setAttribute('aria-label', key === 'build' ? '체격' : '키');
-          return key === 'height' ? h('div', { class: 'rn-stack' }, grid, h('p', { class: 'rn-sub' }, '키는 보이는 모습만 달라져요. 능력치와는 상관없어요.')) : grid;
+          grid.setAttribute('aria-label', key === 'build' ? BUILD_COMPARE.build : BUILD_COMPARE.height);
+          return key === 'height' ? h('div', { class: 'rn-stack' }, grid, h('p', { class: 'rn-sub' }, BUILD_COMPARE.heightInfo)) : grid;
         }
         return h('fieldset', { class: 'rn-onboarding__choices' }, h('legend', {}, NAMES[key]), grid);
       }

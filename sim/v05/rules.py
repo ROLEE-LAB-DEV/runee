@@ -315,7 +315,7 @@ def measured_slots(zones, block_minutes, fractions):
             yield i, None, left
 
 
-def minute_profile(details, baseline, allow_hard, speed_limit, rules):
+def minute_profile(details, baseline, allow_hard, speed_limit, rules, pace_known=True):
     """Mix heart-rate minutes and fill the missing time from pace."""
     untimed = [p for p, _, splits, _, usable in details if usable and not splits]
     average = sum(p.distance for p in untimed) / sum(p.seconds for p in untimed) if untimed else 0
@@ -395,22 +395,25 @@ def minute_profile(details, baseline, allow_hard, speed_limit, rules):
                     last_slot = i
                     running = eligible[split]
                     pace_zone = sum(speeds[split] / baseline >= edge for edge in rules.pace_thresholds) if running else 0
+                    if running and not pace_known:
+                        pace_zone = max(pace_zone, 1)  # own pace unknown yet: slower than the starting pace still counts as normal
                     if not allow_hard:
                         pace_zone = min(pace_zone, 2)
                     pace_fast = min(notice_left, fractions[i]) / fractions[i] if pace_zone == 4 else 0
                     if pace_zone >= 3:
                         notice_left = max(0, notice_left - fractions[i])
-                if zone is not None:
-                    yield zone, fraction, running, advances[split], fraction * pace_fast
-                elif pace_zone >= 3:
+                # load zone: what everyone shares (time and distance) decides the total.
+                # zone: heart rate, when present, only decides how the total is split (A4 decision 7).
+                if pace_zone >= 3:
                     take = min(hard_left, fraction)
                     hard_left -= take
-                    if take:
-                        yield pace_zone, take, running, advances[split], take * pace_fast
+                    paced = [(pace_zone, take)] if take else []
                     if fraction > take:
-                        yield 2, fraction - take, running, advances[split], (fraction - take) * pace_fast
+                        paced.append((2, fraction - take))
                 else:
-                    yield pace_zone, fraction, running, advances[split], fraction * pace_fast
+                    paced = [(pace_zone, fraction)]
+                for load_zone, part in paced:
+                    yield (load_zone if zone is None else zone), load_zone, part, running, advances[split], part * pace_fast
             block_start = end
 
     return running_seconds / 60, minutes()
@@ -453,10 +456,12 @@ def prepare_daily(by_day, first, last, rules):
             recent = [speed for when, speed in speed_history if when >= cutoff][-rules.pace_history_count:]
             baseline = median(recent) if len(recent) >= rules.pace_min_count else rules.starting_pace
             count = len(recent)
+            pace_known = count >= rules.pace_min_count
             if speed_history:
                 long_pace = median(s for _, s in speed_history) * rules.pace_long_factor
                 if long_pace > baseline:
                     baseline, count = long_pace, len(speed_history)
+                    pace_known = True
             allow_hard = count >= rules.pace_hard_min_count
             speed_limit = min(rules.spike_speed, baseline * rules.spike_pace_ratio) if allow_hard else rules.spike_speed
             details = classify_parts(parts, speed_limit, rules)
@@ -475,8 +480,8 @@ def prepare_daily(by_day, first, last, rules):
             load = sweat = hill = easy = credit_time = run_raw = running = predicted_z5 = 0.0
             position = run_position = 0.0
             front, back = rules.phase_edges
-            run_minutes, minute_rows = minute_profile(details, baseline, allow_hard, speed_limit, rules)
-            for zone, fraction, is_running, advances, pace_fast in minute_rows:
+            run_minutes, minute_rows = minute_profile(details, baseline, allow_hard, speed_limit, rules, pace_known)
+            for zone, load_zone, fraction, is_running, advances, pace_fast in minute_rows:
                 minute = floor(run_position + 1e-9)
                 day_position = elapsed + position
                 position += fraction
@@ -486,16 +491,16 @@ def prepare_daily(by_day, first, last, rules):
                     continue
                 decay = daily_factor(day_position, typical, rules)
                 running += fraction
-                rate = rules.zone_weights[zone]
-                weight = fraction * warmup(minute, rules) * decay * overflow(zone, daily_zones[zone], rules)
-                if zone >= 3:
+                rate = rules.zone_weights[load_zone]
+                weight = fraction * warmup(minute, rules) * decay * overflow(load_zone, daily_zones[load_zone], rules)
+                if load_zone >= 3:
                     if previous_hard > rules.hard_minutes:
                         full = clamp(rules.hard_minutes - hard, 0, fraction)
                         weight *= (full + (fraction - full) * rules.hard_factor) / fraction
                     hard += fraction
                 predicted_z5 += pace_fast
                 zone_totals[zone] += fraction
-                daily_zones[zone] += fraction
+                daily_zones[load_zone] += fraction
                 run_raw += rate * fraction
                 minute_load = weight * rate
                 minute_sweat = minute_load * clamp(1.5 * typical - day_position, 0, fraction) / fraction
@@ -503,7 +508,7 @@ def prepare_daily(by_day, first, last, rules):
                 load += minute_load
                 sweat += minute_sweat
                 credit_time += weight
-                is_easy = zone < 2
+                is_easy = load_zone < 2
                 if is_easy:
                     easy += weight
                 phase_pos = minute / typical

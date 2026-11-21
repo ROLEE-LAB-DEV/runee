@@ -1,6 +1,7 @@
 import { leagueLabel } from '../core/labels.js';
 import { battleField, courseFor, DAILY_LIMIT, dayOf, officialCount, playerData, reconcileBattleRewards,
-  recordBattle, resultComparison, rewardHistory, seedOf, takePromotion } from './lib/data.js';
+  recordBattle, resultComparison, rewardHistory, rivalTrend, seedOf, takePromotion } from './lib/data.js';
+import { competition as copy } from '../copy/competition.js';
 import { badge, button, card, el, formatTime, hint, icon, localNotice, points, portrait, profile, runnerName, title, titleWithMatchInfo } from './lib/ui.js';
 import { watch } from './lib/watch.js';
 import { resultScreen } from './lib/result.js';
@@ -106,7 +107,7 @@ export function mount(container, ctx) {
     const slot = currentSlot(at, me.id, store.get('battles') ?? []);
     const seed = slot.official ? seedOf(slot.day, slot.count + 1, me.id)
       : seedOf(slot.day, at, me.id, ++practiceNumber);
-    const field = battleField(engine, { me, cell, course, seed, official: slot.official });
+    const field = battleField(engine, { me, cell, course, seed, official: slot.official, store });
     return { ...slot, me, look, realStage, bonus, cell, peakCell, seed, ...field, retry: false };
   }
 
@@ -117,7 +118,8 @@ export function mount(container, ctx) {
 
   function entry(focus = true, focusCourse = false) {
     draft = prepare();
-    const { me, look, realStage, bonus, cell, peakCell, standing, official } = draft;
+    const { me, look, realStage, bonus, cell, peakCell, standing, official, rival } = draft;
+    const trend = rival ? rivalTrend(store.get('contestLog') ?? [], rival.id, course.id) : [];
     const opponentLabel = official ? '리그 러너' : '연습 상대';
     const runner = el('div', { className: 'rg-hero-figure', role: 'img', 'aria-label': '서 있는 내 캐릭터' });
     const stopPortrait = portrait(runner, ctx.character, look, 'stand', 104, 0);
@@ -147,7 +149,7 @@ export function mount(container, ctx) {
       el('li', { className: 'rg-opponents-me' }, el('strong', {}, '내 예상 기록'),
         el('span', { className: 'rn-num' }, formatTime(myExpected)), el('span')),
       opponents.map(({ opponent, expected }) => {
-        return el('li', {}, el('span', {}, runnerName(opponent.name)),
+        return el('li', {}, el('span', {}, runnerName(opponent.name), opponent.id === rival?.id ? ` · ${copy.rivalTag}` : null),
           el('span', { className: 'rn-num' }, formatTime(expected)),
           el('span', { 'aria-label': '작전 비공개' }, '?'));
       }));
@@ -185,7 +187,8 @@ export function mount(container, ctx) {
     const content = el('div', { className: 'rg-screen rg-entry', 'data-theme': 'night' },
       el('header', { className: 'rg-entry-cover' },
         el('div', { className: 'rg-page-head' }, titleWithMatchInfo(ctx, title('캐릭터 대결', 1), official), badge(modeLabel())),
-        title(course.name)),
+        title(course.name), rival ? el('p', { className: 'rn-sub' }, copy.rival(runnerName(rival.name), rival.gapSec)) : null,
+        trend.length ? hint(copy.rivalTrend(trend)) : null),
       promotion ? el('p', { className: 'rn-card rn-card--tinted rn-card--tight rg-promotion', role: 'status' },
         promotion.leagueUp ? '새 리그로 승급했어요. ' : '승급했어요. ',
         promotion.from ? leagueLabel(promotion.from) + ' → ' + leagueLabel(promotion.to) : leagueLabel(promotion.league)) : null,
@@ -200,7 +203,7 @@ export function mount(container, ctx) {
       el('section', { className: 'rg-section' }, title('코스 고르기'), el('div', { className: 'rn-chips rg-courses', role: 'group', 'aria-label': '코스' }, courses)),
       card(title('리그 안 내 위치'), hint('내 리그 · ' + leagueLabel(engine.leagueOf(peakCell))),
         peakCell !== cell ? hint('오늘 달릴 리그 · ' + leagueLabel(engine.leagueOf(cell))) : null,
-        hint('같은 리그 러너 ' + standing.of + '명 가운데 내 예상 기록은 ' + standing.rank + '번째예요.')),
+        hint(copy.standing(standing))),
       button('작전 고르기', () => tactics(), primary),
       previews,
       details,
@@ -252,10 +255,10 @@ export function mount(container, ctx) {
           const entrants = [{ ...draft.me, strategy: selected }, ...draft.entrants.slice(1)];
           const input = { entrants, course, seed: draft.seed };
           const result = engine.battle(input);
-          const rank = result.places.find(({ id }) => id === draft.me.id).rank;
+          const me = result.places.find(({ id }) => id === draft.me.id);
           let comparison = null;
           try {
-            comparison = resultComparison(ctx, input, rank, at);
+            comparison = resultComparison(ctx, input, me, at);
           } catch (error) {
             console.warn('[runee] 대결 결과 비교 오류', error);
           }
@@ -300,13 +303,13 @@ export function mount(container, ctx) {
         tactics();
       }, 'rn-btn--block'),
       button('대회 목록으로', () => ctx.navigate('contests'), 'rn-btn--block'),
-    ], at, comparison);
+    ], at, comparison, newMedals);
     show('result', screen.content, screen.dispose);
     if (newMedals.length) {
       const got = newMedals;
       newMedals = [];
       ctx.medals.markSeen(got.map(medal => medal.id));
-      ctx.openMedalMoment?.(got);
+      ctx.openMedalMoment?.(got, draft.look);
     }
     // 공식 경기 횟수 같은 대결 조건으로 새 친구를 만날 차례가 되면 결과 화면에서 만나게 한다(7차)
     try {

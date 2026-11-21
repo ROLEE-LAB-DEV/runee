@@ -421,13 +421,12 @@ export function buildRun({ source, title, place, startedAt, points, durationSec,
     }));
   const recordedDuration = source === 'gps' ? durationSec : undefined;
   const duration = recordedDuration ?? prepared?.durationSec ?? durationSec ?? null;
-  const kind = activity ?? (duration > 0 && distance / duration < 1.4 ? 'walk' : 'run');
   // 아는 값만 싣는다. 시간대는 시작 시각에 적힌 것(앱이 지역 시각으로 만든 기록)을 쓴다.
   const zone = utcOffsetMinutes ?? offsetOfIso(startedAt);
   return {
     id: makeRunId(source, idKey),
     startedAt, durationSec: duration, distanceM: distance,
-    source, route, zones: null, activity: kind, applied: false, title,
+    source, route, zones: null, ...(activity != null && { activity }), applied: false, title,
     ...(place != null && { place }),
     ...(recordingMethod && { recordingMethod }),
     ...(Number.isFinite(runCadenceShare) && { runCadenceShare }),

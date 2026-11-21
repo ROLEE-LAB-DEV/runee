@@ -170,3 +170,23 @@ test('applyRun 은 이번 기록으로 내 리그가 올랐는지 알려 준다'
   for (let i = 1; i < seen.length; i++) assert.ok(seen[i] >= seen[i - 1]);
   assert.deepEqual(body, rebuildBody(runs));
 });
+
+test('심박은 능력치를 나누는 데만 쓴다: 같은 시간·거리면 심박이 있든 없든 인정 부하와 땀방울이 같다(A4 결정 7)', () => {
+  const day = (i) => new Date(Date.parse('2026-09-01T07:00:00+09:00') + i * 86_400_000).toISOString();
+  const usual = Array.from({ length: 8 }, (_, i) => ({ id: 'u' + i, startedAt: day(i * 2), durationSec: 1800, distanceM: 4500, source: 'health', zones: null }));
+  // 기준 속도보다 14% 빠른 30분. 심박은 사람마다 다르게 나올 수 있다(쉬움 위주 / 빠름 위주 / 없음).
+  const fast = { id: 'fast', startedAt: day(20), durationSec: 1800, distanceM: 5130, source: 'health' };
+  const options = { now: day(21) };
+  const none = applyRun(null, { ...fast, zones: null }, usual, options);
+  const easyHr = applyRun(null, { ...fast, zones: [5, 25, 0, 0, 0] }, usual, options);
+  const hardHr = applyRun(null, { ...fast, zones: [0, 5, 5, 12, 8] }, usual, options);
+  for (const withHr of [easyHr, hardHr]) {
+    assert.ok(Math.abs(withHr.recognized.load - none.recognized.load) < 1e-9);
+    assert.ok(Math.abs(withHr.recognized.minutes - none.recognized.minutes) < 1e-9);
+    assert.equal(withHr.rewards.sweat, none.rewards.sweat);
+  }
+  assert.ok(none.recognized.load > 0);
+  // 나누는 비율은 심박을 따른다: 빠름 위주의 심박은 스퍼트로, 쉬움 위주는 지구력으로 더 간다
+  assert.ok(hardHr.body.mastery.sprint > easyHr.body.mastery.sprint);
+  assert.ok(easyHr.body.mastery.endurance > hardHr.body.mastery.endurance);
+});

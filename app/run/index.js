@@ -11,12 +11,15 @@ import { loadSprite, prepareFrames, prepareSprite } from './lib/sprite.js';
 import { renderCard, renderStill, shareRoute } from './lib/card.js';
 import { cardSize } from './lib/card-layout.js';
 import { biggestGain, enterImmersive, growthBatteryLine, noticeText, showGrowthMoment } from './lib/growth-moment.js';
-import { checkRunQuietly, growthFeedback } from './lib/notices.js';
+import { recentLevelThree, checkRunQuietly, growthFeedback } from './lib/notices.js';
 import { canShareFiles, describeSupport, exportGif, exportPng, exportVideo, shareFiles, suggestFileName } from './lib/export.js';
 import { exportReady, privacySummary, shareCopy, stepForProgress } from './lib/share-details.js';
 import { pickScene, sceneIsVisible, sceneLines } from './lib/scenes.js';
 import { describeDistance, runExclusionLine } from './lib/run-descriptions.js';
 import { resolveRunnerType } from './lib/runner-type.js';
+import { CERT_EXPORT } from '../copy/run-8.js';
+import { shareDays, sync as syncBadges } from '../core/badges.js';
+import { recordDay } from '../core/kst.js';
 import { GROWTH, LIMITS } from '../copy/ko.js';
 import { josa } from '../copy/josa.js';
 import { reasonText } from '../copy/engine-text.js';
@@ -162,15 +165,35 @@ export function runnerSprite(ctx) {   // 내보냄: tools/check-runners.html 점
   }).catch(() => loadSprite(null));
 }
 
-// 2차 고양이: 끝 장면에서 기다리는 그림(앉기)과 마중하는 그림(일어서서 손 흔들기). 고양이가 아니거나 2차가 꺼져 있으면 null.
-export async function catEndImages(ctx) {
-  try {
-    if (ctx.pet?.active(ctx.store)?.id !== 'pet-cat' || !ctx.character?.petImageSrc || typeof Image === 'undefined') return null;
-    const look = ctx.petLook?.() ?? {};
-    const load = pose => new Promise(resolve => { const img = new Image(); img.onload = () => resolve(img); img.onerror = () => resolve(null); img.src = ctx.character.petImageSrc('pet-cat', { stage: look.petStage, wear: look.petWear, pose }); });
-    const [sit, greet] = await Promise.all([load('sit'), load('greet-2')]);
-    return sit && greet ? { sit, greet } : null;
-  } catch { return null; }
+function preloadImage(src) {
+  if (!src || typeof Image === 'undefined') return Promise.resolve(null);
+  return new Promise(resolve => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => resolve(null);
+    image.src = src;
+  });
+}
+
+export async function catEndImages(ctx, id = ctx.pet?.active(ctx.store)?.id) {
+  if (!id || (ctx.character?.petPoses ? !ctx.character.petPoses(id).includes('greet-2') : id !== 'pet-cat')) return null;
+  const [sit, rise, greet] = await Promise.all(['sit', 'greet-1', 'greet-2'].map(pose => petEndImage(ctx, id, pose)));
+  return sit && greet ? { sit, rise, greet } : null;
+}
+
+function petEndImage(ctx, id, pose) {
+  const { petStage, petWear } = ctx.petLook?.() ?? {};
+  return preloadImage(ctx.character?.petImageSrc?.(id, { stage: petStage, wear: petWear, pose }));
+}
+
+async function petFinale(ctx) {
+  const id = runnerLook(ctx)?.look.equipped?.pet;
+  if (!id) return null;
+  const cat = await catEndImages(ctx, id);
+  if (cat) return cat;
+  const stand = await petEndImage(ctx, id, 'stand');
+  const stage = ctx.petLook?.()?.petStage || 3;
+  return stand ? { stand, scale: ctx.character?.petRuns?.(id) ? [0.34, 0.41, 0.48][stage - 1] : 0.52 } : null;
 }
 
 // 영상 마지막 장면의 서 있는 러너 (없으면 null → 달리기 컷을 쓴다)
@@ -331,6 +354,12 @@ function importPanel(ctx, signal, openRun, empty = false) {
   let displayedNotices;
   const recorder = createRecorder({ ctx });
   const noticeStrip = recordingNoticeStrip(signal);
+  const beforeRun = h('div', { class: 'j4-notice-stack' });
+  function showBeforeRun() {
+    const current = recentLevelThree(ctx.store.get('app'));
+    beforeRun.replaceChildren(...(current ? [noticeText(current.item)] : []));
+  }
+  showBeforeRun();
   const recorded = h('p', { class: 'j4-recording rn-num' });
   const recorderMessage = h('p', { class: 'j4-caption', role: 'status' });
   const begin = button('시작', async () => {
@@ -338,11 +367,12 @@ function importPanel(ctx, signal, openRun, empty = false) {
     askingLocation = true;
     updateButtons();
     announce('');
+    showBeforeRun();
     // 위치는 처음 쓰는 순간 안내 → 브라우저 허락 순서로 묻는다. 안 해도 견본·파일 가져오기는 쓸 수 있다.
     try {
       const allowed = await ensurePermission(ctx, 'route', { signal });
       if (signal.aborted) return;
-      if (allowed) recorder.start();
+      if (allowed) { recorder.start(); beforeRun.replaceChildren(); }
       else announce('위치를 쓰지 않아도 견본 기록과 파일 가져오기는 쓸 수 있어요.');
     } catch {
       if (!signal.aborted) announce('위치 기록을 시작하지 못했어요. 다시 시도해 주세요.');
@@ -465,7 +495,7 @@ function importPanel(ctx, signal, openRun, empty = false) {
       const timestamp = points.find(point => Number.isFinite(point.t))?.t;
       const absoluteTime = Number.isFinite(timestamp) && (/\.gpx$/i.test(selected.name) || Math.abs(timestamp) >= 1e8);
       const startMs = absoluteTime ? timestamp * 1000 : (selected.lastModified || Date.now());
-      return { source: 'gpx', startedAt: new Date(startMs).toISOString(), title, points, activity, runCadenceShare, utcOffsetMinutes };
+      return { source: 'gpx', startedAt: absoluteTime ? new Date(startMs).toISOString() : localIsoTime(startMs), title, points, activity, runCadenceShare, utcOffsetMinutes };
     });
   }
 
@@ -519,7 +549,7 @@ function importPanel(ctx, signal, openRun, empty = false) {
       h('div', { class: 'rn-item' }, h('div', { class: 'rn-item__body j4-stack' },
         h('div', { class: 'j4-row' }, h('h3', { class: 'rn-item__title' }, '지금 달리며 기록하기'), badge('실험 기능', 'primary')),
         h('p', { class: 'rn-item__sub' }, '화면을 켜 둔 상태에서만 기록돼요. 다른 앱으로 가거나 화면이 꺼지면 기록이 멈출 수 있어요.'),
-        noticeStrip.element, recorded, recorderMessage, h('div', { class: 'j4-actions' }, begin, pause, stop))),
+        beforeRun, noticeStrip.element, recorded, recorderMessage, h('div', { class: 'j4-actions' }, begin, pause, stop))),
       h('div', { class: 'rn-item' }, h('div', { class: 'rn-item__body' }, h('h3', { class: 'rn-item__title' }, '헬스 커넥트 연결')), soon()))));
 }
 
@@ -913,13 +943,16 @@ function growthCard(run, ctx, signal, share, pauseMap) {
     try {
       const recent = (ctx.store.get('runs') ?? []).filter(record => record.applied && record.id !== run.id);
       const preview = checkRunQuietly(ctx, run, recent);
+      const firstGoalBefore = ctx.store.get('goals')?.firstMetWeek;
       const result = ctx.applyRun ? await ctx.applyRun(run.id) : applyLocalRun(ctx, run.id);
       if (signal.aborted) return;
       if (!result) return alreadyApplied();
       if (result.pending) throw new Error('Growth is pending');
+      const settings = ctx.store.get('settings');
       const summary = growthSummary(result, {
-        stats: ctx.labels?.STATS ?? STATS, bodyChangeVisible: ctx.store.get('settings')?.bodyChangeVisible !== false,
-        preview, settings: ctx.store.get('settings'), run, useRunExclusion: Boolean(ctx.applyRun),
+        stats: ctx.labels?.STATS ?? STATS,
+        bodyChangeVisible: settings?.bodyChangeVisible !== false && !ctx.store.get('appearance')?.lockStage,
+        preview, settings, run, useRunExclusion: Boolean(ctx.applyRun),
         recordSaved: ctx.store.get('runs')?.some(record => record.id === run.id),
       });
       const gains = summary.gains.map(({ stat, label, value }) => h('li', { class: 'j4-gain', 'data-stat': stat },
@@ -945,7 +978,10 @@ function growthCard(run, ctx, signal, share, pauseMap) {
         grow,
         ...summary.notices.filter(({ level }) => level === 1).map(noticeText)));
       pauseMap?.();
-      showGrowthMoment({ ctx, result, summary, runId: run.id, signal, returnFocus: grow });
+      const meeting = !firstGoalBefore && ctx.store.get('goals')?.firstMetWeek && result.petQueue?.find(entry => entry.kind === 'basic');
+      showGrowthMoment({ ctx, result, summary, runId: run.id, signal, returnFocus: grow, onClose: () => {
+        if (meeting && ctx.pets?.queue().some(entry => entry.key === meeting.key)) ctx.pets.openMeet(meeting);
+      } });
     } catch {
       if (!signal.aborted) {
         if (apply.isConnected) {
@@ -1055,12 +1091,18 @@ function fileSize(bytes) {
   return bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`;
 }
 
-function logCard(store, run, kind) {
+export function logCard(store, run, kind, now = new Date()) {
   const record = { id: `card-${crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(2))).join('-')}`,
-    runId: run.id, at: new Date().toISOString(), kind };
-  store.set('cards', [...(store.get('cards') ?? []), record]);
-  // The app's “지난 인증” tab still reads this key.
-  store.set('certs', [...(store.get('certs') ?? []), record]);
+    runId: run.id, at: now.toISOString(), utcOffsetMinutes: -now.getTimezoneOffset(), kind };
+  const day = value => recordDay({ startedAt: value.at, utcOffsetMinutes: value.utcOffsetMinutes });
+  const save = draft => {
+    const certs = draft.get('certs') ?? [];
+    if (certs.some(cert => cert.runId === run.id && cert.kind === kind && day(cert) === day(record))) return;
+    draft.set('cards', [...(draft.get('cards') ?? []), record]);
+    draft.set('certs', [...certs, record]);
+  };
+  if (store.transaction) store.transaction(save);
+  else save(store);
 }
 
 const destinations = { story: '스토리 9:16', feed: '피드 4:5', square: '정사각 1:1' };
@@ -1084,7 +1126,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   });
   const hideAll = switchRow('길 전체 가리기', false, routeChanged);
   const hideNames = switchRow('장소 이름 가리기', true, routeChanged);
-  // 6차: 낀 메달 이름을 닉네임 옆에 작게 넣는다(기본 켬, 끌 수 있음). 메달이 없으면 이 줄은 없다.
+  // 장착한 메달의 그림을 인증에 넣는다(기본 켬).
   const equippedMedal = ctx.medals?.earned?.().find(medal => medal.id === ctx.store.get('character')?.equipped?.charm) ?? null;
   const medalMark = equippedMedal ? switchRow('메달 표지 넣기', ctx.store.get('settings')?.showMedalMark !== false, changed) : null;
   const meters = h('select', { class: 'j4-input', onchange: routeChanged },
@@ -1110,7 +1152,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     : { label: run.applied ? '성장에 반영했어요' : '성장 반영 전' };
   const runnerType = resolveRunnerType(ctx);
   const saved = new Map();
-  const mapState = { map: null, sprite: null, stand: null, petEnd: null };
+  const mapState = { map: null, sprite: null, stand: null, petEnd: null, medal: null };
   let mapRequest;
   let fadeFrame;
   let mapOpacity = 1;
@@ -1130,7 +1172,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
 
   function makeSpec() {
     return {
-      run, route, scene, map: mapState.map, theme: themeName(skins.theme), frame: skins.frame, nickname: nickname.value.trim(), medalMark: medalMark?.input.checked ? equippedMedal.name : null, growth, runnerType, isSampleRoute,
+      run, route, scene, map: mapState.map, theme: themeName(skins.theme), frame: skins.frame, nickname: nickname.value.trim(), medalMark: medalMark?.input.checked ? mapState.medal : null, growth, runnerType, isSampleRoute,
       size: cardSize(destination),
       character: { img: mapState.sprite, stand: mapState.stand, petEnd: mapState.petEnd }, stageName: stageName(ctx),
       options: { showPlace: !hideNames.input.checked },
@@ -1256,7 +1298,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     frozen ??= makeSpec();
     const controller = new AbortController();
     job = controller;
-    const { encode, kind } = formats[key];
+    const { encode } = formats[key];
     const report = (value, stage) => {
       if (job !== controller) return;
       if (key === 'png') {
@@ -1283,13 +1325,34 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
       const ready = { data, ext, key, file, url: URL.createObjectURL(file) };
       saved.set(key, ready);
       show(ready);
-      logCard(ctx.store, run, kind);
       stopExport('인증을 만들었어요.');
       return ready;
     } catch (error) {
-      if (job === controller) stopExport(error.name === 'AbortError' ? '만들기를 취소했어요.'
-        : key === 'gif' && /GIF/.test(error.message ?? '') ? 'GIF를 만들지 못했어요. 그림이나 영상으로 저장해 주세요.' : error.message);
+      if (job === controller) {
+        const aborted = error.name === 'AbortError';
+        stopExport(aborted ? '만들기를 취소했어요.' : key === 'video' ? CERT_EXPORT.videoFailed
+          : key === 'gif' && /GIF/.test(error.message ?? '') ? 'GIF를 만들지 못했어요. 그림이나 영상으로 저장해 주세요.' : error.message);
+        if (!aborted && key === 'video') {
+          result.replaceChildren(button(CERT_EXPORT.gif, () => chips.find(chip => chip.dataset.format === 'gif').click(), 'block'));
+        }
+      }
       return null;
+    }
+  }
+
+  function recordExport(key) {
+    try {
+      const daysBefore = shareDays(ctx.store.get('certs'));
+      logCard(ctx.store, run, formats[key].kind);
+      syncBadges(ctx.store);
+      const threshold = ctx.engine?.BASIC_MEETS?.find(rule => rule.stat === 'certDays')?.need;
+      const entries = ctx.pets?.sync()?.added ?? [];
+      if (daysBefore < threshold && shareDays(ctx.store.get('certs')) >= threshold && !signal.aborted) {
+        const meeting = entries.find(entry => entry.kind === 'basic');
+        if (meeting) ctx.pets.openMeet(meeting);
+      }
+    } catch (error) {
+      console.warn('[certs]', error);
     }
   }
 
@@ -1311,7 +1374,8 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
       document.body.append(link);
       link.click();
       link.remove();
-      message.textContent = '인증 파일 저장을 시작했어요.';
+      message.textContent = CERT_EXPORT.downloaded;
+      recordExport(key);
       return;
     }
     if (canShareFiles(navigator, [ready.file]) && navigator.userActivation?.isActive === false) {
@@ -1322,8 +1386,9 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     refreshActions();
     try {
       const outcome = await shareFiles([ready.file], shareCopy(run.distanceM));
+      if (outcome.ok) recordExport(key);
       if (signal.aborted || saved.get(key) !== ready || format !== key) return;
-      if (outcome.ok) message.textContent = outcome.method === 'share' ? '인증을 공유했어요.' : '공유할 파일을 저장했어요.';
+      if (outcome.ok) message.textContent = outcome.method === 'share' ? '인증을 공유했어요.' : CERT_EXPORT.downloadInstead;
       else message.textContent = outcome.method === 'share' ? '공유를 취소했어요.' : '파일을 공유하지 못했어요.';
     } finally {
       sharing = false;
@@ -1359,7 +1424,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     next.focus();
   } }, tabs);
   const chips = Object.entries(formats).map(([key, { kind }]) => h('button', {
-    type: 'button', class: 'rn-chip', 'aria-pressed': String(key === format), onclick: event => {
+    type: 'button', class: 'rn-chip', 'data-format': key, 'aria-pressed': String(key === format), onclick: event => {
       if (format === key) return;
       format = key;
       for (const chip of chips) chip.setAttribute('aria-pressed', String(chip === event.currentTarget));
@@ -1427,13 +1492,11 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
       if (!signal.aborted && image instanceof Element) workingSprite.replaceChildren(image);
     });
   }
-  standingSprite(ctx).then(image => { if (!signal.aborted) mapState.stand = image; });
-  // 2차: 고양이는 달리지 않고 끝 장면에서 기다리다 마중한다(그림 둘을 미리 받아 둔다). 한정 틀 그림도 미리 받는다.
-  catEndImages(ctx).then(images => { if (!signal.aborted) { mapState.petEnd = images; if (images && !frozen) playback.redraw(); } });
+  const medalSrc = equippedMedal?.art && new URL(equippedMedal.art, new URL('../assets/', import.meta.url)).href;
   preloadFrameSkin(skins.frame).then(img => { if (img && !signal.aborted && !frozen) playback.redraw(); });
-  runnerSprite(ctx).then(image => {
+  Promise.allSettled([runnerSprite(ctx), standingSprite(ctx), petFinale(ctx), preloadImage(medalSrc)]).then(parts => {
     if (signal.aborted) return;
-    mapState.sprite = image;
+    [mapState.sprite, mapState.stand, mapState.petEnd, mapState.medal] = parts.map(part => part.value ?? null);
     spriteReady = true;
     refreshActions();
     if (!frozen) playback.redraw();

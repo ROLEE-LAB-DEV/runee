@@ -72,9 +72,9 @@
  "import": {
   "sameWholeBody": true,
   "sameAsStepByStep": true,
-  "engineNowStatAvg": 24.1,
+  "engineNowStatAvg": 26.4,
   "engineNowStage": 3,
-  "recommendedStatAvg": 26.8,
+  "recommendedStatAvg": 27.2,
   "olderRunsDropped": true,
   "keptOf56": 24,
   "offered": 48
@@ -83,58 +83,58 @@
   {
    "name": "쉬움 위주",
    "avg8": [
-    25.8,
-    25.7
+    26.3,
+    26.3
    ],
    "avg26": [
-    38.4,
-    38.3
+    39.4,
+    39.4
    ],
    "stats26withHr": [
-    40,
-    42.7,
-    41.2,
-    29,
-    39.2
+    40.7,
+    43.7,
+    43.3,
+    29.2,
+    40.3
    ],
    "stats26paceOnly": [
-    39.8,
-    41.5,
-    42.1,
-    29,
-    39.2
+    40.9,
+    43,
+    43.7,
+    29.2,
+    40.3
    ],
    "sweat26": [
-    1577,
+    1572,
     1572
    ]
   },
   {
    "name": "쉬움 80 / 빠름 20",
    "avg8": [
-    28.8,
-    25.7
+    27.1,
+    26.3
    ],
    "avg26": [
-    43.1,
-    38.3
+    40.7,
+    39.4
    ],
    "stats26withHr": [
-    45.2,
-    43.1,
-    39.6,
-    44.6,
-    43.2
+    42.4,
+    42.2,
+    41,
+    36.8,
+    41.2
    ],
    "stats26paceOnly": [
-    39.8,
-    41.5,
-    42.1,
-    29,
-    39.2
+    40.9,
+    43,
+    43.7,
+    29.2,
+    40.3
    ],
    "sweat26": [
-    1850,
+    1572,
     1572
    ]
   }

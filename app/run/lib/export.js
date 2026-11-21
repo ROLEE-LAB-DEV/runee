@@ -1,11 +1,12 @@
+import {CERT_EXPORT} from '../../copy/run-8.js';
 import {renderCard, renderStill} from './card.js';
 import {cardSize} from './card-layout.js';
 import {createGifEncoder} from './gif.js';
 
 const GIF_LIMIT = 10_000_000;
-const VIDEO_TYPES = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8'];
-const VIDEO_UNAVAILABLE = '이 브라우저에서는 영상을 저장할 수 없어요. GIF나 그림으로 저장해 주세요.';
-const VIDEO_FAILED = '영상을 저장하지 못했어요. GIF나 그림으로 저장해 주세요.';
+const VIDEO_TYPES = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+const VIDEO_UNAVAILABLE = CERT_EXPORT.videoUnavailable;
+const VIDEO_FAILED = CERT_EXPORT.videoFailed;
 
 // The optional env supplies browser APIs or a clock to tests and other hosts.
 function services(env = {}) {
@@ -201,13 +202,18 @@ function recordCanvas(canvas, ctx, spec, types, {fps, seconds, onProgress, signa
       try {
         const elapsed = Math.max(0, api.now() - startedAt);
         const t = Math.min(1, elapsed / duration);
-        // 일부 기기는 MP4 인코더가 조용히 빈 파일만 낸다. 5초가 지나도 데이터가 없으면 바로 포기해 다음 형식으로 넘어간다.
-        if (elapsed > 5000 && t < 1 && !parts.length) { fail(new Error(VIDEO_FAILED)); return; }
         renderCard(ctx, spec, t);
         if (t === 1) {
           completed = true;
           stream.getVideoTracks?.()[0]?.requestFrame?.();
-          recorder.stop();
+          // 마지막 캔버스 갱신을 캡처할 한 프레임을 남기고, 종료 이벤트에도 기한을 둔다.
+          timer = api.schedule(() => {
+            if (settled) return;
+            try {
+              timer = api.schedule(() => fail(new Error(VIDEO_FAILED)), 3000);
+              recorder.stop();
+            } catch (cause) { fail(new Error(VIDEO_FAILED, {cause})); }
+          }, interval);
           return;
         }
         onProgress?.(t);

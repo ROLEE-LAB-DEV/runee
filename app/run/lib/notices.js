@@ -3,6 +3,19 @@ import { noticeText } from '../../copy/engine-text.js';
 
 const BLOCKED_TEXT = /상점|결제|구매|충전|유료|할인|구독|판매|장바구니|측정|부상\s*위험|근력/;
 const CAP_CODES = ['day-cap', 'stat-cap', 'growth-enough'];
+const LEVEL_THREE_MS = 3 * 86400000;
+
+export const levelOneEnabled = settings =>
+  settings?.loadNotices ?? (settings?.hideLevel1Notices !== true);
+
+export function recentLevelThree(app, now = new Date()) {
+  const notice = app?.lastNotice;
+  const at = Date.parse(notice?.at);
+  const expires = at + LEVEL_THREE_MS;
+  const item = selectNotices(notice?.items).find(value => value.level === 3);
+  return item && now >= at && now < expires ? { item, at, expires } : null;
+}
+
 const SAVED = '달린 기록과 인증은 그대로 저장돼요';
 
 export function selectNotices(items, settings) {
@@ -10,7 +23,7 @@ export function selectNotices(items, settings) {
   const seen = new Set();
   return items.flatMap(item => {
     const { level = 1, code, key, text } = typeof item === 'string' ? { text: item } : { ...(item ?? {}), text: noticeText(item) };
-    if (![1, 2, 3].includes(level) || (level === 1 && settings?.hideLevel1Notices === true) ||
+    if (![1, 2, 3].includes(level) || (level === 1 && !levelOneEnabled(settings)) ||
         typeof text !== 'string' || !text.trim() || BLOCKED_TEXT.test(text)) return [];
     return [{ level, code: code ?? key ?? text, text, ...(key && { key }) }];
   }).sort((a, b) => b.level - a.level).filter(({ code }) => {
@@ -31,7 +44,7 @@ export function checkRunQuietly(ctx, run, recentRuns, options) {
 export function growthFeedback(result, preview, settings) {
   const items = Array.isArray(result.notices) && result.notices.length ? result.notices : preview?.notices;
   const all = selectNotices(items);
-  const notices = selectNotices(all, settings);
+  const notices = levelOneEnabled(settings) ? all : all.filter(({ level }) => level !== 1);
   const cap = all.find(({ code, key }) => CAP_CODES.includes(code) || CAP_CODES.includes(key));
   const dayCap = notices.find(({ code, key }) => code === 'day-cap' || key === 'day-cap');
   const battery = preview?.curve?.battery;

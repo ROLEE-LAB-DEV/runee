@@ -3,13 +3,15 @@
 //  - 메달 칸(character.equipped.charm)에는 하나만. 이용자가 고른 적이 없으면 engine.bestMedal로 자동, 고르면 그 선택을 저장한다.
 //  - 배지 수집(3·6·10개)은 한 번씩: 칭호·프로필 테두리·수집 선물(완주 선물 원장에 같은 방식으로 잠근다).
 // store 'medals' = { seen: [메달 id], picked: id|'none'|null, lastSet: id|null, collection: { '3': { at }, ... } }
-import { MEDAL_ITEMS } from './catalog.js';
+import { ITEMS, MEDAL_ITEMS } from './catalog.js';
+import { competition as copy } from '../copy/competition.js';
 import * as gifts from './gifts.js';
 import { ensureUserId, gradesOf } from './gift-grant.js';
 import { deliverGift } from './gift-grant.js';
 
 const KEY = 'medals';
 const COURSES = new Set(['river-5k', 'hill-5k', 'final-hill-10k']);
+export const COLLECTION_SKIN = ITEMS.find(item => item.id === 'acc-dawn-cap');
 const emptyState = () => ({ seen: [], picked: null, lastSet: null, collection: {} });
 export const read = s => ({ ...emptyState(), ...(s.get(KEY) || {}) });
 
@@ -29,7 +31,7 @@ export function earned(s, engine) {
   return medals.map(m => {
     const base = MEDAL_ITEMS.find(i => i.id === m.id);
     return base ? { ...base, earnedAt: list[m.at]?.at ?? null, order: m.at } : null;
-  }).filter(Boolean);
+  }).filter(Boolean).sort((a, b) => a.order - b.order);
 }
 
 /** 코스별 1위 횟수(공식 경기만) */
@@ -117,6 +119,11 @@ export function grantCollection(s, engine, { now = new Date() } = {}) {
   const out = [];
   for (const tier of reached) {
     const id = String(tier.count);
+    const inventory = s.get('inventory', []) || [];
+    const skin = tier.count === 10 && !inventory.some(item => item?.id === COLLECTION_SKIN.id) ? COLLECTION_SKIN : null;
+    if (skin) s.set('inventory', [...inventory, { id: skin.id, got: new Date(now).toISOString(), paid: false, source: 'badge' }]);
+    // 예전에 10개 보상을 받은 사람도 스킨은 한 번 받는다.
+    if (st.collection[id] && skin) out.push({ tier, gift: null, skin });
     if (st.collection[id]) continue;
     let gift = null;
     const ledger = gifts.read(s);
@@ -129,7 +136,7 @@ export function grantCollection(s, engine, { now = new Date() } = {}) {
       if (gifts.lock(s, { ...rolled, items, pity: null }, now)) gift = gifts.read(s).find(e => e.kind === 'collection' && e.key === tier.gift) ?? null;
     }
     st.collection[id] = { at: (now instanceof Date ? now : new Date(now)).toISOString() };
-    out.push({ tier, gift });
+    out.push({ tier, gift, skin });
   }
   if (out.length) s.set(KEY, st);
   return out;
@@ -153,6 +160,8 @@ export function collectionLine(list) {
   const parts = [`배지 ${last.count}개를 모았어요`, `칭호 「${last.title}」`];
   if (last.frame) parts.push(last.frame === 'silver' ? '은 테두리' : '동 테두리');
   if (list.some(entry => entry.gift)) parts.push('수집 선물이 도착했어요');
+  const skin = list.find(entry => entry.skin)?.skin;
+  if (skin) parts.push(copy.collectionSkin(skin.name));
   return parts.join(' · ');
 }
 

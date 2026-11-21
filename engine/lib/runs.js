@@ -179,7 +179,7 @@ export function median(speeds) {
 // Work in active time. Join adjacent heart-rate blocks before mixing their zones.
 // Classify the minute by its midpoint so a short final minute stays inside the run.
 /** @param {Session} session @param {number} baseline @param {boolean} allowHard */
-export function minuteProfile(session, baseline, allowHard) {
+export function minuteProfile(session, baseline, allowHard, paceKnown = true) {
   const speedLimit = allowHard ? Math.min(6, baseline * 1.5) : 6;
   const isRunning = (speed) => speed >= 1.4 && speed <= speedLimit;
   const parts = session.parts.map((part) => {
@@ -272,9 +272,20 @@ export function minuteProfile(session, baseline, allowHard) {
       for (const [i, { center, fraction }] of slots.entries()) {
         while (split + 1 < distances.length && distances[split].end < center) split++;
         const { speed, running, advancesPhase } = distances[split];
-        const paceZone = running ? Math.min(intensity(speed, baseline), allowHard ? 4 : 2) : 0;
+        // 내 기준 속도를 아직 모를 때(10분 이상 기록이 셋 모이기 전)는 시작값(2.5m/s)보다 느려도 보통 강도로 본다.
+        // 느린 초보의 첫 달리기들이 가장 낮은 강도로 깎이지 않게 한다.
+        const paceZone = running ? Math.min(Math.max(intensity(speed, baseline), paceKnown ? 0 : 1), allowHard ? 4 : 2) : 0;
         const paceFast = paceZone === 4 ? Math.min(fastNoticeLeft, fraction) : 0;
         if (paceZone >= 3) fastNoticeLeft = Math.max(0, fastNoticeLeft - fraction);
+        // 총량(인정 부하·땀방울)을 정하는 강도. 누구나 내주는 기록(시간·거리)에서만 나온다: 심박을 내준 사람과 아닌 사람이 같다(A4 결정 7).
+        function* paced(time) {
+          if (paceZone >= 3) {
+            const hard = Math.min(hardLeft, time);
+            hardLeft -= hard;
+            if (hard) yield [paceZone, hard];
+            if (hard < time) yield [2, time - hard];
+          } else yield [paceZone, time];
+        }
         function* portions() {
           let left = fraction;
           while (targets && left > 1e-9) {
@@ -297,17 +308,11 @@ export function minuteProfile(session, baseline, allowHard) {
           if (left) yield [null, left];
         }
         for (const [measured, time] of portions()) {
-          if (measured !== null) {
-            yield { zone: measured, fraction: time, running, advancesPhase,
-              paceFast: paceFast * (time / fraction), unordered: true };
-          } else if (paceZone >= 3) {
-            const hard = Math.min(hardLeft, time);
-            hardLeft -= hard;
-            if (hard) yield { zone: paceZone, fraction: hard, running, advancesPhase, paceFast: paceFast * (hard / fraction) };
-            if (hard < time) yield { zone: 2, fraction: time - hard, running, advancesPhase,
-              paceFast: paceFast * ((time - hard) / fraction) };
-          } else {
-            yield { zone: paceZone, fraction: time, running, advancesPhase, paceFast: paceFast * (time / fraction) };
+          // zone = 다섯 능력치로 나누는 데 쓰는 강도(심박이 있으면 심박), loadZone = 총량을 정하는 강도(늘 속도).
+          for (const [loadZone, part] of paced(time)) {
+            yield measured !== null
+              ? { zone: measured, loadZone, fraction: part, running, advancesPhase, paceFast: paceFast * (part / fraction), unordered: true }
+              : { zone: loadZone, loadZone, fraction: part, running, advancesPhase, paceFast: paceFast * (part / fraction) };
           }
         }
       }

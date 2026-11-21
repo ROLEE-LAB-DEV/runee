@@ -8,12 +8,15 @@ const dayKeyOf = iso => { const d = new Date(iso); return `${d.getFullYear()}-${
 /** battles 기록 하나 → 기록장 한 줄 */
 export function toLogEntry(b) {
   const noGear = Array.isArray(b.withoutGear?.places) ? b.withoutGear.places.find(p => p.id === (b.meId || 'me'))?.rank : null;
+  const timeSec = Array.isArray(b.places) ? b.places.find(p => p.id === (b.meId || 'me'))?.timeSec : null;
   return {
     raceId: b.id, rewardIds: b.rewardId ? [b.rewardId] : [], kind: 'battle', contestId: b.contestId, seasonId: null,
     courseId: b.course?.id ?? null, endedAt: b.at, dayKey: dayKeyOf(b.at), daySeq: b.officialCountAfter ?? null,
     rewardEligible: b.official !== false, status: 'device', opponents: 'practice', division: null,
     rank: b.place, field: b.of, medals: [], titles: b.rewards?.title ? [b.rewards.title] : [],
-    result: { noGearRank: noGear ?? null }, strategy: b.strategy ?? null,
+    result: { noGearRank: noGear ?? null,
+      timeSec: b.official !== false && Number.isFinite(timeSec) && timeSec > 0 ? timeSec : null,
+      standing: b.standing ?? null, rival: b.official !== false ? b.rival ?? null : null }, strategy: b.strategy ?? null,
     gearSummary: b.gearSummary ?? null, gearCapturedAtEntry: b.gearSummary != null,
     replay: b.seed != null ? { seed: b.seed, engineVersion: b.engine ?? null } : null, recordRef: null, verify: null,
   };
@@ -40,9 +43,18 @@ export function sync(store) {
     if (!entry) {
       byId.set(battle.id, toLogEntry(battle));
       added++;
-    } else if (!entry.gearCapturedAtEntry && battle.gearSummary != null) {
-      byId.set(battle.id, { ...entry, gearSummary: battle.gearSummary, gearCapturedAtEntry: true });
-      changed = true;
+    } else if (entry.kind === 'battle') {
+      let next = entry;
+      if (!entry.gearCapturedAtEntry && battle.gearSummary != null) {
+        next = { ...entry, gearSummary: battle.gearSummary, gearCapturedAtEntry: true };
+      }
+      const { result } = toLogEntry(battle);
+      for (const key of ['timeSec', 'standing', 'rival']) {
+        if (entry.result?.[key] == null && result[key] != null) {
+          next = { ...next, result: { ...next.result, [key]: result[key] } };
+        }
+      }
+      if (next !== entry) { byId.set(battle.id, next); changed = true; }
     }
   }
   if (added || changed) store.set('contestLog', [...byId.values()].sort((a, b) => Date.parse(a.endedAt) - Date.parse(b.endedAt)));
@@ -64,8 +76,10 @@ export function summarize(log, courseName = id => id) {
   let podiums = 0, wins = 0;
   for (const e of eligible) {
     const key = e.courseId || e.contestId;
-    const c = (byCourse[key] ??= { races: 0, best: Infinity, wins: 0, podiums: 0 });
+    const c = (byCourse[key] ??= { races: 0, best: Infinity, bestTimeSec: null, wins: 0, podiums: 0 });
     c.races++; c.best = Math.min(c.best, e.rank);
+    const time = e.result?.timeSec;
+    if (Number.isFinite(time) && time > 0) c.bestTimeSec = Math.min(c.bestTimeSec ?? Infinity, time);
     if (e.rank <= 3) { podiums++; c.podiums++; if (!firstPodium) firstPodium = e; }
     if (e.rank === 1) { wins++; c.wins++; if (!firstWin) firstWin = e; if (c.wins === 5) medals.push({ id: 'course-master', courseId: key, at: e.endedAt, raceId: e.raceId }); }
   }

@@ -1,6 +1,8 @@
 import { runnerLooks } from './data.js';
 import { button, card, closeButton, distance, el, fallbackPicture, icon, portrait, runnerName, title } from './ui.js';
 import { createWorld, LANES } from './scene.js';
+import { competition as copy } from '../../copy/competition.js';
+import { medalSource } from './medal-moment.js';
 
 const MAX_WINDOW = 600;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -112,10 +114,10 @@ export function watch(ctx, draft, result, onFinish, onClose) {
     closeAnnouncement);
 
   // 출발선 이름표의 메달 표지(6차): 내가 메달을 끼었으면 내 이름표에, 이 코스의 주인이면 이름표가 금빛. 칸의 러너 가운데 일부(러너 번호로 정해짐)도 표지를 단다. 표지만 달고 능력치는 바꾸지 않는다.
-  const myMedal = (() => { try { return ctx.medals?.earned?.().find((medal) => medal.id === ctx.store.get('character')?.equipped?.charm) ?? null; } catch { return null; } })();
+  const myMedal = draft.me.gear.find(item => item.medal);
+  const myMedalSrc = myMedal && medalSource(ctx.character, myMedal, true);
   const idHash = (text) => [...String(text)].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) >>> 0, 7);
-  const medalMarkOf = (id) => (id === meId ? (myMedal ? (myMedal.kind === 'course' && myMedal.course === course.id ? 'master' : 'mine') : null)
-    : idHash(id) % 10 < 3 ? 'other' : null);
+  const medalMarkOf = (id) => id === meId ? Boolean(myMedal) : idHash(id) % 10 < 3;
   entrants.forEach(({ id, name }) => {
     const mine = id === meId;
     const { look, sample } = looks.get(id);
@@ -156,9 +158,10 @@ export function watch(ctx, draft, result, onFinish, onClose) {
       const fullLabel = label + suffix;
       if (runner.tag.title !== fullLabel) {
         runner.tag.title = fullLabel;
-        const markKind = medalMarkOf(id);
-        runner.tag.classList.toggle('is-master', markKind === 'master');
-        runner.tag.replaceChildren(...[markKind ? el('i', { className: 'rg-medal-dot', 'aria-label': '메달' }) : null, el('span', { className: 'rg-runner-name' }, label), suffix].filter(Boolean));
+        runner.tag.classList.toggle('is-master', id === meId && myMedal?.kind === 'course' && myMedal.course === course.id);
+        const medal = medalMarkOf(id) ? el('span', { className: 'rg-medal-mark', role: 'img', 'aria-label': id === meId ? myMedal.name : copy.medal },
+          id === meId && myMedalSrc ? el('img', { src: myMedalSrc, alt: '' }) : icon('medal')) : null;
+        runner.tag.replaceChildren(...[medal, el('span', { className: 'rg-runner-name' }, label), suffix].filter(Boolean));
       }
       if (!runner.loading && ctx.character && runner.look) {
         runner.loading = true;

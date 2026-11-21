@@ -90,13 +90,13 @@ function targetRun(session, targetId) {
 }
 
 function creditTarget(target, position, minute, weight, beforeSoft, phase, hill, retention) {
-  const { zone, fraction, unordered } = minute;
+  const { zone, loadZone, fraction, unordered } = minute;
   const start = Math.max(position, target.start);
   const end = Math.min(position + fraction, target.end);
   if (start >= end) return;
   const overlap = end - start;
   const portion = overlap / fraction;
-  const rate = zone + 1;
+  const rate = loadZone + 1;
   const xp = weight * rate * portion * K;
   target.raw += rate * overlap;
   target.load += weight * rate * portion * retention.retained;
@@ -131,8 +131,8 @@ function creditTarget(target, position, minute, weight, beforeSoft, phase, hill,
 }
 
 /** @param {import('./runs.js').Session} session */
-function creditSession(session, day, usual, baseline, allowHard, hardYesterday, targetId) {
-  const profile = minuteProfile(session, baseline, allowHard);
+function creditSession(session, day, usual, baseline, allowHard, hardYesterday, targetId, paceKnown) {
+  const profile = minuteProfile(session, baseline, allowHard, paceKnown);
   const target = targetRun(session, targetId);
   const spike = target ? target.part.distance / target.part.seconds : 0;
   const creditable = target && target.part.activity !== 'walk' && spike <= profile.speedLimit;
@@ -142,25 +142,25 @@ function creditSession(session, day, usual, baseline, allowHard, hardYesterday, 
   let estimatedZ5 = 0;
   let running = false;
   for (const minute of profile.minutes) {
-    const { zone, fraction } = minute;
+    const { zone, loadZone, fraction } = minute;
     const decay = dayFactor(day.elapsed + position, usual);
     if (minute.running) {
       running = true;
       estimatedZ5 += minute.paceFast;
-      const rate = zone + 1;
+      const rate = loadZone + 1;   // 총량은 속도로 본 강도로(심박과 무관)
       const i = Math.floor(runPosition + 1e-9);
       const warmup = .6 + .4 * Math.min(1, i / WARMUP_MINUTES);
       const phasePosition = i / usual;
       const phase = phasePosition < .3 ? 0 : phasePosition < .8 ? 1 : zone >= 3 ? 3 : 2;
       let beforeSoft = fraction * warmup;
-      if (zone >= 3) {
-        const limit = zone === 4 ? 6 : 15;
-        beforeSoft /= 1 + Math.max(0, day.zoneTime[zone] - limit) / limit;
+      if (loadZone >= 3) {
+        const limit = loadZone === 4 ? 6 : 15;
+        beforeSoft /= 1 + Math.max(0, day.zoneTime[loadZone] - limit) / limit;
         if (hardYesterday) {
           const full = clamp(10 - day.hard, 0, fraction);
           beforeSoft *= (full + (fraction - full) * .5) / fraction;
         }
-        day.zoneTime[zone] += fraction;
+        day.zoneTime[loadZone] += fraction;
         day.hard += fraction;
       }
       const weight = beforeSoft * decay;
@@ -173,7 +173,7 @@ function creditSession(session, day, usual, baseline, allowHard, hardYesterday, 
       day.load += load * retention.retained;
       day.sweatLoad += load * retention.retained * sweatTime / fraction;
       day.time += weight * retention.retained;
-      if (zone < 2) day.easy += weight * retention.retained;
+      if (loadZone < 2) day.easy += weight * retention.retained;
       if (creditable) creditTarget(target, position, minute, weight, beforeSoft, phase, hill, retention);
     }
     position += fraction;
@@ -225,8 +225,9 @@ export function dailyCredits(sessions, targetId, summaryDay) {
       const longPace = speeds.length ? median(speeds.map((entry) => entry.speed)) * .9 : 0;
       const allowHard = (longPace > shortPace ? speeds.length : recent.length) >= 5;
       const baseline = Math.max(shortPace, longPace);
+      const paceKnown = enough || longPace > shortPace;
       const elapsedBeforeSession = day.elapsed;
-      const { profile, target: credit, estimatedZ5 } = creditSession(session, day, usual, baseline, allowHard, hardDay === date - 1, targetId);
+      const { profile, target: credit, estimatedZ5 } = creditSession(session, day, usual, baseline, allowHard, hardDay === date - 1, targetId, paceKnown);
       speeds.push(...profile.paceSamples);
       const firstToday = minutesToday === 0;
       minutesToday += profile.runningMinutes;

@@ -129,10 +129,18 @@ function whiteEdge(src, r, color = '#fff') {
 // o.scale: 화면 픽셀 배율(폰은 window.devicePixelRatio 2~3). 캔버스를 size × scale 픽셀로 그리고, 테두리·작은 그림 기준은 size(화면 크기)로 정한다.
 //   화면에 넣을 때는 CSS 높이를 size로 두면 또렷하다(2026-11-20 품질 올리기). 기본 1 = 예전과 같음.
 export const pixelScale = () => Math.min(3, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) || 1));
+function bodyHeight(ctx, src, sx, sy, sw, sh, w, h, neck) {
+  const head = Math.round(neck * h / sh);
+  const body = ctx.canvas.height - head;
+  ctx.drawImage(src, sx, sy, sw, neck, 0, 0, w, head);
+  ctx.drawImage(src, sx, sy + neck, sw, sh - neck, 0, head, w, body);
+}
+
 export async function image(ch, pose = 'stand', o = {}) {
   const size = o.size || 400;
   const n = normalize(ch);
-  const k = Math.min(4, Math.max(1, o.scale || 1)), px = size * k * opts.heightScale(n);   // 키: 큰 편 +5%, 작은 편 −5%(그림 전체의 세로 배율)
+  const k = Math.min(4, Math.max(1, o.scale || 1)), px = size * k;
+  const heightScale = pose === 'portrait' ? 1 : opts.heightScale(n);
   const r = resolve(n, pose, size);
   let c;
   if (r.assembled) {
@@ -140,7 +148,7 @@ export async function image(ch, pose = 'stand', o = {}) {
     const A = await assemble(n, pose, parts.tints, o.frame || 0, { full: o.full ?? size >= FULL_MIN });
     const f = A.frame;
     c = document.createElement('canvas');
-    c.height = Math.round(px); c.width = Math.max(1, Math.round(f.w * px / f.h));
+    c.height = Math.round(px * heightScale); c.width = Math.max(1, Math.round(f.w * px / f.h));
     const g = c.getContext('2d');
     g.imageSmoothingQuality = 'high';
     // 많이 줄일 때는 두 번에 나눠 줄여야 덜 거칠다
@@ -152,15 +160,24 @@ export async function image(ch, pose = 'stand', o = {}) {
       mg.drawImage(src, sx, sy, sw, sh, 0, 0, mid.width, mid.height);
       src = mid; sx = 0; sy = 0; sw = mid.width; sh = mid.height;
     }
-    g.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    const neck = Math.min(sh - 1, Math.max(1, Math.round((A.neckY - f.y) * sh / f.h)));
+    if (heightScale === 1 || !Number.isFinite(neck)) g.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    else bodyHeight(g, src, sx, sy, sw, sh, c.width, px, neck);
     const outline = o.outline ?? (A.edge || outlineDefault);
     if (outline && size <= 200) c = whiteEdge(c, Math.max(1.5, size / 60) * k, o.outlineColor);   // 지도·대결 크기에서 배경과 떨어져 보이게
   } else {
     c = await compose(r, px);
+    if (heightScale !== 1 && c.height > 2) {
+      const adjusted = document.createElement('canvas');
+      adjusted.width = c.width;
+      adjusted.height = Math.round(c.height * heightScale);
+      bodyHeight(adjusted.getContext('2d'), c, 0, 0, c.width, c.height, c.width, c.height, Math.round(c.height * 0.4));
+      c = adjusted;
+    }
   }
   c.dataset.pose = pose;
   c.dataset.scale = String(k);
-  c.dataset.heightScale = String(opts.heightScale(n));
+  c.dataset.heightScale = String(heightScale);
   return c;
 }
 
@@ -186,7 +203,7 @@ export async function runFrames(ch, o = {}) {
     for (let i = 0; i < count; i++) {
       const t = i / count;
       const bounce = Math.abs(Math.sin(t * Math.PI * 2)) * pad;      // 한 바퀴에 두 번 튄다
-      const squash = 1 - 0.03 * Math.cos(t * Math.PI * 4);
+      const squash = opts.heightScale(n) === 1 ? 1 - 0.03 * Math.cos(t * Math.PI * 4) : 1;
       const c = document.createElement('canvas');
       c.width = base.width; c.height = px + pad;
       const g = c.getContext('2d');
@@ -224,6 +241,7 @@ const PET_SET = {
     .map(id => [id, { stages: ['adult'], wears: [], run: false, poses: ['stand', 'sit', 'greet-1', 'greet-2'] }])),
 };
 export function petPoses(petId) { return PET_SET[petId]?.poses || ['stand']; }   // 고양이는 4가지, 강아지는 'stand'(+ run 8컷)
+export const petNapSrc = id => PET_SET[id] ? petImageSrc(id, { pose: 'nap', small: id === 'pet-maltese' }) : null;
 export function petRuns(petId) { return !!PET_SET[petId]?.run; }                  // 달리기 8컷이 있는가(고양이는 false)
 // 모습별 키 배율(다 큰 모습 = 1). petFrames·petImage가 size에 곱한다
 export const PET_STAGE_SCALE = { baby: 0.72, young: 0.86, adult: 1 };
@@ -329,7 +347,7 @@ export function render(el, chData, o = {}) {
       ? await petFrames(petId, { size: Math.round(state.size * 0.3), scale: k, count: 8, outline: false, stage: o.petStage, wear: o.petWear }) : null;
     if (my !== token) return;
     stop();
-    const hs = opts.heightScale(n);
+    const hs = state.pose === 'portrait' ? 1 : opts.heightScale(n);
     const show = (cv) => { cv.style.height = (cv.height === c.height ? state.size * hs : cv.height / c.height * state.size * hs) + 'px'; cv.style.width = 'auto'; return cv; };
     box.className = 'rn-char' + (state.pose === 'run' && !frames ? ' rn-run' : '');
     box.replaceChildren(show(c));

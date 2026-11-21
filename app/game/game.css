@@ -420,6 +420,8 @@
 .rg-result-figure { position: relative; z-index: 1; filter: drop-shadow(0 5px 4px #0008); }
 .rg-result-figure .rn-char { max-width: 100%; }
 .rg-result-figure canvas { object-position: bottom; }
+.rg-result-pendant { position: absolute; top: 36%; left: 50%; width: 14%; max-width: 26px; transform: translateX(-50%); }
+.rg-result-pendant img { display: block; width: 100%; }
 .rg-podium .rn-pet { max-width: 38%; right: 0; object-fit: contain; }
 .rg-solo { display: grid; gap: var(--sp-2); text-align: center; }
 .rg-solo .rg-result-figure { width: min(62%, 208px); margin-inline: auto; animation: rg-rise .26s var(--ease-out) .32s both; }
@@ -506,5 +508,17 @@
 .rg-root .rg-podium-place { overflow: visible; }
 
 /* 6차: 출발선 이름표의 메달 표지. 이 코스의 주인은 이름표가 금빛 */
-.rg-medal-dot { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: #f5c542; box-shadow: 0 0 0 1px rgba(0, 0, 0, .25); flex: none; }
+.rg-medal-mark { display: inline-grid; place-items: center; width: 14px; height: 14px; margin-right: 3px; color: #ffd979; flex: none; }
+.rg-medal-mark img, .rg-medal-mark .rn-icon { width: 100%; height: 100%; object-fit: contain; }
+.rg-medal-ceremony { text-align: center; }
+.rg-medal-stage { position: relative; display: grid; place-items: end center; height: 212px; background: radial-gradient(ellipse, #ffe2a1 0%, transparent 70%); }
+.rg-medal-stage > :first-child { display: block; height: 200px; max-width: 100%; object-fit: contain; }
+.rg-medal-pendant { position: absolute; inset: 77px auto auto 50%; width: 42px; height: 42px; transform: translateX(-50%); animation: rg-medal-drop .8s ease-out both; }
+.rg-medal-pendant img { width: 100%; height: 100%; object-fit: contain; }
+@keyframes rg-medal-drop {
+  from { transform: translate(-50%, -82px) rotate(-18deg); opacity: 0; }
+  72% { transform: translate(-50%, 5px) rotate(6deg); opacity: 1; }
+  to { transform: translateX(-50%); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .rg-medal-pendant { animation: none; } }
 .rg-runner-tag.is-master { background: linear-gradient(135deg, #ffe08a, #e0a526); color: #3a2a00; }

@@ -21,7 +21,8 @@ import * as features from './features.js';
 import * as onboardingLib from './onboarding-data.js';
 import { installUnlock as installSoundUnlock } from './sfx.js';
 import * as medalsLib from './medals.js';
-import { openMedalMoment as openMedalMomentUi, medalImg } from '../screens/medal-moment.js';
+import { medalImg } from '../screens/medal-moment.js';
+import { openMedalMoment } from '../game/lib/medal-moment.js';
 import { openPetMeet as openPetMeetUi, petMeetCard } from '../screens/pet-meet.js';
 import { runnerType as runnerTypeOf, TYPES as RUNNER_TYPES } from './runner-type.js';
 import * as linesLib from './lines.js';
@@ -103,7 +104,10 @@ function buildCtx(route, params) {
     character: shared.character,
     engine: shared.engine,
     // 앱이 더해 주는 것(약속 밖의 편의 기능)
-    catalog, labels, ui, modules,
+    catalog: {
+      ...catalog,
+      visibleItem: (item, phase2, owned) => catalog.visibleItem(item, phase2 || (owned && isCollectionSkin(item.id)), owned),
+    }, labels, ui, modules,
     toast,
     /** 몰입 화면(관전·성장 순간·인증 만들기)에서 아래 탭을 숨기거나 되돌린다. 화면을 옮기면 저절로 꺼진다. */
     setImmersive: on => { if (on) document.body.dataset.immersive = '1'; else delete document.body.dataset.immersive; drawTabs(route, !!(store.get('app')?.onboarded && store.get('character'))); },
@@ -128,7 +132,11 @@ function buildCtx(route, params) {
     /** 기능 스위치(core/features.js). ctx.petsPhase2() = 2차 펫이 켜졌나 */
     features, petsPhase2: () => features.petsPhase2(store),
     /** 캐릭터를 그릴 때 쓰는 자료: 고정한 단계가 있으면 그 단계 모습(성장·단계 이름은 그대로) */
-    shownCharacter: character => appearance.shownCharacter(store, character),
+    shownCharacter: character => {
+      const shown = appearance.shownCharacter(store, character);
+      const skin = appearance.skinOf(store, 'accessory');
+      return shown && isCollectionSkin(skin?.id) ? { ...shown, accessoryLook: skin.look } : shown;
+    },
     /** 펫 그림 옵션: 모습 단계(아기·어린·다 큰)와 꾸미기(반다나). character.render(el, data, { ...ctx.petLook() })처럼 넘긴다. */
     petLook: () => { const a = petLib.active(store); return { petStage: petLib.formOf(a?.sweat, petTierOf(a?.id)).n, petWear: appearance.petWearOf(store) }; },
     /** 러너 유형 칭호: ctx.runnerType() = 내 몸 기준, ctx.runnerType(능력치 객체 또는 body) = 그 값 기준 → { id, name, top, balanced } */
@@ -151,7 +159,7 @@ function buildCtx(route, params) {
       tierOf: petTierOf,
     },
     /** 6차: 메달 획득 연출(list = 새로 딴 메달), 메달 그림 */
-    openMedalMoment: list => openMedalMomentUi(ctx, list), medalImg: (item, opts) => medalImg(ctx, item, opts),
+    openMedalMoment: (list, look) => openMedalMoment(ctx, list, look), medalImg: (item, opts) => medalImg(ctx, item, opts),
     /** 결과·홈에 끼우는 선물 카드(건네받을 선물이 없고 weekFull도 아니면 null) */
     giftCard: opts => giftCard(ctx, opts),
     /** 아직 보여 주지 않은 승급(core/ladder-seen.js): pending() → { from, to, league, leagueUp, steps } | null, acknowledge()는 축하를 보여 준 뒤 */
@@ -203,10 +211,14 @@ function stageNow() { return stageWithFloor(shared.engine, store.get('body'), st
 /** 반영을 기다리는 기록(계산이 실패한 것) */
 function pendingRuns() { return (store.get('runs', []) || []).filter(r => r.pending && !r.applied); }
 
+function isCollectionSkin(id) {
+  return id === medalsLib.COLLECTION_SKIN.id && Boolean(store.get('medals')?.collection?.['10']);
+}
+
 /**
  * 달린 기록 하나를 성장에 반영한다(runs의 applied가 false인 것).
  * 진짜 계산이 실패하거나 아직 없으면 임시 계산으로 몸·지갑을 바꾸지 않고 그 기록을 "반영 대기"(pending)로 둔다.
- * 돌려주는 값: { gains, reasons, capped, notices, curve, stageUp: {from,to}|null, sweat } — 이미 반영했으면 null, 대기면 { pending: true }.
+ * 돌려주는 값: { gains, reasons, capped, notices, curve, stageUp, ladder, sweat } — 이미 반영했으면 null, 대기면 { pending: true }.
  */
 function applyRun(runId) {
   return applyRunToStore(store, shared.status.engine === 'real' ? shared.engine : null, runId);
@@ -266,7 +278,7 @@ function applyRunDraft(store, engine, runId) {
   let gifts = [], giftWeekFull = false;
   try { gifts = grantGifts(store, engine); giftWeekFull = !gifts.some(g => g.kind === 'daily') && weekFullFor(store, engine, run); }
   catch (e) { console.warn('[gifts] 선물을 정하지 못했어요', e); gifts = []; }
-  return { gifts, giftWeekFull, collection, petQueue, bondUp, newItems, notices, curve: result.curve || null, gains: result.gains || {}, reasons, capped: result.capped || {}, stageUp, sweat: gained, sweatFull: sweat > gained };
+  return { gifts, giftWeekFull, collection, petQueue, bondUp, newItems, notices, curve: result.curve || null, gains: result.gains || {}, reasons, capped: result.capped || {}, stageUp, ladder: result.ladder ?? null, sweat: gained, sweatFull: sweat > gained };
 }
 
 /** 이 펫의 등급(기본·특별·희귀). 엔진 표에 없으면 기본 */

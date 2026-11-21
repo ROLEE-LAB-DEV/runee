@@ -3,6 +3,7 @@
 //                  achieved: 달성 횟수(누적, 연속 아님), pending:[{no, grade}] 아직 안 쓴 고르기, picks:[{no, grade, itemId, slot, at}],
 //                  swapWeek: 마지막으로 종류를 바꾼 주 }
 import { isRecordedRun } from './run-eligibility.js';
+import { kstDay, kstMonday, recordDay } from './kst.js';
 
 export const TARGET_CHOICES = [
   { type: 'days', n: 2, label: '주 2회' }, { type: 'days', n: 3, label: '주 3회' }, { type: 'days', n: 4, label: '주 4회' },
@@ -12,25 +13,25 @@ export const GOAL_SWEAT = 30;
 // n번째 달성: 1·2·3번째 좋음(1), 4·6·8번째 뛰어남(2). 그 밖은 고르기 없음
 export const gradeForAchievement = n => ([1, 2, 3].includes(n) ? 1 : [4, 6, 8].includes(n) ? 2 : null);
 const DAY = 86400000;
-const pad = n => String(n).padStart(2, '0');
-const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-export function mondayOf(date) { const x = new Date(date); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
-export const weekKey = date => ymd(mondayOf(date));
+const ymd = d => d.toISOString().slice(0, 10);
+export const weekKey = date => kstMonday(kstDay(date));
+const midnight = key => new Date(key + 'T00:00:00+09:00');
+const labelDate = key => new Date(key + 'T00:00:00Z');
+export const mondayOf = date => midnight(weekKey(date));
 
 /** 그 주(월~일)의 실제 달린 날 수(하루 10분 이상, 직접 입력 제외)와 달린 분 합계 */
 export function weekStats(runs, weekStart) {
-  const start = new Date(weekStart + 'T00:00:00'), end = new Date(start.getTime() + 7 * DAY);
   const perDay = new Map();
   for (const r of runs || []) {
     if (!isRecordedRun(r)) continue;
-    const t = new Date(r.startedAt); if (t < start || t >= end) continue;
-    const k = ymd(t); perDay.set(k, (perDay.get(k) || 0) + (r.durationSec || 0) / 60);
+    const k = recordDay(r);
+    if (k && kstMonday(k) === weekStart) perDay.set(k, (perDay.get(k) || 0) + (r.durationSec || 0) / 60);
   }
   return { days: [...perDay.values()].filter(m => m >= 10).length, minutes: Math.round([...perDay.values()].reduce((a, b) => a + b, 0)) };
 }
 /** 지난 4주(이번 주 제외)의 주당 평균 달린 날(회)과 분. 기록이 하나도 없으면 null. */
 export function recentAverage(runs, now = new Date(), weeks = 4) {
-  const thisMonday = mondayOf(now);
+  const thisMonday = labelDate(weekKey(now));
   let days = 0, minutes = 0, any = false;
   for (let i = 1; i <= weeks; i++) {
     const st = weekStats(runs, ymd(new Date(thisMonday.getTime() - i * 7 * DAY)));
@@ -47,8 +48,21 @@ export function recommendedChoice(runs, type, now = new Date()) {
 }
 export const met = (target, st) => !!target && (target.type === 'days' ? st.days >= target.n : st.minutes >= target.n);
 
+export function firstGoalWeek(goals, runs) {
+  if (goals?.firstMetWeek) return goals.firstMetWeek;
+  if (!goals?.target || !goals.startedWeek) return null;
+  const weeks = new Set();
+  for (const run of runs || []) {
+    const day = recordDay(run);
+    if (day) weeks.add(kstMonday(day));
+  }
+  return [...weeks].sort().find(week => week >= goals.startedWeek && !(goals.settled || []).includes(week) &&
+    met(goals.nextTarget && week >= goals.nextTarget.from ? goals.nextTarget : goals.target,
+      weekStats(runs, week))) ?? null;
+}
+
 export function make(store, wallet) {
-  const nextMonday = d => ymd(new Date(mondayOf(d).getTime() + 7 * DAY));
+  const nextMonday = d => ymd(new Date(labelDate(weekKey(d)).getTime() + 7 * DAY));
   // 바꾼 목표(nextTarget)는 그 주 월요일이 되면 target이 된다
   const promote = (g, now) => { if (g?.nextTarget && weekKey(now) >= g.nextTarget.from) { g.target = { type: g.nextTarget.type, n: g.nextTarget.n }; delete g.nextTarget; return true; } return false; };
   const read = () => store.get('goals') || null;
@@ -74,11 +88,11 @@ export function make(store, wallet) {
     settle(runs, now = new Date()) {
       const g = read(); if (!g?.target) return 0;
       let gained = 0; const cutoff = now.getTime();
-      for (let w = new Date(g.startedWeek + 'T00:00:00'); ; w = new Date(w.getTime() + 7 * DAY)) {
-        const key = ymd(w); const deadline = w.getTime() + 8 * DAY - 60000; // 다음 주 월요일 23:59
+      for (let w = labelDate(g.startedWeek); Number.isFinite(w.getTime()); w = new Date(w.getTime() + 7 * DAY)) {
+        const key = ymd(w); const deadline = midnight(key).getTime() + 8 * DAY - 60000; // 다음 주 월요일 23:59
         if (deadline > cutoff) break;
         if (g.settled.includes(key)) continue;
-        if (g.nextTarget && key >= g.nextTarget.from) promote(g, new Date(key + 'T00:00:00'));
+        if (g.nextTarget && key >= g.nextTarget.from) promote(g, midnight(key));
         g.settled.push(key);
         if (met(g.target, weekStats(runs, key))) {
           g.achieved += 1; gained += 1; wallet?.earnBattle(GOAL_SWEAT);

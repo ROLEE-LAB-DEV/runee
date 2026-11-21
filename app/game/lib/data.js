@@ -1,5 +1,6 @@
 import * as ladderSeen from '../../core/ladder-seen.js';
 import { make as makeWallet, SWEAT_CAP } from '../../core/wallet.js';
+import { competition as copy } from '../../copy/competition.js';
 
 export const DAILY_LIMIT = 3;
 const koreaDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
@@ -41,9 +42,10 @@ export function runnerLooks(character, draft) {
     .map((entrant) => ({ ...entrant, key: seedOf(draft.seed, entrant.id) }))
     .sort((a, b) => a.key - b.key || (a.id < b.id ? -1 : 1));
   return new Map([[draft.me.id, { look: draft.look, sample: 0 }], ...opponents.map(({ id, name }, index) => {
-    const preset = presets[index % presets.length];
-    const look = preset ? { ...preset, name, stage: 1 + (2 + Math.floor(index / presets.length)) % 5 } : null;
-    return [id, { look, sample: index + 1 }];
+    const visual = id === draft.rival?.id ? seedOf(id) % 10 : index;
+    const preset = presets[visual % presets.length];
+    const look = preset ? { ...preset, name, stage: 1 + (2 + Math.floor(visual / presets.length)) % 5 } : null;
+    return [id, { look, sample: visual + 1 }];
   })]);
 }
 
@@ -71,29 +73,57 @@ export function playerData(ctx) {
   return { look, me, cell, peakCell, bonus: engine.gearBonus(gear), stage: ctx.stageNow?.() ?? engine.stageOf(body) };
 }
 
-export function battleField(engine, { me, cell, course, seed, official }) {
-  const opponents = official ? engine.pickLineup({ cell, seed })
-    : engine.makeOpponents({ me, course, seed, count: 7 });
+export function battleField(engine, { me, cell, course, seed, official, store }) {
   const standing = engine.cellStanding(me, cell, course);
-  return { entrants: [me, ...opponents], standing: {
+  const rival = official ? fixedRival(store, me.id, cell, standing) : null;
+  const opponents = official ? engine.pickLineup({ cell, seed, rivalId: rival?.id })
+    : engine.makeOpponents({ me, course, seed, count: 7 });
+  return { entrants: [me, ...opponents], rival, standing: {
     ...standing, rank: standing.of - standing.ahead + 1,
   } };
 }
 
+function fixedRival(store, meId, cell, standing) {
+  const ladder = store?.get('ladder') ?? {};
+  const rivals = ladder.rivals ?? {};
+  const key = JSON.stringify([meId, cell]);
+  const saved = standing.runners.find(runner => runner.id === rivals[key]);
+  if (saved) return saved;
+  // 이미 모두 앞섰다면 가장 빠른 상대를 고른다.
+  const rival = standing.next ?? standing.runners[0];
+  if (rival && store) store.set('ladder', { ...ladder, rivals: { ...rivals, [key]: rival.id } });
+  return rival ?? null;
+}
+
+export function rivalTrend(log, rivalId, courseId, limit = 3) {
+  return log.filter(entry => entry.rewardEligible && entry.courseId === courseId && entry.result?.rival?.id === rivalId
+    && Number.isFinite(entry.result.rival.gapSec))
+    .sort((a, b) => Date.parse(a.endedAt) - Date.parse(b.endedAt))
+    .slice(-limit).map(entry => entry.result.rival.gapSec);
+}
+
 const FOUR_WEEKS = 28 * 86_400_000;
 
-export function resultComparison(ctx, input, rank, at) {
-  const { engine, store } = ctx;
+export function comparisonRuns(store, at) {
+  const runs = (store.get('runs') ?? []).filter(run => run?.applied);
   const now = new Date(Date.parse(at) - FOUR_WEEKS).toISOString();
   const cutoff = Date.parse(now);
-  const runs = (store.get('runs') ?? []).filter((run) => run.applied);
+  const pastRuns = runs.filter(run => Date.parse(run.startedAt) + run.durationSec * 1000 <= cutoff);
   const joinedAt = Date.parse(store.get('profile')?.joinedAt);
-  const hadRunner = Number.isFinite(joinedAt) ? joinedAt <= cutoff
-    : runs.some((run) => Date.parse(run.startedAt) + run.durationSec * 1000 <= cutoff);
+  const hadRunner = Number.isFinite(joinedAt) ? joinedAt <= cutoff : pastRuns.length > 0;
+  return { runs, pastRuns, now, hadRunner };
+}
+
+export function resultComparison(ctx, input, me, at) {
+  const { engine, store } = ctx;
+  const { rank, timeSec } = me;
+  const { pastRuns, now, hadRunner } = comparisonRuns(store, at);
   if (hadRunner) {
-    const past = engine.rebuildBody(runs, { ...ctx.engineOptions?.(now), now });
+    const past = engine.rebuildBody(pastRuns, { ...ctx.engineOptions?.(now), now });
     const prior = engine.battleWhatIf(input, { stats: engine.displayStats(past) });
-    if (prior.rank > rank) return '4주 전의 나였다면 ' + prior.rank + '위였을 거예요.';
+    if (prior.rank > rank) return copy.pastRank(prior.rank);
+    const seconds = Math.round((prior.timeSec - timeSec) * 10) / 10;
+    if (prior.rank === rank && seconds > 0) return copy.pastTime(seconds);
   }
   const { gear } = input.entrants.find((runner) => runner.isMe);
   // 메달 칸의 메달이 없었다면: 순위가 실제로 달라진 날에만 보인다(메달 능력치 때문에 졌다고 느끼지 않게)
@@ -153,6 +183,8 @@ export function reconcileBattleRewards(store) {
 export function recordBattle({ store, engine, draft, result, rewards, history, at, contestId, strategy, todayCount }) {
   const meId = draft.me.id;
   const { places, decisive, course, withoutGear } = result;
+  const rivalPlace = draft.rival && places.find(({ id }) => id === draft.rival.id);
+  const myPlace = places.find(({ id }) => id === meId);
   const rewardId = rewards.official ? JSON.stringify([dayOf(at), todayCount + 1, meId]) : null;
   // 최근 기록을 정리한 뒤에도 이미 받은 칭호가 다시 반짝이지 않게 한다.
   const earnedTitles = new Set();
@@ -168,6 +200,10 @@ export function recordBattle({ store, engine, draft, result, rewards, history, a
   const record = {
     id: 'battle-' + at + '-' + draft.seed + '-' + history.length,
     at, contestId, course, seed: draft.seed, official: rewards.official, strategy, meId,
+    standing: draft.standing ? { cell: draft.cell, ahead: draft.standing.ahead, of: draft.standing.of } : null,
+    rival: rewards.official && rivalPlace
+      ? { id: rivalPlace.id, name: rivalPlace.name, gapSec: myPlace.timeSec - rivalPlace.timeSec }
+      : null,
     gearSummary: Object.fromEntries(['shoes', 'top', 'accessory'].map(slot =>
       [slot, draft.me.gear.find(item => item.slot === slot)?.id ?? null])),
     // Practice records carry the quota even when old official records leave the latest 200.
@@ -178,7 +214,7 @@ export function recordBattle({ store, engine, draft, result, rewards, history, a
     })),
     places, decisive, withoutGear, rewardId, rewards, earnedTitles: [...earnedTitles], engine: engine.VERSION,
     // Existing Home and Records screens still read these three fields.
-    place: places.find(({ id }) => id === meId).rank,
+    place: myPlace.rank,
     of: places.length,
     reward: [rewards.sweat ? '땀방울 +' + rewards.sweat : '보상 없음', rewards.title].filter(Boolean).join(' · '),
   };

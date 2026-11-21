@@ -190,9 +190,9 @@ test('buildRun preserves offset, route seconds and climb and honors declared GPX
   assert.equal(run.zones, null);
   assert.deepEqual(run.route.map(point => point.t), [0, 120]);
   assert.equal(run.activity, 'run');
-  assert.equal(buildRun({ source: 'gpx', points, startedAt }).activity, 'walk');
+  assert.equal(Object.hasOwn(buildRun({ source: 'gpx', points, startedAt }), 'activity'), false);
   assert.equal(fromType('walking').activity, 'walk');
-  assert.equal(buildRun({ source: 'gps', startedAt, durationSec: 100, distanceM: 140 }).activity, 'run');
+  assert.equal(Object.hasOwn(buildRun({ source: 'gps', startedAt, durationSec: 100, distanceM: 140 }), 'activity'), false);
   const gps = buildRun({ source: 'gps', startedAt, durationSec: 100, points: [
     { lat: 37, lon: 127, t: 5 }, { lat: 37.001, lon: 127, t: 98 },
   ] });

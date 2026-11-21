@@ -1,6 +1,9 @@
 import { equippedBonuses } from './wardrobe.js';
 import { josa } from '../copy/josa.js';
 import { reasonText } from '../copy/engine-text.js';
+import { competition as copy } from '../copy/competition.js';
+import { comparisonRuns } from '../game/lib/data.js';
+import { formatTime } from '../game/lib/ui.js';
 
 const HISTORY_PAGE_SIZE = 20;
 export function mount(container, ctx) {
@@ -12,6 +15,7 @@ export function mount(container, ctx) {
   const overview = h('div', { class: 'rn-stack-4' });
   const curveSection = h('section', { class: 'rn-card rn-stack' });
   const statsSection = h('section', { class: 'rn-card rn-stack' });
+  const comparisonSection = h('section', { class: 'rn-card rn-stack' });
   const bodyDisplay = h('section', { class: 'rn-card rn-stack' });
   const historySection = h('section', { class: 'rn-card rn-stack' });
   const medalSection = h('div', { class: 'rn-stack-4' });
@@ -97,7 +101,7 @@ export function mount(container, ctx) {
 
     const ladderView = ladderCard(body);
 
-    overview.replaceChildren(hero, nextStep, ladderView, curveSection, statsSection);
+    overview.replaceChildren(hero, comparisonSection, nextStep, ladderView, curveSection, statsSection);
     if (character) heroController = drawCharacter(art, character, 244);
   }
 
@@ -158,6 +162,37 @@ export function mount(container, ctx) {
         h('p', { class: 'rn-sub' }, '폼은 최근 6주 달리기를 따라 오르내려요. 기본기는 4주 동안 그대로이고, 그 뒤 조금씩 줄어도 80%는 남아요. 다시 달리면 3배 빠르게 되찾아요.')),
       actions: [{ label: '닫기', onclick: () => trigger.focus() }],
     });
+  }
+
+  function renderComparison() {
+    const river = engine.COURSES?.find(course => course.id === 'river-5k');
+    comparisonSection.hidden = !river || !engine.rebuildBody || !engine.expectedTime;
+    if (comparisonSection.hidden) return;
+    const at = new Date().toISOString();
+    const { runs, pastRuns, now: pastAt, hadRunner } = comparisonRuns(store, at);
+    if (!hadRunner) {
+      comparisonSection.replaceChildren(heading(copy.growthTitle), h('p', { class: 'rn-sub' }, copy.growthUnavailable));
+      return;
+    }
+    const fourWeeks = Date.parse(at) - Date.parse(pastAt);
+    function snapshot(body, records, date) {
+      const stats = engine.displayStats(body);
+      const end = Date.parse(date);
+      const window = records.filter(run => {
+        const start = Date.parse(run.startedAt);
+        return start >= end - fourWeeks && start + run.durationSec * 1000 <= end;
+      });
+      return [engine.expectedTime(stats, undefined, river),
+        STAT_KEYS.reduce((total, key) => total + stats[key], 0) / STAT_KEYS.length,
+        ctx.badges.stampDates(window).length];
+    }
+    const past = snapshot(engine.rebuildBody(pastRuns, { ...ctx.engineOptions(pastAt), now: pastAt }), pastRuns, pastAt);
+    const present = snapshot(readBody(), runs, at);
+    const metrics = [[copy.expectedRiver, formatTime], [copy.meanStats, n => n.toFixed(1)], [copy.runDays, copy.days]];
+    comparisonSection.replaceChildren(heading(copy.growthTitle), h('table', { style: { width: '100%' } },
+      h('thead', {}, h('tr', {}, h('td', {}), h('th', { scope: 'col' }, copy.growthPast), h('th', { scope: 'col' }, copy.growthNow))),
+      h('tbody', {}, metrics.map(([name, format], index) => h('tr', {}, h('th', { scope: 'row' }, name),
+        h('td', { class: 'rn-num' }, format(past[index])), h('td', { class: 'rn-num' }, format(present[index])))))));
   }
 
   function renderStats() {
@@ -277,7 +312,8 @@ export function mount(container, ctx) {
   function collectionBlock() {
     const info = ctx.medals.collection();
     const st = store.get('medals')?.collection ?? {};
-    const rewardText = tier => [`칭호 「${tier.title}」`, tier.frame ? (tier.frame === 'silver' ? '은 테두리' : '동 테두리') : null, '수집 선물'].filter(Boolean).join(' · ');
+    const rewardText = tier => [`칭호 「${tier.title}」`, tier.frame ? (tier.frame === 'silver' ? '은 테두리' : '동 테두리') : null,
+      '수집 선물', tier.count === 10 ? copy.collectionSkin(ctx.medals.lib.COLLECTION_SKIN.name) : null].filter(Boolean).join(' · ');
     return h('div', { class: 'rn-stack' },
       h('p', { class: 'rn-body rn-num' }, `배지 ${info.count}개${info.next ? ` · 다음 보상까지 ${info.left}개` : ' · 모든 보상을 받았어요'}`),
       h('ul', { class: 'rn-growth__tiers' }, ctx.engine.BADGE_COLLECTION.map(tier => h('li', { class: 'rn-sub' }, `${st[String(tier.count)] ? '✓ ' : ''}배지 ${tier.count}개 · ${rewardText(tier)}`))),
@@ -307,12 +343,13 @@ export function mount(container, ctx) {
 
     // 메달과 내 대회 기록장: 하루 공식 3판 안의 판만 센다. 순위 옆에는 늘 판의 크기를 적는다("8명 중 2위").
     const log = store.get('contestLog') ?? [];
-    const sum = ctx.contestLog.summarize(log, id => ctx.catalog.contestById(id)?.name ?? id);
+    const sum = ctx.contestLog.summarize(log, id => engine.COURSES?.find(course => course.id === id)?.name ?? ctx.catalog.contestById(id)?.name ?? id);
+    const bestTimes = Object.values(sum.byCourse).filter(course => course.bestTimeSec != null);
     // 메달 진열장: 딴 메달은 딴 순서와 날, 못 딴 메달은 조건(메달의 조건은 공개)과 진행. 능력치 숫자는 작게.
     const wins = ctx.medals.courseWins();
     const ownedMedals = new Map(ctx.medals.earned().map(m => [m.id, m]));
     const wearing = store.get('character')?.equipped?.charm;
-    const medalLines = ctx.catalog.MEDAL_ITEMS.map(item => {
+    const medalLines = [...ownedMedals.values(), ...ctx.catalog.MEDAL_ITEMS.filter(item => !ownedMedals.has(item.id))].map(item => {
       const got = ownedMedals.get(item.id);
       const goal = ctx.engine.COURSE_MASTER_WINS ?? 5;
       const progress = !got && item.kind === 'course' ? ` · ${Math.min(goal, wins[item.course] ?? 0)}/${goal}` : '';
@@ -328,10 +365,16 @@ export function mount(container, ctx) {
       sum.races ? h('p', { class: 'rn-sub rn-num' }, `공식 경기 ${sum.races}번 · 우승 ${sum.wins}번 · 시상대 ${sum.podiums}번`) : null,
       h('ul', { class: 'rn-list' }, medalLines),
       ownedMedals.size ? null : h('p', { class: 'rn-sub' }, '아직 딴 메달이 없어요. 공식 경기에 나가면 기록장에 남아요.'),
+      bestTimes.length ? h('div', { class: 'rn-stack' }, h('h3', { class: 'rn-body' }, copy.bestByCourse),
+        h('ul', { class: 'rn-list' }, bestTimes.map(course => h('li', { class: 'rn-item rn-between' },
+          h('span', {}, course.name), h('strong', { class: 'rn-num' }, formatTime(course.bestTimeSec, true)))))) : null,
       recent.length ? h('div', { class: 'rn-stack' }, h('h3', { class: 'rn-body' }, '최근 경기'),
         h('ul', { class: 'rn-list' }, recent.map(e => h('li', { class: 'rn-item' },
           h('span', { class: 'rn-item__body' }, h('span', { class: 'rn-item__title' }, ctx.catalog.contestById(e.contestId)?.name ?? e.contestId),
-            h('span', { class: 'rn-item__sub' }, `${labels.dateKo(e.endedAt)}${e.rewardEligible ? '' : ' · 연습'}`)),
+            h('span', { class: 'rn-item__sub' }, `${labels.dateKo(e.endedAt)}${e.rewardEligible ? '' : ' · 연습'}`),
+            e.result?.standing ? h('span', { class: 'rn-item__sub' }, copy.aheadCount(e.result.standing)) : null,
+            e.result?.rival?.name ? h('span', { class: 'rn-item__sub' }, copy.rivalResult(e.result.rival)) : null,
+            e.result?.timeSec != null ? h('span', { class: 'rn-item__sub rn-num' }, formatTime(e.result.timeSec, true)) : null),
           h('span', { class: 'rn-item__end rn-num' }, ctx.contestLog.rankText(e)))))) : null,
       h('p', { class: 'rn-sub' }, '리그·컵 메달은 온라인 대회가 열리면 여기에 더해져요.'));
     medalSection.replaceChildren(boardSection, logSection);
@@ -340,6 +383,7 @@ export function mount(container, ctx) {
 
   function renderGrowth() {
     renderAppearance();
+    renderComparison();
     renderStats();
   }
 
@@ -358,6 +402,7 @@ export function mount(container, ctx) {
     store.subscribe('inventory', renderStats),
     store.subscribe('inventory', renderMedals),
     store.subscribe('runs', renderMedals),
+    store.subscribe('runs', renderComparison),
     store.subscribe('history', () => renderHistory()),
     store.subscribe('app', renderCurve),
   ];

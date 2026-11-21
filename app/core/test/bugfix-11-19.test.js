@@ -111,7 +111,7 @@ test('4. 잔액 795개에서 대결 보상을 정산하면 800개에 멈추고 �
 });
 
 test('5. 펫을 만난 주 전체의 부하 중 동행분만 정산하고 늦은 기록도 다시 배분한다', () => {
-  const before = run(9, { durationSec: 10800, distanceM: 26100, zones: [0, 0, 180, 0, 0] });
+  const before = run(9, { durationSec: 10800, distanceM: 30000 });
   const after = run(13, { ...before, id: 'after', startedAt: date(13) });
   const earlier = run(10, { ...before, id: 'earlier', startedAt: date(10) });
   const state = memory({ pets: { v: 2, active: 'pet-dog', owned: { 'pet-dog': { name: '콩이', role: 'pace', metAt: date(11), sweat: 0 } }, queue: [], log: [{ id: 'pet-dog', since: date(11) }] }, runs: [before, after] });

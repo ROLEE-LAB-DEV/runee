@@ -8,7 +8,8 @@
 // 옛 한 마리 자료(kind·name·role·companionSince·togetherSweat)는 읽을 때 v2로 바꿔 보이고(normalize), 처음 쓸 때 저장한다.
 // 자라는 값은 달리기 땀방울뿐이다. 앱을 여는 것·쓰다듬기·인증·대결은 표정·말풍선만 바꾸고 값을 늘리지 않는다. 쉬어도 줄지 않고 떠나지 않는다.
 import { isRecordedRun } from './run-eligibility.js';
-import { kstDay, kstMonday } from './kst.js';
+import { kstDay, kstMonday, recordDay } from './kst.js';
+import { firstGoalWeek } from './goals.js';
 
 export const ROLES = {
   pace:  { name: '페이스 친구', stat: 'tempo',  line: '대결에서 기본 속도를 조금 받쳐 줘요' },
@@ -34,10 +35,11 @@ export function normalize(raw) {
   if (raw.v === 2) return { ...emptyState(), ...raw, owned: { ...(raw.owned || {}) }, queue: [...(raw.queue || [])], log: [...(raw.log || [])] };
   const out = emptyState();
   const kind = raw.kind || raw.current;
-  const hasPet = kind && (raw.name || raw.role || raw.togetherSweat != null || raw.companionSince);
+  const hasPet = kind && (raw.name || raw.role || raw.togetherSweat != null || raw.companionSince || (kind === 'pet-bird' && raw.since));
   if (hasPet) {
     // 보관 종류(작은 새)는 믹스견으로 옮긴다(B3 5-1 "한 번 다시 고르기"). 이름·역할·함께한 땀방울은 그대로.
     const id = kind === 'pet-bird' ? 'pet-dog' : kind;
+    if (kind === 'pet-bird') out.repickId = id;
     const metAt = raw.companionSince || raw.since || null;
     out.owned[id] = { name: raw.name || (id === 'pet-cat' ? '모찌' : '콩이'), role: raw.role || 'pace', roleChangedAt: raw.roleChangedAt ?? null,
       metAt, sweat: raw.togetherSweat || 0, ...(raw.companionWeekSweat !== undefined ? { weekSweat: raw.companionWeekSweat } : {}) };
@@ -55,6 +57,38 @@ export function active(store) {
   return p.active && p.owned[p.active] ? { id: p.active, ...p.owned[p.active] } : null;
 }
 export const ownedIds = store => Object.keys(read(store).owned);
+
+export function legacyRepickChoices(store, engine, isOpen) {
+  const p = read(store);
+  if (!p.owned[p.repickId]) return [];
+  return (engine?.PETS || []).filter(({ id, tier }) =>
+    tier === 'basic' && isOpen(id) && (id === p.repickId || !p.owned[id]));
+}
+
+export function repickLegacy(store, id, engine, isOpen) {
+  if (!legacyRepickChoices(store, engine, isOpen).some(choice => choice.id === id)) return false;
+  const update = draft => {
+    const p = read(draft);
+    const old = p.repickId;
+    if (id !== old) {
+      p.owned[id] = p.owned[old];
+      delete p.owned[old];
+      if (p.active === old) p.active = id;
+      p.log = p.log.map(entry => entry.id === old ? { ...entry, id } : entry);
+    }
+    delete p.repickId;
+    write(draft, p);
+    syncEquipped(draft, p);
+  };
+  if (store.transaction) store.transaction(update);
+  else update(store);
+  return true;
+}
+
+export const resting = store => {
+  const p = read(store);
+  return Object.entries(p.owned).filter(([id]) => id !== p.active).map(([id, entry]) => ({ id, ...entry }));
+};
 
 /** 그 시각에 데리고 있던 펫 id(없으면 null) */
 export function petAt(p, time) {
@@ -139,10 +173,10 @@ export function progressOf(store, engine, deps, now = new Date()) {
   const runs = store.get('runs', []) || [];
   const { stampDates, longestWeekStreak, shareDays, earnedMedals, badgeCount } = deps;
   const counted = runs.filter(r => r && r.applied && isRecordedRun(r));
-  // 달린 거리 누적: 한 주(한국 시간 월요일 시작)에 30km까지만 더한다(거리를 채우려고 무리하지 않게, A7 6장 결정 5)
+  // 달린 거리 누적: 한 주(기록 당시 날짜, 월요일 시작)에 30km까지만 더한다(거리를 채우려고 무리하지 않게, A7 6장 결정 5)
   const perWeek = new Map();
   for (const run of counted) {
-    const day = kstDay(run.startedAt); if (!day) continue;
+    const day = recordDay(run); if (!day) continue;
     const week = kstMonday(day);
     perWeek.set(week, (perWeek.get(week) || 0) + (run.distanceM || 0) / 1000);
   }
@@ -153,7 +187,7 @@ export function progressOf(store, engine, deps, now = new Date()) {
   const daysSinceJoin = joined ? Math.max(0, Math.floor((Date.parse(kstDay(now) + 'T00:00:00Z') - Date.parse(kstDay(joined) + 'T00:00:00Z')) / DAY)) : 0;
   return {
     stampDays: stampDates(runs).length,
-    goalsMet: store.get('goals')?.achieved ?? 0,
+    goalsMet: store.get('goals')?.achieved || Number(Boolean(firstGoalWeek(store.get('goals'), counted))),
     certDays: shareDays(store.get('certs', []) || []),
     officialRaces: (store.get('contestLog', []) || []).filter(e => e && e.rewardEligible).length,
     streakWeeks: longestWeekStreak(runs),
@@ -173,6 +207,11 @@ export function progressOf(store, engine, deps, now = new Date()) {
 export function sync(store, engine, deps, { isOpen = () => true, now = new Date() } = {}) {
   const p = read(store);
   const ids = Object.keys(p.owned);
+  const goals = store.get('goals');
+  if (goals?.target && !goals.achieved && !goals.firstMetWeek) {
+    const week = firstGoalWeek(goals, (store.get('runs', []) || []).filter(run => run.applied));
+    if (week) store.set('goals', { ...goals, firstMetWeek: week });
+  }
   const meets = engine.petMeets(progressOf(store, engine, deps, now), ids);
   const keep = [];
   const added = [];

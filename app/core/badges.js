@@ -1,10 +1,10 @@
 // 배지·숨은 배지 (B3 4장, 첫 시험 1차 10개). 모든 조건은 "기록 전체로 처음부터 다시 셈해도 같은 값"이다.
-//  - 실제로 달린 기록만(직접 입력 제외, 반영한 기록), 도장 날 = 그날 달린 시간이 10분 이상인 날(한국 시간 기준, 한 주 최대 4일)
+//  - 실제로 달린 기록만(직접 입력 제외, 반영한 기록), 도장 날 = 기록 당시 날짜에 10분 이상 달린 날(꾸준함 배지는 한 주 최대 4일)
 //  - 폭염·한밤·긴 거리·하루 여러 번·날 단위 연속·속도 조건은 쓰지 않는다. 이어 달리기는 주 단위.
 //  - 성능이 붙는 꾸준함·훈련량 배지는 아이템(catalog badge-steady-*, badge-volume-*)이고 core/milestones.js가 inventory에 넣는다.
 // store 'badges' = { earned: { <id>: { at } }, revealed: [<숨은 배지 id>] } — 한 번 받으면 보드에 남는다(다시 셈해 내려가도 지우지 않는다).
-import { kstDay, kstMonday, kstWeekday } from './kst.js';
-import { stampDays } from './milestones.js';
+import { kstMonday, kstWeekday, recordClock, recordDay } from './kst.js';
+import { firstGoalWeek } from './goals.js';
 import { isAppliedRun } from './run-eligibility.js';
 import { ITEMS } from './catalog.js';
 import { petsPhase2 } from './features.js';
@@ -12,11 +12,11 @@ import { normalize as normalizePets, petAt } from './pet.js';
 
 const real = runs => (runs || []).filter(isAppliedRun);
 
-/** 도장 날 목록: [{ t: Date(그날 첫 기록 시각), day: 한국 날짜, min }] 그날(한국 시간) 달린 합이 10분 이상인 날만 */
+/** 도장 날 목록: [{ t: Date(그날 첫 기록 시각), day: 기록 당시 날짜, min }] 그날 달린 합이 10분 이상인 날만 */
 export function stampDates(runs) {
   const perDay = new Map();
   for (const r of real(runs)) {
-    const t = new Date(r.startedAt); const k = kstDay(t); if (!k) continue;
+    const t = new Date(r.startedAt); const k = recordDay(r); if (!k) continue;
     const cur = perDay.get(k);
     perDay.set(k, { t: cur && cur.t < t ? cur.t : t, day: k, min: (cur?.min || 0) + (r.durationSec || 0) / 60 });
   }
@@ -35,24 +35,23 @@ export const totalKm = runs => real(runs).reduce((s, r) => s + (r.distanceM || 0
 /** 도장 날이 월~일 서로 다른 요일 7개를 모두 채웠는가(기간 제한 없음) */
 export const weekdaysCovered = runs => new Set(stampDates(runs).map(d => kstWeekday(d.day))).size;
 
-// ── 2차 숨은 배지(B3 4-3, 기능 스위치 petsPhase2가 켜졌을 때만 센다). 모두 성능 0, 보상은 한정 겉모습·펫 꾸미기·인증 틀(rewardItem). 한국 시간(KST) 기준. ──
-const KST = 9 * 3600000;
-const kstParts = iso => { const d = new Date(Date.parse(iso) + KST); return { y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate(), min: d.getUTCHours() * 60 + d.getUTCMinutes(),
+// ── 2차 숨은 배지(B3 4-3, 기능 스위치 petsPhase2가 켜졌을 때만 센다). 모두 성능 0, 보상은 한정 겉모습·펫 꾸미기·인증 틀(rewardItem). 기록 당시 시간대 기준. ──
+const localParts = run => { const d = recordClock(run.startedAt, run.utcOffsetMinutes); return { y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate(), min: d.getUTCHours() * 60 + d.getUTCMinutes(),
   doy: Math.floor((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 0)) / 86400000) }; };
 /** 서울의 일출 시각(분, 0시부터). 앱에 넣어 두는 고정 근사식이라 위치 권한이 필요 없다: 하지(약 5:12) ~ 동지(약 7:47). 오차 몇 분은 "해가 뜬 뒤" 조건에 영향이 없도록 10분 여유를 더한다. */
 export function sunriseMinutes(doy) { return 387.5 + 75.5 * Math.cos(2 * Math.PI * (doy - 6) / 365) + 10; }
 /** 일출 뒤 ~ 오전 10시 사이에 시작한 10분 이상 달리기가 있는가(1년 내내 얻을 수 있다. 일출 전·어두운 시간은 세지 않는다) */
-export const morningRuns = runs => real(runs).filter(r => (r.durationSec || 0) >= 600).filter(r => { const t = kstParts(r.startedAt); return t.min >= sunriseMinutes(t.doy) && t.min < 600; }).length;
-/** 1월 1~7일(한국 시간)에 그날 합쳐 10분 이상 달린 날이 있는가 */
+export const morningRuns = runs => real(runs).filter(r => (r.durationSec || 0) >= 600).filter(r => { const t = localParts(r); return t.min >= sunriseMinutes(t.doy) && t.min < 600; }).length;
+/** 1월 1~7일에 그날 합쳐 10분 이상 달린 날이 있는가 */
 export function newYearDays(runs) {
   const per = new Map();
-  for (const r of real(runs)) { const t = kstParts(r.startedAt); if (t.mo === 1 && t.d <= 7) per.set(`${t.y}-${t.d}`, (per.get(`${t.y}-${t.d}`) || 0) + (r.durationSec || 0) / 60); }
+  for (const r of real(runs)) { const t = localParts(r); if (t.mo === 1 && t.d <= 7) per.set(`${t.y}-${t.d}`, (per.get(`${t.y}-${t.d}`) || 0) + (r.durationSec || 0) / 60); }
   return [...per.values()].filter(m => m >= 10).length;
 }
 /** 펫과 함께한 도장 날(같은 날 여러 번 달려도 하루) */
 export const petStampDays = (runs, pets) => { const p = normalizePets(pets); return stampDates((runs || []).filter(r => petAt(p, r.startedAt))).length; };   // 어느 펫이든 데리고 달린 도장 날(7차)
 /** 인증 그림·영상을 서로 다른 날 저장한 횟수 */
-export const shareDays = certs => new Set((certs || []).map(c => { return kstDay(c.at); })).size;
+export const shareDays = certs => new Set((certs || []).map(c => recordDay({ startedAt: c.at, utcOffsetMinutes: c.utcOffsetMinutes })).filter(Boolean)).size;
 
 // kind: 'item' = 성능이 붙은 배지(아이템과 같은 id, 조건은 아이템 unlock) / 'plain' = 칭호·기록만
 // hint: 숨은 배지 화면 힌트 [첫 줄, 더 보기]
@@ -72,7 +71,7 @@ export const BADGES = [
     measure: runs => ({ now: weekdaysCovered(runs), goal: 7, unit: '요일' }) },
   { id: 'hidden-first-goal', name: '약속한 한 주', hidden: true, group: '숨은 배지', kind: 'plain', phase: 1, how: '주간 목표를 처음 달성했어요', reward: '칭호 "약속 지킨 러너"',
     hint: ['약속한 한 주', '내가 고른 주간 목표와 관련 있어요.'],
-    measure: (runs, store) => ({ now: (store?.get('goals')?.achieved || 0) >= 1 ? 1 : 0, goal: 1, unit: '' }) },
+    measure: (runs, store) => ({ now: (store?.get('goals')?.achieved || firstGoalWeek(store?.get('goals'), real(runs))) ? 1 : 0, goal: 1, unit: '' }) },
 ];
 export const PHASE2 = [
   { id: 'hidden-morning', name: '해가 뜬 뒤의 길', hidden: true, group: '숨은 배지', kind: 'plain', phase: 2, how: '해가 뜬 뒤 오전 10시 전에 시작한 10분 이상 달리기', reward: '한정 스킨 "새벽빛 러닝 캡"', rewardItem: 'acc-dawn-cap',
@@ -95,7 +94,12 @@ export const allBadges = () => [...BADGES, ...PHASE2];
 export function evaluate(store, ownedIds) {
   const runs = store.get('runs', []) || [];
   const wallet = store.get('wallet') || {};
-  const days = stampDays(runs), sweat = wallet.runSweatEarned || 0;
+  const byWeek = new Map();
+  for (const { day } of stampDates(runs)) {
+    const week = kstMonday(day);
+    byWeek.set(week, (byWeek.get(week) || 0) + 1);
+  }
+  const days = [...byWeek.values()].reduce((total, count) => total + Math.min(4, count), 0), sweat = wallet.runSweatEarned || 0;
   const owned = ownedIds || new Set((store.get('inventory', []) || []).map(i => i.id));
   return activeBadges(store).map(b => {
     let m;

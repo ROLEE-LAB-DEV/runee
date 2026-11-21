@@ -218,6 +218,26 @@ test('route-free records show the complete summary without attempting a map', ()
   assert.ok(!frame.labels.includes('© OpenStreetMap contributors'));
 });
 
+test('hidden and route-free cards draw the full outfit, pet and medal without exposing the map', () => {
+  const stand = { width: 200, height: 400 };
+  const pet = { naturalWidth: 150, naturalHeight: 200 };
+  const medal = { naturalWidth: 96, naturalHeight: 96 };
+  const character = { stand, petEnd: { stand: pet } };
+  for (const hiddenRoute of [null, { ...route, hideAll: true }]) {
+    const input = { ...spec, route: hiddenRoute, character, medalMark: medal };
+    const still = fakeContext();
+    renderStill(still.ctx, input);
+    for (const frame of [at(0.1, input), at(1, input), still]) {
+      const drawn = frame.images;
+      assert.ok(drawn.includes(stand));
+      assert.ok(drawn.includes(pet));
+      assert.ok(drawn.includes(medal));
+      assert.ok(frame.scenes.every(scene => scene.route.pts.length === 0 && scene.map === null));
+    }
+  }
+  assert.ok(at(1, { ...spec, character }).images.includes(pet));
+});
+
 test('all three ratios draw a shortened runner type beneath the record metrics only when present', () => {
   const runnerType = '가나다라마바사아자차카타파';
   const label = '가나다라마바사아자차카…';

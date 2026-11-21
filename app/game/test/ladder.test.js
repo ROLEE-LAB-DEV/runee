@@ -3,7 +3,9 @@ import test from 'node:test';
 import { applyRunToStore } from '../../core/app.js';
 import { engineOptions } from '../../core/growth-profile.js';
 import * as engine from '../../../engine/index.js';
-import { battleField, resultComparison, takePromotion } from '../lib/data.js';
+import { battleField, resultComparison, rivalTrend, takePromotion } from '../lib/data.js';
+import * as contestLog from '../../core/contest-log.js';
+import * as medals from '../../core/medals.js';
 
 const flat = (n) => Object.fromEntries(engine.STAT_KEYS.map((key) => [key, n]));
 const shoes = { id: 'test-shoes', slot: 'shoes', bonus: { endurance: 1 } };
@@ -26,14 +28,19 @@ for (const cell of [2, 10, 22]) {
     const me = runner(flat(engine.cellLow(cell) + 1));
     const seed = 127;
     const official = true;
-    const { entrants, standing } = battleField(engine, { me, cell, course, seed, official });
+    const store = memoryStore();
+    const { entrants, standing, rival } = battleField(engine, { me, cell, course, seed, official, store });
     assert.equal(entrants.length, 8);
     assert.equal(new Set(entrants.map(({ id }) => id)).size, 8);
-    assert.deepEqual(entrants.slice(1), engine.pickLineup({ cell, seed }));
+    assert.equal(rival.id, standing.next?.id ?? standing.runners[0].id);
+    assert.deepEqual(entrants.slice(1), engine.pickLineup({ cell, seed, rivalId: rival.id }));
     const roster = engine.cellRoster(cell);
     assert.equal(roster.length, 10);
     for (const option of engine.COURSES) {
-      const { standing: actual } = battleField(engine, { me, cell, course: option, seed, official });
+      const next = battleField(engine, { me, cell, course: option, seed: seed + 1, official, store });
+      const { standing: actual } = next;
+      assert.equal(next.rival.id, rival.id);
+      assert.ok(next.entrants.some(entrant => entrant.id === rival.id));
       const expected = (r) => engine.expectedTime(r.stats, engine.gearBonus(r.gear).total, option);
       assert.equal(actual.of, 10);
       assert.equal(actual.rank, 1 + roster.filter((r) => expected(r) <= expected(me)).length);
@@ -52,29 +59,29 @@ test('연습은 연습 상대를 쓰고 칸 안의 예상 순위는 같은 기�
 });
 
 function race(seed, me = runner(flat(31))) {
-  const { entrants } = battleField(engine, { me, cell: 10, course, seed, official: true });
+  const { entrants } = battleField(engine, { me, cell: 10, course, seed, official: true, store: memoryStore() });
   const input = { entrants, course, seed };
-  const rank = engine.battle(input).places.find(({ id }) => id === me.id).rank;
-  return { input, rank };
+  const place = engine.battle(input).places.find(({ id }) => id === me.id);
+  return { input, place, rank: place.rank };
 }
 
 test('순위가 같으면 신발 비교 문구가 없다', () => {
-  const { input, rank } = race(1);
+  const { input, place, rank } = race(1);
   const store = memoryStore();
   assert.equal(engine.battleWhatIf(input, { gear: [top] }).rank, rank);
-  assert.equal(resultComparison({ engine, store }, input, rank, at), null);
+  assert.equal(resultComparison({ engine, store }, input, place, at), null);
 });
 
 test('신발을 뺀 판에서도 다른 장비는 유지하고 순위가 바뀔 때만 문구를 쓴다', () => {
-  const { input, rank } = race(5);
+  const { input, place, rank } = race(5);
   const prior = engine.battleWhatIf(input, { gear: [top] });
   assert.notEqual(prior.rank, rank);
-  assert.equal(resultComparison({ engine, store: memoryStore() }, input, rank, at),
+  assert.equal(resultComparison({ engine, store: memoryStore() }, input, place, at),
     '이 신발이 없었다면 ' + prior.rank + '위였을 거예요.');
 });
 
 test('4주 전부터 키운 러너가 그때보다 앞서면 성장 비교를 먼저 보여 준다', () => {
-  const { input, rank } = race(1);
+  const { input, place, rank } = race(1);
   const profile = { joinedAt: '2026-09-20T03:00:00.000Z', growth: { start: flat(1) } };
   const now = '2026-10-23T03:00:00.000Z';
   const store = memoryStore({ profile, runs: [] });
@@ -82,15 +89,47 @@ test('4주 전부터 키운 러너가 그때보다 앞서면 성장 비교를 �
   const stats = engine.displayStats(engine.rebuildBody([], { now, profile }));
   const prior = engine.battleWhatIf(input, { stats });
   assert.ok(prior.rank > rank);
-  assert.equal(resultComparison(ctx, input, rank, at), '4주 전의 나였다면 ' + prior.rank + '위였을 거예요.');
+  assert.equal(resultComparison(ctx, input, place, at), '4주 전의 나였다면 ' + prior.rank + '위였을 거예요.');
 });
 
-test('4주 전과 순위가 같은 경우에는 성장 비교 문구가 없다', () => {
-  const { input, rank } = race(1, runner(flat(10), []));
+test('4주 전과 순위가 같으면 빨라진 초만 표시한다', () => {
   const store = memoryStore({ profile: { joinedAt: '2026-09-20T03:00:00.000Z' } });
-  const prior = engine.battleWhatIf(input, { stats: engine.displayStats(engine.newBody()) });
-  assert.equal(prior.rank, rank);
-  assert.equal(resultComparison({ engine, store }, input, rank, at), null);
+  for (const [stat, faster] of [[10, false], [12, true], [9, false]]) {
+    const { input, place, rank } = race(1, runner(flat(stat), []));
+    const prior = engine.battleWhatIf(input, { stats: engine.displayStats(engine.newBody()) });
+    assert.equal(prior.rank, rank);
+    const seconds = Math.round((prior.timeSec - place.timeSec) * 10) / 10;
+    assert.equal(resultComparison({ engine, store }, input, place, at), faster ? `4주 전의 나보다 ${seconds}초 빨랐어요.` : null);
+  }
+});
+
+test('예전 공식 기록의 시간은 복원하고 같은 코스와 라이벌의 공식 경기만 비교한다', () => {
+  const battle = (id, courseId, time, gapSec, official = true) => ({
+    id: `race-${id}`, at: `2026-11-${10 + id}T00:00:00Z`, place: 4, of: 8, meId: 'me', official,
+    course: { id: courseId }, places: [{ id: 'me', timeSec: time }], standing: { cell: 10, ahead: 3, of: 10 },
+    rival: { id: 'runner-10-1', gapSec },
+  });
+  const battles = [battle(1, course.id, 1500, 18), battle(2, course.id, 1450, 11), battle(3, course.id, 1400, 5, false), battle(4, 'hill-5k', 1503, 16)];
+  const old = contestLog.toLogEntry(battles[0]);
+  old.result = { noGearRank: null };
+  const store = memoryStore({ battles, contestLog: [old] });
+  assert.equal(contestLog.sync(store), 3);
+  const log = store.get('contestLog');
+  assert.equal(log[0].result.timeSec, 1500);
+  assert.equal(log[2].result.timeSec, null);
+  assert.equal(log[0].result.standing.ahead, 3);
+  assert.equal(contestLog.summarize(log).byCourse[course.id].bestTimeSec, 1450);
+  assert.deepEqual(rivalTrend(log, 'runner-10-1', course.id), [18, 11]);
+  assert.equal(contestLog.sync(store), 0);
+});
+
+test('예전에 배지 10개 보상을 받은 계정에 한정 스킨을 한 번만 더한다', () => {
+  const earned = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`badge-${i}`, { at }]));
+  const collection = Object.fromEntries([3, 6, 10].map(count => [count, { at }]));
+  const store = memoryStore({ badges: { earned }, medals: { collection } });
+  assert.equal(medals.grantCollection(store, engine, { now: at })[0]?.skin.id, medals.COLLECTION_SKIN.id);
+  assert.deepEqual(medals.grantCollection(store, engine, { now: at }), []);
+  assert.deepEqual(store.get('inventory').map(item => item.id), [medals.COLLECTION_SKIN.id]);
 });
 
 // 본기지 결정(11-20): 승급은 놓치지 않고 한 번에 모아 보여 준다(core/ladder-seen.js).
@@ -103,12 +142,13 @@ test('세 번 연속 반영해 두 칸 오른 뒤 열면 승급을 한 번만, �
   const ctx = { engine, store, engineOptions: () => engineOptions(store.get('profile')) };
   const cellOf = () => engine.cellOf(store.get('body').peakPower);
   assert.equal(takePromotion(ctx), null);
-  for (const run of runs.slice(0, 3)) applyRunToStore(store, engine, run.id);
-  const first = takePromotion(ctx);              // 첫 세 번: 칸 0 → 1
+  for (const run of runs.slice(0, 2)) applyRunToStore(store, engine, run.id);
+  const first = takePromotion(ctx);
   assert.deepEqual([first.from.cell, first.to.cell], [0, cellOf()]);
   assert.equal(takePromotion(ctx), null);
   const start = cellOf();
-  for (const run of runs.slice(3, 6)) applyRunToStore(store, engine, run.id);   // 대결 화면을 열지 않고 세 번
+  // 엔진 2.7의 속도 기준 부하로 세 번째부터 다섯 번째 기록까지 두 칸 오른다.
+  for (const run of runs.slice(2, 5)) applyRunToStore(store, engine, run.id);
   const end = cellOf();
   assert.equal(end - start, 2, '시험 자료는 세 번에 두 칸 오른다');
   const promo = takePromotion(ctx);
@@ -120,10 +160,12 @@ test('세 번 연속 반영해 두 칸 오른 뒤 열면 승급을 한 번만, �
   assert.equal(takePromotion(ctx), null);        // 한 번만
   assert.equal(store.get('ladder').seen.cell, end);
   // 리그가 바뀌는 승급도 같은 길로
-  for (const run of runs.slice(6)) applyRunToStore(store, engine, run.id);
+  const changes = runs.slice(5).map(run => applyRunToStore(store, engine, run.id).ladder);
   const up = takePromotion(ctx);
   assert.equal(up.from.cell, end);
   assert.equal(up.leagueUp, true);
+  assert.equal(changes.filter(change => change.leagueUp).length, 1);
+  assert.ok(changes.some(change => change.promoted && change.cell === up.to.cell));
   assert.equal(takePromotion(ctx), null);
 });
 

@@ -179,10 +179,11 @@ test('pace inference uses the median of the recent accepted sessions', () => {
 });
 
 test('a return after 14 days rebuilds training faster up to its pre-rest level', () => {
-  const history = Array.from({ length: 7 }, (_, i) => run('rest-' + i, 1 + i));
+  // 총량은 속도로 정한다. 모든 기록을 시작 기준 속도(2.5m/s)로 두어 매번 같은 부하가 되게 한다.
+  const history = Array.from({ length: 7 }, (_, i) => run('rest-' + i, 1 + i, { distance: 4500 }));
   const before = rebuildBody(history, { now: at(7, '07:00:00') });
   const rested = rebuildBody(history, { now: at(20) });
-  const back = rebuildBody([...history, run('return', 21)], { now: at(21, '07:00:00') });
+  const back = rebuildBody([...history, run('return', 21, { distance: 4500 })], { now: at(21, '07:00:00') });
   for (const key of STAT_KEYS) {
     const unscale = (training) => FORM.full / 7 * (training / FORM.scale) ** (1 / FORM.power);   // 뚜껑 아래에서의 거꾸로 식
     const dailyEarned = 100 * ((1 + back.mastery[key] / 13) ** 2.5 - (1 + rested.mastery[key] / 13) ** 2.5);
@@ -201,18 +202,27 @@ test('growth rejects invalid input with RangeError', () => {
 
 test('in the slow zone the front favors cardio and the back favors endurance', () => {
   // A3 replaces the 60-minute transfer with the 30% and 80% points of the usual time (30 minutes here).
-  const body = rebuildBody([run('long', 16, { zone: 1, minutes: 30, distance: 3000 })]);
+  // 총량은 속도로 본 강도로 정한다. 기준 속도를 아직 모르는 첫 기록은 느려도(1.67m/s) 보통 강도(2배)다.
+  // 심박 구간(여기서는 Z1)은 그 부하를 능력치로 나누는 데만 쓰인다.
+  const first = run('long', 16, { zone: 1, minutes: 30, distance: 3000 });
+  const body = rebuildBody([first]);
+  assert.equal(applyRun(null, first, []).recognized.load, 57.2);
+  // 기준 속도(2.5m/s)가 정해진 뒤에는 같은 느린 달리기가 가장 낮은 강도(1배)다.
+  const usual = Array.from({ length: 3 }, (_, i) => run('usual-' + i, 1 + i, { distance: 4500 }));
+  assert.equal(applyRun(null, first, usual).recognized.load, 28.6);
   const mastery = (xp) => 13 * ((1 + xp / 100) ** 0.4 - 1);
-  close(body.mastery.cardio, mastery(1.05 * .95 * ((9 - 1.4) * .22 + 15 * .14 + 6 * .10)));
-  close(body.mastery.endurance, mastery(1.05 * .65 * ((9 - 1.4) * .40 + 15 * .44 + 6 * .54)));
+  close(body.mastery.cardio, mastery(2 * 1.05 * .95 * ((9 - 1.4) * .22 + 15 * .14 + 6 * .10)));
+  close(body.mastery.endurance, mastery(2 * 1.05 * .65 * ((9 - 1.4) * .40 + 15 * .44 + 6 * .54)));
 });
 
 test('the second consecutive hard day discounts only the minutes after 10', () => {
-  const first = run('hard-first', 16, { zone: 5, minutes: 12, distance: 2000 });
-  const second = run('hard-second', 17, { zone: 5, minutes: 12, distance: 2000, climbM: 100 });
-  const result = applyRun(newBody(), second, [first]);
+  // 빠른 구간은 속도로 판정한다(심박이 아니라): 기준 속도 2.5m/s를 만든 다섯 번 뒤에 3.1m/s로 12분.
+  const usual = Array.from({ length: 5 }, (_, i) => run('usual-' + i, 9 + i, { distance: 4500 }));
+  const first = run('hard-first', 16, { zone: 5, minutes: 12, distance: 2232 });
+  const second = run('hard-second', 17, { zone: 5, minutes: 12, distance: 2232, climbM: 100 });
+  const result = applyRun(newBody(), second, [...usual, first]);
   // The A2 consecutive-day reduction still halves only the excess, after A3 warm-up and overflow.
-  const fresh = checkRun(second).curve.perMinute;
+  const fresh = applyRun(newBody(), second, usual).curve.perMinute;
   const consecutive = result.curve.perMinute;
   for (let i = 0; i < 12; i++) close(consecutive[i], fresh[i] * (i < 10 ? 1 : .5));
   close(result.recognized.load, 5 * consecutive.reduce((a, b) => a + b, 0));
@@ -224,9 +234,10 @@ test('reported zones are scaled proportionally to the actual duration', (t) => {
   const result = applyRun(newBody(), oneSecond, []);
   assert.equal(result.rewards.sweat, 0);
   close(result.recognized.minutes, .6 / 60);
-  close(result.recognized.load, .6 * 5 / 60);
+  // 총량은 속도로 본 강도(여기서는 기준 속도와 같아 2)로 정한다. 심박 구간이 무엇이든 같다.
+  close(result.recognized.load, .6 * 2 / 60);
   const mixed = applyRun(newBody(), { ...oneSecond, zones: { z1: 15, z5: 45 } }, []);
-  close(mixed.recognized.load, .6 * (.25 * 1 + .75 * 5) / 60);
+  close(mixed.recognized.load, .6 * 2 / 60);
   const accurate = applyRun(null, { ...oneSecond, zones: { z1: 0.25 / 60, z5: 0.75 / 60 } });
   assert.deepEqual(mixed, accurate);
   t.diagnostic(`1-second run: ${result.rewards.sweat} sweat, ${result.recognized.load} load`);
@@ -263,15 +274,16 @@ test('only runs that have ended by now count, including one ending exactly then'
 });
 
 test('sweat rounds the period total once, including across week boundaries', (t) => {
-  const whole = applyRun(newBody(), run('whole', 16, { minutes: 10, distance: 1000 }), []);
+  const whole = applyRun(newBody(), run('whole', 16, { minutes: 10, distance: 1500 }), []);
   const parts = Array.from({ length: 10 }, (_, i) =>
-    run('part-' + i, 16, { minutes: 1, distance: 100, time: `06:0${i}:00` }));
+    run('part-' + i, 16, { minutes: 1, distance: 150, time: `06:0${i}:00` }));
   const split = parts.reduce((total, part, i) => total + applyRun(newBody(), part, parts.slice(0, i)).rewards.sweat, 0);
   // A3 lowers the total earned during preparation. Splitting still cannot round it up.
   assert.equal(whole.rewards.sweat, 5);
   assert.equal(split, whole.rewards.sweat);
-  const first = run('first-week', 16, { minutes: 1, distance: 150, zone: 3 });
-  const second = run('second-week', 23, { minutes: 1, distance: 150, zone: 3 });
+  // 1분 30초(부하 1.87, 땀방울 0.56): 한 번은 1로 올림되고, 두 주를 더하면 1.12라 둘째 주는 0이다.
+  const first = run('first-week', 16, { minutes: 1.5, distance: 225, zone: 3 });
+  const second = run('second-week', 23, { minutes: 1.5, distance: 225, zone: 3 });
   assert.equal(applyRun(newBody(), first, []).rewards.sweat, 1);
   assert.equal(applyRun(newBody(), second, [first]).rewards.sweat, 0);
   t.diagnostic(`10 minutes whole: ${whole.rewards.sweat} sweat, ten 1-minute parts: ${split} sweat`);
@@ -300,20 +312,24 @@ test('app elevation gain is used when climbM is absent and an explicit zero take
 
 test('splitting fast running cannot reset same-day overflow or create sweat', () => {
   const options = { now: at(17, '10:00:00') };
+  // 빠른 구간은 속도로 판정한다: 기준 속도 2.5m/s를 만든 다섯 번 뒤에 2.85m/s(Z4) · 3.1m/s(Z5)로 달린다.
+  const usual = Array.from({ length: 5 }, (_, i) => run('usual-' + i, 9 + i, { distance: 4500 }));
   for (const zone of [4, 5]) {
-    const first = run('start-' + zone, 17, { zone, minutes: 20, distance: 3000 });
-    const whole = applyRun(null, run('whole-' + zone, 17, { zone, minutes: 30, distance: 4500 }), [], options);
-    const joined = run('joined-' + zone, 17, { zone, minutes: 10, distance: 1500, time: '06:35:00' });
+    const metres = (minutes) => Math.round(minutes * 60 * (zone === 4 ? 2.85 : 3.1));
+    const first = run('start-' + zone, 17, { zone, minutes: 20, distance: metres(20) });
+    const whole = applyRun(null, run('whole-' + zone, 17, { zone, minutes: 30, distance: metres(30) }), usual, options);
+    const joined = run('joined-' + zone, 17, { zone, minutes: 10, distance: metres(10), time: '06:35:00' });
     const separate = { ...joined, startedAt: at(17, '06:36:00') };
-    const initial = applyRun(null, first, [], options);
-    const next = applyRun(null, joined, [first], options);
-    const later = applyRun(null, separate, [first], options);
+    const initial = applyRun(null, first, usual, options);
+    const next = applyRun(null, joined, [...usual, first], options);
+    const later = applyRun(null, separate, [...usual, first], options);
     assert.deepEqual(next.body, whole.body);
     assert.equal(initial.rewards.sweat + next.rewards.sweat, whole.rewards.sweat);
     assert.ok(initial.rewards.sweat + later.rewards.sweat <= whole.rewards.sweat);
     const threshold = zone === 4 ? 15 : 6;
     close(later.curve.perMinute[0], .6 * threshold / 20);
-    close(next.curve.perMinute[0], threshold / 20);
+    // 이어 달린 기록은 한 번의 달리기로 본다. 속도로 본 빠른 구간은 한 번에 20분까지만 빠른 것으로 치므로 21분째부터는 보통 강도다.
+    close(next.curve.perMinute[0], 1);
   }
 });
 

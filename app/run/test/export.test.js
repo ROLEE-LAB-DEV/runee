@@ -139,6 +139,7 @@ test("PNG, video and GIF use the selected destination aspect ratio", async () =>
     const video = mediaEnv([AVC]);
     const recording = exportVideo(input, { fps: 10, seconds: 1, env: video.env });
     video.runAt(1000);
+    video.runAt(1100);
     assert.equal((await recording).ext, "mp4");
     assert.deepEqual(video.dimensions, [[...size, true]]);
   }
@@ -192,11 +193,12 @@ test("video prefers AVC MP4 and a late frame follows elapsed time", async () => 
   fake.runAt(340);
   assert.equal(fake.jobs.values().next().value.delay, 60);
   fake.runAt(1000);
+  fake.runAt(1100);
   const result = await recording;
   assert.deepEqual(progress, [0, 0.34, 1]);
   assert.equal(result.mimeType, AVC);
   assert.equal(result.ext, "mp4");
-  assert.equal(result.ms, 1000);
+  assert.equal(result.ms, 1100);
   assert.equal(result.bytes, 5);
   assert.equal(fake.stoppedTracks, 1);
 });
@@ -231,16 +233,27 @@ test("GIF above 10 MB retries once at a smaller size with the same duration", as
   assert.equal(result.frames, 10);
 });
 
-test("video tries the next supported codec and advises GIF or PNG if unavailable", async () => {
+test("video tries the next supported codec and advises GIF if unavailable", async () => {
   const fake = mediaEnv([VP8, VP9], VP9);
   const recording = exportVideo(spec, { seconds: 0.1, env: fake.env });
   await new Promise(resolve => setImmediate(resolve)); // 첫 형식이 열리지 않아 다음 형식으로 넘어갈 시간
   fake.runAt(100);
+  fake.runAt(134);
   const result = await recording;
   assert.deepEqual(fake.attempts, [VP9, VP8]);
   assert.equal(result.mimeType, VP8);
   assert.equal(result.ext, "webm");
-  await assert.rejects(exportVideo(spec, { env: mediaEnv([]).env }), /GIF나 그림/);
+  await assert.rejects(exportVideo(spec, { env: mediaEnv([]).env }), /GIF로 저장/);
+});
+
+test("WebM can return its first data at stop after five seconds", async () => {
+  const fake = mediaEnv(["video/webm"]);
+  const recording = exportVideo(spec, { fps: 10, seconds: 8, env: fake.env });
+  fake.runAt(5100);
+  fake.runAt(8000);
+  fake.runAt(8100);
+  assert.equal((await recording).ext, "webm");
+  assert.equal(fake.jobs.size, 0);
 });
 
 test("cancelling a video clears its timer and stops both recorder and stream", async () => {
@@ -295,7 +308,7 @@ test("suggestions use the run's own calendar date and summarize support in Korea
   assert.match(suggestFileName(spec.run, VP9), /^runee-20261118-5\.2km-[a-z0-9]{4,}\.webm$/);
   const { env } = mediaEnv([MP4, VP9]);
   assert.match(describeSupport({ ...env, navigator: { share() {}, canShare: () => true } }), /MP4 또는 WebM.*바로 공유/);
-  assert.match(describeSupport({ ...mediaEnv([]).env, navigator: {} }), /GIF나 그림.*저장한 뒤 공유/);
+  assert.match(describeSupport({ ...mediaEnv([]).env, navigator: {} }), /GIF로 저장.*저장한 뒤 공유/);
 });
 
 test("each export gets a distinct filename containing only the date, distance, and identifier", () => {

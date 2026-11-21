@@ -73,13 +73,14 @@ export function createGrowthSequence(notices) {
   };
 }
 
-export function showGrowthMoment({ ctx, result, summary, runId, signal, returnFocus }) {
+export function showGrowthMoment({ ctx, result, summary, runId, signal, returnFocus, onClose }) {
   const stats = ctx.labels?.STATS ?? STATS;
   const max = ctx.labels?.STAT_BAR_MAX ?? STAT_BAR_MAX;
   const bodyChangeVisible = ctx.store.get('settings')?.bodyChangeVisible !== false;
-  const { stage, biggest, title } = growthMoment(result, { stats, stages: ctx.labels?.STAGES, bodyChangeVisible });
+  const lookChanges = bodyChangeVisible && !ctx.store.get('appearance')?.lockStage;
+  const { stage, biggest, title } = growthMoment(result, { stats, stages: ctx.labels?.STAGES, bodyChangeVisible: lookChanges });
   const heading = !stage && !biggest && summary.exclusionLine ? '이번 달리기 성장 요약' : title;
-  ctx.ui?.sound?.(result.ladder?.leagueUp ? 'promotion' : result.stageUp ? 'stage' : 'growth', ctx.store.get('settings'));
+  ctx.ui?.sound?.(result.ladder?.leagueUp ? 'promotion' : stage ? 'stage' : 'growth', ctx.store.get('settings'));
   const body = ctx.store.get('body');
   const stand = h('div', { class: 'j4-moment-character rn-anim-pop' },
     h('img', { src: standUrl.href, alt: '내 캐릭터' }));
@@ -103,11 +104,12 @@ export function showGrowthMoment({ ctx, result, summary, runId, signal, returnFo
   };
   function close() {
     cleanup();
-    if (!signal.aborted) returnFocus.focus();
+    if (!signal.aborted) { returnFocus.focus(); onClose?.(); }
   }
   function go(route, params) {
     cleanup();
     ctx.navigate(route, params);
+    onClose?.();
   }
   const dialog = h('dialog', { class: 'j4-moment', 'aria-labelledby': 'j4-moment-title', onclick: finish });
   const quiet = h('div', { class: 'j4-notice-stack', hidden: true }, sequence.quiet.map(noticeText));
@@ -184,9 +186,8 @@ export function showGrowthMoment({ ctx, result, summary, runId, signal, returnFo
   }
 
   if (character && ctx.character?.image) {
-    Promise.resolve().then(() => ctx.character.image({
-      ...character, ...(stage && { stage }), bodyChangeVisible,
-    }, 'stand', { scale: ctx.character.pixelScale?.() ?? 1 })).then(image => {
+    const look = ctx.shownCharacter?.(character) ?? { ...character, ...(stage && { stage }), bodyChangeVisible };
+    Promise.resolve().then(() => ctx.character.image(look, 'stand', { scale: ctx.character.pixelScale?.() ?? 1 })).then(image => {
       if (!image?.nodeType || !dialog.open || !dialog.isConnected) return;
       image.setAttribute('role', 'img');
       image.setAttribute('aria-label', '내 캐릭터');

@@ -258,7 +258,7 @@ async function assembleFull(ch, pose, tints, F) {
     }
     let frame = { x: 0, y: 0, w: out.width, h: out.height };
     if (pose === 'portrait') frame = { x: 0, y: 0, w: out.width, h: ty(B.waist) + Hh * 0.04 };
-    return { canvas: out, frame, parts: { pack: 'default', full: F.id, bodyId: F.body, headId: ch.look.hair }, edge: false, full: true };
+    return { canvas: out, frame, neckY: ty(B.collar[1]), parts: { pack: 'default', full: F.id, bodyId: F.body, headId: ch.look.hair }, edge: false, full: true };
   })();
   fullCache.set(key, job);
   job.catch(() => fullCache.delete(key));
@@ -337,7 +337,7 @@ export async function assemble(ch, pose, tints = {}, frame = 0, o = {}) {
     }
     let frame = { x: 0, y: 0, w: out.width, h: out.height };
     if (pose === 'portrait') frame = { x: 0, y: 0, w: out.width, h: ty(B.waist) + Hh * 0.04 };
-    return { canvas: out, frame, parts: P, edge: !!P.edge };
+    return { canvas: out, frame, neckY: ty(B.collar[1]), parts: P, edge: !!P.edge };
   })();
   fullCache.set(key, job);
   job.catch(() => fullCache.delete(key));
