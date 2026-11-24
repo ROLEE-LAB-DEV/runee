@@ -24,3 +24,9 @@ art/음악/**/*.mp3
 art/음악/**/*.m4a
 # 이름이 깨진(NFD) 중복 폴더 — 누가 만들었는지 확인 전까지 제외
 art/ᅑᅥᆫ신/
+
+# 출시 앱 서명 열쇠(비밀번호 포함, 절대 git에 올리지 않는다. 만든 사람이 따로 두 곳에 보관)
+mobile/keystore-release/
+*.keystore
+keystore.properties
+mobile/android/app/src/main/assets/adi-registration.properties

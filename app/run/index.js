@@ -10,14 +10,16 @@ import * as lite from './lib/engine-lite.js';
 import { createMapStore } from './lib/mapstore.js';
 import { drawScene, fitView, panView, pointAt, zoomView } from './lib/mapdraw.js';
 import { loadSprite, prepareFrames, prepareSprite } from './lib/sprite.js';
-import { renderCard, renderStill, shareRoute, defaultMapTheme } from './lib/card.js';
+import { renderCard, renderStill, renderSticker, STICKER_SIZE, DEFAULT_NUMBERS, shareRoute, defaultMapTheme } from './lib/card.js';
+import { cardCopy as CARD } from '../copy/card.js';
+import { release as RELEASE_COPY } from '../copy/release.js';
 import { UI_STYLES, styleOf } from '../core/ui-style.js';
 import { UI_STYLE } from '../copy/ui-style.js';
 import { cardSize } from './lib/card-layout.js';
 import { biggestGain, enterImmersive, growthBatteryLine, noticeText, showGrowthMoment } from './lib/growth-moment.js';
 import { recentLevelThree, checkRunQuietly, growthFeedback } from './lib/notices.js';
-import { canShareFiles, describeSupport, exportGif, exportPng, exportVideo, shareFiles, suggestFileName } from './lib/export.js';
-import { exportReady, privacySummary, shareCopy, stepForProgress } from './lib/share-details.js';
+import { canShareFiles, describeSupport, exportGif, exportPng, exportSticker, exportVideo, shareFiles, suggestFileName } from './lib/export.js';
+import { exportReady, privacySummary, shareCopy, stepForProgress, weekNth } from './lib/share-details.js';
 import { pickScene, sceneIsVisible, sceneLines } from './lib/scenes.js';
 import { describeDistance, runExclusionLine } from './lib/run-descriptions.js';
 import { resolveRunnerType } from './lib/runner-type.js';
@@ -43,7 +45,7 @@ const noRoute = '달린 길이 없는 기록이에요. 실내 달리기일 수 �
 const sampleRouteNotice = '견본 길이에요.';
 const restArt = new URL('../assets/ui/empty-rest-day.png', import.meta.url);
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const mapConsent = '지도를 받으려고 이 길 주변 범위를 오픈스트리트맵에 보내요. 가린 출발·도착 구간은 보내지 않아요.';
+const mapConsent = RELEASE_COPY.mapConsent;
 const sharePrivacyNotice = '여기서는 전체 길이 보여요. 공유할 때만 출발·도착이 가려져요.';
 const mapLabels = { bundled: '미리 넣어 둔 지도', cache: '저장해 둔 지도', network: '새로 받은 지도', none: '지도 없음' };
 const sourceLabels = { sample: '견본 기록', gpx: '파일로 가져온 기록', gps: '위치 기록', health: '헬스 커넥트 기록' };
@@ -1044,7 +1046,7 @@ function runScreen(ctx, signal, runs, run, prepared, isSampleRoute) {
   const mapRoutes = hasRoute ? runMapRoutes(run, prepared, hideEnds) : null;
   const moment = stats ? savedScene(run, prepared, stats, ctx.store, mapRoutes.shared).scene : null;
   const scene = mapRoutes
-    ? todayMap(mapRoutes, ctx, signal, top, run.source !== 'sample', hideEnds, moment, isSampleRoute ? prepared : null,
+    ? todayMap(mapRoutes, ctx, signal, top, run.source !== 'sample' && ctx.store.get('settings')?.mapRequests !== false, hideEnds, moment, isSampleRoute ? prepared : null,
       !isSampleRoute && Number.isFinite(prepared.durationSec) && prepared.durationSec > 0 ? prepared : null) : null;
   const notice = importNotices.get(ctx.store);
   importNotices.delete(ctx.store);
@@ -1096,6 +1098,7 @@ const formats = {
   png: { kind: '이미지', encode: exportPng },
   video: { kind: '영상', encode: exportVideo },
   gif: { kind: 'GIF', encode: exportGif },
+  sticker: { kind: CARD.stickerKind, encode: exportSticker },   // 투명 PNG: 내 사진 위에 얹는 러너 스티커
 };
 
 function fileSize(bytes) {
@@ -1159,8 +1162,11 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   const share = button([icon('share'), '공유하기'], () => useFile('share'), 'primary lg');
   const history = (ctx.store.get('history') ?? []).findLast(entry => entry.runId === run.id);
   const biggest = biggestGain(history?.gains, ctx.labels?.STATS ?? STATS);
-  const growth = biggest ? { label: biggest.label, value: `▲${biggest.value.toFixed(1)}` }
-    : { label: run.past ? '가입 전 기록' : run.applied ? '성장에 반영했어요' : '성장 반영 전' };
+  // 공유 그림에는 결과가 있을 때만("러너가 한 뼘 자랐어요"). "성장 반영 전" 같은 앱 안 상태 글씨는 넣지 않는다.
+  const growth = biggest ? { label: CARD.grew, value: `${biggest.label} ▲${biggest.value.toFixed(1)}` } : null;
+  const thisWeekNth = weekNth(ctx.store.get('runs'), run);
+  // 보이는 숫자(기본 거리·시간, 페이스는 끔). 한 번 켜면 설정을 기억한다.
+  let numbers = { ...DEFAULT_NUMBERS, ...(ctx.store.get('settings')?.cardNumbers ?? {}) };
   const runnerType = resolveRunnerType(ctx);
   const saved = new Map();
   const mapState = { map: null, sprite: null, stand: null, petEnd: null, medal: null };
@@ -1185,7 +1191,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
 
   function makeSpec() {
     return {
-      run, route, scene, map: mapState.map, style: cardStyle, theme: skins.theme === 'default' ? defaultMapTheme(cardStyle) : themeName(skins.theme), frame: skins.frame, nickname: nickname.value.trim(), medalMark: medalMark?.input.checked ? mapState.medal : null, growth, runnerType, isSampleRoute,
+      run, route, scene, map: mapState.map, style: cardStyle, theme: skins.theme === 'default' ? defaultMapTheme(cardStyle) : themeName(skins.theme), frame: skins.frame, numbers, weekNth: thisWeekNth, nickname: nickname.value.trim(), medalMark: medalMark?.input.checked ? mapState.medal : null, growth, runnerType, isSampleRoute,
       size: cardSize(destination),
       character: { img: mapState.sprite, stand: mapState.stand, petEnd: mapState.petEnd }, stageName: stageName(ctx),
       options: { showPlace: !hideNames.input.checked },
@@ -1200,7 +1206,8 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
         ...spec, size: [canvas.width, canvas.height],
         options: { ...spec.options, mapOpacity: frozen ? 1 : mapOpacity, reducedMotion: reducedMotion(), showKmNumbers: playing },
       };
-      if (t === 1 && format === 'png') renderStill(context, frame);
+      if (format === 'sticker') drawStickerPreview(context, frame, canvas);
+      else if (t === 1 && format === 'png') renderStill(context, frame);
       else renderCard(context, frame, t);
     } catch (error) {
       leaveImmersive();
@@ -1306,7 +1313,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
 
   async function create(key) {
     playback.pause();
-    if (key === 'png') playback.seek(1);
+    if (key === 'png' || key === 'sticker') playback.seek(1);
     if (saved.has(key)) return saved.get(key);
     frozen ??= makeSpec();
     const controller = new AbortController();
@@ -1314,7 +1321,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     const { encode } = formats[key];
     const report = (value, stage) => {
       if (job !== controller) return;
-      if (key === 'png') {
+      if (key === 'png' || key === 'sticker') {
         if (stage === 'finish') progress.value = value;
         else progress.removeAttribute('value');
         percent.textContent = '';
@@ -1322,7 +1329,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
         progress.value = value;
         percent.textContent = `${Math.round(value * 100)}%`;
       }
-      const step = stepForProgress(key, { value, stage });
+      const step = stepForProgress(key === 'sticker' ? 'png' : key, { value, stage });
       if (message.textContent !== step) message.textContent = step;
     };
     refreshActions();
@@ -1333,7 +1340,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
       const data = await encode(frozen, { signal: controller.signal, onProgress: report });
       if (job !== controller || signal.aborted) return null;
       const ext = data.ext ?? key;
-      const name = suggestFileName(run, ext);
+      const name = key === 'sticker' ? suggestFileName(run, ext).replace(/(\.[a-z0-9]+)$/i, CARD.stickerSuffix + '$1') : suggestFileName(run, ext);
       const file = new File([data.blob], name, { type: data.blob.type });
       const ready = { data, ext, key, file, url: URL.createObjectURL(file) };
       saved.set(key, ready);
@@ -1447,6 +1454,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     type: 'button', class: 'rn-chip', 'data-format': key, 'aria-pressed': String(key === format), onclick: event => {
       if (format === key) return;
       format = key;
+      tabList.hidden = key === 'sticker';   // 스티커는 비율이 따로 없다
       for (const chip of chips) chip.setAttribute('aria-pressed', String(chip === event.currentTarget));
       support.hidden = key !== 'video';
       stopExport();
@@ -1466,6 +1474,36 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
       },
     }, UI_STYLE[id].name));
     return h('div', { class: 'j4-stack' }, h('h3', { class: 'rn-h3' }, UI_STYLE.cardLabel), h('div', { class: 'rn-chips', role: 'group', 'aria-label': UI_STYLE.cardLabel }, buttons));
+  }
+  // 그림에 보이는 숫자 고르기: 거리·시간·페이스·이번 주 n번째·숫자 없음. 페이스는 기본으로 꺼 두고, 바꾸면 settings.cardNumbers에 기억한다.
+  function numbersGroup() {
+    const keys = ['distance', 'time', 'pace', 'week'];
+    const none = () => keys.every(key => !numbers[key]);
+    const buttons = [...keys.map(key => h('button', { type: 'button', class: 'rn-chip', 'data-number': key, onclick: () => pick(key) }, CARD.numbers[key])),
+      h('button', { type: 'button', class: 'rn-chip', 'data-number': 'none', onclick: () => pick('none') }, CARD.numbers.none)];
+    function paint() { for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.number === 'none' ? none() : Boolean(numbers[b.dataset.number]))); }
+    function pick(key) {
+      numbers = key === 'none' ? { distance: false, time: false, pace: false, week: false } : { ...numbers, [key]: !numbers[key] };
+      ctx.store.set('settings', { ...(ctx.store.get('settings') ?? {}), cardNumbers: numbers });
+      paint();
+      changed();
+    }
+    paint();
+    return h('div', { class: 'j4-stack' }, h('h3', { class: 'rn-h3' }, CARD.numbersTitle), h('div', { class: 'rn-chips', role: 'group', 'aria-label': CARD.numbersTitle }, buttons), h('p', { class: 'j4-caption' }, CARD.numbersHint));
+  }
+  // 스티커 미리보기: 바둑판 위에 투명 그림을 가운데 맞춰 보여 준다
+  function drawStickerPreview(c, frame, cv) {
+    const [sw, sh] = STICKER_SIZE;
+    const k = Math.min(cv.width / sw, cv.height / sh);
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, cv.width, cv.height);
+    const tile = 24;
+    for (let y = 0; y < cv.height; y += tile) for (let x = 0; x < cv.width; x += tile) { c.fillStyle = ((x / tile + y / tile) % 2 ? '#2a2d33' : '#34383f'); c.fillRect(x, y, tile, tile); }
+    c.translate((cv.width - sw * k) / 2, (cv.height - sh * k) / 2);
+    c.scale(k, k);
+    renderSticker(c, frame);
+    c.restore();
   }
   function skinGroup(label, list, key) {
     list = visibleSkins(list, owned);
@@ -1488,7 +1526,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   }
   const hasLockedSkin = [...FRAMES, ...MAP_THEMES].some(item => !item.owned && !item.reward && !owned.has(item.id));
   const skinPanel = h('div', { class: 'j4-stack j4-skins' },
-    cardStyleGroup(), skinGroup('인증 틀', FRAMES, 'frame'), skinGroup('지도 테마', MAP_THEMES, 'theme'),
+    cardStyleGroup(), numbersGroup(), skinGroup('인증 틀', FRAMES, 'frame'), skinGroup('지도 테마', MAP_THEMES, 'theme'),
     hasLockedSkin ? button('상점에서 더 보기', () => ctx.navigate('shop'), 'sm') : null);
   const sheet = h('dialog', { class: 'rn-sheet j4-share-sheet', 'aria-labelledby': 'j4-options-title' },
     h('div', { class: 'j4-row' }, h('h2', { class: 'rn-h2', id: 'j4-options-title' }, '더 보기'),

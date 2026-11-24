@@ -44,3 +44,18 @@ export function privacySummary(route, { hideEnds, hideNames }) {
 export function exportReady({ spriteReady, mapPending, job, sharing }) {
   return Boolean(spriteReady) && !mapPending && !job && !sharing;
 }
+
+/**
+ * 이 달리기가 그 주(월~일, 한국 날짜)에서 몇 번째 달린 날인지. 같은 날 여러 번은 하루로 센다. 가입 전 기록은 세지 않는다.
+ * 모르면 null. 안 달린 날은 세지 않으므로 "며칠 못 달렸다"로 읽히지 않는다.
+ */
+export function weekNth(runs, run) {
+  const day = value => /^\d{4}-\d{2}-\d{2}/.exec(String(value?.startedAt ?? ''))?.[0] ?? null;
+  const mine = day(run);
+  if (!mine) return null;
+  const monday = date => new Date(Date.parse(date + 'T00:00:00Z') - ((new Date(date + 'T00:00:00Z').getUTCDay() + 6) % 7) * 86400000).toISOString().slice(0, 10);
+  const week = monday(mine);
+  const days = new Set((runs ?? []).filter(item => item && !item.past && day(item) && monday(day(item)) === week && day(item) <= mine).map(day));
+  days.add(mine);
+  return days.size;
+}

@@ -1,6 +1,7 @@
 import * as features from '../core/features.js';
 import { isWearable, previewLook } from './look-preview.js';
 import { look as LOOK } from '../copy/look.js';
+import { RELEASE } from '../core/release-flag.js';
 export function mount(container, ctx) {
   const { catalog, labels, navigate, store, toast, ui, wallet } = ctx;
   const { badge, button, card, h, icon, info, INFO, itemImg, loadCss, note, sheet, soon } = ui;
@@ -133,7 +134,8 @@ export function mount(container, ctx) {
     const ownedIds = new Set(inventory().map(item => item?.id));
     const phase2 = features.petsPhase2(store);   // 2차 상품(phase: 2)은 기능 스위치가 켜졌을 때만
     const shown = list => list.filter(product => (product.phase !== 2 || phase2) && !(product.hidden && !ownedIds.has(product.id)));   // hidden: 그림이 다 오기 전에는 상점에 내놓지 않는다(유료 옷의 약속)
-    moneyGrid.replaceChildren(...shown(money).map(product => productCard(product, 'money', ownedIds.has(product.id))));
+    // 출시 빌드: 결제가 없는 판이라 원화 가격이 붙은 칸은 아예 내놓지 않는다(땀방울 칸만)
+    moneyGrid.replaceChildren(...(RELEASE ? [] : shown(money)).map(product => productCard(product, 'money', ownedIds.has(product.id))));
     sweatGrid.replaceChildren(...shown(sweat).map(product => productCard(product, 'sweat', ownedIds.has(product.id))));
   }
 
@@ -145,7 +147,7 @@ export function mount(container, ctx) {
     h('div', { class: 'rn-card rn-card--tinted rn-card--tight rn-row' },
       h('p', { style: { flex: '1', minWidth: '0' } }, '능력치는 달리기로만 올라요. 상점에서는 꾸미기 아이템만 팔아요.'),
       info('상점 안내', INFO.shop)),
-    section('러닝복·꾸미기', moneyGrid),
+    ...(RELEASE ? [] : [section('러닝복·꾸미기', moneyGrid)]),
     section('땀방울로 사기', sweatGrid),
     h('section', {}, card(h('div', { class: 'rn-stack' },
       h('h2', { class: 'rn-h2' }, performance.name),
@@ -161,7 +163,7 @@ export function mount(container, ctx) {
       h('li', { class: 'rn-item' },
         h('div', { class: 'rn-item__body' }, h('div', { class: 'rn-item__title' }, name)),
         soon()))))),
-    note('돈으로 사는 상품은 준비 중이에요.'));
+    ...(RELEASE ? [] : [note('돈으로 사는 상품은 준비 중이에요.')]));
 
   updateBalance();
   updateProducts();

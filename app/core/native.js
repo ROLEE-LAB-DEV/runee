@@ -176,3 +176,19 @@ export async function saveFile(file, { title, text, env, toBase64: encode } = {}
   if (!out) return null;
   return { ok: out.ok, hint: platform(env) === 'ios' ? '공유 창에서 "이미지 저장"이나 "파일에 저장"을 골라 주세요.' : '공유 창에서 저장할 곳을 골라 주세요.' };
 }
+
+/**
+ * 글 한 줄을 시스템 공유 창으로 보낸다(러너 코드 등). 감싸기 안이 아니면 null(= 웹 방식으로 하라).
+ * 반환: { ok: true } 보냈음 / { ok: false } 사용자가 닫음 / null 못 보냄
+ */
+export async function shareText(text, { title, env } = {}) {
+  const { api: Share } = await getPlugin('Share', env);
+  if (!Share) return null;
+  try {
+    await Share.share({ title, text, dialogTitle: title });
+    return { ok: true };
+  } catch (error) {
+    if (/cancel/i.test(String(error?.message ?? error)) || error?.name === 'AbortError') return { ok: false };
+    return null;
+  }
+}

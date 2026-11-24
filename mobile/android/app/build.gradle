@@ -18,8 +18,26 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // 출시 서명(앱 서명 열쇠): 열쇠 정보는 git 밖의 파일에서 읽는다. mobile/keystore-release/keystore.properties (또는 환경변수 RUNEE_KEYSTORE_PROPS).
+    // 파일이 없으면 서명 없이 만들어지고, mobile/scripts/build-release.mjs 가 그 전에 멈춘다.
+    def keystoreProps = new Properties()
+    def keystorePropsFile = file(System.getenv("RUNEE_KEYSTORE_PROPS") ?: "../../keystore-release/keystore.properties")
+    if (keystorePropsFile.exists()) {
+        keystorePropsFile.withInputStream { keystoreProps.load(it) }
+    }
+    signingConfigs {
+        release {
+            if (keystorePropsFile.exists()) {
+                storeFile file(new File(keystorePropsFile.parentFile, keystoreProps['storeFile']).absolutePath)
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
     buildTypes {
         release {
+            if (keystorePropsFile.exists()) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

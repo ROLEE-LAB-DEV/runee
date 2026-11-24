@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
 import {cardLayout, cardSize} from '../lib/card-layout.js';
@@ -20,7 +21,7 @@ const hooks = registerHooks({
     `};
   },
 });
-const {renderCard, renderStill} = await import('../lib/card.js');
+const {renderCard, renderStill, renderSticker, stickerNumbers, STICKER_SIZE} = await import('../lib/card.js');
 hooks.deregister();
 
 function fakeContext() {
@@ -89,7 +90,8 @@ test('all card ratios keep blank nicknames and precise start times private and s
 });
 
 test('intro, distance-paced run, finish and still use one map view and distinct calls', () => {
-  const [intro, moving, pop, result] = [0, 0.5, 0.76, 1].map(t => at(t));
+  const withPace = { ...spec, numbers: { pace: true } };   // 페이스는 기본으로 꺼져 있어 켠 카드로 본다
+  const [intro, moving, pop, result] = [0, 0.5, 0.76, 1].map(t => at(t, withPace));
   assert.ok(intro.labels.includes('출발!'));
   assert.ok(intro.labels.includes('0.00'));
   assert.ok(!moving.labels.includes('출발!'));
@@ -102,7 +104,7 @@ test('intro, distance-paced run, finish and still use one map view and distinct 
   assert.deepEqual(result.images, [spec.character.img]);
   assert.ok(result.labels.includes('오늘의 러너'));
   assert.ok(!result.labels.includes('▲0.8'));
-  assert.deepEqual(result.labels, at(0.85).labels);
+  assert.deepEqual(result.labels, at(0.85, withPace).labels);
 
   const [first, middle, , last] = [intro, moving, pop, result].map(frame => frame.scenes[0]);
   // 카메라: 처음·끝은 길 전체, 달리는 중에는 러너 쪽으로 다가간다
@@ -123,16 +125,17 @@ test('intro, distance-paced run, finish and still use one map view and distinct 
   const still = fakeContext();
   renderStill(still.ctx, spec);
   assert.ok(still.labels.includes('▲0.8'));
-  assert.ok(!still.labels.includes('오늘의 러너'));
-  assert.deepEqual(still.images, []);
+  // 한 장 그림의 기본 장면은 도착 장면(러너를 크게)이다
+  assert.ok(still.labels.includes('오늘의 러너'));
+  assert.deepEqual(still.images, [spec.character.img]);
   assert.equal(still.scenes[0].runnerDistanceM, 125 + (5075 - 125) * .42);
 });
 
 test('the destination sets export dimensions and its own unclipped map and record layout', () => {
   const sizes = [
-    ['story', [1080, 1920], 'right', 264, .42],
-    ['feed', [1080, 1350], 'left', 228, .30],
-    ['square', [1080, 1080], 'left', 216, .30],
+    ['story', [1080, 1920], 'right', 158, .42],   // 거리 숫자는 예전(264·228·216)의 약 60%
+    ['feed', [1080, 1350], 'left', 137, .30],
+    ['square', [1080, 1080], 'left', 130, .30],
   ];
   for (const [destination, size, logoSide, distanceSize, stillRunner] of sizes) {
     assert.deepEqual(cardSize(destination), size);
@@ -280,5 +283,81 @@ test('the moving runner gets a step phase; stills and reduced motion stay on the
   assert.equal(at(0.5, { ...spec, options: { reducedMotion: true } }).scenes[0].character.phase, 0);
   const still = fakeContext();
   renderStill(still.ctx, spec);
-  assert.equal(still.scenes[0].character.phase, 0);
+  assert.equal(still.scenes[0].character, null);   // 한 장 그림은 도착 장면이라 지도 위에 작은 러너를 따로 그리지 않는다
+});
+
+// ───── 인증 카드 손질 1차 (2026-11-24, research/53 5~7장) ─────
+const stand = { naturalWidth: 200, naturalHeight: 400 };
+const arrivalSpec = { ...spec, character: { img: spec.character.img, stand } };
+const labelsOf = (input, still = true) => { const f = fakeContext(); if (still) renderStill(f.ctx, input); else renderCard(f.ctx, input, 1); return f; };
+
+test('한 장 그림은 도착 장면(서 있는 러너 크게)이고, 거리 숫자는 지금의 약 60%다', () => {
+  const frame = labelsOf(arrivalSpec);
+  assert.ok(frame.images.includes(stand));
+  assert.ok(frame.labels.includes('오늘의 러너'));
+  const layout = cardLayout(cardSize('story'));
+  assert.ok(layout.distanceSize <= 264 * 0.62 && layout.distanceSize >= 264 * 0.58);
+  assert.ok(cardLayout(cardSize('feed')).distanceSize <= 228 * 0.62);
+  assert.ok(cardLayout(cardSize('square')).distanceSize <= 216 * 0.62);
+});
+
+test('보이는 숫자: 기본은 거리·시간만(페이스 없음), 켜면 보이고, 숫자 없음이면 숫자가 없다', () => {
+  const base = labelsOf(arrivalSpec);
+  assert.ok(base.labels.includes('5.20') && base.labels.includes('30:00'));
+  assert.ok(!base.labels.some(label => label.includes("/km")), '페이스는 기본으로 꺼져 있다');
+  assert.ok(labelsOf({ ...arrivalSpec, numbers: { pace: true } }).labels.some(label => label.includes("/km")));
+  const none = labelsOf({ ...arrivalSpec, numbers: { distance: false, time: false, pace: false, week: false } });
+  assert.ok(!none.labels.includes('5.20') && !none.labels.includes('30:00'));
+  const week = labelsOf({ ...arrivalSpec, numbers: { week: true }, weekNth: 3 });
+  assert.ok(week.labels.includes('3번째'));
+  assert.ok(!labelsOf({ ...arrivalSpec, numbers: { week: true } }).labels.includes('번째'));   // 몇 번째인지 모르면 그리지 않는다
+});
+
+test('공유 그림에는 "성장 반영 전" 같은 앱 안 상태 글씨가 없고, 빠르기를 칭찬하는 말도 없다. 성장 결과가 있을 때만 보인다', () => {
+  for (const destination of ['story', 'feed', 'square']) {
+    const input = { ...arrivalSpec, size: cardSize(destination) };
+    const withGrowth = labelsOf({ ...input, growth: { label: '러너가 한 뼘 자랐어요', value: '지속력 ▲0.8' } });
+    assert.ok(withGrowth.labels.includes('지속력 ▲0.8'), destination);
+    const without = labelsOf({ ...input, growth: null });
+    assert.ok(!without.labels.some(label => /성장 반영|가입 전|반영했어요|한 뼘|▲/.test(label)), destination);
+    for (const frame of [withGrowth, without, labelsOf(input, false)]) assert.ok(!frame.labels.some(label => /기록 경신|최고 페이스|신기록|PB/.test(label)));
+  }
+});
+
+test('스토리: 위 250px·아래 300px(1620 아래)에는 글씨가 없다(위 상표 글자 제외), 작은 글씨는 아래 두 줄로 묶인다', () => {
+  const frame = labelsOf({ ...arrivalSpec, size: cardSize('story'), nickname: '러니', options: { showPlace: true }, scene: { label: '반환점', km: 3, distanceM: 2500 } });
+  const texts = frame.calls.filter(([method]) => method === 'fillText').map(([, value, , y]) => [value, y]);
+  const outside = texts.filter(([value, y]) => (y < 250 && value !== 'runee') || y > 1620);
+  assert.deepEqual(outside, []);
+  const layout = cardLayout(cardSize('story'));
+  assert.ok(layout.infoY <= 1620 && layout.noteY < layout.infoY && layout.brandY <= 1620);
+});
+
+test('작은 표시 "runee · 내 러너 키우기"는 모든 비율·장면에 늘 들어간다(끄는 설정이 없다)', () => {
+  for (const destination of ['story', 'feed', 'square']) {
+    for (const input of [{ ...arrivalSpec, size: cardSize(destination) }, { ...spec, size: cardSize(destination) }]) {
+      for (const still of [true, false]) assert.ok(labelsOf(input, still).labels.includes('runee · 내 러너 키우기'), destination);
+    }
+  }
+  const src = readFileSync(new URL('../lib/card.js', import.meta.url), 'utf8');
+  assert.ok(!/options\??\.(brand|hideBrand|mark)/.test(src));
+});
+
+test('내 러너 스티커: 투명 바탕(지우기만 하고 칠하지 않음), 러너+펫+숫자 1~2개+작은 표시, 지도·장소·길은 없다', () => {
+  const pet = { naturalWidth: 150, naturalHeight: 200 };
+  const input = { ...spec, nickname: '러니', character: { stand, petEnd: { greet: pet } }, numbers: { pace: true, week: true }, weekNth: 2 };
+  const { ctx, calls, labels, images, scenes } = fakeContext();
+  renderSticker(ctx, input);
+  assert.ok(calls.some(([method]) => method === 'clearRect'));
+  assert.ok(!calls.some(([method]) => method === 'fillRect'), '바탕을 칠하지 않는다');
+  assert.deepEqual(images, [stand, pet]);
+  assert.deepEqual(scenes, []);
+  assert.deepEqual(stickerNumbers(input), ['5.20 km', '30:00']);   // 최대 2개
+  assert.deepEqual(stickerNumbers({ ...input, numbers: { distance: false, time: false, pace: true, week: true } }), ['이번 주 2번째', '5\'46" /km']);
+  assert.ok(labels.includes('runee · 내 러너 키우기'));
+  assert.ok(!labels.some(label => /러니|올림픽공원|서울|OpenStreetMap|가림/.test(label)));
+  assert.deepEqual(STICKER_SIZE, [900, 1200]);
+  const nothing = fakeContext();
+  renderSticker(nothing.ctx, { ...input, numbers: { distance: false, time: false } });
+  assert.deepEqual(nothing.labels, ['runee · 내 러너 키우기']);
 });

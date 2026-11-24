@@ -13,6 +13,9 @@ import { buildDiagnostics } from '../core/diagnostics.js';
 import { readBuildInfo, buildLabel } from '../core/build-info.js';
 import * as health from '../core/health.js';
 import { BACKUP_WARNING, backupImporter } from './backup-transfer.js';
+import { release as REL } from '../copy/release.js';
+import { LEGAL, openLink, whereLabel } from '../core/release.js';
+import { addSampleFriend } from '../core/review-sample.js';
 
 // 지금 앱에서 쓰는 선택 권한(경로·사진)과 폰 앱에서 열릴 것(심박·알림). 쓰는 곳이 없는 권한은 묻지 않는다.
 const COMING = [
@@ -247,7 +250,7 @@ export function mount(container, ctx) {
   const backupButton = button('백업 파일 만들기', downloadBackup, 'block');
 
   const erase = button('자료 지우기', event => {
-    confirm('자료를 지울까요?', '이 브라우저에 저장한 runee 자료를 모두 지워요. 되돌릴 수 없어요.', '모두 지우기', () => {
+    confirm('자료를 지울까요?', native.isNative() ? REL.erasePhoneConfirm : REL.eraseWebConfirm, '모두 지우기', () => {
       store.clearAll();
       // 다른 방이 저장한 것(지도 조각, 인증 그림 등)도 함께 지운다: 이 주소(origin)의 IndexedDB 전체
       const done = (async () => {
@@ -274,7 +277,7 @@ export function mount(container, ctx) {
         h('td', {},
           h('p', {}, '내 자료(캐릭터·달린 기록·장비)는 이 기기에만 저장돼요.'),
           h('p', {}, '달린 길도 이 기기에만 있어요. 공유할 때는 출발·도착 근처가 자동으로 가려져요.'),
-          h('p', {}, '지도는 동의한 뒤에만 공개 지도 서비스에서 받아요. 이때 주변 지도 범위가 그 서비스에 전달돼요.')),
+          h('p', {}, REL.mapData)),
         h('td', {}, '건강 기록을 광고·분석·구매 권유·협찬사 제공에 쓰는 일')))),
     h('div', { class: 'rn-settings__data-actions' },
       button('기록 요약 내려받기', () => goToControl(downloadButton), 'ghost'),
@@ -324,6 +327,28 @@ export function mount(container, ctx) {
   // 판 번호: 폰 앱은 빌드마다 올라가는 번호·시각, 웹은 "웹 판"
   const buildLine = h('p', { class: 'rn-cap' }, `runee 시험판 ${APP_VERSION}`);
   readBuildInfo().then(info => { if (mounted) buildLine.textContent = `runee 시험판 ${APP_VERSION} · ${buildLabel(info)}`; });
+
+  // 약관·처리방침 링크와 문의 연락처: 주소·메일은 core/release.js에서 채운다. 비어 있으면 "준비 중".
+  function legalSection() {
+    const row = (label, url, hrefMail) => {
+      const ready = Boolean(url);
+      return ready ? button(label, () => { if (!openLink(hrefMail ? 'mailto:' + url : url)) toast(REL.openFail); }, 'block')
+        : h('div', { class: 'rn-between' }, h('span', {}, label), ui.soon(REL.soon));
+    };
+    return section(REL.legalTitle, row(REL.privacy, LEGAL.privacyUrl), row(REL.terms, LEGAL.termsUrl), row(REL.contact, LEGAL.contactEmail, true),
+      LEGAL.privacyUrl ? null : sub(REL.legalNote));
+  }
+
+  // 심사자용 견본: 빌드 번호 줄을 7번 누르면 맨 아래에 열린다(보통 이용자에게는 보이지 않는다)
+  const reviewHolder = h('div');
+  function openReview() {
+    reviewHolder.replaceChildren(section(REL.reviewTitle, sub(REL.reviewHint),
+      button(REL.reviewRuns, event => confirm(REL.reviewRuns, REL.reviewRunsConfirm, '바꾸기', () => { loadSample(store, 'active', ctx.engine); navigate('home'); }, event.currentTarget), 'block'),
+      button(REL.reviewFriend, () => { addSampleFriend(store); toast(REL.reviewFriendDone); }, 'block')));
+    toast(REL.reviewOpened);
+  }
+  let buildTaps = 0;
+  buildLine.addEventListener('click', () => { buildTaps += 1; if (buildTaps === 7) openReview(); });
 
   // 문제 보내기: 진단 파일(빌드 번호·폰 기종·안드로이드·웹뷰 버전·화면 크기·최근 오류·헬스 가져오기 요약)을 보여 주고, 확인하면 공유 창(웹은 내려받기)으로 보낸다.
   // 건강 기록 내용·달린 길·이름은 넣지 않는다(core/diagnostics.js).
@@ -380,7 +405,8 @@ export function mount(container, ctx) {
       musicVolumeSetting()),
     section('인증·달린 길',
       settingSwitch('hideRouteEnds', '공유할 때 출발·도착 구간 가리기', true, warning),
-      settingSwitch('showPlaceName', '인증에 장소 이름 넣기', false)),
+      settingSwitch('showPlaceName', '인증에 장소 이름 넣기', false),
+      settingSwitch('mapRequests', REL.mapSwitch, true, null, REL.mapSwitchHint)),
     section('화면', styleSetting(), settingSwitch('largeText', '글자 크게', false, largeTextExplanation),
       settingSwitch('showMedalMark', '메달·칭호·테두리 표시', true, null, ['이름 옆 메달 표지·칭호·캐릭터 테두리를 보여요.', '끄면 화면에서만 숨겨요.'])),
     lookLockSection(),
@@ -400,7 +426,7 @@ export function mount(container, ctx) {
       sub(BACKUP_WARNING),
       h('label', { class: 'rn-settings__export-option' }, backupRoute, '달린 길도 넣기'),
       backupButton, backupStatus, importer.element),
-    section('자료 지우기', sub('이 브라우저에 저장한 runee 자료를 모두 지워요.'), erase),
+    section('자료 지우기', sub(native.isNative() ? REL.erasePhone : REL.eraseWeb), erase),
     section('계정',
       sub('지금은 계정이 없고 자료가 이 기기에만 있어요.'),
       h('h3', { class: 'rn-settings__subhead' }, '계정 삭제'),
@@ -412,6 +438,8 @@ export function mount(container, ctx) {
     section('문제 보내기',
       sub('앱이 잘 안 될 때 진단 파일을 만들어 보낼 수 있어요. 보내기 전에 내용을 먼저 보여 줘요.'),
       button('문제 보내기', openReport, 'block'), reportStatus),
+    legalSection(),
+    reviewHolder,
     // 개발용 칸: 기본으로는 보이지 않는다(주소에 ?dev=1 이 있거나 2차 펫이 이미 켜져 있을 때만). 2차 펫 스위치는 core/features.js.
     ctx.features?.showDevPanel(store) ? section('개발용', sub('2차(러닝 조끼, 한정 스킨, 숨은 배지)는 지인 시험 1차 뒤에 열려요. 확인용 스위치예요.'),
       button(ctx.features.petsPhase2(store) ? '2차 끄기' : '2차 켜기', () => { ctx.features.setPetsPhase2(store, !ctx.features.petsPhase2(store)); toast(ctx.features.petsPhase2(store) ? '2차를 켰어요' : '2차를 껐어요'); ctx.reload(); }, 'block'),

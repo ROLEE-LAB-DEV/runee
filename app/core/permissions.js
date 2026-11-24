@@ -1,5 +1,7 @@
 import * as native from './native.js';
 import * as health from './health.js';
+import { gate as ageGate } from './friends.js';
+import { friends as AGE } from '../copy/friends.js';
 import * as TEXT from '../copy/permission-text.js';
 // 권한을 "그 기능을 처음 쓰는 순간" 묻는다 (원칙 10, 2026-11-19 화면 다듬기 2차).
 // 순서: 짧은 안내(우리 창) → 브라우저 권한 요청 → 결과를 settings.permissionsAsked[key]에 기록.
@@ -62,6 +64,12 @@ export async function ensure(ctx, key, { signal } = {}) {
   if (signal?.aborted) return false;
   if (!PERMISSIONS[key] && !(NATIVE_PERMISSIONS[key] && native.isNative())) return true;
   const before = recorded(ctx, key);
+  // 헬스 커넥트는 나이 확인 뒤에 묻는다: 만 14세 미만이면 연결하지 않고, 아직 안 적었으면 먼저 적게 한다. 이미 허용한 기존 이용자는 그대로 쓴다.
+  if (key === 'health') {
+    const age = ageGate(ctx.store.get('profile'));
+    if (age === 'under') { ctx.toast?.(AGE.underHealth); return false; }
+    if (age === 'ask' && !before) { ctx.toast?.(AGE.askHealth); return false; }
+  }
   if (before) return true;
   if (!(await askNotice(ctx, key, signal)) || signal?.aborted) return false;
   if (key === 'health') {

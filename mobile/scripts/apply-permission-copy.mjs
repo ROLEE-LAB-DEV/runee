@@ -30,8 +30,17 @@ export function applyPlist() {
   return true;
 }
 
+/** 전체 개인정보 처리방침 주소(app/core/release.js의 LEGAL.privacyUrl). 비어 있으면 빈 문자열 */
+function policyUrl() {
+  try {
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'app', 'core', 'release.js'), 'utf8');
+    return /privacyUrl:\s*'([^']*)'/.exec(src)?.[1] ?? '';
+  } catch { return ''; }
+}
+
 export function privacyHtml() {
   const h = T.health(T.STORE_NAME.android);
+  const url = policyUrl();
   return `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>runee 건강 기록 안내</title></head>
@@ -39,6 +48,7 @@ export function privacyHtml() {
 <h1>runee 건강 기록 안내</h1>
 ${h.notice.map(t => `<p>${esc(t)}</p>`).join('\n')}
 <p>${esc(T.LOCATION.notice[1])}</p>
+${url ? `<p><a href="${esc(url)}">개인정보 처리방침 전체 보기</a></p>` : '<p>개인정보 처리방침 전체는 앱 설정의 "약관과 문의"에서 볼 수 있어요.</p>'}
 </body></html>
 `;
 }

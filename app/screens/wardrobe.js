@@ -1,4 +1,5 @@
 import { stageBg } from '../core/stage-bg.js';
+import { moneyFree } from '../core/release.js';
 import { josa } from '../copy/josa.js';
 import { petPicture } from './pet-meet.js';
 const SECTIONS = [['gear', '장비'], ['history', '배지·메달'], ['pet', '펫'], ['look', '모습']];
@@ -302,7 +303,7 @@ export function mount(container, ctx0) {
         estimate ? h('p', { class: 'rn-sub' }, estimate) : null,
         cutNote(engine.gearBonus(gear)),
         h('dl', { class: 'rn-stack' },
-          h('div', { class: 'rn-between' }, h('dt', {}, '받은 곳'), h('dd', {}, item.how || '정보 없음')),
+          h('div', { class: 'rn-between' }, h('dt', {}, '받은 곳'), h('dd', {}, moneyFree(item.how) || '정보 없음')),
           h('div', { class: 'rn-between' }, h('dt', {}, '받은 날'), h('dd', {}, got)))),
       actions: [
         { label: selected ? '빼기' : '장착하기', cls: 'primary', onclick: () => {

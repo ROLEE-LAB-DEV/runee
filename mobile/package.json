@@ -5,9 +5,11 @@
   "description": "runee 웹 앱을 안드로이드·아이폰 앱으로 감싸는 폴더 (Capacitor)",
   "scripts": {
     "postinstall": "node scripts/apply-patches.mjs",
-    "sync-web":"node scripts/sync-web.mjs",
+    "sync-web": "node scripts/sync-web.mjs",
     "sync": "node scripts/sync-web.mjs && cap sync",
-    "build:debug": "node scripts/build-debug.mjs"
+    "build:debug": "node scripts/build-debug.mjs",
+    "build:release": "node scripts/build-release.mjs",
+    "make:signing-key": "node scripts/make-app-signing-key.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",

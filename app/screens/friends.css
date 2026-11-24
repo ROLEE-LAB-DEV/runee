@@ -1,0 +1,13 @@
+/* 러너 코드 친선전 (2026-11-24) */
+.rn-friends__row { display: flex; flex-wrap: wrap; gap: var(--sp-2, 8px); }
+.rn-friends__code { width: 100%; box-sizing: border-box; font-family: ui-monospace, Consolas, monospace; font-size: 12px; word-break: break-all; resize: vertical; padding: 10px; border-radius: var(--r-md, 12px); border: 1px solid var(--c-line, rgba(128, 128, 128, .35)); background: var(--c-surface, transparent); color: inherit; }
+.rn-friends__contents { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+.rn-friends__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3, 12px); }
+.rn-friends__item { display: grid; gap: 6px; }
+.rn-friends__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rn-friends__duo { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3, 12px); text-align: center; align-items: end; }
+.rn-friends__figure { display: grid; place-items: center; }
+.rn-friends__manage { align-items: center; justify-content: space-between; }
+.rn-friends__result[data-outcome="win"] h2 { color: var(--c-accent, inherit); }
+.rn-friends__birth-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: var(--sp-2, 8px); }
+.rn-friends__birth { width: 100%; min-height: 44px; border-radius: var(--r-md, 12px); border: 1px solid var(--c-line, rgba(128, 128, 128, .35)); background: var(--c-surface, transparent); color: inherit; padding: 0 8px; }

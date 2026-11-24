@@ -1,6 +1,6 @@
 import {videoFormats as nativeVideoFormats, shareFiles as nativeShareFiles} from '../../core/native.js';
 import {CERT_EXPORT} from '../../copy/run-8.js';
-import {frameKey, renderCard, renderStill, useCpuLayers} from './card.js';
+import {frameKey, renderCard, renderStill, renderSticker, STICKER_SIZE, useCpuLayers} from './card.js';
 import {cardSize} from './card-layout.js';
 import {createGifEncoder} from './gif.js';
 import {canUseGifWorker, createWorkerGifEncoder} from './gif-async.js';
@@ -100,6 +100,31 @@ export async function exportPng(spec, {scale = 1, signal, onProgress, env} = {})
   const blob = await toPng(canvas);
   checkAbort(signal);
   return {blob, ms: api.now() - start, bytes: blob.size};
+}
+
+/** 내 러너 스티커: 바탕이 투명한 PNG(지도·장소 없음). scale 1 = 900×1200 */
+export async function exportSticker(spec, {scale = 1, signal, onProgress, env} = {}) {
+  checkAbort(signal);
+  checkPositive(scale, '그림 크기');
+  const api = services(env);
+  const start = api.now();
+  if (onProgress) {
+    onProgress(0);
+    await api.yieldTask();
+    checkAbort(signal);
+  }
+  const [baseW, baseH] = STICKER_SIZE;
+  const w = Math.max(1, Math.round(baseW * scale));
+  const h = Math.max(1, Math.round(baseH * scale));
+  const canvas = api.createCanvas(w, h, {capture: false});
+  const ctx = openContext(canvas);
+  ctx.setTransform(w / baseW, 0, 0, h / baseH, 0, 0);
+  renderSticker(ctx, spec);
+  onProgress?.(1, 'finish');
+  checkAbort(signal);
+  const blob = await toPng(canvas);
+  checkAbort(signal);
+  return {blob, ms: api.now() - start, bytes: blob.size, ext: 'png'};
 }
 
 async function encodeGif(spec, {width, fps, seconds}, api, signal, report) {

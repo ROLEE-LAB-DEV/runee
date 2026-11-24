@@ -1,0 +1,30 @@
+// 인증 카드 손질 1차 문구 (2026-11-24, research/53 5~7장). 빠르기를 칭찬하거나 앱 안 상태를 드러내는 말은 공유 그림에 넣지 않는다.
+export const cardCopy = {
+  brand: 'runee · 내 러너 키우기',
+  grew: '러너가 한 뼘 자랐어요',
+  grewMetric: '자란 곳',
+  week: '이번 주',
+  weekValue: n => `${n}번째`,
+  weekSticker: n => `이번 주 ${n}번째`,
+  numbersTitle: '그림에 보이는 숫자',
+  numbers: { distance: '거리', time: '시간', pace: '페이스', week: '이번 주 n번째', none: '숫자 없음' },
+  numbersHint: '페이스는 기본으로 꺼 두었어요. 한 번 켜면 기억해요.',
+  stickerKind: '스티커',
+  stickerHint: '투명한 그림이라 내 사진 위에 얹어요. 지도와 장소는 들어가지 않아요.',
+  stickerSuffix: '-sticker',
+  // 친선전 도전장(단톡방 판·인스타 판)
+  challenge: {
+    chatName: '도전장 · 단톡방용',
+    instaName: '도전장 · 인스타용',
+    win: '이번엔 내가 이겼어요',
+    loss: '다음엔 내가 이긴다',
+    draw: '같은 기록이에요, 한 판 더?',
+    gap: s => `${s}초 차이`,
+    practice: '내 폰에서 친구 러너 사본과 한 연습',
+    codeSent: '코드는 메시지에 같이 보냈어요',
+    me: '나',
+    shareText: '친선전 한 판 #runee',
+    made: '도전장을 만들었어요.',
+    failed: '도전장을 만들지 못했어요. 다시 시도해 주세요.',
+  },
+};

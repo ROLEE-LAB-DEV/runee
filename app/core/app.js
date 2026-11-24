@@ -40,11 +40,12 @@ import { migrate as migrateStore } from './migrate.js';
 import { restoreBackup } from './backup.js';
 import { installErrorLog, logError } from './error-log.js';
 import { consolidateStore } from './run-merge.js';
+import { askOnce as askBirthOnce } from './birth-picker.js';
 
 // 앱 안에서 만든 화면(app/screens/*.js). 각 파일은 mount(container, ctx)를 내보낸다.
 const SCREENS = {
   onboarding: 'onboarding', home: 'home', growth: 'growth', wardrobe: 'wardrobe', shop: 'shop',
-  contests: 'contests', event: 'contests', records: 'records', settings: 'settings', goals: 'goals',
+  contests: 'contests', event: 'contests', friends: 'friends', records: 'records', settings: 'settings', goals: 'goals',
 };
 // 다른 방이 만드는 화면. 파일이 없으면 "준비 중" 화면을 보여 준다.
 const SLOTS = { run: '오늘의 훈련', share: '인증', battle: '캐릭터 대결' };
@@ -54,7 +55,7 @@ export const TABS = [
   { id: 'home', label: '홈', to: 'home', routes: ['home'], icon: 'home' },
   { id: 'character', label: '캐릭터', to: 'growth', routes: ['growth', 'wardrobe', 'goals', 'shop'], icon: 'user' },
   { id: 'run', label: '달리기', to: 'run', routes: ['run', 'share'], icon: 'run', center: true },
-  { id: 'contests', label: '대회', to: 'contests', routes: ['contests', 'event', 'battle'], icon: 'trophy' },
+  { id: 'contests', label: '대회', to: 'contests', routes: ['contests', 'event', 'battle', 'friends'], icon: 'trophy' },
   { id: 'records', label: '내 기록', to: 'records', routes: ['records', 'settings'], icon: 'records' },
 ];
 // 캐릭터 탭 안의 윗줄
@@ -403,6 +404,8 @@ async function render() {
       current = mod.mount(holder, ctx) || null;
     }
     afterMount(holder, route);
+    // 기존 이용자: 나이(생년월일)를 다음 실행 때 한 번만 묻는다. 답하기 전까지는 러너 코드·친선전만 닫힌다.
+    if (route === 'home') { try { askBirthOnce(ctx); } catch (e) { console.warn('[나이 확인]', e); } }
   } catch (e) {
     console.error('[화면 오류]', route, e);
     holder.innerHTML = '';

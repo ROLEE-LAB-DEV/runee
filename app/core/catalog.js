@@ -217,8 +217,8 @@ export const CONTESTS = [
       desc: '오랜만에 돌아온 러너끼리 겨뤄요.', rewards: ['복귀 칭호(기념)'], who: '오랜만에 돌아온 러너' }),
   c({ id: 'pet-cup', kind: 'battle', name: '펫 동행 대회', when: '5월', status: 'later', gear: true,
       desc: '펫과 함께 나가는 대결이에요.', rewards: ['펫 꾸미기 아이템'], who: '누구나' }),
-  c({ id: 'friend', kind: 'battle', name: '친구 1:1 겨루기', when: '나중', status: 'later',
-      desc: '친구와 겨루는 친선 경기예요. 보상은 없어요.', rewards: [], who: '친구' }),
+  c({ id: 'friend', kind: 'battle', name: '친구 러너 친선전', when: '언제든', status: 'open',
+      desc: '친구의 러너 코드를 받아 내 폰에서 연습으로 겨뤄요. 보상은 없어요.', rewards: [], who: '친구' }),
   // 기록 대회: 실제로 달린 기록으로 참가한다. 직접 입력한 기록은 쓰지 않는다.
   c({ id: 'grandprix', kind: 'record', name: '월간 그랑프리 5km·10km', status: 'soon', period: '매월 마지막 주말', distance: '5km 또는 10km',
       desc: '주말 안에 각자 달려서 기록을 내요. 나이·성별 보정표를 공개해요.',

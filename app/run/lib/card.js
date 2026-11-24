@@ -1,4 +1,5 @@
 import { CERT_EXPORT } from '../../copy/run-8.js';
+import { cardCopy as K } from '../../copy/card.js';
 import { drawScene, fitView, pointAt, project } from "./mapdraw.js";
 import { playbackDistance, segmentAt, visibleRoute } from "./geo.js";
 
@@ -30,6 +31,10 @@ export const CARD_STYLES = {
 /** 인증 그림 기본 지도 테마: 스포츠는 흑연 지도, 포근은 지금의 남색 지도 */
 export const defaultMapTheme = style => (style === "sport" ? "sport" : "game");
 let night = CARD_STYLES.cozy;   // renderCard가 그릴 때마다 spec.style로 바꾼다
+
+/** 그림에 보이는 숫자: 기본은 거리·시간, 페이스와 "이번 주 n번째"는 이용자가 켠다 */
+export const DEFAULT_NUMBERS = { distance: true, time: true, pace: false, week: false };
+export const numbersOf = spec => ({ ...DEFAULT_NUMBERS, ...(spec?.numbers ?? {}) });
 
 const clamp = value => Math.max(0, Math.min(1, value));
 const smooth = value => value * value * (3 - 2 * value);
@@ -121,8 +126,9 @@ function header(ctx, spec, layout, showPlace) {
     ctx.drawImage(medal, x, logo.y - 46, medalSize, medalSize);
   }
   if (subtitle) {
-    text(ctx, subtitle, square ? width - inset - medalWidth : inset, square ? logo.y : dateY + 46, 32, night.sub, {
-      align: square ? "right" : "left", maxWidth: square ? width - inset * 2 - wordmarkWidth - 42 - medalWidth : width - 2 * inset, weight: 600,
+    const story = destination === "story";
+    text(ctx, subtitle, square ? width - inset - medalWidth : inset, square ? logo.y : story ? layout.noteY : dateY + 46, story ? 30 : 32, night.sub, {
+      align: square ? "right" : "left", maxWidth: square ? width - inset * 2 - wordmarkWidth - 42 - medalWidth : story ? width - 2 * inset - 380 : width - 2 * inset, weight: 600,
     });
   }
 }
@@ -301,22 +307,23 @@ function hideNote(route) {
   return route?.hiddenM > 0 ? "길 일부 가림" : "";
 }
 
-function record(ctx, stats, growth, runnerType, layout, moving) {
+function record(ctx, stats, growth, runnerType, layout, moving, numbers = DEFAULT_NUMBERS, weekNth = null) {
   const { inset, width, destination, distanceY, distanceSize, unitSize, metricsY, growthY, runnerTypeY } = layout;
-  distanceNumber(ctx, stats.distance, inset, distanceY, distanceSize, unitSize, width - 2 * inset);
+  if (numbers.distance) distanceNumber(ctx, stats.distance, inset, distanceY, distanceSize, unitSize, width - 2 * inset);
   const story = destination === "story";
-  const metrics = [
-    ["시간", durationText(stats.duration)],
-    [moving ? "지금 페이스" : "평균 페이스", stats.pace > 0 ? paceText(stats.pace) + " /km" : "—"],
-  ];
-  if (!story && growth) metrics.push([growth.label, growth.value]);
+  const metrics = [];
+  if (numbers.time) metrics.push(["시간", durationText(stats.duration)]);
+  if (numbers.pace) metrics.push([moving ? "지금 페이스" : "평균 페이스", stats.pace > 0 ? paceText(stats.pace) + " /km" : "—"]);
+  if (numbers.week && weekNth > 0) metrics.push([K.week, K.weekValue(weekNth)]);
+  // 성장 결과가 있을 때만("성장 반영 전" 같은 앱 안 상태 글씨는 공유 그림에 넣지 않는다)
+  if (!story && growth?.value) metrics.push([K.grewMetric, growth.value]);
   for (const [i, [label, value]] of metrics.entries()) {
     const x = inset + i * (story ? 315 : 300);
     text(ctx, label, x, metricsY - 48, 34, night.sub, { maxWidth: 260 });
-    if (value) text(ctx, value, x, metricsY, 49, i === 2 ? night.accent : night.text, { maxWidth: 265, italic: true });
+    if (value) text(ctx, value, x, metricsY, 49, !story && growth?.value && value === growth.value ? night.accent : night.text, { maxWidth: 265, italic: true });
   }
   if (runnerType) text(ctx, runnerType, inset, runnerTypeY, 28, night.sub, { weight: 600, maxWidth: width - 2 * inset });
-  if (story && growth) {
+  if (story && growth?.value) {
     panel(ctx, inset, growthY - 60, width - inset * 2, 88, 29, "rgba(255,255,255,.09)", "rgba(255,255,255,.14)");
     text(ctx, growth.label, inset + 26, growthY, 41, night.text, { maxWidth: 700 });
     if (growth.value) text(ctx, growth.value, width - inset - 26, growthY, 46, night.accent, { align: "right" });
@@ -370,6 +377,27 @@ function finale(ctx, spec, layout, [x, y, w, h], k, persistent = false) {
   ctx.restore();
 }
 
+// 스토리의 아래 작은 글씨 한 줄: 날짜·시간대·가림 안내를 이어 쓴다(위 250px·아래 300px 비움). 장면 이름은 같은 줄 오른쪽(sceneY).
+function infoRow(ctx, spec, layout, note) {
+  const run = spec.run ?? {};
+  const date = /^\d{4}-\d{2}-\d{2}/.exec(run.startedAt)?.[0].replaceAll("-", ".");
+  let x = layout.inset;
+  const y = layout.infoY;
+  if (date) {
+    text(ctx, date, x, y, 30, night.text);
+    x += textWidth(ctx, date, 30, 800) + 16;
+    const period = timeOfDay(run.startedAt);
+    if (period) { text(ctx, period, x, y, 24, night.sub, { weight: 600 }); x += textWidth(ctx, period, 24, 600) + 16; }
+  }
+  if (note) text(ctx, note, x, y, 22, night.sub, { weight: 600 });
+}
+
+// 모든 공유 그림 구석의 작은 표시. 끌 수 없고, 유료로 끄는 길도 없다(research/53 방안 6).
+function brandMark(ctx, layout) {
+  const story = layout.destination === "story";
+  text(ctx, K.brand, story ? layout.width - layout.inset : layout.width / 2, layout.brandY, 26, night.sub, { align: story ? "right" : "center", weight: 700 });
+}
+
 /**
  * 같은 값이면 renderCard가 똑같은 그림을 그리는 시점의 이름. GIF 만들 때 같은 그림을 다시 그리지 않으려고 쓴다.
  * 길이 있는 장면에서 출발 전(INTRO_END 전), "완주!" 구간, 마지막 장면이 다 나온 뒤가 가만히 있는 구간이다. 그 밖은 시점마다 다르다고 본다.
@@ -404,7 +432,10 @@ export function renderCard(ctx, spec, t) {
     ? playbackDistance(route, stillRunner) : progressM;
   const bearing = points.length > 1 ? pointAt(route, runnerDistance)?.bearingDeg : null;
   const stats = playbackStats(run, points, segmentAt(route, progressM), progressM, points.length ? progress : 1);
-  const character = points.length && spec.character ? {
+  // 한 장 그림의 기본 장면은 도착 장면(러너를 크게, 펫 마중): 영상의 마지막 장면과 같은 결(research/53 5장 1번). 지도 위 작은 러너는 그리지 않는다.
+  const hasCharacter = spec.character?.stand || spec.character?.img;
+  const stillArrival = Boolean(spec.still && hasCharacter && points.length);
+  const character = points.length && spec.character && !stillArrival ? {
     img: spec.character.img, heightPx: layout.runnerHeight,
     flip: Math.sin((bearing ?? 90) * Math.PI / 180) < -.15,
     bob: moving && !reducedMotion ? (time - INTRO_END) * 30 % 1 : 0,
@@ -423,11 +454,10 @@ export function renderCard(ctx, spec, t) {
   }
   shade(ctx, layout, mapBox);
   const ending = !spec.still && time >= FINISH_END;
-  if (!points.length || ending) {
-    const hasCharacter = spec.character?.stand || spec.character?.img;
+  if (!points.length || ending || stillArrival) {
     if (hasCharacter) {
-      const arrival = !points.length ? (time >= FINISH_END ? 1 : 0.4) : clamp((time - FINISH_END) / 0.08);
-      finale(ctx, spec, layout, mapBox, arrival, !points.length);
+      const arrival = !points.length ? (time >= FINISH_END ? 1 : 0.4) : stillArrival ? 1 : clamp((time - FINISH_END) / 0.08);
+      finale(ctx, spec, layout, mapBox, arrival, !points.length || stillArrival);
     } else if (!hidden && !points.length) {
       text(ctx, CERT_EXPORT.noRoute, width / 2, height * .38, 42, night.sub, { align: "center" });
     }
@@ -444,9 +474,10 @@ export function renderCard(ctx, spec, t) {
   if (points.length && time < INTRO_END) popText(ctx, "출발!", mapBox);
   if (points.length && time >= RUN_END && time < FINISH_END) popText(ctx, "완주!", mapBox);
   // 마지막 장면에서는 숫자를 거리·시간·페이스 3개로만 둔다(성장 숫자는 빼고, research/44 7번)
-  record(ctx, stats, ending ? null : spec.growth, runnerType, layout, moving);
+  record(ctx, stats, ending ? null : spec.growth, runnerType, layout, moving, numbersOf(spec), spec.weekNth);
   const note = showNote ? hideNote(route) : "";
-  if (note) text(ctx, note, layout.inset, Math.min(layout.bottom + 53, height - layout.inset * .55), 22, night.sub, { weight: 600 });
+  if (layout.infoY) infoRow(ctx, spec, layout, note);
+  else if (note) text(ctx, note, layout.inset, Math.min(layout.bottom + 53, height - layout.inset * .55), 22, night.sub, { weight: 600 });
   if (time >= FINISH_END && sceneIsVisible(spec.scene, route)) {
     text(ctx, spec.scene.label, width - layout.inset, layout.sceneY, 25, night.sub, { align: "right", weight: 600 });
   }
@@ -457,10 +488,67 @@ export function renderCard(ctx, spec, t) {
     panel(ctx, creditX - 290, creditY - 23, 299, 32, 8, night.panel);
     text(ctx, CREDIT, creditX, creditY, 18, night.text, { align: "right", maxWidth: 282, weight: 500 });
   }
+  brandMark(ctx, layout);
   if (spec.frame && spec.frame !== "none") drawFrameSkin(ctx, spec.frame, width, height);
   ctx.restore();
 }
 
 export function renderStill(ctx, spec) {
   return renderCard(ctx, { ...spec, still: true }, 1);
+}
+
+// ---- 내 러너 스티커: 투명 PNG(캐릭터 + 펫 + 고른 숫자 1~2개 + 작은 표시). 지도·장소·길은 넣지 않는다. ----
+export const STICKER_SIZE = [900, 1200];
+
+/** 스티커에 쓰는 숫자 글(최대 2개): 거리, 시간, 이번 주 n번째, 페이스 순서로 켜 둔 것 */
+export function stickerNumbers(spec) {
+  const n = numbersOf(spec), run = spec.run ?? {};
+  const parts = [];
+  if (n.distance) parts.push(kmText(Math.max(0, run.distanceM || 0)) + " km");
+  if (n.time) parts.push(durationText(run.durationSec || 0));
+  if (n.week && spec.weekNth > 0) parts.push(K.weekSticker(spec.weekNth));
+  if (n.pace) {
+    const pace = run.avgPaceSecPerKm ?? (run.distanceM > 0 ? run.durationSec * 1000 / run.distanceM : 0);
+    parts.push(paceText(pace) + " /km");
+  }
+  return parts.slice(0, 2);
+}
+
+function outlined(ctx, value, x, y, size, weight = 900) {
+  ctx.font = weight + " " + size + "px " + FONT;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = Math.max(6, size * .16);
+  ctx.strokeStyle = "rgba(12,14,17,.88)";
+  ctx.strokeText(value, x, y);
+  ctx.fillStyle = "#fff";
+  ctx.fillText(value, x, y);
+}
+
+export function renderSticker(ctx, spec) {
+  night = CARD_STYLES[spec.style] ?? CARD_STYLES.cozy;
+  const [W, H] = STICKER_SIZE;
+  ctx.save();
+  ctx.clearRect(0, 0, W, H);
+  const img = spec.character?.stand ?? spec.character?.img;
+  const iw = img?.naturalWidth ?? img?.width, ih = img?.naturalHeight ?? img?.height;
+  const numbers = stickerNumbers(spec);
+  const ground = numbers.length ? 880 : 1010;
+  if (iw > 0 && ih > 0) {
+    const petEnd = spec.character?.petEnd;
+    const pet = petEnd?.greet ?? petEnd?.stand ?? petEnd?.sit;
+    const pw0 = pet?.naturalWidth ?? pet?.width, ph0 = pet?.naturalHeight ?? pet?.height;
+    const petScale = pw0 > 0 && ph0 > 0 ? (petEnd.scale ?? 0.52) : 0;
+    const petAspect = petScale ? pw0 / ph0 : 0;
+    const height = Math.min(ground - 40, (W - 60) / (iw / ih + petScale * petAspect));
+    const width = height * iw / ih, ph = height * petScale, pw = ph * petAspect;
+    const left = (W - width - pw) / 2;
+    ctx.drawImage(img, left, ground - height, width, height);
+    if (petScale) ctx.drawImage(pet, left + width, ground - ph, pw, ph);
+  }
+  if (numbers[0]) outlined(ctx, numbers[0], W / 2, ground + 130, numbers[0].length > 10 ? 96 : 130);
+  if (numbers[1]) outlined(ctx, numbers[1], W / 2, ground + 215, 68, 800);
+  outlined(ctx, K.brand, W / 2, H - 36, 32, 700);
+  ctx.restore();
 }

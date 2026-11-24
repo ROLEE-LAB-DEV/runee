@@ -17,7 +17,7 @@ const hook = !existsSync(mapUrl) && registerHooks({
     return nextResolve(specifier, context);
   },
 });
-const { describeSupport, exportGif, exportPng, exportVideo, shareFiles, suggestFileName } = await import("../lib/export.js");
+const { describeSupport, exportGif, exportPng, exportSticker, exportVideo, shareFiles, suggestFileName } = await import("../lib/export.js");
 if (hook) hook.deregister();
 
 const AVC = "video/mp4;codecs=avc1.42E01E";
@@ -316,4 +316,19 @@ test("each export gets a distinct filename containing only the date, distance, a
   const names = Array.from({ length: 20 }, () => suggestFileName(run));
   assert.equal(new Set(names).size, names.length);
   for (const name of names) assert.match(name, /^runee-20261118-5\.2km-[a-z0-9]{4,}\.png$/);
+});
+
+test("sticker export makes a 900x1200 transparent PNG without a map and keeps the small brand mark", async () => {
+  const fake = fakeCanvas();
+  const result = await exportSticker(spec, { env: fake.env });
+  assert.deepEqual(fake.dimensions, [[900, 1200, false]]);
+  assert.deepEqual(fake.transforms, [[1, 0, 0, 1, 0, 0]]);
+  assert.ok(fake.texts.includes("runee · 내 러너 키우기"));
+  assert.ok(fake.texts.includes("5.20 km") && fake.texts.includes("32:10"));
+  assert.ok(!fake.texts.some(text => /공원|OpenStreetMap|가림/.test(text)));
+  assert.equal(result.blob.type, "image/png");
+  assert.equal(result.ext, "png");
+  const half = fakeCanvas();
+  await exportSticker(spec, { scale: 0.5, env: half.env });
+  assert.deepEqual(half.dimensions, [[450, 600, false]]);
 });

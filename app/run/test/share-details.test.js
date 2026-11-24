@@ -63,3 +63,15 @@ test('export waits for the runner sprite and the map layer', () => {
   assert.equal(exportReady({ spriteReady: true, mapPending: false, job: {}, sharing: false }), false);
   assert.equal(exportReady({ spriteReady: true, mapPending: false, job: null, sharing: true }), false);
 });
+
+test('weekNth counts the run days of that week up to this run (Mon–Sun), same-day runs once, past runs never', async () => {
+  const { weekNth } = await import('../lib/share-details.js');
+  const run = id => ({ id, startedAt: id });
+  const runs = [run('2026-11-23T07:00:00+09:00'), run('2026-11-24T07:00:00+09:00'), { startedAt: '2026-11-25T07:00:00+09:00' }, { startedAt: '2026-11-22T07:00:00+09:00' }, { startedAt: '2026-11-21T07:00:00+09:00', past: true }];
+  assert.equal(weekNth(runs, runs[0]), 1);
+  assert.equal(weekNth(runs, runs[1]), 2);
+  assert.equal(weekNth(runs, runs[2]), 3);
+  assert.equal(weekNth([...runs, { startedAt: '2026-11-24T19:00:00+09:00' }], runs[1]), 2);   // 같은 날 두 번은 하루
+  assert.equal(weekNth([], { startedAt: '2026-11-24T07:00:00+09:00' }), 1);
+  assert.equal(weekNth(runs, {}), null);
+});

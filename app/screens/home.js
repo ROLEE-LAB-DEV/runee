@@ -1,6 +1,7 @@
 import { GROWTH, LIMITS, SAVED } from '../copy/ko.js';
 import { voice } from '../copy/voice.js';
 import { stageBg } from '../core/stage-bg.js';
+import { ratingText } from '../core/release.js';
 import * as growthBatch from '../core/growth-batch.js';
 import { josa } from '../copy/josa.js';
 import { reasonText } from '../copy/engine-text.js';
@@ -504,9 +505,11 @@ export function mount(container, ctx) {
       h('span', { class: 'rn-sr' }, '땀방울 '), store.get('wallet')?.sweat ?? 0);
     const figure = h('div', { class: 'rn-stage__char home-avatar', role: 'img', 'aria-label': '서 있는 내 캐릭터' });
 
+    const ratingLine = ratingText();   // 게임 접속 화면의 등급 표시(값이 비어 있으면 숨김)
     container.replaceChildren(h('div', { class: 'rn-page home-page' },
       ui.header(character?.name ? `${character.name} 님, 안녕하세요` : '안녕하세요', labels.dateKo(now.toISOString()),
         h('div', { class: 'rn-row home-header-actions' }, coin, settings)),
+      ratingLine ? h('p', { class: 'rn-cap home-rating' }, ratingLine) : null,
       h('section', { class: 'rn-stage rn-stage--float home-stage', style: stageBg('home') ? { '--rn-stage-bg': `url('${stageBg('home')}')` } : null },
         h('div', { class: 'rn-stage__floor', 'aria-hidden': 'true' }),
         figure,

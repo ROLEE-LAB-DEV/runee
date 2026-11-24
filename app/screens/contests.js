@@ -20,7 +20,7 @@ export function mount(container, ctx) {
   const entries = () => store.get('entries') ?? [];
   const isInterest = entry => entry?.kind === 'interest';
   const backToRecords = () => navigate('contests', { tab: 'record' });
-  const goToBattle = contestId => navigate('battle', { contestId, gear: '1' }); // 모든 캐릭터 대결에 장착 아이템이 반영된다(장비 수치 없이 겨룸)
+  const goToBattle = contestId => (contestId === 'friend' ? navigate('friends') : navigate('battle', { contestId, gear: '1' })); // 모든 캐릭터 대결에 장착 아이템이 반영된다(장비 수치 없이 겨룸)
   let closeSheet;
   let unsubscribe;
 

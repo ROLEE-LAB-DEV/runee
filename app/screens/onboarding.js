@@ -1,6 +1,11 @@
 import { backupImporter } from './backup-transfer.js';
 import * as native from '../core/native.js';
 import { healthImportBody, baselineText } from '../core/health-ui.js';
+import { ageOn, gate as ageGate } from '../core/friends.js';
+import { birthPicker, check as checkBirth } from '../core/birth-picker.js';
+import { friends as FRIENDS } from '../copy/friends.js';
+import { release as REL } from '../copy/release.js';
+import { LEGAL, openLink, ratingText } from '../core/release.js';
 import { baselineOf, markPastRuns } from '../core/past-runs.js';
 import { josa } from '../copy/josa.js';
 import { BUILD_COMPARE } from '../copy/run-8.js';
@@ -22,6 +27,7 @@ export function mount(container, ctx) {
   const { store, character, catalog, labels, ui } = ctx;
   const { h, button, icon, itemImg, note } = ui;
   ui.loadCss(import.meta.url, 'onboarding.css');
+  ui.loadCss(import.meta.url, 'friends.css');   // 생년월일 고르기 목록
 
   const redo = ctx.params?.redo === '1';
   const options = character.options ?? {};
@@ -78,7 +84,8 @@ export function mount(container, ctx) {
   syncPerson();
 
   const intro = redo ? [] : catalog.INTRO;
-  const steps = redo ? [
+  let birthDate = savedDraft?.birthDate ?? store.get('profile')?.birthDate ?? '';   // 만 14세 확인용. 필수이고 이 폰에만 저장한다
+  const allSteps = redo ? [
     ...groups.map((group, i) => ({ ...group, id: 'look-' + i })),
     { title: '이름', name: true, id: 'name', last: true },
   ] : [
@@ -91,6 +98,13 @@ export function mount(container, ctx) {
     { title: '헬스 커넥트 연결', health: true, id: 'health' },
     { title: '평소 달리기 수준 알아보기', importStep: true, id: 'import', last: true },
   ];
+  // 만 14세 미만이면 헬스 커넥트 연결·기록 가져오기 단계를 건너뛰고 짧은 마무리로 끝낸다(친선전 2차, A8 10장 지적 7)
+  let steps = allSteps;
+  function applyAge() {
+    const under = ageGate({ birthDate }) === 'under';
+    steps = under && !redo ? [...allSteps.filter(entry => !entry.health && !entry.importStep), { title: FRIENDS.underTitle, endStep: true, id: 'end', last: true }] : allSteps;
+  }
+  applyAge();
   let step = Math.max(0, steps.findIndex(entry => entry.id === savedDraft?.stepId));
   let preview;
   let previewRevision = 0;
@@ -144,7 +158,7 @@ export function mount(container, ctx) {
 
   function saveDraft() {
     if (redo || done) return;
-    store.set(DRAFT_KEY, { stepId: steps[step]?.id, name: runnerName, answers, bodyType: draft.bodyType, height: draft.height, look: draft.look, at: new Date().toISOString() });
+    store.set(DRAFT_KEY, { stepId: steps[step]?.id, name: runnerName, birthDate, answers, bodyType: draft.bodyType, height: draft.height, look: draft.look, at: new Date().toISOString() });
   }
 
   // 같은 자리를 연달아 두 번 눌러도(더블 탭) 한 단계만 가게 한다. 안 그러면 설문 문항을 건너뛴다.
@@ -334,6 +348,7 @@ export function mount(container, ctx) {
         error.textContent = '';
       },
     });
+    const picker = birthPicker(birthDate);
     return h('form', {
       id: 'rn-onboarding-name-form', class: 'rn-onboarding__name', novalidate: true,
       onsubmit: event => {
@@ -346,12 +361,22 @@ export function mount(container, ctx) {
           input.focus();
           return;
         }
+        const state = checkBirth(picker.value());
+        if (state !== 'ok') {
+          error.textContent = state === 'empty' ? FRIENDS.birthPick : FRIENDS.ageBad;
+          picker.selects.find(select => !select.value)?.focus();
+          return;
+        }
+        birthDate = picker.value();
+        applyAge();
         runnerName = name;
         if (redo) save(name);
         else go(step + 1);
       },
     }, h('label', { for: input.id }, '캐릭터 이름'), input,
-    h('p', { id: 'rn-onboarding-name-hint', class: 'rn-sub' }, '1~10자 · 나중에 바꿀 수 있어요'), error);
+    h('p', { id: 'rn-onboarding-name-hint', class: 'rn-sub' }, '1~10자 · 나중에 바꿀 수 있어요'), error,
+    h('p', { class: 'rn-onboarding__label' }, FRIENDS.ageLabel), picker.element,
+    h('p', { id: 'rn-onboarding-birth-hint', class: 'rn-sub' }, FRIENDS.birthHint));
   }
 
   function surveyContent(index) {
@@ -369,6 +394,8 @@ export function mount(container, ctx) {
   function healthContent() {
     return [
       h('p', {}, '달린 기록은 헬스 커넥트에서 읽어요.'),
+      h('p', { class: 'rn-sub' }, REL.healthPolicy),
+      LEGAL.privacyUrl ? button(REL.privacy, () => { if (!openLink(LEGAL.privacyUrl)) ctx.toast?.(REL.openFail); }, 'ghost') : null,
       ...(native.isNative()
         ? [h('div', { class: 'rn-stack' }, ...healthImportBody(ctx))]
         : [note('웹 시험판은 연결이 준비 중이에요. 견본 기록·파일·위치 기록은 쓸 수 있어요.')]),
@@ -398,6 +425,7 @@ export function mount(container, ctx) {
     if (existing) {
       done = true;
       store.set('character', { ...store.get('character'), ...changes });
+      if (birthDate) store.set('profile', { ...(store.get('profile') ?? {}), birthDate });
       ctx.navigate('settings');
       return;
     }
@@ -413,7 +441,7 @@ export function mount(container, ctx) {
     store.set('character', { id: 'me', ...changes, stage: 1, outfit: 'basic', equipped: draft.equipped });
     // 설문 답은 6-4 모양으로 저장하고, 성향(lean)으로 시작 몫 profile.growth.start를 정한다(A4 5장, 개발 5차 가). 가입일도 여기서.
     const nextProfile = { ...profile, starterGrant: profile.starterGrant ?? { id: 'sg_' + Date.parse(got).toString(36), at: got },
-      onboarding: OB.buildProfile({ answers, bodyPick: draft.bodyType === options.bodyType?.[1]?.id ? 'slim' : 'round', now: new Date(got) }), joinedAt: profile.joinedAt ?? got };
+      onboarding: OB.buildProfile({ answers, bodyPick: draft.bodyType === options.bodyType?.[1]?.id ? 'slim' : 'round', now: new Date(got) }), joinedAt: profile.joinedAt ?? got, ...(birthDate ? { birthDate } : {}) };
     store.set('profile', ctx.growthProfile ? ctx.growthProfile.withGrowthStart(nextProfile) : nextProfile);
     store.set(DRAFT_KEY, undefined);
     if (store.get('body') == null) {
@@ -483,15 +511,16 @@ export function mount(container, ctx) {
           introStage,
           h('p', { class: 'rn-sub' }, `${shownStage(introCharacter)}단계`),
           title(slide.title), h('p', { class: 'rn-sub' }, slide.body),
-          note('기록을 가져오기 전에 권한을 물어요')),
+          note('기록을 가져오기 전에 권한을 물어요'),
+          ratingText() ? h('p', { class: 'rn-cap' }, ratingText()) : null),
         footer(button(index === intro.length - 1 ? '캐릭터 만들기' : '다음', () => go(step + 1), 'primary lg block'),
           index === 0 ? importer?.element : null));
       startPreview(introRunner, introCharacter, { pose: index === 1 ? 'run' : 'stand', size: 280 });
       return;
     }
-    if (!redo && (current.styleStep || current.survey != null || current.health || current.importStep || (current.name && !redo))) {
+    if (!redo && (current.styleStep || current.survey != null || current.health || current.importStep || current.endStep || (current.name && !redo))) {
       releasePreview();
-      const body = current.styleStep ? styleContent() : current.name ? [nameForm()] : current.survey != null ? surveyContent(current.survey) : current.health ? healthContent() : importContent();
+      const body = current.styleStep ? styleContent() : current.name ? [nameForm()] : current.survey != null ? surveyContent(current.survey) : current.health ? healthContent() : current.endStep ? [h('p', {}, FRIENDS.underEnd)] : importContent();
       heading = h('h1', { class: 'rn-h1', tabindex: '-1' }, current.title);
       const last = current.last;
       const nextBtn = button(last ? '시작하기' : '다음', last ? () => save(runnerName) : current.name ? null : () => go(step + 1), 'primary lg block');

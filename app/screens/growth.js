@@ -1,5 +1,6 @@
 import { stageBg } from '../core/stage-bg.js';
 import { equippedBonuses } from './wardrobe.js';
+import { moneyFree } from '../core/release.js';
 import { josa } from '../copy/josa.js';
 import { reasonText } from '../copy/engine-text.js';
 import { competition as copy } from '../copy/competition.js';
@@ -340,7 +341,7 @@ export function mount(container, ctx) {
       h('div', { class: 'rn-growth__badges' }, [...open, ...secret].map(b => badgeTile(b, state))),
       keepsakes.length ? h('div', { class: 'rn-stack' }, h('h3', { class: 'rn-body' }, '기록 기념'),
         h('ul', { class: 'rn-list' }, keepsakes.map(item => h('li', { class: 'rn-item' }, h('span', { class: 'rn-item__thumb', 'aria-hidden': 'true' }, ui.itemImg(item)),
-          h('span', { class: 'rn-item__body' }, h('span', { class: 'rn-item__title' }, item.name), h('span', { class: 'rn-item__sub' }, item.how)))))) : null);
+          h('span', { class: 'rn-item__body' }, h('span', { class: 'rn-item__title' }, item.name), h('span', { class: 'rn-item__sub' }, moneyFree(item.how))))))) : null);
 
     // 메달과 내 대회 기록장: 하루 공식 3판 안의 판만 센다. 순위 옆에는 늘 판의 크기를 적는다("8명 중 2위").
     const log = store.get('contestLog') ?? [];
