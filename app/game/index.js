@@ -113,7 +113,7 @@ export function mount(container, ctx) {
 
   function modeLabel() {
     return draft.official ? '오늘 공식 대결 ' + (DAILY_LIMIT - draft.count) + '/' + DAILY_LIMIT + ' 남음'
-      : '연습 — 보상 없음';
+      : '연습 · 보상 없음';
   }
 
   function entry(focus = true, focusCourse = false) {
@@ -126,13 +126,13 @@ export function mount(container, ctx) {
     const gear = me.gear.length ? el('ul', { className: 'rg-gear' }, me.gear.map((item) => {
       const art = ctx.character?.itemSrc?.(item.id);
       return el('li', {}, art ? el('img', { src: art, alt: '', loading: 'lazy' }) : null, item.name);
-    })) : hint('장착한 아이템이 없어요.');
+    })) : hint('장착한 장비가 없어요.');
     const clipped = Object.values(bonus.cut).reduce((sum, value) => sum + value, 0);
-    const stats = el('dl', { className: 'rg-stats', 'aria-label': '출전 능력치와 장비 보정' },
+    const stats = el('dl', { className: 'rg-stats', 'aria-label': '출전 능력치와 장비 효과' },
       engine.STAT_KEYS.map((key) => el('div', { className: 'rg-stat rg-stat--' + key },
         el('dt', {}, icon('stat-' + key), engine.STAT_LABELS[key]),
         el('dd', { className: 'rn-num' }, points(me.stats[key]),
-          el('span', { className: 'rg-bonus', 'aria-label': '장비 보정 ' + points(bonus.total[key]) },
+          el('span', { className: 'rg-bonus', 'aria-label': '장비 효과 ' + points(bonus.total[key]) },
             '+' + points(bonus.total[key]))))));
     const myExpected = standing.timeSec;
     const opponents = draft.entrants.slice(1).map((opponent) => {
@@ -174,10 +174,10 @@ export function mount(container, ctx) {
         : '장비를 장착해도 예상 기록은 같아요.';
     const gearDetails = el('details', { className: 'rg-panel' },
       el('summary', { className: 'rg-summary' }, icon('shoe'),
-        '장비 보정 +' + points(bonus.sum) + ' / 상한 ' + points(engine.GEAR_CAP.total), icon('chevron')),
+        '장비 효과 +' + points(bonus.sum) + ' / 최대 ' + points(engine.GEAR_CAP.total), icon('chevron')),
       el('div', { className: 'rg-panel-body' }, gear,
         me.gear.length ? hint(gearEffect) : null,
-        clipped > 0 ? hint('상한 때문에 ' + points(clipped) + '점이 빠졌어요.') : null));
+        clipped > 0 ? hint('최대치를 넘은 ' + points(clipped) + '점은 빠졌어요.') : null));
     let promotion = null;
     try {
       promotion = takePromotion(ctx);
@@ -193,7 +193,7 @@ export function mount(container, ctx) {
         promotion.leagueUp ? '새 리그로 승급했어요. ' : '승급했어요. ',
         promotion.from ? leagueLabel(promotion.from) + ' → ' + leagueLabel(promotion.to) : leagueLabel(promotion.league)) : null,
       el('p', { className: 'rn-card rn-card--tinted rn-card--tight rg-rule' },
-        el('strong', {}, '달리기로 올린 능력치 + 장착한 장비'), '(장비 보정은 최대 +' + points(engine.GEAR_CAP.total) + ')로 겨뤄요'),
+        el('strong', {}, '달리기로 올린 능력치 + 장착한 장비'), '로 겨뤄요(장비 효과 최대 +' + points(engine.GEAR_CAP.total) + ')'),
       el('section', { className: 'rn-card rg-hero' },
         el('div', { className: 'rg-hero-top' }, el('div', {}, el('p', { className: 'rn-eyebrow' }, '내 캐릭터'),
           title(me.name), el('p', { className: 'rn-sub' }, runnerTypeName(ctx, me.stats)),

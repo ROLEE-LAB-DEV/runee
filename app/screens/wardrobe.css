@@ -45,6 +45,11 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.rn-wardrobe__picture-grid.rn-grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-1);
+}
+
 .rn-wardrobe__picture-choice {
   align-items: center;
   min-width: 0;

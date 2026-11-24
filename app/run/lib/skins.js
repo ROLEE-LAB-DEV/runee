@@ -3,14 +3,24 @@
 // 기본 틀·테마(고르지 않음)는 지금 모습 그대로다. 그림 파일 없이 코드(색·테두리·무늬)로만 그린다.
 export const FRAMES = [
   { id: 'none', name: '기본', owned: true },
+  // 담백한 틀 2종(2026-11-24 5차): 그림 없이 코드로 그린 얇은 선. 기본 틀과 같이 늘 쓸 수 있다(무료). 세 비율 모두 같은 코드로 그린다.
+  { id: 'frame-line-cream', name: '크림 선 틀', owned: true, line: '#f4ead2' },
+  { id: 'frame-line-navy', name: '남색 선 틀', owned: true, line: '#1d2b4f' },
   { id: 'frame-cloud', name: '구름 틀' },
   { id: 'frame-cherry-s', name: '벚꽃 틀' },
+  { id: 'frame-night-river', name: '강변 야경 틀' },
+  { id: 'frame-first-snow', name: '첫눈 틀' },
+  { id: 'frame-autumn-leaves', name: '단풍 틀' },
   // 2차 한정 틀(숨은 배지 "열 장의 길" 보상, 팔지 않는다): 가졌을 때만 고르는 목록에 나온다. 그림 파일 app/assets/ui/frame-dawn.webp(1080×1920, 가운데 투명)
   { id: 'frame-dawn', name: '새벽빛 틀', reward: true },
 ];
 export const MAP_THEMES = [
   { id: 'default', name: '기본', theme: 'game', owned: true },
   { id: 'frame-night-s', name: '야경', theme: 'night' },
+  // 2026-11-24 밤샘 그림의 지도 테마 3종(땀방울 상점, 야경과 같은 값). id는 frame- 으로 시작해 상점·미리보기가 야경과 같은 길을 쓴다
+  { id: 'frame-map-dawn', name: '새벽', theme: 'dawn' },
+  { id: 'frame-map-sunset', name: '노을', theme: 'sunset' },
+  { id: 'frame-map-snow', name: '눈길', theme: 'snow' },
 ];
 export const SKIN_IDS = [...FRAMES, ...MAP_THEMES].filter(x => !x.owned).map(x => x.id);
 /** 고르는 목록에 보일 항목: 보상(reward) 틀은 가졌을 때만, 나머지는 늘 */
@@ -27,7 +37,7 @@ export function resolveSkins(saved, inventory) {
   const owned = ownedSkinIds(inventory);
   const frameId = canonicalSkinId(saved?.frame);
   const themeId = canonicalSkinId(saved?.theme);
-  const frame = isFrameId(frameId) && owned.has(frameId) ? frameId : 'none';
+  const frame = isFrameId(frameId) && (owned.has(frameId) || FRAMES.find(f => f.id === frameId)?.owned) ? frameId : 'none';
   const theme = isThemeId(themeId) && owned.has(themeId) ? themeId : 'default';
   return { frame, theme };
 }
@@ -125,18 +135,53 @@ function cherry(ctx, w, h) {
   }
 }
 
-// 그림 파일로 된 틀(frame-dawn)은 미리 받아 둔다. 받기 전에 그리면 그 틀은 건너뛰고, 받은 뒤 다시 그리면 나온다.
-const FRAME_ART = { 'frame-dawn': new URL('../../assets/ui/frame-dawn.webp', import.meta.url).href };
-const frameImages = {};
-/** 틀 그림을 받는다. 다 받으면 이미지를 돌려주고, 못 받아도 거부하지 않고 null (그림 없이 기본 모습). Image가 없는 환경(시험)에서는 null */
+// 그림 파일로 된 틀: 카드 비율(스토리 1080×1920 · 피드 1080×1350 · 정사각 1080²)마다 따로 그린 그림을 쓴다(2026-11-24 밤샘 그림. 늘려 그리지 않는다).
+//   구름·벚꽃은 그림이 오기 전까지 쓰던 코드 도형(cloud()·cherry())을 그림을 못 받았을 때의 대체로 남긴다.
+const ui = file => new URL('../../assets/ui/' + file, import.meta.url).href;
+const FRAME_ART = {
+  'frame-dawn': { story: ui('frame-dawn.webp'), feed: ui('frame-dawn-feed.webp'), square: ui('frame-dawn-square.webp') },
+  'frame-cloud': { story: ui('frame-cloud-story.webp'), feed: ui('frame-cloud-feed.webp'), square: ui('frame-cloud-square.webp') },
+  'frame-night-river': { story: ui('frame-night-river-story.webp'), feed: ui('frame-night-river-feed.webp'), square: ui('frame-night-river-square.webp') },
+  'frame-first-snow': { story: ui('frame-first-snow-story.webp'), feed: ui('frame-first-snow-feed.webp'), square: ui('frame-first-snow-square.webp') },
+  'frame-autumn-leaves': { story: ui('frame-autumn-leaves-story.webp'), feed: ui('frame-autumn-leaves-feed.webp'), square: ui('frame-autumn-leaves-square.webp') },
+  'frame-cherry-s': { story: ui('frame-cherry-story.webp'), feed: ui('frame-cherry-feed.webp'), square: ui('frame-cherry-square.webp') },
+};
+const RATIOS = { story: 1080 / 1920, feed: 1080 / 1350, square: 1 };
+/** 카드 크기에 가장 가까운 비율의 이름 */
+export function frameKind(w, h) {
+  const r = w / h;
+  return Object.keys(RATIOS).reduce((best, k) => (Math.abs(RATIOS[k] - r) < Math.abs(RATIOS[best] - r) ? k : best), 'story');
+}
+const frameImages = {};   // id|kind → Promise<이미지|null> 가 받으면 이미지로 바뀐다
+function loadFrame(id, kind) {
+  const key = id + '|' + kind;
+  if (!FRAME_ART[id]?.[kind] || typeof Image === 'undefined') return Promise.resolve(null);
+  if (!frameImages[key]) frameImages[key] = new Promise(resolve => { const img = new Image(); img.onload = () => { frameImages[key] = img; resolve(img); }; img.onerror = () => { frameImages[key] = null; resolve(null); }; img.src = FRAME_ART[id][kind]; });
+  return Promise.resolve(frameImages[key]);
+}
+/** 틀 그림을 비율별로 모두 받는다. 다 받으면 이미지를 돌려주고, 못 받아도 거부하지 않고 null (그림 없이 기본 모습). Image가 없는 환경(시험)에서는 null */
 export function preloadFrameSkin(id) {
   if (!FRAME_ART[id] || typeof Image === 'undefined') return Promise.resolve(null);
-  if (!frameImages[id]) frameImages[id] = new Promise(resolve => { const img = new Image(); img.onload = () => { frameImages[id] = img; resolve(img); }; img.onerror = () => resolve(null); img.src = FRAME_ART[id]; });
-  return Promise.resolve(frameImages[id]);
+  return Promise.all(Object.keys(RATIOS).map(kind => loadFrame(id, kind))).then(list => list.find(Boolean) || null);
 }
-/** 카드 맨 위에 틀을 덧그린다. id가 'none'이거나 모르는 값이면 아무것도 하지 않는다. */
+// 담백한 선 틀: 가장자리 안쪽에 얇은 선 하나 + 더 안쪽에 가는 선 하나(글이 있는 안쪽 56px 밖에만 그린다)
+function thinLine(ctx, w, h, color) {
+  ctx.save();
+  ctx.strokeStyle = color; ctx.lineJoin = 'round';
+  ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(22, 22, w - 44, h - 44, 18); ctx.stroke();
+  ctx.lineWidth = 1.5; ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.roundRect(34, 34, w - 68, h - 68, 12); ctx.stroke();
+  ctx.restore();
+}
+
+/** 카드 맨 위에 틀을 덧그린다. id가 'none'이거나 모르는 값이면 아무것도 하지 않는다. 그림을 아직 못 받았으면 구름·벚꽃은 코드 도형으로 그린다. */
 export function drawFrameSkin(ctx, id, w, h) {
-  if (id === 'frame-cloud') cloud(ctx, w, h);
+  if (FRAME_ART[id]) {
+    const kind = frameKind(w, h), img = frameImages[id + '|' + kind];
+    if (img && img.complete && img.naturalWidth > 0) { ctx.drawImage(img, 0, 0, w, h); return; }
+    preloadFrameSkin(id);
+  }
+  const line = FRAMES.find(f => f.id === id)?.line;
+  if (line) thinLine(ctx, w, h, line);
+  else if (id === 'frame-cloud') cloud(ctx, w, h);
   else if (id === 'frame-cherry-s') cherry(ctx, w, h);
-  else if (FRAME_ART[id]) { const img = frameImages[id]; if (img?.complete && img.naturalWidth > 0) ctx.drawImage(img, 0, 0, w, h); else preloadFrameSkin(id); }
 }

@@ -597,6 +597,11 @@ body[data-immersive="1"] .j4-dev-device .j4-dev-nav {
   background: radial-gradient(ellipse at 50% 25%, #fff8db 0%, #ffd1a6 38%, #ff9e78 100%);
 }
 
+/* 순간 배경 그림(core/stage-bg.js, 새벽 강변 결): 글자가 잘 읽히게 옅은 막을 한 겹 깐다 */
+.j4-moment[data-bg] {
+  background: linear-gradient(180deg, rgba(255, 248, 235, .55), rgba(255, 244, 228, .35)), var(--rn-moment-bg) center / cover no-repeat;
+}
+
 .j4-moment-inner {
   min-height: 100%;
   width: min(100%, 440px);

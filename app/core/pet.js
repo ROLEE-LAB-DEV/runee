@@ -12,9 +12,9 @@ import { kstDay, kstMonday, recordDay } from './kst.js';
 import { firstGoalWeek } from './goals.js';
 
 export const ROLES = {
-  pace:  { name: '페이스 친구', stat: 'tempo',  line: '대결에서 기본 속도를 조금 받쳐 줘요' },
-  cheer: { name: '응원단',     stat: 'sprint', line: '대결 막판 속도를 조금 받쳐 줘요' },
-  hill:  { name: '언덕 친구',   stat: 'legs',   line: '대결 오르막 구간을 조금 받쳐 줘요' },
+  pace:  { name: '페이스 친구', stat: 'tempo',  line: '대결 기본 속도가 조금 올라요' },
+  cheer: { name: '응원단',     stat: 'sprint', line: '대결 막판 속도가 조금 올라요' },
+  hill:  { name: '언덕 친구',   stat: 'legs',   line: '대결 오르막에서 조금 빨라져요' },
 };
 /** 그림의 모습(기본 펫만 친해지는 단계에 따라 아기·어린·어른, 특별·희귀는 어른): 문턱은 엔진 PET_BOND와 같다. */
 export const FORMS = [

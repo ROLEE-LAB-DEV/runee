@@ -1,0 +1,20 @@
+// 입는 상품 미리 보기·가슴 번호표 문구 (아트 디렉터 방, 2026-11-23, research/50)
+export const look = {
+  previewButton: '내 러너로 보기',
+  previewTitle: name => `${name} 미리 보기`,
+  previewNote: '내 러너에게 입혀 본 모습이에요. 능력치는 바뀌지 않아요.',
+  stand: '서기',
+  run: '달리기',
+  close: '닫기',
+  buy: '사기',
+  toShop: '상점에서 보기',
+  bibTitle: '가슴 번호표',
+  patchOn: '달고 있어요',
+  patchNone: '능력치 없음',
+  patchHow: how => `아직 없어요 · 받는 법: ${how}`,
+  bibOn: no => `달고 있어요 · ${no}번`,
+  bibOff: '대회 날처럼 가슴에 번호표를 달아요',
+  gearShow: '신발은 색으로 모습에 나타나요. 나머지 장비는 아이콘과 색으로 보여요.',
+  pickRunner: '러너 고르기',
+  pickRunnerHint: '그림을 보고 마음에 드는 러너를 골라요. 머리색과 안경은 다음에 골라요.',
+};

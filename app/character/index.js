@@ -10,23 +10,29 @@
 
 import * as opts from './options.js';
 import { manifest } from './manifest.js';
-import { parts } from './parts.js';
-import { assemble, partsFor, ACCESSORY_PATCH, headCanvas, PACKS, setArtPack, artPackOf, cycleOf } from './assemble.js';
-export { setArtPack, artPackOf };
+import { SHOE_TINTS } from './shoe-tints.js';
+import { assetUrl } from './asset-url.js';
+import { personOf, wholeSrc, wholeId, maskSrc, glassesSrc, glassesBox, clothSrc, zoneSrc, bibSrc, statsOf, clothStatsOf, bibOf, setWholeMode, wholeModeOf, runnersOf, lookForPerson, PEOPLE as WHOLE_PEOPLE } from './whole.js';
+import { tintCanvas, tintCloth, drawBib, drawPatch, OUTFIT_PALETTES, hexToLab } from './tint.js';
+import { hasKit, kitOfOutfit, isKitBase, KITS, jacketReady, setJacketData } from './jacket.js';
+export { jacketReady, setJacketData };
+export { setWholeMode, wholeModeOf, WHOLE_PEOPLE, personOf, runnersOf, lookForPerson, assetUrl };
+// 전신 완성 그림(whole.js)은 달리기 8컷 돌림을 쓰지 않는다(대표 동작 1장 + 몸 흔들림)
 // 고를 수 있는 그림 묶음 (설정 화면용). 'default'는 지금 그림체(T5 "우리 동네 러너", 2026-11-19 확정).
 // S4·S25 미리보기는 그림체가 정해져 설정 화면에서 뺐다(묶음 파일과 setArtPack('s4'|'s25')은 개발 확인용으로 남김).
 export const artPacks = [{ id: 'default', name: '기본' }];
+export const setArtPack = () => {};   // 조립 그림을 없애서(2026-11-23) 그림 묶음은 하나뿐이다. 옛 호출이 깨지지 않게 이름만 남김
+export const artPackOf = () => 'default';
 // 작은 크기(높이 200 이하) 지도·인증용 밝은 윤곽선. image(ch, pose, { outline: true|false })로 한 번씩, setOutline()으로 기본값을 바꾼다(기본 켬).
 let outlineDefault = true;   // 2026-11-19 본기지 결정: 작은 크기(높이 200 이하)에서 기본으로 켬
 export function setOutline(on) { outlineDefault = !!on; }
 export function outlineOf() { return outlineDefault; }
-export { ACCESSORY_PATCH };
 
 export const options = opts;
-export const version = 'v3-parts';
+export const version = 'v4-whole';
 
-const BASE = new URL('../assets/character/', import.meta.url);
-const FULL_MIN = 200;   // 이 높이(CSS 픽셀) 이상으로 그릴 때 한 장 완성 그림을 쓴다(홈 260·처음 설정 미리보기 등). 그 아래는 조립 v2
+// 가슴 패치 그림(번호표 기울기에 맞춰 만든 <id>-stand|run.webp)
+const patchSrc = (id, pose) => new URL(`../assets/items/${id}-${pose === 'run' ? 'run' : 'stand'}.webp`, import.meta.url).href;
 const SMALL_LIMIT = 200; // 이 높이(픽셀) 이하로 그릴 때는 작은 그림을 쓴다
 
 const POSES = ['stand', 'run', 'portrait', 'rest'];
@@ -42,38 +48,28 @@ function normalize(ch) {
   };  // 몸 변화 표현을 끄면(설정) 단계와 상관없이 고른 체형의 처음 모습(1단계)으로 그린다(본기지 결정)
 }
 
-// look이 가장 비슷한 프리셋(그림이 있는 것)을 고른다. 헤어스타일이 가장 중요하다.
-function nearestPreset(ch) {
-  const w = { hair: 5, eyewear: 2, beard: 1.5, hairColor: 1, face: 0.5, skin: 0.5 };
-  let best = null, bestScore = -1;
-  for (const p of opts.presets) {
-    if (!manifest.presets[p.id]) continue;
-    let s = 0;
-    for (const k of Object.keys(w)) if ((p.look[k] ?? null) === (ch.look[k] ?? null)) s += w[k];
-    if (p.bodyType === ch.bodyType) s += 0.3;
-    if (s > bestScore) { bestScore = s; best = p; }
-  }
-  return best;
-}
-
-// 이 캐릭터를 그릴 재료: 겹칠 그림 목록과 보정값
+// 이 캐릭터를 그릴 재료: 전신 인물 그림과 칠하기 값. 인물은 look.person → 속성 순으로 찾는다(whole.js personOf).
 export function resolve(ch, pose = 'stand', size = 400) {
   ch = normalize(ch);
   if (!POSES.includes(pose)) pose = 'stand';
-  const small = size <= SMALL_LIMIT;
-  const suf = small ? '-s' : '';
-
-  // 1) 머리 + 몸 조립 그림이 있으면 그것을 쓴다 (방식 가)
-  const P = partsFor(ch, pose);
-  if (P) return { assembled: true, pack: P.pack, bodyId: P.bodyId, headId: P.headId, face: P.face, patches: P.patches, missing: P.missing, exactLook: P.exact, pose, character: ch };
-
-  // 2) 없으면 견본세트 프리셋 그림(임시)
-  const p = nearestPreset(ch);
-  const src = new URL(`preset/${p.id}/${pose === 'rest' ? 'stand' : pose}${suf}.png`, BASE).href;
-  // 체형·단계 그림이 아직 없어 가로 폭만 살짝 바꿔 흉내 낸다(임시). 몸 변화 표현을 끄면 1.
-  const sx = ch.bodyChangeVisible === false ? 1
-    : (ch.bodyType === 'round' ? [1.12, 1.09, 1.06, 1.03, 1.0] : [0.9, 0.93, 0.96, 0.98, 1.0])[ch.stage - 1];
-  return { layers: [{ src }], scaleX: sx, approx: true, presetId: p.id, pose, character: ch };
+  const person = personOf(ch);
+  const P = WHOLE_PEOPLE[person], id = wholeId(person, ch.stage, pose);
+  // 안경은 선글라스를 껴도 그대로 둔다(2026-11-23). 선글라스 겉모습이 생기면 안경 덧그림의 렌즈 색만 바꿔 쓸 자리: r.lens
+  // 높은 깃 재킷(ch.outfit = 'jacket'): 재킷 그림이 있는 id면 그 그림·지도·자료를 쓰고, 없으면 기본 옷으로 그린다(깨지지 않는다)
+  //   레이스 킷('race')·하프집('halfzip')도 같다. 한 벌 옷 이름이면 그 옷의 그림이 있는 id에서만 쓴다.
+  const kitName = kitOfOutfit(ch.outfit), kit = kitName && hasKit(kitName, id) ? kitName : null;
+  const jacket = !!kit;   // (옛 이름: 한 벌 옷을 입고 있는가. 재킷만이 아니다)
+  const rid = kit ? id + KITS[kit].suffix : id;
+  const glasses = ch.look.eyewear === 'glasses' && !!glassesSrc(rid);
+  const hairColor = ch.look.hairColor || 'black', skin = ch.look.skin || P.skin;
+  // 옷 배색(ch.outfit = 'basic'|'dawn'|'sunset'|'winter')·신발 색(겉모습 skinColors.shoes, 없으면 성능 신발 색)·가슴 번호표(ch.bib = 번호)
+  const outfit = kit ? (OUTFIT_PALETTES[ch.outfit] ? ch.outfit : KITS[kit].outfit) : (!kitName && OUTFIT_PALETTES[ch.outfit] ? ch.outfit : 'basic');   // 한 벌 옷의 배색 이름은 그 옷 그림이 있을 때만 쓴다
+  const shoeHex = (clothStatsOf(rid) && (ch.skinColors?.shoes ?? SHOE_TINTS[ch.equipped?.shoes])) || null;
+  // 가슴 패치(ch.patch = 카탈로그 patch-* id)는 번호표와 같은 자리라 하나만 그린다(패치가 먼저). 번호표 자리가 없는 그림이면 달지 않는다.
+  const patch = ch.patch && /^patch-[a-z0-9-]+$/.test(ch.patch) && bibOf(rid) ? ch.patch : null;
+  const bib = !patch && ch.bib && bibOf(rid) ? String(ch.bib).slice(0, 5) : null;
+  return { whole: true, person, id: rid, jacket, kit, patch, src: wholeSrc(person, ch.stage, pose, false, kit), srcSmall: wholeSrc(person, ch.stage, pose, true, kit), baseSrc: wholeSrc(person, ch.stage, pose), baseSrcSmall: wholeSrc(person, ch.stage, pose, true), pose, character: ch,
+    hairColor, skin, baseSkin: P.skin, glasses, lens: null, outfit, shoeHex, bib, exactLook: (ch.look.eyewear !== 'glasses' || glasses) };
 }
 
 const cache = new Map();
@@ -87,30 +83,6 @@ function loadImg(src) {
     }));
   }
   return cache.get(src);
-}
-
-// 겹칠 그림들을 하나의 캔버스로 합친다. layers의 좌표는 첫 그림(바탕) 기준 비율(0~1).
-async function compose(r, size) {
-  const ims = await Promise.all(r.layers.map(l => loadImg(l.src)));
-  const base = ims[0];
-  const bw = base.naturalWidth, bh = base.naturalHeight;
-  const scale = size / bh;
-  const sx = r.scaleX || 1;
-  const cw = Math.max(1, Math.round(bw * scale * sx)), ch = Math.max(1, Math.round(size));
-  const c = document.createElement('canvas');
-  c.width = cw; c.height = ch;
-  const g = c.getContext('2d');
-  g.imageSmoothingQuality = 'high';
-  r.layers.forEach((l, i) => {
-    const im = ims[i];
-    const x = (l.x || 0) * cw, y = (l.y || 0) * ch;
-    const w = l.w != null ? l.w * cw : cw, h = l.h != null ? l.h * ch : ch;
-    g.save();
-    if (l.filter) g.filter = l.filter;
-    g.drawImage(im, x, y, w, h);
-    g.restore();
-  });
-  return c;
 }
 
 // 흰 테두리(스티커처럼). 그림을 여러 방향으로 흰색으로 찍어 바깥 테두리를 만든다
@@ -129,11 +101,80 @@ function whiteEdge(src, r, color = '#fff') {
 // o.scale: 화면 픽셀 배율(폰은 window.devicePixelRatio 2~3). 캔버스를 size × scale 픽셀로 그리고, 테두리·작은 그림 기준은 size(화면 크기)로 정한다.
 //   화면에 넣을 때는 CSS 높이를 size로 두면 또렷하다(2026-11-20 품질 올리기). 기본 1 = 예전과 같음.
 export const pixelScale = () => Math.min(3, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) || 1));
-function bodyHeight(ctx, src, sx, sy, sw, sh, w, h, neck) {
-  const head = Math.round(neck * h / sh);
-  const body = ctx.canvas.height - head;
-  ctx.drawImage(src, sx, sy, sw, neck, 0, 0, w, head);
-  ctx.drawImage(src, sx, sy + neck, sw, sh - neck, 0, head, w, body);
+// 전신 완성 그림 → 캔버스. 키(heightScale)는 그림 전체를 같은 비율로 키우고 줄인다(머리만 따로 늘이지 않는다).
+// 상반신은 서기 그림의 위쪽(머리~허리)을 자른다. 발 아래에 옅은 그림자를 그린다(o.shadow: false로 끔, 작은 크기는 기본 끔).
+// 고른 머리색·피부·안경을 입힌 전신 그림(캔버스). 모습을 바꿀 때 한 번 칠해 기억해 둔다(본기지 결정 2026-11-23).
+//   칠할 자리 지도(마스크)는 그림마다 미리 만든 것(whole/<id>-mask.webp), 안경은 얼굴 둘레 덧그림(whole/<id>-glasses.webp).
+const lookCache = new Map();   // 키: 그림 경로|머리색|피부|안경 → Promise<캔버스 또는 그림>
+const LOOK_CACHE_MAX = 48;
+function wholeLook(r, small) {
+  const src = small ? r.srcSmall : r.src;
+  const dressed = (r.outfit !== 'basic' && !isKitBase(r.outfit)) || r.shoeHex || r.bib || r.patch;   // 재킷은 그림 자체가 다르다(배색 칠하기는 아직 없음)
+  const plain = r.hairColor === 'black' && r.skin === r.baseSkin && !r.glasses && !dressed;
+  if (plain) return loadImg(src);
+  const key = [src, r.hairColor, r.skin, r.glasses ? 'g' : '', r.jacket ? 'j:' + r.outfit : r.outfit, r.shoeHex || '', r.bib || '', r.patch || ''].join('|');
+  if (!lookCache.has(key)) {
+    const job = (async () => {
+      const [im, mask, gl] = await Promise.all([loadImg(src), loadImg(maskSrc(r.id)), r.glasses ? loadImg(glassesSrc(r.id)) : null]);
+      const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(im, 0, 0);
+      if (gl) { const [x, y, w, h] = glassesBox(r.id), s = c.height / 1080; g.drawImage(gl, x * s, y * s, w * s, h * s); }
+      tintCanvas(c, mask, { hair: r.hairColor, skin: r.skin, base: r.baseSkin, stats: statsOf(r.id) || undefined });
+      if (dressed && clothStatsOf(r.id)) {
+        const [cloth, zone, bibImg, patchImg] = await Promise.all([loadImg(clothSrc(r.id)), loadImg(zoneSrc(r.id)),
+          r.bib || r.patch ? loadImg(bibSrc(r.pose)) : null, r.patch ? loadImg(patchSrc(r.patch, r.pose)).catch(() => null) : null]);
+        tintCloth(c, cloth, zone, { palette: OUTFIT_PALETTES[r.outfit], shoe: r.shoeHex ? hexToLab(r.shoeHex) : null, stats: clothStatsOf(r.id) });
+        if (bibImg && r.bib) drawBib(c, bibImg, cloth, bibOf(r.id), r.bib);
+        else if (bibImg && patchImg) drawPatch(c, patchImg, bibImg, cloth, bibOf(r.id));   // 패치 그림이 안 불러와지면 패치만 빠진다
+      }
+      return c;
+    })();
+    job.catch(() => lookCache.delete(key));
+    lookCache.set(key, job);
+    if (lookCache.size > LOOK_CACHE_MAX) lookCache.delete(lookCache.keys().next().value);   // 오래된 것부터 잊는다
+  }
+  return lookCache.get(key);
+}
+
+async function wholeImage(r, px, k, size, pose, heightScale, o) {
+  let im;
+  try { im = await wholeLook(r, px * heightScale <= 360); }
+  catch {   // 마스크가 없으면 그린 그대로. 재킷 그림 자체가 안 불러와지면 기본 옷 그림으로(깨진 그림이 나가지 않게)
+    const small = px * heightScale <= 360;
+    try { im = await loadImg(small ? r.srcSmall : r.src); }
+    catch (e) { if (!r.jacket) throw e; im = await loadImg(small ? r.baseSrcSmall : r.baseSrc); }
+  }
+  const W = im.naturalWidth || im.width, H = im.naturalHeight || im.height;
+  let sy = 0, sh = H;
+  if (pose === 'portrait') { sy = Math.round(H * 0.13); sh = Math.round(H * 0.47); }
+  const hh = pose === 'portrait' ? px : px * heightScale;
+  let c = document.createElement('canvas');
+  c.height = Math.max(1, Math.round(hh)); c.width = Math.max(1, Math.round(W * hh / sh));
+  const g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  const shadow = o.shadow ?? size > 200;
+  if (shadow && pose !== 'portrait') {
+    const cx = c.width / 2, cy = c.height * 0.982, rx = c.width * (pose === 'run' ? 0.36 : 0.4), ry = c.height * 0.016;
+    const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rx);
+    gr.addColorStop(0, 'rgba(30,30,50,0.22)'); gr.addColorStop(1, 'rgba(30,30,50,0)');
+    g.save(); g.translate(cx, cy); g.scale(1, ry / rx); g.translate(-cx, -cy);
+    g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, rx, 0, Math.PI * 2); g.fill(); g.restore();
+  }
+  // 많이 줄일 때는 두 번에 나눠 줄여야 덜 거칠다
+  let src = im, sx = 0, sw = W;
+  if (sh / c.height > 2.5) {
+    const mid = document.createElement('canvas');
+    mid.width = Math.round(sw / 2); mid.height = Math.round(sh / 2);
+    const mg = mid.getContext('2d'); mg.imageSmoothingQuality = 'high';
+    mg.drawImage(im, 0, sy, sw, sh, 0, 0, mid.width, mid.height);
+    src = mid; sy = 0; sw = mid.width; sh = mid.height;
+  }
+  g.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  const outline = o.outline ?? outlineDefault;
+  if (outline && size <= 200) c = whiteEdge(c, Math.max(1.5, size / 60) * k, o.outlineColor);
+  c.dataset.whole = r.person;
+  return c;
 }
 
 export async function image(ch, pose = 'stand', o = {}) {
@@ -142,39 +183,7 @@ export async function image(ch, pose = 'stand', o = {}) {
   const k = Math.min(4, Math.max(1, o.scale || 1)), px = size * k;
   const heightScale = pose === 'portrait' ? 1 : opts.heightScale(n);
   const r = resolve(n, pose, size);
-  let c;
-  if (r.assembled) {
-    // 큰 화면(화면 높이 FULL_MIN 이상)은 한 장 완성 그림이 있으면 그것으로(2026-11-20 밤, 방식 나). o.full: false로 끌 수 있다
-    const A = await assemble(n, pose, parts.tints, o.frame || 0, { full: o.full ?? size >= FULL_MIN });
-    const f = A.frame;
-    c = document.createElement('canvas');
-    c.height = Math.round(px * heightScale); c.width = Math.max(1, Math.round(f.w * px / f.h));
-    const g = c.getContext('2d');
-    g.imageSmoothingQuality = 'high';
-    // 많이 줄일 때는 두 번에 나눠 줄여야 덜 거칠다
-    let src = A.canvas, sx = f.x, sy = f.y, sw = f.w, sh = f.h;
-    if (sh / px > 2.5) {
-      const mid = document.createElement('canvas');
-      mid.width = Math.round(sw / 2); mid.height = Math.round(sh / 2);
-      const mg = mid.getContext('2d'); mg.imageSmoothingQuality = 'high';
-      mg.drawImage(src, sx, sy, sw, sh, 0, 0, mid.width, mid.height);
-      src = mid; sx = 0; sy = 0; sw = mid.width; sh = mid.height;
-    }
-    const neck = Math.min(sh - 1, Math.max(1, Math.round((A.neckY - f.y) * sh / f.h)));
-    if (heightScale === 1 || !Number.isFinite(neck)) g.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
-    else bodyHeight(g, src, sx, sy, sw, sh, c.width, px, neck);
-    const outline = o.outline ?? (A.edge || outlineDefault);
-    if (outline && size <= 200) c = whiteEdge(c, Math.max(1.5, size / 60) * k, o.outlineColor);   // 지도·대결 크기에서 배경과 떨어져 보이게
-  } else {
-    c = await compose(r, px);
-    if (heightScale !== 1 && c.height > 2) {
-      const adjusted = document.createElement('canvas');
-      adjusted.width = c.width;
-      adjusted.height = Math.round(c.height * heightScale);
-      bodyHeight(adjusted.getContext('2d'), c, 0, 0, c.width, c.height, c.width, c.height, Math.round(c.height * 0.4));
-      c = adjusted;
-    }
-  }
+  const c = await wholeImage(r, px, k, size, pose, heightScale, o);
   c.dataset.pose = pose;
   c.dataset.scale = String(k);
   c.dataset.heightScale = String(heightScale);
@@ -189,13 +198,8 @@ export async function runFrames(ch, o = {}) {
   const size = o.size || 160, count = o.count || 8;
   const k = Math.min(4, Math.max(1, o.scale || 1));
   const n = normalize(ch);
-  const cyc = cycleOf(n);
   let out;
-  if (cyc && !resolve(n, 'run', size).approx) {
-    const imgs = await Promise.all(Array.from({ length: cyc }, (_, i) =>
-      image(n, 'run', { size, scale: k, outline: o.outline, outlineColor: o.outlineColor, frame: i + 1 })));
-    out = Array.from({ length: count }, (_, i) => imgs[Math.floor(i * cyc / count)]);
-  } else {
+  {   // 전신 인물은 대표 동작 한 장을 위아래로 튕긴다
     const base = await image(n, 'run', { size, scale: k, outline: o.outline, outlineColor: o.outlineColor });
     const px = base.height;
     const pad = Math.round(px * 0.08);
@@ -203,7 +207,7 @@ export async function runFrames(ch, o = {}) {
     for (let i = 0; i < count; i++) {
       const t = i / count;
       const bounce = Math.abs(Math.sin(t * Math.PI * 2)) * pad;      // 한 바퀴에 두 번 튄다
-      const squash = opts.heightScale(n) === 1 ? 1 - 0.03 * Math.cos(t * Math.PI * 4) : 1;
+      const squash = 1 - 0.03 * Math.cos(t * Math.PI * 4);   // 전신 그림·키 배율과 상관없이 같은 흔들림
       const c = document.createElement('canvas');
       c.width = base.width; c.height = px + pad;
       const g = c.getContext('2d');
@@ -220,7 +224,14 @@ export async function runFrames(ch, o = {}) {
 }
 
 // 이 캐릭터의 몸에 달리기 움직임 컷 그림이 있는지 (없으면 runFrames는 한 장을 튕긴다)
-export function hasRunCycle(ch) { const n = normalize(ch); return cycleOf(n) > 0 && !resolve(n, 'run', 160).approx; }
+// 이 캐릭터의 전신 그림 주소 (달리기 결과·성장 화면처럼 <img>로 바로 쓰는 곳용). 색 칠하기(머리색·옷 배색)는 안 된 그린 그대로의 그림.
+export function figureSrc(ch, pose = 'stand', small = false) {
+  const n = normalize(ch);
+  const person = personOf(n);
+  const kit = kitOfOutfit(n.outfit);
+  return wholeSrc(person, n.stage, pose, small, kit && hasKit(kit, wholeId(person, n.stage, pose)) ? kit : false);
+}
+export function hasRunCycle(_ch) { return false; }
 
 // 펫 그림 (B3 1차, 2026-11-19). 지금은 믹스견('pet-dog')만. 그림 속 강아지는 늘 하네스를 한다(B3 5-1).
 //   모습 stage: 'baby' 아기 | 'young' 어린 | 'adult' 다 큰(기본). 숫자 1·2·3도 된다
@@ -267,7 +278,7 @@ export function petImageSrc(petId, o = {}) {
     : S.poses && S.poses.includes(o.pose) ? `${P.base}-${o.pose}${suf}.webp`
     : o.pose === 'run' && !S.run ? `${P.base}-stand${suf}.webp`
     : o.pose === 'run' ?`${P.base}-run-${Math.min(8, Math.max(1, o.frame || 1))}${suf}.webp` : `${P.base}-stand${suf}.webp`;
-  return new URL(file, BASE).href;
+  return assetUrl(file);
 }
 // 펫이 달리는 컷 8장 → 캔버스[]. size는 다 큰 모습의 높이(모습 배율을 곱해 그린다)
 export async function petFrames(petId, o = {}) {
@@ -278,7 +289,7 @@ export async function petFrames(petId, o = {}) {
   const ks = Math.min(4, Math.max(1, o.scale || 1)), px = size * ks;
   const suf = px <= 96 ? '-s' : '';
   const ims = await Promise.all(Array.from({ length: k }, (_, i) =>
-    loadImg(new URL(`${P.base}-run-${i + 1}${suf}.webp`, BASE).href)));
+    loadImg(assetUrl(`${P.base}-run-${i + 1}${suf}.webp`))));
   const cv = ims.map(im => {
     let c = document.createElement('canvas');
     c.height = Math.round(px); c.width = Math.max(1, Math.round(im.naturalWidth * px / im.naturalHeight));
@@ -288,6 +299,63 @@ export async function petFrames(petId, o = {}) {
     return c;
   });
   return Array.from({ length: count }, (_, i) => cv[Math.floor(i * k / count)]);
+}
+
+// 아직 안 만난 펫의 실루엣 (2026-11-22). 그 품종의 다 큰 서 있기 그림(높이 240)의 모양(알파)만 써서 캔버스로 그린다.
+//   예전: 작은 그림(높이 96)에 CSS brightness(0) opacity(.3) → 폰(배율 3)에서 뿌옇고, 털 가장자리의 반투명 찌꺼기·바닥 그림자가 얼룩으로 남고,
+//   배경색에 따라 진하기가 달라졌다. 지금: 가장자리를 다듬은 불투명한 한 덩어리 + 위에서 오는 은은한 빛 + 바깥 테두리 빛.
+//   size = CSS 높이(px), scale = 기기 배율(기본 pixelScale()). 캔버스의 style.height를 size로 둔다. 색은 그림 안의 값(화면 토큰과 무관).
+const silCache = new Map();
+export async function petSilhouette(petId, o = {}) {
+  const size = o.size || 96, k = Math.min(3, Math.max(1, o.scale || pixelScale()));
+  const src = petImageSrc(PET_SET[petId] ? petId : 'pet-dog', { stage: 3, pose: 'stand' });
+  const key = [src, size, k].join('|');
+  if (!silCache.has(key)) silCache.set(key, (async () => {
+    const im = await loadImg(src);
+    const pad = Math.round(size * 0.05 * k);                   // 테두리 빛 자리
+    const ph = Math.round(size * k) - pad * 2, pw = Math.max(1, Math.round(im.naturalWidth * ph / im.naturalHeight));
+    // 1) 모양: 알파를 살짝 흐리게 한 뒤 문턱으로 다시 세운다 → 털 끝 찌꺼기·작은 구멍이 정리되고 가장자리가 매끈
+    const a = document.createElement('canvas'); a.width = pw + pad * 2; a.height = ph + pad * 2;
+    const ag = a.getContext('2d', { willReadFrequently: true });
+    ag.filter = `blur(${(0.9 * k).toFixed(1)}px)`;
+    ag.drawImage(im, pad, pad, pw, ph);
+    ag.filter = 'none';
+    const d = ag.getImageData(0, 0, a.width, a.height), px = d.data;
+    for (let i = 3; i < px.length; i += 4) { const t = Math.min(1, Math.max(0, (px[i] / 255 - 0.38) / 0.24)); px[i] = 255 * t * t * (3 - 2 * t); }
+    ag.putImageData(d, 0, 0);
+    // 2) 채우기: 위는 조금 밝은 남색 → 아래는 짙게 (모든 품종 같은 색·같은 밝기)
+    const fill = document.createElement('canvas'); fill.width = a.width; fill.height = a.height;
+    const fg = fill.getContext('2d');
+    fg.drawImage(a, 0, 0);
+    fg.globalCompositeOperation = 'source-in';
+    const gr = fg.createLinearGradient(0, pad, 0, pad + ph);
+    gr.addColorStop(0, '#5b6384'); gr.addColorStop(1, '#2e3349');
+    fg.fillStyle = gr; fg.fillRect(0, 0, fill.width, fill.height);
+    //    등줄기 쪽 은은한 빛: 모양을 아래로 조금 밀어 빼면 위쪽 가장자리만 남는다
+    const rim = document.createElement('canvas'); rim.width = a.width; rim.height = a.height;
+    const rg = rim.getContext('2d');
+    rg.drawImage(a, 0, 0); rg.globalCompositeOperation = 'destination-out'; rg.drawImage(a, 0, Math.max(1, 1.6 * k));
+    rg.globalCompositeOperation = 'source-in'; rg.fillStyle = 'rgba(214,222,255,0.55)'; rg.fillRect(0, 0, rim.width, rim.height);
+    fg.globalCompositeOperation = 'source-atop'; fg.drawImage(rim, 0, 0);
+    // 3) 바깥 테두리 빛(따뜻한 색, 흐리게) → "누구일까" 하는 느낌. 배경이 밝든 어둡든 모양이 읽힌다
+    const out = document.createElement('canvas'); out.width = a.width; out.height = a.height;
+    const og = out.getContext('2d');
+    og.filter = `blur(${(2.4 * k).toFixed(1)}px)`;
+    const glow = document.createElement('canvas'); glow.width = a.width; glow.height = a.height;
+    const gg = glow.getContext('2d'); gg.drawImage(a, 0, 0); gg.globalCompositeOperation = 'source-in'; gg.fillStyle = 'rgba(255,196,110,0.75)'; gg.fillRect(0, 0, glow.width, glow.height);
+    og.drawImage(glow, 0, 0);
+    og.filter = 'none';
+    og.drawImage(fill, 0, 0);
+    return out;
+  })());
+  const job = silCache.get(key);
+  job.catch(() => silCache.delete(key));
+  const base = await job;
+  const c = document.createElement('canvas'); c.width = base.width; c.height = base.height;
+  c.getContext('2d').drawImage(base, 0, 0);
+  c.style.height = size + 'px'; c.style.width = 'auto'; c.style.maxWidth = '100%'; c.style.objectFit = 'contain';
+  c.dataset.silhouette = petId;
+  return c;
 }
 
 // 캐릭터 컷 + 펫 컷 → 펫이 캐릭터 왼쪽 뒤(달려 온 쪽)에서 따라오는 한 장
@@ -315,6 +383,9 @@ function ensureStyle() {
 .rn-char .rn-pet{position:absolute;bottom:0;right:-40%;height:24%;}
 .rn-char .rn-pet--cat{height:36%;right:-36%;}
 .rn-char .rn-pet--run{right:auto;left:-22%;width:auto;z-index:-1;}
+.rn-char.rn-whole .rn-pet{right:-62%;}
+.rn-char.rn-whole .rn-pet--cat{right:-50%;}
+.rn-char.rn-whole .rn-pet--run{right:auto;left:-46%;}
 `;
   document.head.appendChild(s);
 }
@@ -337,7 +408,7 @@ export function render(el, chData, o = {}) {
   async function draw() {
     const my = ++token;
     const n = normalize(data);
-    const cycle = state.pose === 'run' && cycleOf(n) > 0;
+    const cycle = false;
     // 폰 화면은 픽셀이 2~3배라 캔버스를 그만큼 크게 그리고 CSS 크기는 그대로 둔다(2026-11-20 품질 올리기: 예전에는 1배로 그려 흐렸다)
     const k = o.scale || pixelScale();
     const frames = cycle ? await runFrames(data, { size: state.size, scale: k, count: 8 }) : null;
@@ -349,7 +420,7 @@ export function render(el, chData, o = {}) {
     stop();
     const hs = state.pose === 'portrait' ? 1 : opts.heightScale(n);
     const show = (cv) => { cv.style.height = (cv.height === c.height ? state.size * hs : cv.height / c.height * state.size * hs) + 'px'; cv.style.width = 'auto'; return cv; };
-    box.className = 'rn-char' + (state.pose === 'run' && !frames ? ' rn-run' : '');
+    box.className = 'rn-char' + (state.pose === 'run' && !frames ? ' rn-run' : '') + (c.dataset.whole ? ' rn-whole' : '');   // 전신 그림은 발 폭이 넓어 펫을 조금 더 떨어뜨린다
     box.replaceChildren(show(c));
     box.setAttribute('aria-label', `${n.name || '내 캐릭터'} 캐릭터`);
     let petEl = null;
@@ -401,13 +472,24 @@ export function stageOf(ch) {
   return { stage, shown, total: 5, name: opts.stage[stage - 1].name };
 }
 
-// 머리만 (헤어 고르기 칸, 얼굴 고르기 칸, 작은 얼굴 그림용). 고른 머리색·피부·얼굴·안경·수염·머리 액세서리가 반영된다.
-//   size: 캔버스 높이(픽셀). 같은 size면 헤어가 달라도 얼굴 크기가 같다.
-//   accessory: true면 장착한 모자·헤어밴드·선글라스도 그린다(기본은 빼서 머리 모양이 다 보이게).
+// 머리만 (작은 얼굴 그림용). 전신 그림의 얼굴 둘레를 잘라 쓴다(옛 머리 조립 그림은 없앴다, 2026-11-23).
+//   고른 머리색·피부·안경이 반영된 서 있는 그림(1~5단계 중 캐릭터의 단계)에서 머리 부분만 정사각형으로 자른다.
+//   size: 캔버스 높이(픽셀). o.scale: image()와 같음. o.accessory는 더 이상 쓰지 않는다(머리 소품은 전신 그림에 그려져 있지 않다).
 export async function headImage(ch, o = {}) {
   const n = normalize(ch);
-  if (!o.accessory) n.equipped = { ...n.equipped, accessory: null };
-  return headCanvas(n, Math.round((o.size || 160) * Math.min(4, Math.max(1, o.scale || 1))));   // o.scale: image()와 같음
+  const px = Math.round((o.size || 160) * Math.min(4, Math.max(1, o.scale || 1)));
+  const r = resolve(n, 'stand', px);
+  let im;
+  try { im = await wholeLook(r, false); } catch { im = await loadImg(r.src); }
+  const W = im.naturalWidth || im.width, H = im.naturalHeight || im.height;
+  // 머리는 그림 높이의 위쪽 12%~40% 근처, 가로는 가운데. 정사각형으로 자른다.
+  const sh = Math.round(H * 0.3), sy = Math.round(H * 0.1), sw = Math.min(W, sh), sx = Math.round((W - sw) / 2);
+  const c = document.createElement('canvas');
+  c.width = px; c.height = px;
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+  g.drawImage(im, sx, sy, sw, sh, 0, 0, px, px);
+  c.dataset.head = r.person;
+  return c;
 }
 
 // 그림 파일로 내려받기·공유용 (PNG Blob). 캐릭터는 부품 번호·색 번호(store 'character')로 저장되므로 언제든 다시 만들 수 있다.

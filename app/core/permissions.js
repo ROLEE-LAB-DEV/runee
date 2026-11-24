@@ -76,12 +76,12 @@ export async function ensure(ctx, key, { signal } = {}) {
     if (native.isNative()) {
       const asked = await native.location.request();
       if (signal?.aborted) return false;
-      if (asked === 'denied') { record(ctx, key, 'denied'); ctx.toast('위치를 허용하지 않았어요. 견본 기록과 파일 가져오기는 그대로 쓸 수 있어요.'); return false; }
+      if (asked === 'denied') { record(ctx, key, 'denied'); ctx.toast('위치 없이도 견본 기록·파일 가져오기를 쓸 수 있어요.'); return false; }
     }
     const state = await browserState('route');
     if (signal?.aborted) return false;
     if (state === 'granted') { record(ctx, key, 'granted'); return true; }
-    if (state === 'denied') { record(ctx, key, 'denied'); ctx.toast('위치가 막혀 있어요. 설정에서 다시 허용할 수 있어요.'); return false; }
+    if (state === 'denied') { record(ctx, key, 'denied'); ctx.toast('위치 권한이 꺼져 있어요. 설정에서 켤 수 있어요.'); return false; }
     const result = await new Promise(resolve => {
       const finish = value => { signal?.removeEventListener('abort', cancel); resolve(value); };
       const cancel = () => finish(null);
@@ -91,7 +91,7 @@ export async function ensure(ctx, key, { signal } = {}) {
     });
     if (!result || signal?.aborted) return false;
     record(ctx, key, result);
-    if (result === 'denied') { ctx.toast('위치를 허용하지 않았어요. 견본 기록과 파일 가져오기는 그대로 쓸 수 있어요.'); return false; }
+    if (result === 'denied') { ctx.toast('위치 없이도 견본 기록·파일 가져오기를 쓸 수 있어요.'); return false; }
     return true;
   }
   record(ctx, key, 'informed');

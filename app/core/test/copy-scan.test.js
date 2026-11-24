@@ -103,3 +103,129 @@ test('app/ 의 화면·문구 글에 금지한 말이 없다', () => {
   assert.ok(files > 40 && strings > 1000, `검사 범위가 너무 작아요: 파일 ${files}, 글 ${strings}`);
   assert.deepEqual(found, [], '금지한 말이 있어요:\n' + found.join('\n'));
 });
+
+// ── 2판 검사(2026-11-22, briefs/문구-다시쓰기-2차.md 5번, design/D1-말투기준.md 2판 9장) ──
+// 다시 어색해지지 않게: 낯선 조어, 안심 부정문 개수, 자리별 길이, 단추 길이, 화면 코드 안 글 개수(새 글은 app/copy/로).
+
+/** 화면에 보이는 길이: ${...} 식은 두 글자로 센다. */
+export function visible(text) {
+  let out = '', i = 0;
+  while (i < text.length) {
+    if (text[i] === '$' && text[i + 1] === '{') {
+      let depth = 1, j = i + 2;
+      while (j < text.length && depth) { if (text[j] === '{') depth++; else if (text[j] === '}') depth--; j++; }
+      out += '00'; i = j; continue;
+    }
+    out += text[i++];
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+// 우리끼리 만든 비유·설계 말·번역투(D1 2판 5장 "쓰지 않는 말"). 화면 글 어디에도 쓰지 않는다.
+export const STRANGE = [
+  ['성장이 붙다(→ 올라요·효율)', /성장이?\s*(조금씩\s*|가장\s*(잘|많이)\s*|잘\s*|충분히\s*)?붙|덜 붙/],
+  ['몸 푸는 시간(→ 워밍업)', /몸 푸는/],
+  ['장비 보정(→ 장비 효과)', /장비 보정|보정이 줄|빠진 보정/],
+  ['상한(→ 최대·최대치)', /상한/],
+  ['바꿔 드렸어요', /바꿔 드렸/],
+  ['~까지 진행', /까지 진행/],
+  ['정해지는 이름', /정해지는 이름/],
+  ['맞는 러너들', /맞는 러너/],
+  ['친해지는 값(→ 친밀도)', /친해지는 값/],
+  ['받쳐 줘요', /받쳐\s*(줘|주)|받칠지/],
+  ['퀘스트', /퀘스트/],
+  ['힘(능력 뜻, → 능력치·체력)', /(?<![가-힣])힘\s*\d|(?<![가-힣])힘\s*$/],
+  ['말줄임표', /…/],
+];
+
+// 걱정을 먼저 꺼내 달래는 문장(D1 4-4). 법·원칙상 필요한 곳(확률·개인정보·한도·오류)만 남긴다.
+export const REASSURE = /않아도|도 괜찮아요|그대로(예요|있어요|저장돼요|남아요|이에요)|(쓰|넣|보내|하|되)지 않아요/;
+// 파일마다 허용 개수. 표에 없는 파일은 2개. 늘리려면 이유와 함께 본기지에 올린다.
+export const REASSURE_MAX = {
+  'copy/ko.js': 6,                // 한도 표준 문장(SAVED)·ⓘ 규칙
+  'copy/permission-text.js': 5,   // 원칙 10 권한 안내(읽기만·광고 안 씀·선택 권한)
+  'screens/settings.js': 5,       // 개인정보 "쓰지 않는 것", 권한 안내
+  'copy/voice.js': 2,
+  'core/health-ui.js': 3,         // 오류 세 마디의 "기록은 그대로"
+  'screens/contests.js': 3,       // 대회 규칙(직접 입력 제외·승부 예측 없음)
+  'screens/growth.js': 3,         // 배지·메달 ⓘ 세는 법
+  'copy/engine-text.js': 3,       // 한도 문장
+  'run/index.js': 3,              // 지도 요청 개인정보·오류
+};
+
+// 한 문장의 화면 길이 한도(본문 40자 + 숫자 여유). ⓘ 설명·권한 안내·개발용 화면은 빼고 본다.
+export const SENTENCE_MAX = 48;
+const LONG_OK = new Set(['copy/permission-text.js', 'core/character-lite.js', 'core/modules.js', 'run/lib/gif.js']);
+// 단추 이름 한도(D1 2판 4-1: 2~6자 목표, 10자까지). button('…') 첫 글만 본다.
+export const BUTTON_MAX = 10;
+// 화면 코드(app/copy 밖) 안의 한글 글 개수 상한. 새 문구는 app/copy/에 둔다(README 10절). 줄이면 이 숫자도 줄인다.
+// 2026-11-24 밤샘 그림 연결로 아이템 이름·받는 법(가슴 패치 7종·상점 목록)이 늘어 1850 → 1935(지도 테마 3종·배색 러닝복 6종·신발 4종·인증 틀 3종 포함). 아이템 이름은 core/catalog.js 자료에 둔다.
+// 5차(한 벌 옷 레이스 킷·넥워머 하프집, 담백한 선 틀 2종)로 1935 → 1945.
+export const INLINE_MAX = 1945;
+
+function* screenStrings() {
+  for (const [rel, path] of walk(APP)) {
+    const source = readFileSync(path, 'utf8');
+    for (const text of stringsOf(source)) if (/[가-힣]/.test(text)) yield [rel, text, source];
+  }
+}
+
+test('2판: 화면 길이는 ${} 식을 두 글자로 센다', () => {
+  assert.equal(visible('지구력이 ${n.toFixed(1)} 올랐어요'), '지구력이 00 올랐어요');
+  assert.equal(visible('${a ? `${b}` : c}개'), '00개');
+});
+
+test('2판: 낯선 조어·설계 말이 화면 글에 없다', () => {
+  const found = [];
+  for (const [rel, text] of screenStrings()) for (const [name, re] of STRANGE) {
+    if (re.test(text) && !allowed(rel, text)) found.push(`${rel} [${name}] ${text.slice(0, 80)}`);
+  }
+  assert.deepEqual(found, [], '낯선 말이 있어요(D1 2판 5장 용어표의 말로 바꿔 주세요):\n' + found.join('\n'));
+});
+
+test('2판: 안심 부정문은 파일마다 정한 개수까지만', () => {
+  const count = {};
+  for (const [rel, text] of screenStrings()) if (REASSURE.test(text)) (count[rel] ??= []).push(text.slice(0, 60));
+  const over = Object.entries(count).filter(([rel, list]) => list.length > (REASSURE_MAX[rel] ?? 2))
+    .map(([rel, list]) => `${rel}: ${list.length}개(한도 ${REASSURE_MAX[rel] ?? 2})\n   ${list.join('\n   ')}`);
+  assert.deepEqual(over, [], '걱정을 먼저 꺼내 달래는 문장이 많아요(D1 4-4). 있는 것을 말하거나 ⓘ로 옮겨 주세요:\n' + over.join('\n'));
+});
+
+test('2판: 한 문장은 화면 길이 48자 안쪽(ⓘ·권한 안내 제외)', () => {
+  const long = [];
+  for (const [rel, text] of screenStrings()) {
+    if (LONG_OK.has(rel) || text.startsWith('<svg')) continue;
+    for (const sentence of visible(text).split(/(?<=[.?!])\s+/)) {
+      if (sentence.length > SENTENCE_MAX && !allowed(rel, text)) long.push(`${rel} (${sentence.length}자) ${sentence}`);
+    }
+  }
+  assert.deepEqual(long, [], '긴 문장이 있어요. 나누거나 ⓘ로 옮겨 주세요:\n' + long.join('\n'));
+});
+
+test('2판: 단추 이름은 10자 안쪽', () => {
+  const long = [];
+  for (const [rel, path] of walk(APP)) {
+    const source = readFileSync(path, 'utf8');
+    for (const m of source.matchAll(/\bbutton\(\s*(['"`])([^'"`\n]*[가-힣][^'"`\n]*)\1/g)) {
+      const label = visible(m[2]).replace(/\s*[›‹]\s*$/, '');
+      if (label.length > BUTTON_MAX && !allowed(rel, m[2])) long.push(`${rel} (${label.length}자) ${label}`);
+    }
+  }
+  assert.deepEqual(long, [], '단추 이름이 길어요(동사 2~6자 목표):\n' + long.join('\n'));
+});
+
+test('2판: 화면 코드 안 글은 늘지 않는다(새 문구는 app/copy/에)', () => {
+  let inline = 0;
+  for (const [rel] of screenStrings()) if (!rel.startsWith('copy/')) inline++;
+  assert.ok(inline <= INLINE_MAX, `app/copy 밖의 한글 글이 ${inline}개예요(상한 ${INLINE_MAX}). 새 문구는 app/copy/에 두세요.`);
+});
+
+test('2판: 화면 스타일별 말투는 두 스타일 모두 같은 키를 채운다', async () => {
+  const { VOICE } = await import('../../copy/voice.js');
+  assert.deepEqual(Object.keys(VOICE.sport).sort(), Object.keys(VOICE.cozy).sort());
+  for (const style of ['sport', 'cozy']) for (const [key, line] of Object.entries(VOICE[style])) {
+    const text = typeof line === 'function' ? line(3) : line;
+    assert.ok(text && !BANNED.some(([, re]) => re.test(text)), `${style}.${key}`);
+    if (style === 'sport') assert.ok(!text.includes('!'), `베이직(sport) 말투에는 느낌표를 쓰지 않아요: ${key}`);
+  }
+});

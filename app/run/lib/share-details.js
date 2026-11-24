@@ -1,3 +1,4 @@
+import { voice } from '../../copy/voice.js';
 export function stepForProgress(kind, p) {
   const progress = typeof p === 'number' ? p : p?.value ?? 0;
   if (p?.stage === 'finish' || (kind === 'png' ? progress >= 1 : progress >= 0.9 && p?.stage !== 'frames')) {
@@ -9,7 +10,7 @@ export function stepForProgress(kind, p) {
 
 export function shareCopy(distanceM) {
   const km = Number.isFinite(distanceM) ? Math.max(0, distanceM) / 1000 : 0;
-  const text = `오늘 달린 길 ${km.toFixed(1)}km #runee`;
+  const text = voice('shareCaption', km.toFixed(1));
   return { title: text, text };
 }
 

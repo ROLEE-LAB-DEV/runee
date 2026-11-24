@@ -21,9 +21,15 @@ const STEPS = 12.8;   // 영상 전체(8초) 동안의 걸음 주기 수
 const EMPTY_VIEW = { lat: 0, lon: 0, mpp: 5 };
 const views = new WeakMap();
 
-const night = {
-  bg: "#20233f", ink: "#1b1d2e", text: "#fff", sub: "#deddee", accent: "#ffb08f",
+// 인증 그림의 두 결(2026-11-22 화면 스타일). spec.style = 'sport' | 'cozy'(없으면 포근: 지금까지의 남색 결)
+// ink는 위·아래 어둡게 덮는 색, inkRgb는 그 색의 투명 띠, panel은 작은 표(견본 길·지도 출처) 바탕.
+export const CARD_STYLES = {
+  cozy: { bg: "#20233f", ink: "#1b1d2e", inkRgb: "27,29,46", text: "#fff", sub: "#deddee", accent: "#ffb08f", panel: "rgba(27,29,46,.86)", italic: false, radius: 1 },
+  sport: { bg: "#111316", ink: "#0c0e11", inkRgb: "12,14,17", text: "#fff", sub: "#c3c8d1", accent: "#ff6a1a", panel: "rgba(12,14,17,.86)", italic: true, radius: .35 },
 };
+/** 인증 그림 기본 지도 테마: 스포츠는 흑연 지도, 포근은 지금의 남색 지도 */
+export const defaultMapTheme = style => (style === "sport" ? "sport" : "game");
+let night = CARD_STYLES.cozy;   // renderCard가 그릴 때마다 spec.style로 바꾼다
 
 const clamp = value => Math.max(0, Math.min(1, value));
 const smooth = value => value * value * (3 - 2 * value);
@@ -43,8 +49,8 @@ function paceText(seconds) {
   return Math.floor(total / 60) + "'" + pad(total % 60) + '"';
 }
 
-function text(ctx, value, x, y, size, color, { align = "left", weight = 800, maxWidth } = {}) {
-  ctx.font = weight + " " + size + "px " + FONT;
+function text(ctx, value, x, y, size, color, { align = "left", weight = 800, maxWidth, italic = false } = {}) {
+  ctx.font = (italic && night.italic ? "italic " : "") + weight + " " + size + "px " + FONT;
   ctx.textAlign = align;
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = color;
@@ -52,15 +58,15 @@ function text(ctx, value, x, y, size, color, { align = "left", weight = 800, max
   else ctx.fillText(value, x, y, maxWidth);
 }
 
-function textWidth(ctx, value, size, weight = 900) {
-  ctx.font = weight + " " + size + "px " + FONT;
+function textWidth(ctx, value, size, weight = 900, italic = false) {
+  ctx.font = (italic && night.italic ? "italic " : "") + weight + " " + size + "px " + FONT;
   return ctx.measureText(value).width;
 }
 
 function panel(ctx, x, y, w, h, radius, fill, stroke) {
   if (w <= 0 || h <= 0) return;
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, Math.min(radius, w / 2, h / 2));
+  ctx.roundRect(x, y, w, h, Math.min(radius * night.radius, w / 2, h / 2));
   ctx.fillStyle = fill;
   ctx.fill();
   if (stroke) {
@@ -74,11 +80,14 @@ function shade(ctx, { width, height }, [, mapY, , mapHeight]) {
   const gradient = ctx.createLinearGradient(0, 0, 0, height);
   const at = fraction => clamp((mapY + mapHeight * fraction) / height);
   gradient.addColorStop(at(0), night.ink);
-  gradient.addColorStop(at(.17), "rgba(27,29,46,0)");
-  gradient.addColorStop(at(.76), "rgba(27,29,46,0)");
+  gradient.addColorStop(at(.17), `rgba(${night.inkRgb},0)`);
+  gradient.addColorStop(at(.76), `rgba(${night.inkRgb},0)`);
   gradient.addColorStop(at(1), night.ink);
   ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, width, height);
+  // 가운데(.17~.76)는 완전히 투명하므로 위·아래 띠만 칠한다(그림은 같고, 전체 면을 칠하는 시간이 줄어 GIF·영상 만들기가 빨라진다)
+  const top = Math.ceil(at(.17) * height), bottom = Math.floor(at(.76) * height);
+  ctx.fillRect(0, 0, width, Math.min(height, top));
+  if (bottom < height) ctx.fillRect(0, Math.max(bottom, top), width, height - Math.max(bottom, top));
 }
 
 function header(ctx, spec, layout, showPlace) {
@@ -153,6 +162,9 @@ function paintTrail(ctx, route, view, w, h, progressM, color) {
 // 배경(땅·지도·지명)은 전체 길이 보이는 화면을 BG_SCALE배 크게 한 번 그려 두고, 매 장면은 그 그림의 한 부분을 잘라 깐다.
 // 그 위에 길·km 점·러너만 새로 그린다. 영상·GIF 만들기와 미리보기 재생이 빨라진다(남은 문제 ④).
 const BG_MAX_PX = 2400;
+// GIF처럼 장면마다 그림을 읽어 가는 일을 할 때만 배경 원본을 CPU 쪽 캔버스에 둔다(읽어 가는 시간이 절반으로 줄지만, 그림 한 장 만들기는 오히려 느려진다)
+let cpuLayers = false;
+export function useCpuLayers(on) { cpuLayers = Boolean(on); }
 const bgCache = new WeakMap();   // route.pts → { key, layers: Map(mapOrNull → canvas), K, full }
 const uiOf = (w, h) => Math.max(0.42, Math.min(1.5, Math.min(w, h) / 960));
 
@@ -164,14 +176,14 @@ function bgCanvas(width, height) {
 }
 
 function backgroundLayer(spec, route, w, h, full, map, showPlace, K) {
-  const key = [w, h, spec.theme ?? "game", showPlace ? 1 : 0, K].join("|");
+  const key = [w, h, spec.theme ?? "game", showPlace ? 1 : 0, K, cpuLayers ? "cpu" : ""].join("|");
   let entry = bgCache.get(route.pts);
   if (!entry || entry.key !== key) { entry = { key, layers: new Map() }; bgCache.set(route.pts, entry); }
   const id = map ?? "none";
   if (!entry.layers.has(id)) {
     const W = Math.round(w * K), H = Math.round(h * K);
     const canvas = bgCanvas(W, H);
-    const c = canvas.getContext("2d");
+    const c = canvas.getContext("2d", cpuLayers ? { willReadFrequently: true } : undefined);
     drawScene(c, {
       w: W, h: H, view: { ...full, mpp: full.mpp / K }, map, theme: spec.theme ?? "game", route: null,
       options: { ui: uiOf(w, h) * K, km: false, compass: false, scaleBar: false, credit: false, frame: false, grid: true, names: showPlace },
@@ -276,9 +288,9 @@ function distanceNumber(ctx, distance, x, y, size, unitSize, maxWidth) {
   const number = kmText(distance);
   const unitWidth = textWidth(ctx, "km", unitSize);
   const available = maxWidth - unitWidth - 14;
-  const naturalWidth = textWidth(ctx, number, size);
+  const naturalWidth = textWidth(ctx, number, size, 900, true);
   const numberWidth = Math.min(available, naturalWidth);
-  text(ctx, number, x, y, size * numberWidth / naturalWidth, night.text, { weight: 900 });
+  text(ctx, number, x, y, size * numberWidth / naturalWidth, night.text, { weight: 900, italic: true });
   text(ctx, "km", x + numberWidth + 14, y, unitSize, night.accent, { weight: 900 });
 }
 
@@ -301,7 +313,7 @@ function record(ctx, stats, growth, runnerType, layout, moving) {
   for (const [i, [label, value]] of metrics.entries()) {
     const x = inset + i * (story ? 315 : 300);
     text(ctx, label, x, metricsY - 48, 34, night.sub, { maxWidth: 260 });
-    if (value) text(ctx, value, x, metricsY, 49, i === 2 ? night.accent : night.text, { maxWidth: 265 });
+    if (value) text(ctx, value, x, metricsY, 49, i === 2 ? night.accent : night.text, { maxWidth: 265, italic: true });
   }
   if (runnerType) text(ctx, runnerType, inset, runnerTypeY, 28, night.sub, { weight: 600, maxWidth: width - 2 * inset });
   if (story && growth) {
@@ -358,7 +370,21 @@ function finale(ctx, spec, layout, [x, y, w, h], k, persistent = false) {
   ctx.restore();
 }
 
+/**
+ * 같은 값이면 renderCard가 똑같은 그림을 그리는 시점의 이름. GIF 만들 때 같은 그림을 다시 그리지 않으려고 쓴다.
+ * 길이 있는 장면에서 출발 전(INTRO_END 전), "완주!" 구간, 마지막 장면이 다 나온 뒤가 가만히 있는 구간이다. 그 밖은 시점마다 다르다고 본다.
+ */
+export function frameKey(spec, t) {
+  const time = clamp(t);
+  if (spec.still || !(spec.route?.pts?.length)) return "t" + time;
+  if (time < INTRO_END) return "intro";
+  if (time >= RUN_END && time < FINISH_END) return "done";
+  if (time >= FINISH_END + 0.08) return "end";
+  return "t" + time;
+}
+
 export function renderCard(ctx, spec, t) {
+  night = CARD_STYLES[spec.style] ?? CARD_STYLES.cozy;
   const runnerType = shortenRunnerType(spec.runnerType);
   const layout = cardLayout(spec.size, Boolean(runnerType));
   const { width, height, stillRunner } = layout;
@@ -412,7 +438,7 @@ export function renderCard(ctx, spec, t) {
     const y = (layout.dateY ?? layout.logo.y) + 100;
     const label = "견본 길";
     const labelWidth = textWidth(ctx, label, 26, 700);
-    panel(ctx, x - labelWidth - 14, y - 29, labelWidth + 28, 40, 9, "rgba(27,29,46,.86)");
+    panel(ctx, x - labelWidth - 14, y - 29, labelWidth + 28, 40, 9, night.panel);
     text(ctx, label, x, y, 26, night.text, { align: "right", weight: 700 });
   }
   if (points.length && time < INTRO_END) popText(ctx, "출발!", mapBox);
@@ -428,7 +454,7 @@ export function renderCard(ctx, spec, t) {
     const [x, y, w, h] = mapBox;
     const creditX = Math.min(x + w - 18, width - layout.inset);
     const creditY = Math.min(y + h + 5, layout.distanceY - layout.distanceSize * .77);
-    panel(ctx, creditX - 290, creditY - 23, 299, 32, 8, "rgba(27,29,46,.86)");
+    panel(ctx, creditX - 290, creditY - 23, 299, 32, 8, night.panel);
     text(ctx, CREDIT, creditX, creditY, 18, night.text, { align: "right", maxWidth: 282, weight: 500 });
   }
   if (spec.frame && spec.frame !== "none") drawFrameSkin(ctx, spec.frame, width, height);

@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>펫 실루엣 전후 (2026-11-22)</title>
+<!-- runee-neck 서버(8793)에서 열면 캡처/펫실루엣-전후.png 를 저장한다. 위: 전(작은 그림 + CSS brightness(0) opacity(.3)), 아래: 후(petSilhouette). 폰 배율 3 흉내 -->
+<style>body{margin:0;background:#ddd}</style>
+<script type="module">
+const character = await import('/app/character/index.js?t=' + Date.now());
+const IDS = ['pet-dog', 'pet-corgi', 'pet-cat', 'pet-maltese', 'pet-shiba', 'pet-jindo', 'pet-labrador', 'pet-poodle', 'pet-collie', 'pet-greyhound', 'pet-samoyed', 'pet-cat-cheese', 'pet-russian-blue'];
+const K = 3, SIZE = 96, CW = 150 * K, CH = (SIZE + 24) * K;
+const BGS = [['#ffffff', '흰 카드'], ['#2a2d3a', '어두운 카드']];
+const load = src => new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = src; });
+const sheet = document.createElement('canvas'); sheet.width = CW * IDS.length; sheet.height = CH * 2 * BGS.length;
+const g = sheet.getContext('2d');
+for (const [bi, [bg]] of BGS.entries()) for (const [i, id] of IDS.entries()) {
+  for (const row of [0, 1]) {
+    const x = i * CW, y = (bi * 2 + row) * CH;
+    g.fillStyle = bg; g.fillRect(x, y, CW, CH);
+    if (row === 0) {
+      const im = await load(character.petImageSrc(id, { stage: 3, pose: 'stand', small: true }));
+      let h = SIZE * K, w = im.naturalWidth * h / im.naturalHeight; if (w > CW - 8) { w = CW - 8; h = im.naturalHeight * w / im.naturalWidth; }
+      g.filter = 'brightness(0) opacity(.3)'; g.drawImage(im, x + (CW - w) / 2, y + CH - h - 6, w, h); g.filter = 'none';
+    } else {
+      const c = await character.petSilhouette(id, { size: SIZE, scale: K });
+      let h = c.height, w = c.width; if (w > CW - 8) { w = CW - 8; h = c.height * w / c.width; }
+      g.drawImage(c, x + (CW - w) / 2, y + CH - h - 6, w, h);
+    }
+  }
+}
+document.body.append(sheet); sheet.style.width = '100%';
+await fetch('/save/' + encodeURIComponent('펫실루엣-전후.png'), { method: 'POST', body: sheet.toDataURL('image/png') });
+window.done = true;
+</script>

@@ -191,13 +191,17 @@ function creditSession(session, day, usual, baseline, allowHard, hardYesterday, 
   return { profile, target, estimatedZ5 };
 }
 
-/** @param {import('./runs.js').Session[]} sessions @param {string} [targetId] @param {number} [summaryDay] */
-export function dailyCredits(sessions, targetId, summaryDay) {
+/**
+ * @param {import('./runs.js').Session[]} sessions @param {string} [targetId] @param {number} [summaryDay]
+ * @param {number} [since] 가입한 시각(밀리초). 그 앞에 시작한 달리기는 기준(평소 속도·시간·거리, 알림)에만 쓰고 성장·땀방울·도장에는 넣지 않는다.
+ */
+export function dailyCredits(sessions, targetId, summaryDay, since = -Infinity) {
   const days = new Map();
   const speeds = [];
   const distances = [];
   const runningDays = [];
   const rawWeeks = new Map();
+  const pastRaw = new Map();   // 가입 전 날의 부하(주간 알림의 기준에만 쓴다)
   let hardDay = -Infinity;
   let target;
   let battery;
@@ -206,8 +210,11 @@ export function dailyCredits(sessions, targetId, summaryDay) {
   for (let index = 0; index < sessions.length;) {
     const date = sessions[index].day;
     if (summaryDay !== undefined && date > summaryDay && !battery) battery = freshBattery();
-    const day = { raw: 0, load: 0, sweatLoad: 0, time: 0, easy: 0, elapsed: 0, xp: zeros(), totalXp: 0,
-      hill: 0, hard: 0, zoneTime: zeros(), distance: 0 };
+    const book = () => ({ raw: 0, load: 0, sweatLoad: 0, time: 0, easy: 0, elapsed: 0, xp: zeros(), totalXp: 0,
+      hill: 0, hard: 0, zoneTime: zeros(), distance: 0 });
+    const day = book();
+    const pastDay = book();     // 가입 전 달리기는 따로 적는다(가입한 날에 둘이 섞여도 성장에 들어가지 않게)
+    let minutesJoined = 0;
     const weekStart = monday(date);
     while (distances.length && distances[0].date < date - 30) distances.shift();
     let longest = 0;
@@ -226,26 +233,28 @@ export function dailyCredits(sessions, targetId, summaryDay) {
       const allowHard = (longPace > shortPace ? speeds.length : recent.length) >= 5;
       const baseline = Math.max(shortPace, longPace);
       const paceKnown = enough || longPace > shortPace;
-      const elapsedBeforeSession = day.elapsed;
-      const { profile, target: credit, estimatedZ5 } = creditSession(session, day, usual, baseline, allowHard, hardDay === date - 1, targetId, paceKnown);
+      const past = session.start < since;
+      const elapsedBeforeSession = past ? pastDay.elapsed : day.elapsed;
+      const { profile, target: credit, estimatedZ5 } = creditSession(session, past ? pastDay : day, usual, baseline, allowHard, hardDay === date - 1, targetId, paceKnown);
       speeds.push(...profile.paceSamples);
       const firstToday = minutesToday === 0;
       minutesToday += profile.runningMinutes;
-      if (!credit) continue;
+      if (!past) minutesJoined += profile.runningMinutes;
+      if (!credit || past) continue;
 
       const mark = capMark(day);
       const curve = runCurve({ usualMinutes: usual, todayMinutes: elapsedBeforeSession + credit.end,
         dayCapHit: Boolean(mark) }, elapsedBeforeSession + credit.start, credit.perMinute);
-      let recentRaw = day.raw;
-      for (let i = 1; i <= 6; i++) recentRaw += days.get(date - i)?.raw ?? 0;
+      let recentRaw = day.raw + pastDay.raw;
+      for (let i = 1; i <= 6; i++) recentRaw += (days.get(date - i)?.raw ?? 0) + (pastRaw.get(date - i) ?? 0);
       let weeklyBaseline = 0;
       if (weekStart - monday(sessions[0].day) >= 28) {
         for (let i = 1; i <= 4; i++) weeklyBaseline += (rawWeeks.get(weekStart - 7 * i) ?? 0) / 4;
       }
-      target = { ...credit, date, weekStart, distanceOver: longest > 0 && day.distance >= longest * 1.3,
+      target = { ...credit, date, weekStart, distanceOver: longest > 0 && day.distance + pastDay.distance >= longest * 1.3,
         soft: credit.beforeSoft ? clamp(1 - credit.afterSoft / credit.beforeSoft, 0, 1) : 0,
         curve,
-        notices: credit.part.activity === 'walk' ? [] : growthNotices({ usual, noticeUsual, usualKnown, firstRecord: !ranBefore && firstToday && credit.raw > 0, welcomeBack: ranBefore && !longest && firstToday && credit.raw > 0, today: day.elapsed, distance: day.distance, longest,
+        notices: credit.part.activity === 'walk' ? [] : growthNotices({ usual, noticeUsual, usualKnown, firstRecord: !ranBefore && firstToday && credit.raw > 0, welcomeBack: ranBefore && !longest && firstToday && credit.raw > 0, today: day.elapsed + pastDay.elapsed, distance: day.distance + pastDay.distance, longest,
           estimatedZ5, recentRaw, weeklyBaseline, mark, baseline,
           spike: credit.spike, battery: curve.battery.after,
           speedLimit: profile.speedLimit }) };
@@ -256,14 +265,16 @@ export function dailyCredits(sessions, targetId, summaryDay) {
       runningDays.push({ date, minutes: minutesToday });
       if (runningDays.length > 10) runningDays.shift();
     }
-    if (day.hard > 10) hardDay = date;
-    if (day.distance > 0) distances.push({ date, distance: day.distance });
-    if (day.raw > 0 || day.distance > 0) ranBefore = true;
-    if (targetId !== undefined) rawWeeks.set(weekStart, (rawWeeks.get(weekStart) ?? 0) + day.raw);
+    if (day.hard + pastDay.hard > 10) hardDay = date;
+    const metres = day.distance + pastDay.distance;
+    if (metres > 0) distances.push({ date, distance: metres });
+    if (day.raw + pastDay.raw > 0 || metres > 0) ranBefore = true;
+    if (targetId !== undefined) rawWeeks.set(weekStart, (rawWeeks.get(weekStart) ?? 0) + day.raw + pastDay.raw);
+    if (pastDay.raw > 0) pastRaw.set(date, pastDay.raw);
     if (!day.load) continue;
     days.set(date, { raw: day.raw, load: day.load, sweatLoad: day.sweatLoad,
       minutes: day.time, easy: day.easy, xp: day.xp,
-      stamp: minutesToday >= 10 - 1e-9 });   // 하루 10분 이상 달린 날(쉼을 세는 기준)
+      stamp: minutesJoined >= 10 - 1e-9 });   // 하루 10분 이상 달린 날(쉼을 세는 기준). 가입 전 달리기는 세지 않는다
   }
   if (summaryDay !== undefined && !battery) battery = freshBattery();
   return { days, target, battery };

@@ -46,6 +46,17 @@
       ],
       "port": 8792,
       "autoPort": false
+    },
+    {
+      "name": "runee-neck",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "art/캐릭터만들기/도구/save_server.py",
+        "8793",
+        "art/점검/목이음새-2026-11-22/캡처"
+      ],
+      "port": 8793,
+      "autoPort": false
     }
   ]
 }

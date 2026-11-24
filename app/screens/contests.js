@@ -1,7 +1,12 @@
 const TABS = [['battle', '캐릭터 대결'], ['record', '기록 대회']];
-const BATTLE_NOTE = '캐릭터 대결 보상은 게임 안에서 쓰는 것만 있어요.';
-const BATTLE_INFO = ['보상은 땀방울, 칭호, 메달, 스킨처럼 게임 안에서 쓰는 것만 있어요.', '대결에는 달리기로 올린 능력치와 장착한 장비가 쓰여요.'];
+const BATTLE_NOTE = '캐릭터 대결 보상은 게임 안에서만 써요.';
+const BATTLE_INFO = ['보상은 땀방울·칭호·메달·스킨처럼 게임 안에서만 써요.', '대결은 능력치와 장비로 겨뤄요.'];
 const RECORD_NOTE = '기록 대회에는 실제로 달린 기록만 써요.';
+
+// 밤샘 그림(2026-11-24): 대회마다 포스터(ui/poster-<id>.jpg)와 메달(badges/medal-<id>.webp)이 있다. 없는 대회는 그림 없이 그대로.
+const ART_CONTESTS = new Set(['start-cup', 'hill-cup', 'long-cup', 'pet-cup', 'sunrise', 'cherry']);
+const posterUrl = id => (ART_CONTESTS.has(id) ? `assets/ui/poster-${id}.jpg` : null);
+const medalUrl = id => (ART_CONTESTS.has(id) ? `assets/badges/medal-${id}-s.webp` : null);
 
 export function mount(container, ctx) {
   const { catalog, navigate, store, ui } = ctx;
@@ -18,6 +23,16 @@ export function mount(container, ctx) {
   const goToBattle = contestId => navigate('battle', { contestId, gear: '1' }); // 모든 캐릭터 대결에 장착 아이템이 반영된다(장비 수치 없이 겨룸)
   let closeSheet;
   let unsubscribe;
+
+  // 포스터 한 장(위 1/3은 제목 자리로 비어 있다). 안 불러와지면 그림만 빠진다.
+  function posterImg(contest) {
+    const src = posterUrl(contest.id);
+    return src ? h('img', { class: 'rn-contests__poster-img', src, alt: '', loading: 'lazy', onerror: event => event.target.remove() }) : null;
+  }
+  function medalImg(contest, size = 56) {
+    const src = medalUrl(contest.id);
+    return src ? h('img', { class: 'rn-contests__medal', src, alt: '', width: size, height: size, onerror: event => event.target.remove() }) : null;
+  }
 
   function statusBadge(status) {
     if (status === 'open') return badge('지금 가능', 'accent');
@@ -38,12 +53,13 @@ export function mount(container, ctx) {
     closeSheet = sheet({
       title: contest.name,
       body: [
+        posterImg(contest),
         h('div', {}, soon('준비 중이에요')),
         h('p', {}, contest.desc),
         h('div', { class: 'rn-stack' },
           h('h3', { class: 'rn-h3' }, '보상'),
-          h('p', { class: 'rn-sub' }, rewardsText(contest))),
-      ],
+          h('div', { class: 'rn-row' }, medalImg(contest), h('p', { class: 'rn-sub' }, rewardsText(contest)))),
+      ].filter(Boolean),
     });
   }
 
@@ -69,7 +85,7 @@ export function mount(container, ctx) {
         titleWithInfo(h('h2', { class: 'rn-h2' }, '오늘의 대결'), '비슷한 실력끼리 붙어요', INFO.match),
         h('span', { class: 'rn-item__thumb' }, icon('swords'))),
       h('p', { class: 'rn-row' }, icon('clock'), daily.when),
-      h('p', { class: 'rn-sub' }, '달리기로 올린 능력치와 장착한 장비로 겨뤄요'),
+      h('p', { class: 'rn-sub' }, '능력치와 장비로 겨뤄요'),
       h('p', { class: 'rn-row rn-contests__reward' }, icon('gift'), '보상 ', rewardsText(daily)),
       button('대결 보기', () => goToBattle(daily.id), 'primary block'));
 
@@ -78,7 +94,7 @@ export function mount(container, ctx) {
       h('section', { class: 'rn-stack' },
         titleWithInfo(h('h2', { class: 'rn-h2' }, '지금 나갈 수 있는 대결'), '비슷한 실력끼리 붙어요', INFO.match),
         openNow.length ? card(h('div', { class: 'rn-list' }, openNow.map(rowOf)))
-          : empty('지금 열린 대결이 없어요')),
+          : empty('지금 열린 대결이 없어요', null, null, 'ui/empty-no-contest.png')),
       soonList.length ? h('section', { class: 'rn-stack rn-contests__later' },
         h('h2', { class: 'rn-h3' }, '곧 열려요'),
         card(h('div', { class: 'rn-list' }, soonList.map(rowOf)))) : null,
@@ -93,7 +109,7 @@ export function mount(container, ctx) {
   }
 
   function recordList() {
-    if (!records.length) return [empty('열리는 기록 대회가 없어요')];
+    if (!records.length) return [empty('열리는 기록 대회가 없어요', null, null, 'ui/empty-no-contest.png')];
 
     const [featured, ...upcoming] = records.filter(contest => contest.status !== 'later');
     const later = records.filter(contest => contest.status === 'later');
@@ -105,6 +121,7 @@ export function mount(container, ctx) {
     return [
       featured ? h('button', {
         class: 'rn-card rn-card--press rn-contests__poster', type: 'button',
+        style: posterUrl(featured.id) ? { '--rn-poster': `url('assets/ui/poster-${featured.id}.jpg')` } : null,
         onclick: () => showEvent(featured),
       },
       statusBadge(featured.status),
@@ -170,7 +187,7 @@ export function mount(container, ctx) {
     const rewards = h('div', { class: contest.reviewing?.length ? 'rn-grid-2' : 'rn-stack' },
       h('div', { class: 'rn-card rn-card--flat rn-card--tight rn-stack' },
         h('h3', { class: 'rn-h3' }, '게임 안의 보상'),
-        h('p', { class: 'rn-sub' }, rewardsText(contest))),
+        h('div', { class: 'rn-row' }, medalImg(contest), h('p', { class: 'rn-sub' }, rewardsText(contest)))),
       contest.reviewing?.length ? h('div', { class: 'rn-card rn-card--flat rn-card--tight rn-stack' },
         h('h3', { class: 'rn-h3' }, '검토 중'),
         h('div', {}, soon('검토 중이에요(확정 아님)')),
@@ -178,12 +195,13 @@ export function mount(container, ctx) {
     const rules = [
       '직접 입력한 기록은 쓰지 않아요.',
       '참가는 무료예요.',
-      contest.id === 'town' ? '달린 길로 어느 구인지 확인해요. 인증을 공유하지 않아도 참가할 수 있어요.' : null,
+      contest.id === 'town' ? '구는 달린 길로 확인해요.' : null,
       '기록 대회 순위는 실제 기록만으로 정해요.',
       '승부 예측이나 참가비 상금은 없어요.',
     ];
 
     page.append(
+      posterImg(contest),
       h('div', { class: 'rn-stack' },
         h('div', {}, statusBadge(contest.status)),
         h('h1', { class: 'rn-h1' }, contest.name),
@@ -214,11 +232,11 @@ export function mount(container, ctx) {
       unsubscribe = store.subscribe('entries', updateInterest);
       page.append(interest, note('관심 등록은 이 기기에 저장돼요. 알림은 폰 앱에서 받을 수 있어요.', 'bell'));
     } else if (contest.status === 'later') {
-      const later = button('나중에 열 예정이에요', null, 'block');
+      const later = button('열릴 예정', null, 'block');
       later.disabled = true;
       page.append(later);
     } else {
-      { const wait = button('참가 신청은 준비 중이에요', null, 'block'); wait.disabled = true; page.append(wait); }
+      { const wait = button('신청 준비 중', null, 'block'); wait.disabled = true; page.append(wait); }
     }
   }
 

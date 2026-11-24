@@ -4,6 +4,7 @@ import base64, os, sys, http.server, urllib.parse
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 OUT = os.path.join(ROOT, 'art', '캐릭터만들기', '품질올리기', '캡처')
+if len(sys.argv) > 2: OUT = os.path.join(ROOT, sys.argv[2])   # 저장 폴더(프로젝트 맨 위 기준, 2026-11-22)
 
 class H(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k): super().__init__(*a, directory=ROOT, **k)

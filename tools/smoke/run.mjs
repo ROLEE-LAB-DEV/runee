@@ -23,15 +23,20 @@ async function main() {
     'step-m': { type: 'string', default: '8' },
     'interval-ms': { type: 'string', default: '700' },
     out: { type: 'string' },              // 결과를 둘 폴더(기본 tools/smoke/결과)
+    style: { type: 'string' },
+    scale: { type: 'string' },            // 기기 배율(폰은 3). 그림 점검의 "흐림"을 폰처럼 재려면 --scale 3 (2026-11-22)            // 화면 스타일 sport|cozy(설정 값을 매번 그 값으로 둔다, 2026-11-22)
     help: { type: 'boolean', short: 'h' },
   } });
   if (values.help) {
     console.log(`node tools/smoke/run.mjs [--width 360|412] [--only ${screens.join(',')}]
 node tools/smoke/run.mjs --native [--width 412] [--km 0.5]   (폰 앱 흉내)
+[--style sport|cozy]   (화면 스타일을 정해 두고 점검)
+[--scale 3]   (기기 배율. 그림 점검의 흐림을 폰처럼)
 node tools/smoke/run.mjs --phone   (USB로 꽂은 폰의 runee 웹뷰, tools/phone/README.md)`);
     return;
   }
   const mode = values.phone ? 'phone' : values.native ? 'native' : 'web';
+  if (values.style && !['sport', 'cozy'].includes(values.style)) throw new Error('--style은 sport 또는 cozy예요.');
   let width = Number(values.width);
   let height = sizes[width];
   if (mode !== 'phone' && !height) throw new Error('--width는 360 또는 412를 지정해 주세요.');
@@ -61,6 +66,16 @@ node tools/smoke/run.mjs --phone   (USB로 꽂은 폰의 runee 웹뷰, tools/pho
       const startup = newRow('브라우저 초기화');
       events.begin(startup);
       await Promise.all(['Page', 'Runtime', 'Log', 'Network'].map(domain => page.send(`${domain}.enable`)));
+      if (values.style && mode !== 'phone') {
+        // 문서를 열 때마다(견본을 넣고 다시 읽을 때도) 저장된 설정의 화면 스타일을 고른 값으로 둔다
+        await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { const v = ${JSON.stringify(values.style)}; const k = 'runee.v1.settings', t = 'runee.v1.__transaction';
+          const s = JSON.parse(localStorage.getItem(k) || '{}') || {}; s.uiStyle = v; localStorage.setItem(k, JSON.stringify(s));
+          const snap = JSON.parse(localStorage.getItem(t) || 'null');
+          if (snap && snap.settings) { snap.settings = [{ ...(snap.settings[0] || {}), uiStyle: v }]; localStorage.setItem(t, JSON.stringify(snap)); } } catch {}` });
+      }
+      if (values.scale && mode !== 'phone') {
+        await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: Number(values.scale), mobile: true, screenWidth: width, screenHeight: height });
+      }
       if (mode === 'phone') {
         // 폰은 화면 크기를 바꾸지 않는다: 지금 폭을 기준으로 삼는다
         width = await page.eval('window.innerWidth');

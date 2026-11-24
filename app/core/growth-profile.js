@@ -1,3 +1,5 @@
+import { engineRuns } from './run-eligibility.js';
+import { markPastRuns } from './past-runs.js';
 // 엔진 2.x에 넘기는 처음 설정의 시작 몫과, 기록으로 몸을 다시 만드는 일(개발 5차 가, 2026-11-20).
 // 순수 함수만 있어 node에서도 시험할 수 있다. 계산 규칙은 design/A4-성장모델.md 5장.
 //   시작 능력치 = 10 + 5 × (lean − 0.15) / 0.25, 0.1점 단위, 남은 몫은 lean이 큰 칸부터. 합계 5.
@@ -45,7 +47,17 @@ export function withGrowthStart(profile) {
 
 /** 엔진의 options.profile에 넣을 값. 누구나 시작 몫이 있다. */
 export function engineProfile(profile) {
-  return { growth: { start: withGrowthStart(profile).growth.start } };
+  const out = { growth: { start: withGrowthStart(profile).growth.start } };
+  // 가입 시각: 그 앞에 시작한 달리기는 계산 모듈이 성장에서 빼고 내 기준으로만 쓴다(엔진 2.9)
+  const joined = engineJoinedAt(profile?.joinedAt);
+  if (joined) out.joinedAt = joined;
+  return out;
+}
+
+/** 계산 모듈이 받는 모양(시간대가 붙은 ISO 시각)으로. 쓸 수 없으면 null */
+export function engineJoinedAt(joinedAt) {
+  const time = Date.parse(joinedAt);
+  return typeof joinedAt === 'string' && Number.isFinite(time) ? new Date(time).toISOString() : null;
 }
 
 /** 엔진 옵션 { now?, profile } */
@@ -80,13 +92,13 @@ export function stageWithFloor(engine, body, character) {
 
 /** 성장에 반영한 기록(applied)으로 몸을 처음부터 다시 만든다. 기록이 없으면 시작 몫만 든 몸. */
 export function rebuildFromRuns(engine, runs, profile, now = new Date()) {
-  const applied = (Array.isArray(runs) ? runs : []).filter(r => r && r.applied);
-  return cleanBody(engine.rebuildBody(applied, engineOptions(profile, now)));
+  return cleanBody(engine.rebuildBody(engineRuns(runs), engineOptions(profile, now)));
 }
 
 /** 앱을 열거나 백업을 불러올 때 반영한 기록으로 몸과 단계를 다시 계산한다. */
 export function rebuildStoredBody(store, engine, now = new Date()) {
   if (!store.get('app')?.onboarded) return;
+  markPastRuns(store); // 가입 전 기록이 성장에 들어가 있던 자료를 바로잡는다(이미 준 땀방울·선물은 그대로)
   const body = rebuildFromRuns(engine, store.get('runs', []) || [], store.get('profile'), now);
   store.set('body', body);
   const character = store.get('character');

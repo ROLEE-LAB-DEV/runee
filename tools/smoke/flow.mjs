@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { until } from './browser.mjs';
 
 // These helpers execute inside the app tab through Runtime.evaluate.
@@ -73,6 +74,8 @@ export async function flow(page, url, only, step) {
       if (!Number.isInteger(count) || count < 2 || count > 40) throw new Error(`처음 설정 단계 수를 읽지 못했어요. (${current})`);
     });
     const advance = async () => {
+      // 처음 설정의 연속 누름 방지 시간(300ms)을 지난 뒤 다음 단추를 누른다.
+      await sleep(310);
       const next = await page.eval(`(() => {
         const page = document.querySelector('.rn-onboarding');
         const name = page.querySelector('#rn-onboarding-name');
@@ -87,7 +90,7 @@ export async function flow(page, url, only, step) {
         return page.querySelector('footer button')?.textContent.trim()
           ?? [...page.querySelectorAll('button')].at(-1)?.textContent.trim();
       })()`);
-      if (!['다음', '캐릭터 만들기', '나중에', '시작하기'].includes(next)) {
+      if (!['다음', '캐릭터 만들기', '나중에', '연결하지 않고 넘어가기', '시작하기'].includes(next)) {
         throw new Error(`처음 설정 진행 버튼을 찾지 못했어요. (${next})`);
       }
       await control(next, '.rn-onboarding');
@@ -113,7 +116,7 @@ export async function flow(page, url, only, step) {
     if (!only) {
       await check('run', '오늘의 훈련 (기록 없음)', async () => {
         await to('run', '달리기');
-        await control('견본 기록으로 해 보기', '#screen', false);
+        await control('견본으로 해 보기', '#screen', false);
       });
     }
   });

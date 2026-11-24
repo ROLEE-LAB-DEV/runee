@@ -10,6 +10,7 @@
 .pm-pic img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .pm-pic.is-silhouette img { filter: brightness(0) opacity(.3); }
 .pm-fallback { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--c-surface-2); font-weight: var(--fw-heavy); }
+.pm__stage[data-bg] { background: var(--rn-moment-bg) center / cover no-repeat; }   /* 순간 배경(core/stage-bg.js) */
 .pm--rare .pm__stage { animation: pm-glow 1.8s ease-out both; }
 @keyframes pm-glow { 0% { box-shadow: 0 0 0 0 rgba(255, 200, 90, 0); } 40% { box-shadow: 0 0 40px 12px rgba(255, 200, 90, .55); } 100% { box-shadow: 0 0 0 0 rgba(255, 200, 90, 0); } }
 @media (prefers-reduced-motion: reduce) { .pm--rare .pm__stage { animation: none; } }

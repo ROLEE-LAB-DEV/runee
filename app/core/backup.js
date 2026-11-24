@@ -57,7 +57,7 @@ export function restoreBackup(store, engine, backup, { now = new Date() } = {}) 
   const { data, storeVersion } = validate(backup);
   const needsMigration = storeVersion < STORE_VERSION;
   if ((needsMigration || data.app.onboarded) && (!engine?.rebuildBody || !engine?.stageOf)) {
-    throw new BackupError('능력치를 다시 계산할 준비가 아직 안 됐어요. 잠시 뒤 다시 시도해 주세요.');
+    throw new BackupError('아직 불러오는 중이에요. 잠시 뒤 다시 시도해 주세요.');
   }
   const previousKeys = store.keys();
   store.transaction(draft => {

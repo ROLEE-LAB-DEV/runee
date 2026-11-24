@@ -3,10 +3,9 @@ import { PETS as ENGINE_PETS } from '../../engine/lib/pet.js';
 // 아이템·대회·상점의 견본 목록(앱에 들어 있는 고정 자료). 이용자가 가진 것은 store 'inventory'에 있다.
 // 수치(bonus)는 캐릭터 대결에서만 반영된다. 상한은 게임 방의 engine.gearBonus가 정한다.
 // art: app/assets/ 아래 경로(캐릭터 방이 채움). proto: 시제품 그림 이름(임시 대체, 없으면 글자 자리표시).
-const ART_OF = { 'badge-steady-1': 'medal-5k', 'badge-steady-2': 'medal-10k', 'badge-steady-3': 'medal-100days', 'badge-volume-1': 'tattoo-wave', 'badge-volume-2': 'tattoo-wing', 'badge-volume-3': 'tattoo-mountain' };
-const ART = Object.fromEntries(['shoes-1','shoes-2','shoes-3','shoes-4','top-1','top-2','top-3','top-4','acc-headband','acc-sunglasses','acc-cap','acc-watch','medal-5k','medal-10k','medal-win','medal-100days','tattoo-wing','tattoo-wave','tattoo-mountain','tattoo-bolt','pet-dog','pet-cat','pet-bird'].map(i => [i, i])); Object.assign(ART, ART_OF); // 그림 이름은 캐릭터 모듈(character.itemSrc)이 정한다. 그림체가 바뀌면 이 표만 본다
+const ART = Object.fromEntries(['shoes-1','shoes-2','shoes-3','shoes-4','top-1','top-2','top-3','top-4','acc-headband','acc-sunglasses','acc-cap','acc-watch','medal-5k','medal-10k','medal-win','medal-100days','tattoo-wing','tattoo-wave','tattoo-mountain','tattoo-bolt','pet-dog','pet-cat','pet-bird'].map(i => [i, i])); // 그림 이름은 캐릭터 모듈(character.itemSrc)이 정한다. 그림체가 바뀌면 이 표만 본다
 const it = (id, slot, name, grade, bonus, proto, how, extra = {}) =>
-  ({ id, slot, name, grade, bonus, art: ART[id] ? `items/${ART[id]}.png` : null, proto, how, source: extra.source || 'run', paid: false, ...extra });
+  ({ id, slot, name, grade, bonus, art: extra.art ?? (ART[id] ? `items/${ART[id]}.png` : null), proto, how, source: extra.source || 'run', paid: false, ...extra });
 
 // 메달 아이템(엔진의 메달 표에서 만든다). art는 배지·메달 그림 폴더.
 const COURSE_NAME = { 'river-5k': '강변 5km', 'hill-5k': '언덕 5km', 'final-hill-10k': '막판 언덕 10km' };
@@ -38,12 +37,12 @@ export const ITEMS = [
   it('acc-watch', 'accessory', '러닝 시계', 2, { cardio: 0.2 }, 'item-acc-watch', '주간 목표 4·6·8번째 달성 때 고르기', { source: 'weekly-goal' }),
   // 배지(B3 4-2): 꾸준함 배지 칸(slot medal)·훈련량 배지 칸(slot tattoo). 성능은 늘 기록 전체로 다시 센 값을 따른다(core/badges.js).
   // 예전 id(medal-steady-*, medal-100days, tattoo-wave/wing/mountain)는 core/app.js migrateIds가 새 id로 옮긴다.
-  it('badge-steady-1', 'medal', '꾸준함 배지 Ⅰ', 0, { tempo: 0.1 }, 'medal-5k', '달린 날 누적 12일', { source: 'badge', badge: true, unlock: { stampDays: 12 } }),
-  it('badge-steady-2', 'medal', '꾸준함 배지 Ⅱ', 1, { tempo: 0.15 }, 'medal-10k', '달린 날 누적 40일', { source: 'badge', badge: true, unlock: { stampDays: 40 } }),
-  it('badge-steady-3', 'medal', '100일 배지', 2, { tempo: 0.2 }, 'medal-100days', '달린 날 누적 100일', { source: 'badge', badge: true, unlock: { stampDays: 100 } }),
-  it('badge-volume-1', 'tattoo', '훈련량 배지 Ⅰ', 0, { endurance: 0.1 }, 'tattoo-wave', '달리기 땀방울 누적 360', { source: 'badge', badge: true, hideable: true, unlock: { runSweat: 360 } }),
-  it('badge-volume-2', 'tattoo', '훈련량 배지 Ⅱ', 1, { sprint: 0.15 }, 'tattoo-wing', '달리기 땀방울 누적 1,100', { source: 'badge', badge: true, hideable: true, unlock: { runSweat: 1100 } }),
-  it('badge-volume-3', 'tattoo', '훈련량 배지 Ⅲ', 2, { legs: 0.2 }, 'tattoo-mountain', '달리기 땀방울 누적 3,000', { source: 'badge', badge: true, hideable: true, unlock: { runSweat: 3000 } }),
+  it('badge-steady-1', 'medal', '꾸준함 배지 Ⅰ', 0, { tempo: 0.1 }, 'medal-5k', '달린 날 누적 12일', { source: 'badge', art: 'badges/badge-steady-1-s.webp', badge: true, unlock: { stampDays: 12 } }),
+  it('badge-steady-2', 'medal', '꾸준함 배지 Ⅱ', 1, { tempo: 0.15 }, 'medal-10k', '달린 날 누적 40일', { source: 'badge', art: 'badges/badge-steady-2-s.webp', badge: true, unlock: { stampDays: 40 } }),
+  it('badge-steady-3', 'medal', '100일 배지', 2, { tempo: 0.2 }, 'medal-100days', '달린 날 누적 100일', { source: 'badge', art: 'badges/badge-steady-3-s.webp', badge: true, unlock: { stampDays: 100 } }),
+  it('badge-volume-1', 'tattoo', '훈련량 배지 Ⅰ', 0, { endurance: 0.1 }, 'tattoo-wave', '달려서 모은 땀방울 360', { source: 'badge', art: 'badges/badge-volume-1-s.webp', badge: true, hideable: true, unlock: { runSweat: 360 } }),
+  it('badge-volume-2', 'tattoo', '훈련량 배지 Ⅱ', 1, { sprint: 0.15 }, 'tattoo-wing', '달려서 모은 땀방울 1,100', { source: 'badge', art: 'badges/badge-volume-2-s.webp', badge: true, hideable: true, unlock: { runSweat: 1100 } }),
+  it('badge-volume-3', 'tattoo', '훈련량 배지 Ⅲ', 2, { legs: 0.2 }, 'tattoo-mountain', '달려서 모은 땀방울 3,000', { source: 'badge', art: 'badges/badge-volume-3-s.webp', badge: true, hideable: true, unlock: { runSweat: 3000 } }),
   // 기록 기념 표시(성능 0, B3 4-2): 첫 5km·10km는 배지 목록에 넣지 않고 그 기록에 붙는 기념으로만 남긴다
   it('medal-5k', 'medal', '첫 5km 기록 기념', 0, {}, 'medal-5k', '한 번에 5km 이상 달림', { source: 'keepsake', keepsake: true }),
   it('medal-10k', 'medal', '첫 10km 기록 기념', 0, {}, 'medal-10k', '한 번에 10km 이상 달림', { source: 'keepsake', keepsake: true }),
@@ -55,19 +54,46 @@ export const ITEMS = [
   it('pet-bird', 'pet', '작은 새', 1, {}, 'pet-bird', '(보관)', { source: 'start', hidden: true }),
   // 겉모습(수치 0, B3 1-4): 의류 세트는 outfit 슬롯, 신발·액세서리는 색 바꾸기(코드). 고른 값은 store 'appearance'.skin
   it('outfit-basic', 'outfit', '기본 러닝복', 0, {}, 'item-top-1', '처음 설정 선물', { source: 'start', color: '#6bb7ff', key: 'basic' }),
-  it('outfit-dawn', 'outfit', '새벽 러닝복 세트', 0, {}, 'item-top-2', '땀방울 400 또는 상점(4,400원)', { source: 'shop', color: '#5fd3b0', price: 4400, sweat: 400, key: 'dawn' }),
-  it('outfit-sunset', 'outfit', '노을 러닝복 세트', 0, {}, 'item-jacket', '땀방울 400 또는 상점(6,600원)', { source: 'shop', color: '#ff7a59', price: 6600, sweat: 400, key: 'sunset' }),
-  it('outfit-winter', 'outfit', '겨울 러닝복 세트', 0, {}, 'item-top-4', '땀방울 400 또는 상점(9,900원)', { source: 'shop', color: '#4a6fd8', price: 9900, sweat: 400, key: 'winter' }),
+  it('outfit-dawn', 'outfit', '새벽 배색 러닝복', 0, {}, 'item-top-2', '땀방울 400 또는 상점(4,400원)', { source: 'shop', color: '#9cc3ee', price: 4400, sweat: 400, key: 'dawn' }),
+  it('outfit-sunset', 'outfit', '노을 배색 러닝복', 0, {}, 'item-jacket', '땀방울 400 또는 상점(6,600원)', { source: 'shop', color: '#ee8a66', price: 6600, sweat: 400, key: 'sunset' }),
+  it('outfit-winter', 'outfit', '밤길 배색 러닝복', 0, {}, 'item-top-4', '땀방울 400 또는 상점(9,900원)', { source: 'shop', color: '#2c3b66', price: 9900, sweat: 400, key: 'winter' }),
+  it('outfit-river-mint', 'outfit', '강변 민트 배색 러닝복', 0, {}, null, '땀방울 400 또는 상점(6,600원)', { source: 'shop', color: '#8fd6c3', price: 6600, sweat: 400, key: 'river-mint' }),
+  it('outfit-cherry-pink', 'outfit', '벚꽃 분홍 배색 러닝복', 0, {}, null, '땀방울 400 또는 상점(6,600원)', { source: 'shop', color: '#f3b9c4', price: 6600, sweat: 400, key: 'cherry-pink' }),
+  it('outfit-maple', 'outfit', '단풍 주황 배색 러닝복', 0, {}, null, '땀방울 400 또는 상점(6,600원)', { source: 'shop', color: '#e07b3c', price: 6600, sweat: 400, key: 'maple' }),
+  it('outfit-dawn-slate', 'outfit', '새벽 회청 배색 러닝복', 0, {}, null, '땀방울 400 또는 상점(6,600원)', { source: 'shop', color: '#7d93a8', price: 6600, sweat: 400, key: 'dawn-slate' }),
+  it('outfit-forest', 'outfit', '숲길 초록 배색 러닝복', 0, {}, null, '땀방울 400 또는 상점(6,600원)', { source: 'shop', color: '#4f7a5a', price: 6600, sweat: 400, key: 'forest' }),
+  it('outfit-city-mono', 'outfit', '도심 흑백 배색 러닝복', 0, {}, null, '땀방울 400 또는 상점(6,600원)', { source: 'shop', color: '#2b2b2e', price: 6600, sweat: 400, key: 'city-mono' }),
+  // 첫 모양 옷(2026-11-24 사용자 결정, research/52 7장): 그림이 따로 있는 기본 남색 한 벌을 첫날 무료로 준다(처음 설정 선물 STARTER_IDS, 기존 이용자는 core/app.js migrateJacketGift가 다음 실행 때 준다).
+  //   같은 칸(옷)이라 배색 러닝복과 둘 중 하나만 입는다. 팔지 않는다(상점 값 없음). 다른 배색은 재킷 옷 지도가 오면 상품으로 더한다(tint.js OUTFIT_PALETTES.jacket).
+  it('outfit-jacket', 'outfit', '높은 깃 러닝 재킷', 0, {}, null, '처음 설정 선물', { source: 'start', color: '#27324f', key: 'jacket', shape: true }),
+  // 달려서 받는 한 벌 옷 둘(2026-11-24 5차, 사용자 결정). 능력치 0, 팔지 않는다(상점 값 없음). 같은 칸(옷)이라 배색 러닝복·재킷과 둘 중 하나만 입는다.
+  //   레이스 킷: 4단계에 처음 닿으면 받는다(이미 4단계 이상이면 다음 실행 때, core/milestones.js). 하프집: 첫 주간 목표를 채우면 받는다(정해서 줌, 무작위 아님).
+  it('outfit-race', 'outfit', '레이스 킷', 0, {}, null, '4단계에 처음 오르면 받아요', { source: 'milestone', color: '#2a55c4', key: 'race', shape: true, unlock: { stage: 4 } }),
+  it('outfit-halfzip', 'outfit', '넥워머 하프집', 0, {}, null, '첫 주간 목표를 채우면 받아요', { source: 'milestone', color: '#7a2a3a', key: 'halfzip', shape: true, unlock: { weekGoal: 1 } }),
+  // 가슴 패치 7종(2026-11-24 밤샘 그림, 겉모습·능력치 0). 번호표와 가슴의 같은 자리에 하나만 단다(appearance.patch / bib). slot 'patch'.
+  //   완주 패치 3: 한 번에 5km·10km·하프 이상 달린 기록이 있으면 받는다(B3 4-2 기록 기념과 같은 규칙, core/milestones.js). 달리기로만 얻고 팔지 않는다.
+  //   크루 패치 3: 땀방울 상점(소품 값 150). 레이스 기념 패치: 5단계 첫 달성 때 영구로 받는다(research/52 4장, 팔지 않는다).
+  it('patch-finish-5k', 'patch', '5km 완주 패치', 0, {}, null, '한 번에 5km 이상 달림', { source: 'milestone', patch: true, unlock: { longestM: 5000 } }),
+  it('patch-finish-10k', 'patch', '10km 완주 패치', 0, {}, null, '한 번에 10km 이상 달림', { source: 'milestone', patch: true, unlock: { longestM: 10000 } }),
+  it('patch-finish-half', 'patch', '하프 완주 패치', 0, {}, null, '한 번에 21.1km 이상 달림', { source: 'milestone', patch: true, unlock: { longestM: 21097 } }),
+  it('patch-race-day', 'patch', '레이스 기념 패치', 0, {}, null, '5단계에 처음 오르면 받아요', { source: 'milestone', patch: true, unlock: { stage: 5 } }),
+  it('patch-crew-wave', 'patch', '물결 크루 패치', 0, {}, null, '땀방울 150', { source: 'shop', patch: true, sweat: 150 }),
+  it('patch-crew-mountain', 'patch', '산길 크루 패치', 0, {}, null, '땀방울 150', { source: 'shop', patch: true, sweat: 150 }),
+  it('patch-crew-bolt', 'patch', '러닝화 크루 패치', 0, {}, null, '땀방울 150', { source: 'shop', patch: true, sweat: 150 }),
   it('skin-shoes-white', 'skinShoes', '흰 신발', 0, {}, 'item-shoe-1', '땀방울 150', { source: 'shop', color: '#f4f4f4', sweat: 150, lookSlot: 'shoes' }),
   it('skin-shoes-neon', 'skinShoes', '형광 신발', 0, {}, 'item-shoe-1', '땀방울 150', { source: 'shop', color: '#c6ff3d', sweat: 150, lookSlot: 'shoes' }),
   it('skin-shoes-black', 'skinShoes', '검정 신발', 0, {}, 'item-shoe-1', '땀방울 150', { source: 'shop', color: '#2b2b33', sweat: 150, lookSlot: 'shoes' }),
+  it('skin-shoes-lavender', 'skinShoes', '라벤더 신발', 0, {}, null, '땀방울 150', { source: 'shop', color: '#b9a7d9', sweat: 150, lookSlot: 'shoes' }),
+  it('skin-shoes-olive', 'skinShoes', '올리브 신발', 0, {}, null, '땀방울 150', { source: 'shop', color: '#7b8a5a', sweat: 150, lookSlot: 'shoes' }),
+  it('skin-shoes-clay', 'skinShoes', '클레이 신발', 0, {}, null, '땀방울 150', { source: 'shop', color: '#c4553a', sweat: 150, lookSlot: 'shoes' }),
+  it('skin-shoes-stone', 'skinShoes', '돌빛 신발', 0, {}, null, '땀방울 150', { source: 'shop', color: '#8a98a8', sweat: 150, lookSlot: 'shoes' }),
   it('skin-acc-red', 'skinAccessory', '빨강 액세서리', 0, {}, 'item-acc-visor', '땀방울 100', { source: 'shop', color: '#e8453c', sweat: 100, lookSlot: 'accessory' }),
   it('pet-bandana-red', 'petWear', '빨간 반다나', 0, {}, 'pet-dog', '땀방울 100', { source: 'shop', sweat: 100, wear: 'bandana-red', color: '#e8453c' }),
   it('pet-bandana-yellow', 'petWear', '노란 반다나', 0, {}, 'pet-dog', '땀방울 100', { source: 'shop', sweat: 100, wear: 'bandana-yellow', color: '#f5c518' }),
   // 2차 펫 꾸미기: 러닝 조끼(땀방울 150), 단짝 반다나(숨은 배지 hidden-pet-30 보상, 한정). 둘 다 능력치 0
   it('pet-vest', 'petWear', '러닝 조끼', 0, {}, 'pet-dog', '땀방울 150', { source: 'shop', sweat: 150, wear: 'vest', phase: 2 }),
   it('pet-bandana-buddy', 'petWear', '단짝 반다나', 0, {}, 'pet-dog', '숨은 배지 보상(한정)', { source: 'badge', wear: 'bandana-buddy', phase: 2, secret: true, color: '#8e6bd8' }),
-  // 2차 한정 겉모습(숨은 배지 보상, 능력치 0, 팔지 않는다). look = 머리 덧그림 이름(character/assemble.js). 손목 밴드는 몸에 그리지 않고 기념 목록에만 둔다.
+  // 2차 한정 겉모습(숨은 배지 보상, 능력치 0, 팔지 않는다). look = 머리 덧그림 이름(옛 조립 그림 값, 지금은 그리지 않음). 손목 밴드는 몸에 그리지 않고 기념 목록에만 둔다.
   it('acc-dawn-cap', 'skinAccessory', '새벽빛 러닝 캡', 0, {}, 'item-acc-visor', '숨은 배지 "해가 뜬 뒤의 길" 보상(한정)', { source: 'badge', lookSlot: 'accessory', look: 'cap-dawn', phase: 2, secret: true }),
   it('acc-newyear-band', 'skinAccessory', '새해 머리띠', 0, {}, 'item-acc-band', '숨은 배지 "새해 첫 발" 보상(한정)', { source: 'badge', lookSlot: 'accessory', look: 'headband-newyear', phase: 2, secret: true }),
   it('acc-seven-band', 'keepsake', '일곱 요일 손목 밴드', 0, {}, 'item-acc-watch', '숨은 배지 "일주일을 한 바퀴" 보상(한정)', { source: 'badge', keepsake: true, phase: 2, secret: true }),
@@ -75,16 +101,16 @@ export const ITEMS = [
   it('skin-acc-blue', 'skinAccessory', '파랑 액세서리', 0, {}, 'item-acc-visor', '땀방울 100', { source: 'shop', color: '#3b82f6', sweat: 100, lookSlot: 'accessory' }),
   // 완주 선물의 겉모습 조각(개발 5차 라, A5 3-1). 능력치 0, 팔지 않는다(상점 목록에 없음). rarity: 'basic' 80% · 'rare' 20%(엔진이 정함).
   // 어떤 조각인지는 core/gift-grant.js가 이용자 번호·날짜로 정한다(가지지 않은 것 가운데서).
-  it('gift-shoes-sky', 'skinShoes', '하늘색 신발', 0, {}, 'item-shoe-1', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#8fd3ff', lookSlot: 'shoes' }),
-  it('gift-shoes-coral', 'skinShoes', '산호색 신발', 0, {}, 'item-shoe-1', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#ff8f7a', lookSlot: 'shoes' }),
-  it('gift-shoes-sand', 'skinShoes', '모래색 신발', 0, {}, 'item-shoe-1', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#e3c99a', lookSlot: 'shoes' }),
-  it('gift-acc-mint', 'skinAccessory', '민트 액세서리', 0, {}, 'item-acc-visor', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#5fd3b0', lookSlot: 'accessory' }),
-  it('gift-acc-lemon', 'skinAccessory', '레몬 액세서리', 0, {}, 'item-acc-visor', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#f5d94a', lookSlot: 'accessory' }),
-  it('gift-acc-plum', 'skinAccessory', '자두색 액세서리', 0, {}, 'item-acc-visor', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#9b5fc0', lookSlot: 'accessory' }),
-  it('gift-shoes-dawn', 'skinShoes', '새벽노을 신발', 0, {}, 'item-shoe-1', '완주 선물(희귀)', { source: 'gift', secret: true, rarity: 'rare', color: '#ff9e6b', lookSlot: 'shoes' }),
-  it('gift-shoes-night', 'skinShoes', '밤하늘 신발', 0, {}, 'item-shoe-1', '완주 선물(희귀)', { source: 'gift', secret: true, rarity: 'rare', color: '#2c3e8f', lookSlot: 'shoes' }),
-  it('gift-acc-gold', 'skinAccessory', '금빛 액세서리', 0, {}, 'item-acc-visor', '완주 선물(희귀)', { source: 'gift', secret: true, rarity: 'rare', color: '#d4a62a', lookSlot: 'accessory' }),
-  it('gift-acc-aurora', 'skinAccessory', '오로라 액세서리', 0, {}, 'item-acc-visor', '완주 선물(희귀)', { source: 'gift', secret: true, rarity: 'rare', color: '#3fc9c0', lookSlot: 'accessory' }),
+  it('gift-shoes-sky', 'skinShoes', '하늘색 신발', 0, {}, 'item-shoe-1', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#8fd3ff', lookSlot: 'shoes', iconBase: 'skin-shoes-white' }),
+  it('gift-shoes-coral', 'skinShoes', '산호색 신발', 0, {}, 'item-shoe-1', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#ff8f7a', lookSlot: 'shoes', iconBase: 'skin-shoes-white' }),
+  it('gift-shoes-sand', 'skinShoes', '모래색 신발', 0, {}, 'item-shoe-1', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#e3c99a', lookSlot: 'shoes', iconBase: 'skin-shoes-white' }),
+  it('gift-acc-mint', 'skinAccessory', '민트 액세서리', 0, {}, 'item-acc-visor', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#5fd3b0', lookSlot: 'accessory', iconBase: 'skin-acc-red' }),
+  it('gift-acc-lemon', 'skinAccessory', '레몬 액세서리', 0, {}, 'item-acc-visor', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#f5d94a', lookSlot: 'accessory', iconBase: 'skin-acc-red' }),
+  it('gift-acc-plum', 'skinAccessory', '자두색 액세서리', 0, {}, 'item-acc-visor', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#9b5fc0', lookSlot: 'accessory', iconBase: 'skin-acc-red' }),
+  it('gift-shoes-dawn', 'skinShoes', '새벽노을 신발', 0, {}, 'item-shoe-1', '완주 선물(희귀)', { source: 'gift', secret: true, rarity: 'rare', color: '#ff9e6b', lookSlot: 'shoes', iconBase: 'skin-shoes-white' }),
+  it('gift-shoes-night', 'skinShoes', '밤하늘 신발', 0, {}, 'item-shoe-1', '완주 선물(희귀)', { source: 'gift', secret: true, rarity: 'rare', color: '#2c3e8f', lookSlot: 'shoes', iconBase: 'skin-shoes-white' }),
+  it('gift-acc-gold', 'skinAccessory', '금빛 액세서리', 0, {}, 'item-acc-visor', '완주 선물(희귀)', { source: 'gift', secret: true, rarity: 'rare', color: '#d4a62a', lookSlot: 'accessory', iconBase: 'skin-acc-red' }),
+  it('gift-acc-aurora', 'skinAccessory', '오로라 액세서리', 0, {}, 'item-acc-visor', '완주 선물(희귀)', { source: 'gift', secret: true, rarity: 'rare', color: '#3fc9c0', lookSlot: 'accessory', iconBase: 'skin-acc-red' }),
 ];
 /** 완주 선물로만 얻는 겉모습 조각 */
 export const GIFT_LOOKS = ITEMS.filter(i => i.source === 'gift');
@@ -96,7 +122,7 @@ export function giftGearTemplate(slot, grade, stat) {
 export const itemById = id => ITEMS.find(i => i.id === id);
 
 // 처음 설정 직후 받는 것(시작 지급)
-export const STARTER_IDS = ['shoes-1', 'top-1', 'acc-headband', 'outfit-basic']; // 펫은 처음 설정이 아니라 첫 주 만남에서 고른다(7차)
+export const STARTER_IDS = ['shoes-1', 'top-1', 'acc-headband', 'outfit-basic', 'outfit-jacket']; // 펫은 처음 설정이 아니라 첫 주 만남에서 고른다(7차)
 /** 펫 이름(품종): 엔진 표의 이름 그대로 */
 export const petLabel = item => item?.name ?? '펫';
 /** 2차 전용(phase: 2)이거나 숨겨진 보상(secret)을 목록에서 걸러 낸다: 2차가 꺼져 있으면 2차 것은 안 보이고, 보상은 가졌을 때만 보인다 */
@@ -105,26 +131,52 @@ export const visibleItem = (item, phase2, owned = false) => !(item.phase === 2 &
 // 상점. 돈으로 사는 것은 외형 중심이고 확정 상품이다. 결제는 아직 "준비 중"이다. 땀방울(달려서 모음)로 사는 것도 있다.
 export const SHOP = {
   notSold: ['능력치', '성장 속도', '성장 한도 늘리기', '능력치가 붙은 장비(모든 등급)', '배지·펫의 능력치', '땀방울·재료', '한정 스킨', '뽑기 상품', '대결 횟수·결과'],
+  // 새 배색 6종 가운데 처음 상점에 여는 것은 강변 민트·도심 흑백·단풍 주황 3종(2026-11-24 사용자 결정). 벚꽃 분홍은 벚꽃 주간 보상으로 남겨 두고(이벤트 기능 전까지 닫음), 새벽 회청·숲길 초록은 다음 차례(hidden: true = 상점 목록에서 감춤, 카탈로그에는 남김).
   money: [  // 돈으로 사는 것은 겉모습·인증 틀·지도 모습·펫 꾸미기뿐이다(B3 2장). 능력치가 붙은 장비는 어떤 등급도 팔지 않는다.
-    { id: 'outfit-dawn', name: '새벽 러닝복 세트', price: 4400, cat: '러닝복' },
-    { id: 'outfit-sunset', name: '노을 러닝복 세트', price: 6600, cat: '러닝복' },
-    { id: 'outfit-winter', name: '겨울 러닝복 세트', price: 9900, cat: '러닝복' },
+    { id: 'outfit-dawn', name: '새벽 배색 러닝복', price: 4400, cat: '러닝복' },
+    { id: 'outfit-sunset', name: '노을 배색 러닝복', price: 6600, cat: '러닝복' },
+    { id: 'outfit-winter', name: '밤길 배색 러닝복', price: 9900, cat: '러닝복' },
+    { id: 'outfit-river-mint', name: '강변 민트 배색 러닝복', price: 6600, cat: '러닝복' },
+    { id: 'outfit-cherry-pink', name: '벚꽃 분홍 배색 러닝복', price: 6600, cat: '러닝복', hidden: true },
+    { id: 'outfit-maple', name: '단풍 주황 배색 러닝복', price: 6600, cat: '러닝복' },
+    { id: 'outfit-dawn-slate', name: '새벽 회청 배색 러닝복', price: 6600, cat: '러닝복', hidden: true },
+    { id: 'outfit-forest', name: '숲길 초록 배색 러닝복', price: 6600, cat: '러닝복', hidden: true },
+    { id: 'outfit-city-mono', name: '도심 흑백 배색 러닝복', price: 6600, cat: '러닝복' },
     { id: 'frame-night', name: '야경 지도 테마', price: 2200, cat: '꾸미기', later: true },
     { id: 'frame-cherry', name: '벚꽃 인증 틀', price: 1200, cat: '꾸미기', later: true },
   ],
   // 땀방울 상점(B2 4-2): 겉모습 3벌 각 400, 인증 틀 2개 각 100, 미니맵 테마 1개 200. 보유 상한 800
   sweat: [
-    { id: 'outfit-dawn', name: '새벽 러닝복 세트', price: 400, cat: '러닝복' },
-    { id: 'outfit-sunset', name: '노을 러닝복 세트', price: 400, cat: '러닝복' },
-    { id: 'outfit-winter', name: '겨울 러닝복 세트', price: 400, cat: '러닝복' },
+    { id: 'outfit-dawn', name: '새벽 배색 러닝복', price: 400, cat: '러닝복' },
+    { id: 'outfit-sunset', name: '노을 배색 러닝복', price: 400, cat: '러닝복' },
+    { id: 'outfit-winter', name: '밤길 배색 러닝복', price: 400, cat: '러닝복' },
+    { id: 'outfit-river-mint', name: '강변 민트 배색 러닝복', price: 400, cat: '러닝복' },
+    { id: 'outfit-cherry-pink', name: '벚꽃 분홍 배색 러닝복', price: 400, cat: '러닝복', hidden: true },
+    { id: 'outfit-maple', name: '단풍 주황 배색 러닝복', price: 400, cat: '러닝복' },
+    { id: 'outfit-dawn-slate', name: '새벽 회청 배색 러닝복', price: 400, cat: '러닝복', hidden: true },
+    { id: 'outfit-forest', name: '숲길 초록 배색 러닝복', price: 400, cat: '러닝복', hidden: true },
+    { id: 'outfit-city-mono', name: '도심 흑백 배색 러닝복', price: 400, cat: '러닝복' },
     { id: 'frame-cloud', name: '구름 인증 틀', price: 100, cat: '꾸미기' },
     { id: 'frame-cherry-s', name: '벚꽃 인증 틀', price: 100, cat: '꾸미기' },
+    { id: 'frame-night-river', name: '강변 야경 틀', price: 100, cat: '꾸미기' },
+    { id: 'frame-first-snow', name: '첫눈 틀', price: 100, cat: '꾸미기' },
+    { id: 'frame-autumn-leaves', name: '단풍 틀', price: 100, cat: '꾸미기' },
     { id: 'frame-night-s', name: '야경 지도 테마', price: 200, cat: '꾸미기' },
+    { id: 'frame-map-dawn', name: '새벽 지도 테마', price: 200, cat: '꾸미기' },
+    { id: 'frame-map-sunset', name: '노을 지도 테마', price: 200, cat: '꾸미기' },
+    { id: 'frame-map-snow', name: '눈길 지도 테마', price: 200, cat: '꾸미기' },
+    { id: 'patch-crew-wave', name: '물결 크루 패치', price: 150, cat: '패치' },
+    { id: 'patch-crew-mountain', name: '산길 크루 패치', price: 150, cat: '패치' },
+    { id: 'patch-crew-bolt', name: '러닝화 크루 패치', price: 150, cat: '패치' },
     { id: 'skin-shoes-white', name: '흰 신발', price: 150, cat: '스킨' },
     { id: 'skin-shoes-neon', name: '형광 신발', price: 150, cat: '스킨' },
     { id: 'skin-shoes-black', name: '검정 신발', price: 150, cat: '스킨' },
-    { id: 'skin-acc-red', name: '빨강 액세서리', price: 100, cat: '스킨' },
-    { id: 'skin-acc-blue', name: '파랑 액세서리', price: 100, cat: '스킨' },
+    { id: 'skin-shoes-lavender', name: '라벤더 신발', price: 150, cat: '스킨' },
+    { id: 'skin-shoes-olive', name: '올리브 신발', price: 150, cat: '스킨' },
+    { id: 'skin-shoes-clay', name: '클레이 신발', price: 150, cat: '스킨' },
+    { id: 'skin-shoes-stone', name: '돌빛 신발', price: 150, cat: '스킨' },
+    { id: 'skin-acc-red', name: '빨강 액세서리', price: 100, cat: '스킨', later: true },   // 2026-11-23: 전신 그림에 머리 액세서리가 아직 안 보여 '입는 상품'에서 잠시 내림(research/50)
+    { id: 'skin-acc-blue', name: '파랑 액세서리', price: 100, cat: '스킨', later: true },
     { id: 'pet-bandana-red', name: '펫 빨간 반다나', price: 100, cat: '펫 꾸미기' },
     { id: 'pet-bandana-yellow', name: '펫 노란 반다나', price: 100, cat: '펫 꾸미기' },
     { id: 'pet-vest', name: '펫 러닝 조끼', price: 150, cat: '펫 꾸미기', phase: 2 },
@@ -133,17 +185,28 @@ export const SHOP = {
   later: ['펫 러닝 조끼', '시즌 패스(검토 중)', '편의 기능'],
 };
 
+/** 아직 없는 아이템을 어떻게 얻는지(2026-11-24 6차): shop 상점에서 산다 · soon 상점에 곧 열린다 · closed 지금 얻을 길이 없다(목록에서 감춘다) · earn 달려서 받는다(how를 보여 준다) */
+export function acquireOf(item) {
+  const products = [...SHOP.money, ...SHOP.sweat].filter(p => p.id === item.id);
+  if (products.length || item.source === 'shop') {
+    if (!products.length || products.every(p => p.hidden)) return { kind: 'closed' };
+    if (products.every(p => p.later || p.hidden)) return { kind: 'soon' };
+    return { kind: 'shop' };
+  }
+  return { kind: 'earn', how: item.how };
+}
+
 // 대회: 두 종류만 있다. battle = 캐릭터 대결, record = 기록 대회. 합산 대회는 없다.
 // status: open 지금 가능 / soon 곧 열림 / later 나중에 열 예정
 // reviewing: 실물·쿠폰·상금은 "검토 중" 표시만 한다(확정 아님).
 const c = (o) => ({ status: 'soon', reviewing: [], rewards: [], gear: false, ...o });
 export const CONTESTS = [
   c({ id: 'daily', kind: 'battle', name: '오늘의 대결', when: '언제든 · 하루 공식 경기 3번', status: 'open',
-      desc: '매일 열리는 캐릭터 대결이에요. 달리기로 올린 능력치와 장착한 장비로 겨뤄요.', rewards: ['땀방울(1위 10 · 2위 8 · 3위 6 · 그 밖 4, 세 경기를 모두 하면 +3)'], who: '누구나' }),
+      desc: '매일 열려요. 능력치와 장비로 겨뤄요.', rewards: ['땀방울 1위 10 · 2위 8 · 3위 6 · 그 외 4 (3경기 모두 하면 +3)'], who: '누구나' }),
   c({ id: 'rookie', kind: 'battle', name: '신인전', when: '언제든', status: 'soon',
-      desc: '시작한 지 8주 안의 러너끼리 겨뤄요.', rewards: ['신인 칭호(기념)'], who: '시작 8주 이내' }),
+      desc: '시작 8주 안의 러너끼리 겨뤄요.', rewards: ['신인 칭호(기념)'], who: '시작 8주 이내' }),
   c({ id: 'start-cup', kind: 'battle', name: '스타트 컵', when: '준비 중', status: 'soon',
-      desc: '처음 나가기 좋은 컵이에요. ' + '달리기로 올린 능력치와 장착한 장비로 겨뤄요.', rewards: ['메달(첫 우승)', '칭호'], who: '누구나' }),
+      desc: '처음 나가기 좋은 컵이에요. ' + '능력치와 장비로 겨뤄요.', rewards: ['메달(첫 우승)', '칭호'], who: '누구나' }),
   c({ id: 'weekly-league', kind: 'battle', name: '주간 리그', when: '매주', status: 'soon',
       desc: '한 주 동안 같은 리그 러너들과 겨뤄요.', rewards: ['리그 칭호'], who: '누구나' }),
   c({ id: 'hill-cup', kind: 'battle', name: '언덕왕 컵', when: '다음 달', status: 'soon', gear: true,
@@ -162,7 +225,7 @@ export const CONTESTS = [
       how: '앱에서 참가 신청 → 기간 안에 직접 달리기 → 달린 기록이 자동으로 올라가요',
       rewards: ['완주 메달', '순위 칭호'], reviewing: ['순위 상품'] }),
   c({ id: 'town', kind: 'record', name: '동네 대회', status: 'later', period: '4주 누적', distance: '구 안에서 달린 거리',
-      desc: '내가 사는 구 안에서 달린 기록을 모아요. 달린 길로 구를 확인해요. 인증을 공유하지 않아도 참가할 수 있어요.', how: '달린 길로 구를 확인해요(달린 길은 이 기기에만 있어요)',
+      desc: '내가 사는 구에서 달린 거리를 모아요. 구는 달린 길로 확인해요.', how: '달린 길로 구를 확인해요(달린 길은 이 기기에만 있어요)',
       rewards: ['동네 메달'], reviewing: ['동네 가게 쿠폰'] }),
   c({ id: 'base', kind: 'record', name: '거점 대회', status: 'later', period: '수시', distance: '거점 주변 코스',
       desc: '러닝숍·카페 같은 거점 주변을 달려요. 달린 길 없이도 참가할 수 있어요.', how: '거점에서 받은 QR로 참가',
@@ -172,9 +235,9 @@ export const CONTESTS = [
   c({ id: 'cherry', kind: 'record', name: '벚꽃 완주', status: 'later', period: '4월 2주', distance: '정한 거리 완주',
       desc: '봄에 열리는 완주 행사예요.', how: '기간 안에 정한 거리 달리기', rewards: ['벚꽃 장신구'] }),
   c({ id: 'minimap', kind: 'record', name: '미니맵 그림 대회', status: 'later', period: '10월', distance: '자유',
-      desc: '달린 길로 그림을 그려요. 출발·도착 가리기는 항상 켜져요.', how: '인증 그림을 올려 참가', rewards: ['인증 틀'] }),
+      desc: '달린 길로 그림을 그려요. 출발·도착 가리기는 항상 켜져요.', how: '인증 이미지를 올려 참가', rewards: ['인증 틀'] }),
   c({ id: 'brand-cup', kind: 'record', name: '브랜드 컵', status: 'later', period: '나중에 열릴 예정', distance: '미정',
-      desc: '협찬사 이름이 붙는 대회예요(가상 협찬사). 앱 안 신청은 없어요.', how: '준비 중', rewards: ['브랜드 메달'], reviewing: ['실물·쿠폰'] }),
+      desc: '협찬사 이름이 붙는 대회예요(가상).', how: '준비 중', rewards: ['브랜드 메달'], reviewing: ['실물·쿠폰'] }),
 ];
 export const contestById = id => CONTESTS.find(x => x.id === id);
 

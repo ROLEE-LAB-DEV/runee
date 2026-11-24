@@ -200,6 +200,11 @@ body[data-route="onboarding"] #screen > .rn-mount:has(> .rn-onboarding) {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.rn-onboarding__picture-grid.rn-grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-1);
+}
+
 .rn-onboarding__picture-choice {
   align-items: center;
   min-width: 0;
@@ -330,3 +335,10 @@ body[data-route="onboarding"] #screen > .rn-mount:has(> .rn-onboarding) {
 .rn-onboarding__picture--height { height: calc(var(--picture-size) * 1.07); place-items: end center; }
 .rn-onboarding__picture--height canvas { max-width: none; }
 .rn-onboarding__height-name { display: block; padding-top: var(--sp-1); font-weight: var(--fw-bold); font-size: var(--fs-13); }
+
+/* 화면 스타일 고르기(2026-11-22): 두 홈 화면을 나란히 */
+.rn-onboarding__styles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); margin-top: var(--sp-4); }
+.rn-onboarding__style { align-items: stretch; padding: var(--sp-2) var(--sp-2) var(--sp-3); gap: 6px; }
+.rn-onboarding__style strong { font-size: var(--fs-17); padding: 0 var(--sp-1); }
+.rn-onboarding__style .rn-sub { padding: 0 var(--sp-1); line-height: 1.4; }
+.rn-onboarding__style-shot { width: 100%; height: auto; aspect-ratio: 9 / 20; object-fit: cover; object-position: top; border-radius: var(--r-md); background: var(--c-surface-2); }

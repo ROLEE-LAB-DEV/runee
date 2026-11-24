@@ -53,7 +53,7 @@ test('성장 요약은 두 엔진의 이유와 한도를 읽고 설정에 따라
     stage: '2단계로 성장했어요!',
     sweat: 12,
   });
-  assert.equal(growthSummary(result, { run: { durationSec: 1800 } }).timeLine, '오늘 30분 달려서 땀방울 +12 · 성장 +0.5');
+  assert.equal(growthSummary(result, { run: { durationSec: 1800 } }).timeLine, '30분 · 땀방울 +12 · 성장 +0.5');
   assert.equal(growthSummary(result, { bodyChangeVisible: false }).stage, '');
   assert.equal(growthSummary(result, { stats: { cardio: { name: '테스트 이름' } } }).gains[0].label, '테스트 이름');
 });

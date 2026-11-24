@@ -22,7 +22,8 @@ export function applyPatches(log = console.log) {
     const patch = join(mobile, 'patches', f.patch);
     if (sha(patch) !== f.patchedSha256) throw new Error(`patches/${f.patch}가 manifest의 해시와 달라요.`);
     if (now === f.patchedSha256) { log(`고침 적용됨: ${f.target}`); continue; }
-    if (now !== f.originalSha256) throw new Error(`${f.target}가 예상한 원본이 아니에요(플러그인이 바뀌었거나 손으로 고쳤어요). patches/를 새 원본에 맞게 다시 만들어 주세요.`);
+    // 앞선 판의 고침이 이미 덮여 있으면(patches/를 고친 뒤) 새 고침으로 다시 덮는다
+    if (now !== f.originalSha256 && !(f.earlierPatchedSha256 ?? []).includes(now)) throw new Error(`${f.target}가 예상한 원본이 아니에요(플러그인이 바뀌었거나 손으로 고쳤어요). patches/를 새 원본에 맞게 다시 만들어 주세요.`);
     copyFileSync(patch, target);
     log(`고침 덮어씀: ${f.target}`);
   }

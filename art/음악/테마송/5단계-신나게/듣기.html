@@ -1,0 +1,24 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>달릴까 말까 5단계 신나게 10곡</title>
+<style>body{font-family:system-ui,'Malgun Gothic',sans-serif;max-width:860px;margin:20px auto;padding:0 12px;background:#111;color:#eee}
+.c{background:#1c1c1f;border-radius:10px;padding:12px 14px;margin:10px 0}.c.통과{border-left:4px solid #3c9}.c.탈락{border-left:4px solid #888}.c.기준{border-left:4px solid #59f}
+h1{font-size:20px}.m{color:#aaa;font-size:13px}.t{font-size:13px;color:#cfd;margin:6px 0}audio{width:100%;margin:6px 0}
+textarea{width:100%;background:#111;color:#eee;border:1px solid #444;border-radius:6px;box-sizing:border-box}.s button{font-size:20px;background:none;border:0;color:#666;cursor:pointer}.s button.on{color:#fc3}
+button.copy{padding:8px 14px;font-size:15px}pre{white-space:pre-wrap;font-size:12px;color:#bbb}</style>
+<h1>5단계 · 더 신나게 · 훅 먼저 10곡</h1>
+<p class="m">맨 위 파랑 = 비교용 기준(4단계 B-1, 별 3점). 초록 = 제미나이 받아쓰기에서 세 핵심 구절이 모두 들리고 후렴이 먼저 나옴 / 회색 = 탈락. 첫 가사·"일단 뛰어" 시각은 제미나이의 대략 추정이고 실제 곡 길이는 목표(70초)보다 긴 곡이 많습니다.</p>
+<details><summary class="m">가사 전체 보기</summary><pre>[Hook] 달릴까 말까 달릴까 말까 / 침대가 자꾸 날 부르는데
+[Chorus] 일단 뛰어 일단 뛰어 / 생각은 뛰면서 해 / 일단 뛰어 일단 뛰어 / 거봐, 달리길 잘했잖아
+[Verse] 오늘은 좀 피곤한데 / 비 올 것 같기도 한데 / 신발만 일단 신어 볼까 / 문 앞까지만 가 볼까
+[Pre-Chorus] 한 블록만, 딱 한 블록만
+[Chorus] (위와 같음)
+[Final Chorus] 달릴까 말까 하던 내가 / 지금 웃고 있잖아 / 일단 뛰어 일단 뛰어 / 거봐, 달리길 잘했잖아</pre></details>
+<div id="list"></div><p><button class="copy" onclick="cp()">결과 복사</button> <span id="msg" class="m"></span></p>
+<script>
+const clips=[{"id":"기준-B-1","snd":"4단계 B-1 (별3, 비교용 기준)","dur":"1:12","first":"-","hook":"-","ok":"기준","note":"4단계에서 별 3점을 받은 팝록. 이 곡보다 더 신나고 훅이 빠른지 비교"},{"id":"C1-1","snd":"C1 펑키 하우스 124","dur":"1:55","first":"1초","hook":"9초","ok":"통과","note":"남성 보컬·DJ 스크래치, 경쾌하고 펑키. 1절은 후렴 뒤 약 36초부터. 길이가 목표(70초)보다 김"},{"id":"C1-2","snd":"C1 펑키 하우스 124","dur":"1:55","first":"1초","hook":"9초","ok":"통과","note":"남성 보컬·색소폰 리프, 그루비한 디스코 하우스. 1절은 약 23초부터"},{"id":"C2-1","snd":"C2 UK 개러지 132","dur":"1:07","first":"1초","hook":"9초","ok":"통과","note":"여성 보컬, 청량한 K-POP 신스 댄스. 길이 목표에 가장 가까움"},{"id":"C2-2","snd":"C2 UK 개러지 132","dur":"1:07","first":"1초","hook":"9초","ok":"통과","note":"여성 보컬, 통통 튀는 일렉트로 댄스팝. 길이 목표에 가까움"},{"id":"C3-2","snd":"C3 저지 클럽 140","dur":"2:58","first":"1초","hook":"9초","ok":"통과","note":"여성+남성 혼성, 트로피컬 댄스팝. 3분에 가까워 길고 1절 일부 줄이 생략됨"},{"id":"C4-1","snd":"C4 빠른 밴드 록 150","dur":"1:42","first":"1초","hook":"12초","ok":"통과","note":"남성 보컬, 질주하는 일렉 기타 팝록"},{"id":"C4-2","snd":"C4 빠른 밴드 록 150","dur":"1:42","first":"1초","hook":"11초","ok":"통과","note":"남성 보컬, 기타 리프와 신스의 팝펑크. 1절이 \"신발만 일단 신어 볼까\"부터 시작(앞 두 줄 생략)"},{"id":"C3-1","snd":"C3 저지 클럽 140","dur":"2:58","first":"약 20초","hook":"약 34초","ok":"탈락","note":"앞 20초는 가사 없이 흐르고 1절 가사가 빠짐. 후반이 록 파트로 바뀌는 곡"},{"id":"C5-1","snd":"C5 힙합팝 112","dur":"5:14","first":"1초","hook":"10초","ok":"탈락","note":"5분 14초로 너무 길고 1절 가사가 없이 후렴·브릿지만 반복. 느긋한 R&B 그루브"},{"id":"C5-2","snd":"C5 힙합팝 112","dur":"5:14","first":"약 8초","hook":"약 8초","ok":"탈락","note":"5분 14초, 첫머리가 허밍·불명확, 1절 가사 없음"}];const st={};
+const L=document.getElementById('list');
+clips.forEach(function(c){st[c.id]={star:0,sim:false,memo:''};const d=document.createElement('div');d.className='c '+c.ok;
+d.innerHTML='<b>'+c.id+'</b> <span class="m">'+c.snd+' · '+c.dur+' · 첫 가사 '+c.first+' · "일단 뛰어" '+c.hook+' · '+c.ok+'</span><audio controls preload="none" src="'+c.id+'.mp3"></audio><div class="t">'+c.note+'</div><div class="s">'+[1,2,3,4,5].map(function(n){return '<button data-n="'+n+'">★</button>'}).join('')+' <label class="m"><input type="checkbox"> 유명한 곡과 비슷하게 들림</label></div><textarea rows="2" placeholder="메모"></textarea>';
+const bs=d.querySelectorAll('.s button');bs.forEach(function(b){b.onclick=function(){st[c.id].star=+b.dataset.n;bs.forEach(function(x){x.classList.toggle('on',+x.dataset.n<=st[c.id].star)})}});
+d.querySelector('input').onchange=function(e){st[c.id].sim=e.target.checked};d.querySelector('textarea').oninput=function(e){st[c.id].memo=e.target.value};L.appendChild(d)});
+function cp(){const t=clips.map(function(c){return c.id+'\t별'+st[c.id].star+'\t'+(st[c.id].sim?'비슷함':'-')+'\t'+st[c.id].memo}).join('\n');navigator.clipboard.writeText(t).then(function(){document.getElementById('msg').textContent='복사했습니다'},function(){prompt('복사하세요',t)})}
+</script></html>

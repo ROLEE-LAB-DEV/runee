@@ -2,6 +2,7 @@
 import { STATS, STAT_KEYS, STAT_BAR_MAX } from './labels.js';
 import { INFO as COPY_INFO, CURVE, COMMON } from '../copy/ko.js';
 import * as sfx from './sfx.js';
+import * as music from './music.js';
 
 /** 요소 만들기: h('div', {class:'x', onclick:fn}, '글', child ...) */
 export function h(tag, attrs, ...kids) {
@@ -42,14 +43,44 @@ export const icon = (name, cls = '') => h('i', { class: `rn-icon rn-i-${name} ${
 let itemResolver = null;
 /** 캐릭터 모듈이 아이템 그림 경로를 알려 주는 함수를 등록한다(그림 파일 이름을 화면 코드에 박지 않으려고) */
 export function setItemResolver(fn) { itemResolver = fn; }
+/** 기존 아이콘의 밝기·결은 두고 색만 입힌다(완주 선물 신발·액세서리, 단짝 반다나). 아이콘이 없는 겉모습을 새로 그리지 않고 같은 그림에 색을 바꿔 쓴다. */
+function colorize(base, hex) {
+  const w = base.naturalWidth, h = base.naturalHeight;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(base, 0, 0);
+  const d = g.getImageData(0, 0, w, h), px = d.data;
+  const t = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  let sum = 0, n = 0;
+  for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 200) { sum += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]; n++; }
+  const mean = n ? sum / n : 128;
+  for (let i = 0; i < px.length; i += 4) {
+    if (!px[i + 3]) continue;
+    const l = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+    const k = 0.62 + 0.38 * Math.max(0, Math.min(1.7, l / mean));   // 밝은 곳은 밝게, 그늘은 어둡게
+    for (let j = 0; j < 3; j++) px[i + j] = Math.max(0, Math.min(255, t[j] * k));
+  }
+  g.putImageData(d, 0, 0);
+  return c.toDataURL('image/png');
+}
 export function itemImg(item, cls = '') {
   const box = h('span', { class: ('rn-item-img ' + cls).trim() });
   if (!item) return box;
   const img = new Image();
   let viaModule = null; try { viaModule = itemResolver?.(item.id) || null; } catch (e) { /* 아래 대체 경로 */ }
+  // 자기 아이콘이 없고 바탕 아이콘(iconBase)만 있는 겉모습: 바탕 아이콘에 item.color를 입힌다
+  let tintBase = null; if (!viaModule && item.iconBase && /^#[0-9a-f]{6}$/i.test(item.color || '')) { try { tintBase = itemResolver?.(item.iconBase) || null; } catch (e) { /* 아래 대체 경로 */ } }
   const chain = [item.medal ? null : viaModule, item.art ? `assets/${item.art}` : null, item.proto ? `../prototype/app/assets/${item.proto}.png` : null].filter(Boolean);
   let i = 0;
   const next = () => {
+    if (tintBase) {
+      const src = tintBase; tintBase = null;
+      const base = new Image();
+      base.onload = () => { try { img.src = colorize(base, item.color); } catch (e) { next(); } };
+      base.onerror = next;
+      base.src = src;
+      return;
+    }
     if (i < chain.length) { img.src = chain[i++]; return; }
     img.remove();
     box.classList.add('is-empty');
@@ -78,7 +109,7 @@ export function statBar(key, value, bonus = 0, max = STAT_BAR_MAX, parts = null)
   const frac = v => Math.max(0, Math.min(1, v / max));
   const bar = h('span', { class: 'rn-stat__bar' });
   const el = h('div', { class: 'rn-stat' + (parts ? ' rn-stat--parts' : ''), 'data-stat': key, style: { '--val': Math.max(0.02, frac(value)).toFixed(3) }, role: 'img',
-    'aria-label': `${STATS[key].name} ${value.toFixed(1)}${parts ? `, 기본기 ${(parts.floor + parts.start + parts.base).toFixed(1)}, 폼 ${parts.form.toFixed(1)}${parts.toRegain > 0 ? `, 되찾을 기본기 ${parts.toRegain.toFixed(1)}` : ''}` : ''}${bonus ? `, 장비 보정 ${bonus.toFixed(2)}` : ''}` },
+    'aria-label': `${STATS[key].name} ${value.toFixed(1)}${parts ? `, 기본기 ${(parts.floor + parts.start + parts.base).toFixed(1)}, 폼 ${parts.form.toFixed(1)}${parts.toRegain > 0 ? `, 되찾을 기본기 ${parts.toRegain.toFixed(1)}` : ''}` : ''}${bonus ? `, 장비 효과 ${bonus.toFixed(2)}` : ''}` },
     h('span', { class: 'rn-stat__icon' }, icon('stat-' + key)),
     h('span', { class: 'rn-stat__name' }, STATS[key].name),
     bar,
@@ -104,8 +135,19 @@ export function button(label, onclick, cls = '') {
 export function badge(text, tone = '') { return h('span', { class: 'rn-badge' + (tone ? ' rn-badge--' + tone : '') }, text); }
 export function soon(text = '준비 중') { return badge(text, 'soon'); }
 export function note(text, ico = 'info') { return h('div', { class: 'rn-note' }, icon(ico), h('span', {}, text)); }
-export function empty(title, text, action) {
-  return h('div', { class: 'rn-empty' }, h('div', { class: 'rn-empty__title' }, title), text ? h('p', { class: 'rn-empty__text' }, text) : null, action || null);
+/** 리그 엠블럼(밤샘 그림): info = engine.leagueOf/ladderAt 결과({ league 1~8, summit }). 안 불러와지면 그림만 빠진다. */
+export function leagueEmblem(info, size = 36) {
+  if (!info) return null;
+  const name = info.summit ? 'league-summit' : 'league-' + Math.max(1, Math.min(8, info.league ?? 1));
+  return h('img', { class: 'rn-league-emblem', src: `assets/badges/${name}-s.webp`, alt: '', width: size, height: size, style: { width: size + 'px', height: size + 'px', objectFit: 'contain', flex: 'none' }, onerror: e => e.target.remove() });
+}
+/** 빈 화면 일러스트(app/assets/ 아래 그림 경로). 안 불러와지면 그림만 빠진다. */
+export function emptyArt(art, max = 160) {
+  return h('img', { class: 'rn-empty__art', src: 'assets/' + art, alt: '', loading: 'lazy', style: { display: 'block', margin: '0 auto 8px', maxWidth: max + 'px', maxHeight: max + 'px', width: 'auto', height: 'auto' }, onerror: e => e.target.remove() });
+}
+/** 빈 화면. art: app/assets/ 아래 그림 경로(선택) */
+export function empty(title, text, action, art) {
+  return h('div', { class: 'rn-empty' }, art ? emptyArt(art) : null, h('div', { class: 'rn-empty__title' }, title), text ? h('p', { class: 'rn-empty__text' }, text) : null, action || null);
 }
 
 let toastTimer;
@@ -160,9 +202,14 @@ export function placeholder(title, text, ctx, backTo = 'home') {
 export { STAT_KEYS };
 
 /** 효과음(core/sfx.js). 설정 "효과음"이 꺼져 있거나 달리기를 기록하는 중이면 조용히 넘어간다. */
-export const sound = (kind, settings) => sfx.play(kind, settings);
-export const soundHold = on => sfx.hold(on);
-export const giftSound = (quality, settings) => sfx.play(sfx.giftKind(quality), settings);
+export function sound(kind, settings) {
+  return sfx.play(kind, settings, { duckMusic: true });
+}
+export function soundHold(on) {
+  sfx.hold(on);
+  music.hold(on);
+}
+export const giftSound = (quality, settings) => sound(sfx.giftKind(quality), settings);
 
 /** 짧은 진동(안드로이드 지침: 적을수록 좋다). 성장 반영·외형 단계 오름·훈장 얻음 세 곳에서만 쓴다. 설정 "진동"이 꺼져 있거나 지원하지 않으면 조용히 넘어간다. */
 export function vibrate(kind, settings) {

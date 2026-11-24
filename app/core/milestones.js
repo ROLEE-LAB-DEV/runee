@@ -5,6 +5,7 @@
 import { ITEMS } from './catalog.js';
 import { kstDay, kstMonday } from './kst.js';
 import { isAppliedRun } from './run-eligibility.js';
+import { firstGoalWeek } from './goals.js';
 
 export function stampDays(runs) {
   const perDay = new Map();
@@ -23,18 +24,21 @@ export function longestRunM(runs) {
 }
 
 /** 새로 얻은 아이템 id 목록을 돌려주고 inventory에 넣는다 */
-export function grant(store) {
+export function grant(store, { stage = 0 } = {}) {
   const runs = store.get('runs', []) || [];
   const wallet = store.get('wallet') || {};
   const inv = store.get('inventory', []) || [];
   const have = new Set(inv.map(i => i.id));
+  const goals = store.get('goals') || null;
+  const weekGoalDone = !!goals && ((goals.achieved || 0) >= 1 || !!firstGoalWeek(goals, runs));   // 주간 목표를 한 번이라도 채웠다(끝난 주 정산 또는 이번 주 채움)
   const days = stampDays(runs), sweat = wallet.runSweatEarned || 0, far = longestRunM(runs);
   const got = [];
   for (const it of ITEMS) {
     if (have.has(it.id)) continue;
     const u = it.unlock;
     const ok = (u?.stampDays && days >= u.stampDays) || (u?.runSweat && sweat >= u.runSweat)
-      || (it.id === 'medal-5k' && far >= 5000) || (it.id === 'medal-10k' && far >= 10000);
+      || (it.id === 'medal-5k' && far >= 5000) || (it.id === 'medal-10k' && far >= 10000)
+      || (u?.longestM && far >= u.longestM) || (u?.stage && stage >= u.stage) || (u?.weekGoal && weekGoalDone);   // 완주 패치(한 번에 달린 거리) · 레이스 기념 패치(5단계) · 레이스 킷(4단계) · 하프집(첫 주간 목표)
     if (ok) { inv.push({ id: it.id, got: new Date().toISOString(), paid: false, source: it.source }); got.push(it.id); }
   }
   if (got.length) store.set('inventory', inv);
@@ -46,6 +50,7 @@ export function progress(store, item) {
   const u = item.unlock;
   if (!u) return null;
   if (u.stampDays) return { now: stampDays(store.get('runs', []) || []), goal: u.stampDays, unit: '일' };
+  if (u.longestM) return { now: Math.round(longestRunM(store.get('runs', []) || []) / 100) / 10, goal: Math.round(u.longestM / 100) / 10, unit: 'km' };
   if (u.runSweat) return { now: Math.round((store.get('wallet') || {}).runSweatEarned || 0), goal: u.runSweat, unit: '' };
   return null;
 }

@@ -1,0 +1,3 @@
+Saved: [medal-long-cup.png](C:/Users/user/Documents/runee/art/밤샘/9-포스터메달/원본/medal-long-cup.png)  
+Redraws: 1  
+Visible problem: The green background varies slightly and does not match #00B140 exactly.

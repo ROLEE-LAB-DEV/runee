@@ -1,0 +1,3 @@
+Saved: [medal-cherry.png](<C:/Users/user/Documents/runee/art/밤샘/9-포스터메달/원본/medal-cherry.png>)  
+Redraws: 1  
+Visible problem: The green background is slightly uneven and does not exactly match #00B140.

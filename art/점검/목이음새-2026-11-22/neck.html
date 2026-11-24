@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>목 이음새 확인 (2026-11-22)</title>
+<!-- 쓰는 법: runee-neck 서버(8793)에서 /art/점검/목이음새-2026-11-22/neck.html?tag=전&set=run
+     tag: 저장 파일 앞머리(전/후), set: run(달리기 8컷) | stand | all. 캡처는 같은 폴더 캡처/ 에 저장된다. -->
+<style>body{margin:0;background:#efe7da;font:12px sans-serif} .row{display:flex;gap:6px;flex-wrap:wrap;padding:4px;align-items:flex-end} figure{margin:0;background:#fff;padding:3px} figcaption{font-size:10px}</style>
+<div id="out"></div>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const TAG = q.get('tag') || 'x', SET = q.get('set') || 'run', SCALE = +(q.get('scale') || 3), SAVE = q.get('save') !== '0';
+const character = await import('/app/character/index.js?t=' + Date.now());
+const base = { look: { hair: 'short-up', hairColor: 'black', skin: 's2', face: 'f1', build: 'a' }, bodyType: 'round', stage: 1, height: 'mid', equipped: {} };
+// [이름, look, 체형, 단계, 키]
+const COMBOS = [
+  ['A', { hair: 'short-up' }, 'round', 1, 'mid'],
+  ['B', { hair: 'ponytail', build: 'b' }, 'slim', 1, 'mid'],
+  ['C', { hair: 'bob', build: 'b' }, 'round', 3, 'short'],
+  ['D', { hair: 'buzz', skin: 's3' }, 'slim', 4, 'tall'],
+  ['E', { hair: 'long-straight', build: 'b', hairColor: 'brown' }, 'slim', 5, 'mid'],
+  ['F', { hair: 'side-part', eyewear: 'glasses' }, 'round', 5, 'tall'],
+  ['G', { hair: 'wavy-short', build: 'b', skin: 's1' }, 'round', 2, 'mid'],
+  ['H', { hair: 'short-curly', beard: 'stubble' }, 'slim', 2, 'short'],
+];
+const pick = q.get('only') ? COMBOS.filter(c => q.get('only').split(',').includes(c[0])) : COMBOS;
+const out = document.getElementById('out');
+const save = async (name, c) => { if (SAVE) await fetch(`/save/${encodeURIComponent(name)}`, { method: 'POST', body: c.toDataURL('image/png') }); };
+// 목 부분 확대: 캔버스 위쪽(머리 아래~어깨)을 잘라 2배로
+function neckCrop(c, y0r = 0.14, y1r = 0.42) {
+  const y0 = Math.round(c.height * y0r), h = Math.round(c.height * (y1r - y0r));
+  const z = document.createElement('canvas'); z.width = c.width * 2; z.height = h * 2;
+  const g = z.getContext('2d'); g.fillStyle = '#efe7da'; g.fillRect(0, 0, z.width, z.height);
+  g.imageSmoothingEnabled = false; g.drawImage(c, 0, y0, c.width, h, 0, 0, z.width, z.height);
+  return z;
+}
+function sheet(list, cols) {
+  const w = Math.max(...list.map(c => c.width)), h = Math.max(...list.map(c => c.height));
+  const rows = Math.ceil(list.length / cols);
+  const s = document.createElement('canvas'); s.width = w * cols; s.height = h * rows;
+  const g = s.getContext('2d'); g.fillStyle = '#efe7da'; g.fillRect(0, 0, s.width, s.height);
+  list.forEach((c, i) => g.drawImage(c, (i % cols) * w, Math.floor(i / cols) * h));
+  return s;
+}
+window.stats = [];
+for (const [name, look, bt, st, ht] of pick) {
+  const ch = { ...base, look: { ...base.look, ...look }, bodyType: bt, stage: st, height: ht };
+  const row = document.createElement('div'); row.className = 'row'; out.append(row);
+  const caps = [];
+  if (SET === 'run' || SET === 'all') {
+    const frames = await character.runFrames(ch, { size: 130, scale: SCALE, count: 8 });
+    for (const [i, f] of frames.entries()) caps.push(neckCrop(f));
+    const s = sheet(caps, 8); await save(`${TAG}-달리기-${name}.png`, s);
+    const strip = sheet(frames, 8); await save(`${TAG}-달리기전체-${name}.png`, strip);
+    s.style.width = '100%'; row.append(s);
+  }
+  if (SET === 'stand' || SET === 'all') {
+    const list = [];
+    for (const [pose, size] of [['stand', 120], ['stand', 260], ['portrait', 120], ['rest', 120]]) {
+      const c = await character.image(ch, pose, { size, scale: SCALE });
+      list.push(neckCrop(c, pose === 'portrait' ? 0.12 : 0.12, pose === 'portrait' ? 0.6 : 0.4));
+    }
+    const s = sheet(list, 4); await save(`${TAG}-서기-${name}.png`, s);
+    s.style.width = '100%'; row.append(s);
+  }
+}
+window.done = true;
+</script>

@@ -3,6 +3,7 @@
 // 말은 "만났어요", "친해졌어요". "획득"·뽑기·기한·재촉 문구를 쓰지 않는다. 문구는 design/D1-말투기준.md.
 import { h, loadCss, sheet } from '../core/ui.js';
 import { josa } from '../copy/index.js';
+import { stageBg } from '../core/stage-bg.js';
 
 const STAT_LINE = {
   cardio: '숨이 가쁠 때 힘이 되는 친구예요',
@@ -20,9 +21,16 @@ export function petPicture(ctx, id, { size = 96, silhouette = false } = {}) {
   const img = new Image();
   img.alt = silhouette ? '' : item?.name ?? '';
   img.decoding = 'async';
-  try { img.src = ctx.character.petImageSrc(art, { stage: 3, pose: 'stand', small: size <= 120 }); } catch { /* 아래 */ }
+  // 폰 배율(2~3)에서는 높이 96 작은 그림이 뿌옇다 → 화면 픽셀로 96 이하일 때만 작은 그림(2026-11-22)
+  const dpr = ctx.character?.pixelScale?.() ?? 1;
+  try { img.src = ctx.character.petImageSrc(art, { stage: 3, pose: 'stand', small: size * dpr <= 96 }); } catch { /* 아래 */ }
   img.onerror = () => { img.replaceWith(h('span', { class: 'pm-fallback', 'aria-hidden': 'true' }, (item?.name ?? '펫').slice(0, 1))); };
-  const box = h('span', { class: 'pm-pic' + (silhouette || !hasArt ? ' is-silhouette' : ''), style: { '--pm-size': size + 'px' }, 'aria-hidden': 'true' }, img);
+  const sil = silhouette || !hasArt;
+  const box = h('span', { class: 'pm-pic' + (sil ? ' is-silhouette' : ''), style: { '--pm-size': size + 'px' }, 'aria-hidden': 'true' }, img);
+  // 실루엣: 그 품종 그림의 모양으로 다듬어 그린 캔버스로 바꾼다(character.petSilhouette). 그리기 전·실패 때는 예전 CSS 실루엣 그대로
+  if (sil && ctx.character?.petSilhouette) {
+    ctx.character.petSilhouette(art, { size }).then(c => { if (img.isConnected || box.contains(img)) img.replaceWith(c); }).catch(() => {});
+  }
   return box;
 }
 
@@ -68,7 +76,7 @@ export function openPetMeet(ctx, entry, { onDone } = {}) {
     const meets = ctx.pets.sync().meets;
     const choices = meets.basic.choices.filter(ctx.pets.isOpen);
     body.replaceChildren(
-      h('h3', { class: 'pm__title' }, '돌아오는 길에 친구가 기다리고 있어요'),
+      h('h3', { class: 'pm__title' }, '새 펫을 만날 수 있어요'),
       h('p', { class: 'rn-sub' }, '마음에 드는 친구를 골라요.'),
       h('div', { class: 'pm__grid', role: 'group', 'aria-label': '친구' }, choices.map(id => {
         const item = ctx.catalog.itemById(id);
@@ -92,7 +100,7 @@ export function openPetMeet(ctx, entry, { onDone } = {}) {
     }, 'primary block');
     input.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); next.click(); } });
     body.replaceChildren(...[
-      h('div', { class: 'pm__stage rn-anim-pop' }, petPicture(ctx, petId, { size: rare ? 170 : 140 })),
+      h('div', { class: 'pm__stage rn-anim-pop', style: stageBg('pet') ? { '--rn-moment-bg': `url('${stageBg('pet')}')` } : null, 'data-bg': stageBg('pet') ? '1' : null }, petPicture(ctx, petId, { size: rare ? 170 : 140 })),
       h('h3', { class: 'pm__title' }, isBasic ? `${josa(item?.name ?? '친구', '이/가')} 함께하고 싶어 해요` : `${josa(item?.name ?? '친구', '을/를')} 만났어요`),
       !isBasic ? h('p', { class: 'pm__trait' }, `${traitSentence(ctx, petId)} · ${traitText(ctx, petId)}`) : null,
       h('label', { class: 'rn-stack' }, h('span', {}, '이름(1~8자)'), input, error),
@@ -120,9 +128,9 @@ export function openPetMeet(ctx, entry, { onDone } = {}) {
     body.replaceChildren(
       h('div', { class: 'pm__stage rn-anim-pop' }, petPicture(ctx, petId, { size: 120 })),
       h('h3', { class: 'pm__title' }, `${josa(name, '과/와')} 함께 달릴까요?`),
-      h('p', { class: 'rn-sub' }, '함께 달린 친구에게만 친해지는 값이 쌓여요. 언제든 도감에서 바꿀 수 있어요.'),
+      h('p', { class: 'rn-sub' }, '함께 달린 펫만 친밀도가 올라요. 도감에서 바꿀 수 있어요.'),
       ui.button('함께 달려요', () => finish(true), 'primary block'),
-      ui.button('집에서 기다리게 해요', () => finish(false), 'block'));
+      ui.button('집에 두기', () => finish(false), 'block'));
   }
 
   isBasic && !petId ? pickStep() : nameStep();
@@ -135,7 +143,7 @@ export function petMeetCard(ctx, { compact = false } = {}) {
   const queue = ctx.pets.queue();
   if (!queue.length) return null;
   const first = queue[0];
-  const text = first.kind === 'basic' ? '돌아오는 길에 친구가 기다려요' : `${ctx.catalog.itemById(first.id)?.name ?? '새 친구'}가 기다려요`;
+  const text = first.kind === 'basic' ? '새 펫을 만날 수 있어요' : `${ctx.catalog.itemById(first.id)?.name ?? '새 친구'}가 기다려요`;
   const card = h('section', { class: 'rn-card rn-card--tinted rn-stack pm-card' },
     h('p', { class: compact ? 'rn-body' : 'rn-h3' }, first.kind === 'basic' ? text : `${josa(ctx.catalog.itemById(first.id)?.name ?? '새 친구', '이/가')} 기다려요`),
     ctx.ui.button('만나러 가기', () => ctx.pets.openMeet(first, { onDone: () => card.remove() }), 'primary block'));

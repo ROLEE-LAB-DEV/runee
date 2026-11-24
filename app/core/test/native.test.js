@@ -103,7 +103,7 @@ test('가져오기: 시간·거리가 없는 기록은 버리고, 같은 기록�
     { platformId: 'short', workoutType: 'running', startedAt: '2026-11-12T21:00:00.000Z', durationSec: 30, distanceM: 20 },
     { platformId: 'bad', workoutType: 'running', startedAt: 'x', durationSec: 1800, distanceM: 5000 },
   ];
-  const values = {};
+  const values = { app: { onboarded: true }, profile: { joinedAt: '2026-01-01T00:00:00.000Z' } };   // 가입한 뒤에 달린 기록들
   const store = { get: (k, fb) => values[k] ?? fb, set: (k, v) => { values[k] = v; } };
   const first = mergeRuns(store, items);
   assert.equal(first.added, 2);
@@ -123,7 +123,7 @@ test('가져오기: 시간·거리가 없는 기록은 버리고, 같은 기록�
 });
 
 test('가져오기: 처음 설정을 마친 뒤에는 오래된 기록부터 성장에 반영한다', async () => {
-  const values = { app: { onboarded: true } };
+  const values = { app: { onboarded: true }, profile: { joinedAt: '2026-01-01T00:00:00.000Z' } };
   const store = { get: (k, fb) => values[k] ?? fb, set: (k, v) => { values[k] = v; } };
   const order = [];
   const ctx = { store, applyRun: id => { order.push(id); return {}; } };
@@ -135,13 +135,24 @@ test('가져오기: 처음 설정을 마친 뒤에는 오래된 기록부터 성
   assert.equal(out.added, 2);
   assert.equal(out.applied, 2);
   assert.deepEqual(order.map(id => id.replace('health-', '')), ['early', 'late']);
-  // 처음 설정 중이면 반영하지 않고 홈의 "새 기록"에 둔다
+  // 처음 설정 중에 읽은 기록은 모두 가입 전의 것이다: 성장에 반영하지 않고 내 기준으로만 둔다(past)
   values.app = { onboarded: false };
+  values.profile = undefined;
   values.runs = [];
   order.length = 0;
   const during = await importHealthRuns(ctx, { env });
   assert.equal(during.applied, 0);
   assert.equal(order.length, 0);
+  assert.equal(during.past, 2);
+  assert.deepEqual(during.ids, []);
+  assert.ok(values.runs.every(run => run.past === true && !run.applied && !isRecordedRun(run)));
+  // 가입한 뒤에 다시 읽어도 가입 전 기록은 그대로 past이고, 반영 대상이 아니다
+  values.app = { onboarded: true };
+  values.profile = { joinedAt: new Date().toISOString() };
+  const later = await importHealthRuns(ctx, { env });
+  assert.equal(later.applied, 0);
+  assert.equal(order.length, 0);
+  assert.ok(values.runs.every(run => run.past === true));
 });
 
 test('가져오기: 읽기가 실패하면 { error }를 돌려주고 저장된 기록은 그대로다', async () => {

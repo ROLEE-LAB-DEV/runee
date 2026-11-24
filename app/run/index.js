@@ -1,3 +1,5 @@
+import { voice } from '../copy/voice.js';
+import { assetUrl } from '../character/asset-url.js';
 import { badge, button, card, h, icon, loadCss, note, section, soon } from '../core/ui.js';
 import { STATS, dateKo, timeRewardLine } from '../core/labels.js';
 import { collectionLine } from '../core/medals.js';
@@ -8,7 +10,9 @@ import * as lite from './lib/engine-lite.js';
 import { createMapStore } from './lib/mapstore.js';
 import { drawScene, fitView, panView, pointAt, zoomView } from './lib/mapdraw.js';
 import { loadSprite, prepareFrames, prepareSprite } from './lib/sprite.js';
-import { renderCard, renderStill, shareRoute } from './lib/card.js';
+import { renderCard, renderStill, shareRoute, defaultMapTheme } from './lib/card.js';
+import { UI_STYLES, styleOf } from '../core/ui-style.js';
+import { UI_STYLE } from '../copy/ui-style.js';
 import { cardSize } from './lib/card-layout.js';
 import { biggestGain, enterImmersive, growthBatteryLine, noticeText, showGrowthMoment } from './lib/growth-moment.js';
 import { recentLevelThree, checkRunQuietly, growthFeedback } from './lib/notices.js';
@@ -30,17 +34,17 @@ import { FRAMES, MAP_THEMES, ownedSkinIds, resolveSkins, themeName, visibleSkins
 import { fixFutureSampleRun, isSampleRouteCandidate, loadSampleRoute, sampleStartMs } from './lib/sample-route.js';
 
 const samplesUrl = new URL('samples/', import.meta.url);
-const presetUrl = new URL('../assets/character/preset/p01/run.png', import.meta.url);
+const presetUrl = { href: assetUrl('whole/w-1-run.webp') };   // 캐릭터 그림을 못 받을 때 대신 쓰는 전신 그림(2026-11-23: 옛 preset/p01 대체)
 const maps = createMapStore({ baseUrl: new URL('mapdata/', import.meta.url).href });
 const attribution = '© OpenStreetMap contributors';
 // replaceChildren/append는 null·false를 글자로 찍어 버린다. 비어 있는 자리는 걸러서 넘긴다.
 const cleanKids = (...items) => items.flat().filter(item => item !== null && item !== undefined && item !== false && item !== '');
-const noRoute = '이 기록에는 길이 없어요. 실내 달리기이거나 길 정보가 없는 기록이에요.';
-const sampleRouteNotice = '견본 길이에요. 실제로 달린 길이 아니에요.';
+const noRoute = '달린 길이 없는 기록이에요. 실내 달리기일 수 있어요.';
+const sampleRouteNotice = '견본 길이에요.';
 const restArt = new URL('../assets/ui/empty-rest-day.png', import.meta.url);
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const mapConsent = '지도를 그리려고 이 길 주변 범위를 공개 지도 서비스(오픈스트리트맵)에 보내요. 출발·도착 가리기가 켜져 있으면 가린 부분은 보내지 않아요.';
-const sharePrivacyNotice = '공유하는 그림만 출발·도착이 가려져요. 이 화면에서는 전체 길이 보여요.';
+const mapConsent = '지도를 받으려고 이 길 주변 범위를 오픈스트리트맵에 보내요. 가린 출발·도착 구간은 보내지 않아요.';
+const sharePrivacyNotice = '여기서는 전체 길이 보여요. 공유할 때만 출발·도착이 가려져요.';
 const mapLabels = { bundled: '미리 넣어 둔 지도', cache: '저장해 둔 지도', network: '새로 받은 지도', none: '지도 없음' };
 const sourceLabels = { sample: '견본 기록', gpx: '파일로 가져온 기록', gps: '위치 기록', health: '헬스 커넥트 기록' };
 const walkingMessage = '걷기 기록이에요. 성장에는 달리기만 반영돼요.';
@@ -218,7 +222,10 @@ function stageName(ctx) {
 async function waitingRunner(ctx) {
   const character = ctx.store.get('character');
   if (!character) return null;
-  const runner = { ...character, bodyChangeVisible: ctx.store.get('settings')?.bodyChangeVisible !== false };
+  // "내 모습 고정"(2~5단계)이 대기 그림에도 반영되게 shownCharacter를 거친다(2026-11-23). 고정이 없고 몸 변화 표현을 끈 경우만 1단계 그림.
+  const hiddenBody = ctx.store.get('settings')?.bodyChangeVisible === false && !ctx.store.get('appearance')?.lockStage;
+  const shown = ctx.shownCharacter ? ctx.shownCharacter(character) : character;
+  const runner = { ...shown, bodyChangeVisible: !hiddenBody };
   try {
     const frames = await ctx.character?.runFrames?.(runner, { size: 56, scale: ctx.character?.pixelScale?.() ?? 1, count: 1 });
     if (frames?.[0]) return frames[0];
@@ -375,7 +382,7 @@ function importPanel(ctx, signal, openRun, empty = false) {
       const allowed = await ensurePermission(ctx, 'route', { signal });
       if (signal.aborted) return;
       if (allowed) { recorder.start(); beforeRun.replaceChildren(); }
-      else announce('위치를 쓰지 않아도 견본 기록과 파일 가져오기는 쓸 수 있어요.');
+      else announce('위치 없이도 견본 기록·파일 가져오기를 쓸 수 있어요.');
     } catch {
       if (!signal.aborted) announce('위치 기록을 시작하지 못했어요. 다시 시도해 주세요.');
     } finally {
@@ -426,7 +433,7 @@ function importPanel(ctx, signal, openRun, empty = false) {
       noticeStrip.show(displayedNotices);
     }
     updateButtons();
-    ctx.ui?.soundHold?.(state.status === 'recording' || state.status === 'paused');   // 달리기를 기록하는 중에는 효과음 없음
+    ctx.ui?.soundHold?.(state.status === 'recording' || state.status === 'paused');   // 기록 중에는 효과음과 배경음악을 쉰다
     readout(state.durationSec, state.distanceM);
     const message = state.error || state.warning || (state.status === 'recording' ? '위치를 기록하고 있어요.' : '');
     if (recorderMessage.textContent !== message) recorderMessage.textContent = message;
@@ -537,8 +544,8 @@ function importPanel(ctx, signal, openRun, empty = false) {
 
   const samplePicker = empty ? h('section', { class: 'rn-empty' },
     h('img', { class: 'rn-empty__art', src: restArt.href, alt: '' }),
-    h('h2', { class: 'rn-empty__title' }, '오늘 달린 기록이 아직 없어요'),
-    button('견본 기록으로 해 보기', event => {
+    h('h2', { class: 'rn-empty__title' }, voice('emptyToday')),
+    button('견본으로 해 보기', event => {
       samples.hidden = !samples.hidden;
       event.currentTarget.setAttribute('aria-expanded', String(!samples.hidden));
     }, 'primary lg'), samples) : card(h('h3', {}, '견본 기록 고르기'), samples);
@@ -550,14 +557,14 @@ function importPanel(ctx, signal, openRun, empty = false) {
         h('p', { class: 'rn-item__sub' }, 'GPX와 CSV 파일을 읽을 수 있어요.'), file)),
       h('div', { class: 'rn-item' }, h('div', { class: 'rn-item__body j4-stack' },
         h('div', { class: 'j4-row' }, h('h3', { class: 'rn-item__title' }, '지금 달리며 기록하기'), badge('실험 기능', 'primary')),
-        h('p', { class: 'rn-item__sub' }, '화면을 켜 둔 상태에서만 기록돼요. 다른 앱으로 가거나 화면이 꺼지면 기록이 멈출 수 있어요.'),
+        h('p', { class: 'rn-item__sub' }, '화면을 켜 둔 동안만 기록돼요.'),
         beforeRun, noticeStrip.element, recorded, recorderMessage, h('div', { class: 'j4-actions' }, begin, pause, stop))),
       h('div', { class: 'rn-item' }, h('div', { class: 'rn-item__body j4-stack' }, h('h3', { class: 'rn-item__title' }, '헬스 커넥트 연결'), ...healthImportBody(ctx, { signal }))))));
 }
 
 function routePrivacyMessage(route) {
   if (route?.allHidden && !route.hideAll) return '출발·도착을 가리고 나니 보이는 길이 없어요.';
-  if (route?.adjusted) return `보이는 길을 남기려고 가릴 범위를 줄였어요. 총 ${Math.round(route.hiddenM)}m를 가렸어요.`;
+  if (route?.adjusted) return `길이 짧아 가릴 범위를 줄였어요. 총 ${Math.round(route.hiddenM)}m를 가렸어요.`;
   return '';
 }
 
@@ -605,7 +612,7 @@ function todayMap({ route, requestPoints }, ctx, signal, controls, canRequestMap
       const { bearingDeg } = pointAt(route, distance);
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
       // 배경(땅·지도·지명)은 화면·지도·모습이 바뀔 때만 다시 그리고, 재생 중에는 길·러너만 새로 그린다(남은 문제 ④)
-      const theme = chosenTheme() ?? (canvas.closest('[data-theme="night"]') ? 'game' : 'light');
+      const theme = chosenTheme() ?? (canvas.closest('[data-theme="night"]') ? 'game' : document.documentElement.dataset.style === 'sport' ? 'sport' : 'light');
       const bgKey = [view, map, theme, mapOpacity, w, height, dpr];
       if (!bg || bg.key.some((value, i) => value !== bgKey[i])) {
         const layer = bg?.canvas ?? document.createElement('canvas');
@@ -913,7 +920,7 @@ function runDistanceLine(run) {
 function applyLocalRun(ctx, runId) {
   const runs = ctx.store.get('runs') ?? [];
   const run = runs.find(entry => entry.id === runId);
-  if (!run || run.applied) return null;
+  if (!run || run.applied || run.past) return null;
   const body = ctx.store.get('body') || undefined;
   const result = lite.applyRun(body, run, runs);
   const character = ctx.store.get('character');
@@ -943,7 +950,7 @@ function growthCard(run, ctx, signal, share, pauseMap) {
     apply.disabled = true;
     error.textContent = '';
     try {
-      const recent = (ctx.store.get('runs') ?? []).filter(record => record.applied && record.id !== run.id);
+      const recent = (ctx.store.get('runs') ?? []).filter(record => (record.applied || record.past === true) && record.id !== run.id);
       const preview = checkRunQuietly(ctx, run, recent);
       const firstGoalBefore = ctx.store.get('goals')?.firstMetWeek;
       const result = ctx.applyRun ? await ctx.applyRun(run.id) : applyLocalRun(ctx, run.id);
@@ -998,6 +1005,8 @@ function growthCard(run, ctx, signal, share, pauseMap) {
   }, 'primary lg block');
   const error = h('p', { class: 'j4-caption', role: 'status' });
   if (run.applied) alreadyApplied();
+  // 가입 전 기록: 성장에 넣지 않고 내 평소 달리기를 아는 데만 쓴다(2026-11-22)
+  else if (run.past) content.append(h('p', {}, '가입 전 기록이에요.'), h('p', { class: 'j4-caption' }, '평소 수준을 아는 데만 써요.'));
   else content.append(apply, error);
   return card(h('h2', { class: 'rn-h3' }, '오늘의 성장'), content);
 }
@@ -1084,7 +1093,7 @@ function switchRow(text, checked, change) {
 }
 
 const formats = {
-  png: { kind: '그림', encode: exportPng },
+  png: { kind: '이미지', encode: exportPng },
   video: { kind: '영상', encode: exportVideo },
   gif: { kind: 'GIF', encode: exportGif },
 };
@@ -1121,7 +1130,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   const nickname = h('input', {
     type: 'text', class: 'j4-input', maxlength: 24, value: '', autocomplete: 'off', oninput: changed,
   });
-  const ends = switchRow('출발·도착 가리기(약 200m, 기록마다 조금씩 달라요)', defaultHideEnds, routeChanged);
+  const ends = switchRow('출발·도착 가리기 · 약 200m', defaultHideEnds, routeChanged);
   const sheetEnds = switchRow('출발·도착 가리기', defaultHideEnds, () => {
     ends.input.checked = sheetEnds.input.checked;
     routeChanged();
@@ -1151,7 +1160,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   const history = (ctx.store.get('history') ?? []).findLast(entry => entry.runId === run.id);
   const biggest = biggestGain(history?.gains, ctx.labels?.STATS ?? STATS);
   const growth = biggest ? { label: biggest.label, value: `▲${biggest.value.toFixed(1)}` }
-    : { label: run.applied ? '성장에 반영했어요' : '성장 반영 전' };
+    : { label: run.past ? '가입 전 기록' : run.applied ? '성장에 반영했어요' : '성장 반영 전' };
   const runnerType = resolveRunnerType(ctx);
   const saved = new Map();
   const mapState = { map: null, sprite: null, stand: null, petEnd: null, medal: null };
@@ -1171,10 +1180,12 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   const inventory = ctx.store.get('inventory');
   const owned = ownedSkinIds(inventory);
   let skins = resolveSkins(ctx.store.get('skins'), inventory);
+  // 인증 스타일(2026-11-22): 기본은 지금 고른 화면 스타일, 이 화면에서 이번 인증만 바꿔 볼 수 있다(저장하지 않음)
+  let cardStyle = styleOf(ctx.store.get('settings'));
 
   function makeSpec() {
     return {
-      run, route, scene, map: mapState.map, theme: themeName(skins.theme), frame: skins.frame, nickname: nickname.value.trim(), medalMark: medalMark?.input.checked ? mapState.medal : null, growth, runnerType, isSampleRoute,
+      run, route, scene, map: mapState.map, style: cardStyle, theme: skins.theme === 'default' ? defaultMapTheme(cardStyle) : themeName(skins.theme), frame: skins.frame, nickname: nickname.value.trim(), medalMark: medalMark?.input.checked ? mapState.medal : null, growth, runnerType, isSampleRoute,
       size: cardSize(destination),
       character: { img: mapState.sprite, stand: mapState.stand, petEnd: mapState.petEnd }, stageName: stageName(ctx),
       options: { showPlace: !hideNames.input.checked },
@@ -1204,7 +1215,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     fadeFrame = undefined;
     mapOpacity = 1;
     const distance = Number(meters.value);
-    ends.label.textContent = `출발·도착 가리기(약 ${distance}m, 기록마다 조금씩 달라요)`;
+    ends.label.textContent = `출발·도착 가리기 · 약 ${distance}m`;
     ends.input.disabled = !hasRoute || hideAll.input.checked;
     sheetEnds.input.disabled = ends.input.disabled;
     sheetEnds.input.checked = ends.input.checked;
@@ -1288,7 +1299,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   function show(file) {
     const { url, data, ext, key } = file;
     const media = key === 'video' ? h('video', { src: url, controls: true, playsinline: true, preload: 'metadata', 'aria-label': '만든 영상' })
-      : h('img', { src: url, alt: key === 'gif' ? '만든 GIF' : '만든 인증 그림' });
+      : h('img', { src: url, alt: key === 'gif' ? '만든 GIF' : '만든 인증 이미지' });
     result.replaceChildren(card(h('h3', { class: 'rn-h3' }, `${ext === 'webm' ? 'WebM' : ext.toUpperCase()} 만들기 완료`),
       h('p', { class: 'j4-caption' }, `${(data.ms / 1000).toFixed(1)}초 걸렸어요 · ${fileSize(data.bytes)}`), media));
   }
@@ -1397,7 +1408,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
       const outcome = await shareFiles([ready.file], shareCopy(run.distanceM));
       if (outcome.ok) recordExport(key);
       if (signal.aborted || saved.get(key) !== ready || format !== key) return;
-      if (outcome.ok) message.textContent = outcome.method === 'share' ? '인증을 공유했어요.' : CERT_EXPORT.downloadInstead;
+      if (outcome.ok) message.textContent = outcome.method === 'share' ? voice('shareDone') : CERT_EXPORT.downloadInstead;
       else message.textContent = outcome.method === 'share' ? '공유를 취소했어요.' : '파일을 공유하지 못했어요.';
     } finally {
       sharing = false;
@@ -1421,7 +1432,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
       changed();
     },
   }, label));
-  const tabList = h('div', { class: 'rn-seg', role: 'tablist', 'aria-label': '보낼 곳', onkeydown: event => {
+  const tabList = h('div', { class: 'rn-seg', role: 'tablist', 'aria-label': '화면 비율', onkeydown: event => {
     const index = tabs.indexOf(event.target);
     const offsets = { ArrowLeft: -1, ArrowRight: 1 };
     let next = tabs[(index + (offsets[event.key] ?? 0) + tabs.length) % tabs.length];
@@ -1444,6 +1455,18 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
       else result.replaceChildren();
     },
   }, kind));
+  function cardStyleGroup() {
+    const buttons = UI_STYLES.map(id => h('button', {
+      type: 'button', class: 'rn-chip', 'aria-pressed': String(cardStyle === id), 'data-card-style': id,
+      onclick: () => {
+        if (cardStyle === id) return;
+        cardStyle = id;
+        for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.cardStyle === id));
+        changed();
+      },
+    }, UI_STYLE[id].name));
+    return h('div', { class: 'j4-stack' }, h('h3', { class: 'rn-h3' }, UI_STYLE.cardLabel), h('div', { class: 'rn-chips', role: 'group', 'aria-label': UI_STYLE.cardLabel }, buttons));
+  }
   function skinGroup(label, list, key) {
     list = visibleSkins(list, owned);
     const buttons = list.map(item => {
@@ -1465,8 +1488,8 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   }
   const hasLockedSkin = [...FRAMES, ...MAP_THEMES].some(item => !item.owned && !item.reward && !owned.has(item.id));
   const skinPanel = h('div', { class: 'j4-stack j4-skins' },
-    skinGroup('인증 틀', FRAMES, 'frame'), skinGroup('지도 테마', MAP_THEMES, 'theme'),
-    hasLockedSkin ? button('상점에서 인증 틀·지도 테마 더 보기', () => ctx.navigate('shop'), 'sm') : null);
+    cardStyleGroup(), skinGroup('인증 틀', FRAMES, 'frame'), skinGroup('지도 테마', MAP_THEMES, 'theme'),
+    hasLockedSkin ? button('상점에서 더 보기', () => ctx.navigate('shop'), 'sm') : null);
   const sheet = h('dialog', { class: 'rn-sheet j4-share-sheet', 'aria-labelledby': 'j4-options-title' },
     h('div', { class: 'j4-row' }, h('h2', { class: 'rn-h2', id: 'j4-options-title' }, '더 보기'),
       actionIcon('close', '닫기', () => sheet.close())),
@@ -1517,8 +1540,8 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     heading('인증 만들기', back),
     h('section', { class: 'j4-preview j4-stack', 'aria-label': '인증 미리보기' },
       isSampleRoute && h('p', { class: 'j4-caption' }, sampleRouteNotice),
-      privacyLink, canvas, h('label', { class: 'rn-note j4-confirm' }, confirmed, '가려진 결과를 확인했어요')),
-    h('div', { class: 'j4-stack j4-share-controls' }, h('h2', { class: 'rn-h3' }, '보낼 곳'), tabList,
+      privacyLink, canvas, h('label', { class: 'rn-note j4-confirm' }, confirmed, '출발·도착 가림 확인')),
+    h('div', { class: 'j4-stack j4-share-controls' }, h('h2', { class: 'rn-h3' }, '화면 비율'), tabList,
       h('div', { class: 'rn-chips', role: 'group', 'aria-label': '형식' }, chips),
       skinPanel,
       ends.row, privacyMessage, button('더 보기', () => sheet.showModal(), 'sm'), replay, previewMapMessage, support),

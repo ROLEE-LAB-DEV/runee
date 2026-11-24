@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="1024" height="1024">
+  <!-- runee 앱 아이콘 후보 D "오늘의 길" (tools/icons/candidates.mjs가 만든다) -->
+  <rect width="108" height="108" rx="0" fill="#f3f0ea"/>
+  <path d="M34 70c9 0 8-16 20-16s10-16 20-16" fill="none" stroke="#0c0e11" stroke-width="7.5" stroke-linecap="round"/>
+         <circle cx="34" cy="70" r="4.5" fill="#f3f0ea" stroke="#0c0e11" stroke-width="3.2"/>
+         <circle cx="74" cy="38" r="7" fill="#ff6a1a"/>
+</svg>

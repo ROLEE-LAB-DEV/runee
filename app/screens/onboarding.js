@@ -1,20 +1,18 @@
 import { backupImporter } from './backup-transfer.js';
 import * as native from '../core/native.js';
-import { healthImportBody } from '../core/health-ui.js';
+import { healthImportBody, baselineText } from '../core/health-ui.js';
+import { baselineOf, markPastRuns } from '../core/past-runs.js';
 import { josa } from '../copy/josa.js';
 import { BUILD_COMPARE } from '../copy/run-8.js';
+import { UI_STYLE } from '../copy/ui-style.js';
+import { UI_STYLES, styleOf, saveStyle } from '../core/ui-style.js';
+import { look as LOOK } from '../copy/look.js';
 
-const DEFAULT_ORDER = ['hair', 'hairColor', 'face', 'skin', 'eyewear', 'beard', 'build', 'height', 'bodyType'];
-const GROUPS = [
-  { title: '헤어스타일과 머리색', keys: ['hair', 'hairColor'] },
-  { title: '얼굴과 소품', keys: ['face', 'skin', 'eyewear', 'beard'] },
-  { title: '체격을 골라요', keys: ['build'] },
-  { title: '키를 골라요', keys: ['height'] },
-  { title: '어떤 체형으로 시작할까요?', keys: ['bodyType'] },
-];
-const NAMES = { hair: '헤어스타일', hairColor: '머리색', face: '얼굴', skin: '피부색', eyewear: '안경', beard: '수염' };
+// 처음 설정의 몸 모양 고르기는 "러너 고르기"다(2026-11-23 방향 점검): 전신 그림이 있는 32명(헤어 × 몸 모양 × 시작 체형)을 완성 그림으로 보고 고른다.
+// 얼굴 3종·수염 칸은 내렸다(그림은 인물마다 얼굴·수염이 정해져 있다). 머리색·피부·안경·키는 그대로 고른다.
+const NAMES = { hair: '헤어스타일', hairColor: '머리색', skin: '피부색', eyewear: '안경' };
 const DEFAULT_LOOK = { hair: 'short-up', hairColor: 'black', face: 'f1', skin: 's2', eyewear: null, beard: null, build: 'a' };
-const HEAD_SIZES = { hair: 64, face: 72 };
+const RUNNER_SIZE = 120;   // 러너 고르기 칸의 그림 높이
 const DEFAULT_EQUIPMENT = {
   shoes: 'shoes-1', top: 'top-1', accessory: 'acc-headband',
   medal: null, tattoo: null, charm: null,
@@ -27,16 +25,15 @@ export function mount(container, ctx) {
 
   const redo = ctx.params?.redo === '1';
   const options = character.options ?? {};
-  const allowsBeard = hair => options.beardHair?.includes(hair) ?? true;
-  const order = options.onboardingOrder ?? DEFAULT_ORDER;
-  const allGroups = GROUPS.map(group => ({
-    title: group.title,
-    keys: order.filter(key => group.keys.includes(key) && options[key]?.length > 1),
-  })).filter(group => group.keys.length)
-    .sort((a, b) => order.indexOf(a.keys[0]) - order.indexOf(b.keys[0]));
-  // B3 6-1: 시작 모습(체형)은 설문 뒤, 얼굴·머리보다 앞에 온다. 다시 만들기(redo)는 예전 순서를 그대로 쓴다.
-  const bodyGroup = allGroups.find(group => group.keys.includes('bodyType'));
-  const groups = redo ? allGroups : allGroups.filter(group => group !== bodyGroup);
+  // 러너 고르기는 시작 체형(bodyType)에 따라 보이는 16명이 달라서, 체형 고르기가 러너 고르기보다 앞에 온다(다시 만들기도 같다).
+  const canPickRunner = typeof character.runnersOf === 'function';
+  const bodyGroup = options.bodyType?.length > 1 ? { title: '어떤 체형으로 시작할까요?', keys: ['bodyType'] } : null;
+  const lookGroups = [
+    canPickRunner ? { title: LOOK.pickRunner, keys: ['runner'] } : { title: '헤어스타일', keys: ['hair'] },
+    { title: '머리색·피부·안경', keys: ['hairColor', 'skin', 'eyewear'] },
+    { title: '키를 골라요', keys: ['height'] },
+  ].map(group => ({ ...group, keys: group.keys.filter(key => key === 'runner' || options[key]?.length > 1) })).filter(group => group.keys.length);
+  const groups = redo ? [...(bodyGroup ? [bodyGroup] : []), ...lookGroups] : lookGroups;
 
   const OB = ctx.onboardingLib;           // 설문 문항·성향·추천 (core/onboarding-data.js)
   const DRAFT_KEY = 'onboardingDraft';    // 새로 고쳐도 처음 설정이 이어지게 단계를 넘길 때마다 저장한다
@@ -51,7 +48,6 @@ export function mount(container, ctx) {
     }
   }
   look.build ??= 'a';
-  if (!allowsBeard(look.hair)) look.beard = null;
   const draft = {
     id: 'me', bodyType: options.bodyType?.[0]?.id ?? 'round', height: 'mid',
     stage: 1, outfit: 'basic', equipped: { ...DEFAULT_EQUIPMENT, pet: null },   // 펫은 처음 설정이 아니라 첫 주 만남에서 만난다(7차)
@@ -65,18 +61,35 @@ export function mount(container, ctx) {
   };
   let runnerName = existing?.name ?? savedDraft?.name ?? '';
 
+  // 고른 러너(look.person)가 시작 체형과 맞게 한다. 옛 저장 자료(person 없음)는 헤어·몸 모양·체형으로 찾아 채운다.
+  function personFor(bodyType, hair, build) {
+    const list = character.runnersOf?.(bodyType) ?? [];
+    return list.find(p => p.hair === hair && p.build === build) ?? list.find(p => p.hair === hair) ?? list[0] ?? null;
+  }
+  function syncPerson() {
+    if (!canPickRunner) return;
+    const people = character.WHOLE_PEOPLE ?? {};
+    const cur = draft.look.person ? people[draft.look.person] : null;
+    if (cur && cur.bodyType === draft.bodyType) return;
+    const from = cur ?? people[character.personOf?.(draft)] ?? draft.look;
+    const next = personFor(draft.bodyType, from.hair, from.build ?? 'a');
+    if (next) draft.look = { ...draft.look, ...character.lookForPerson(next.id) };
+  }
+  syncPerson();
+
   const intro = redo ? [] : catalog.INTRO;
   const steps = redo ? [
     ...groups.map((group, i) => ({ ...group, id: 'look-' + i })),
     { title: '이름', name: true, id: 'name', last: true },
   ] : [
     ...intro.map((slide, index) => ({ slide, index, id: 'intro-' + index })),
+    { title: UI_STYLE.stepTitle, styleStep: true, id: 'style' },   // 화면 스타일(2026-11-22): 고르는 즉시 화면 전체에 입힌다
     { title: '이름을 정해요', name: true, id: 'name' },
     ...OB.QUESTIONS.map((q, i) => ({ title: q.title, survey: i, id: 'q-' + i })),
     ...(bodyGroup ? [{ ...bodyGroup, title: '어떤 체형으로 시작할까요?', id: 'body' }] : []),
     ...groups.map((group, i) => ({ ...group, id: 'look-' + i, first: i === 0 })),
     { title: '헬스 커넥트 연결', health: true, id: 'health' },
-    { title: '지난 8주 기록 가져오기', importStep: true, id: 'import', last: true },
+    { title: '평소 달리기 수준 알아보기', importStep: true, id: 'import', last: true },
   ];
   let step = Math.max(0, steps.findIndex(entry => entry.id === savedDraft?.stepId));
   let preview;
@@ -174,7 +187,6 @@ export function mount(container, ctx) {
         style: isSwatch ? { '--sw': option.hex } : null,
         onclick: () => {
           draft.look = { ...draft.look, [key]: option.id };
-          if (!allowsBeard(draft.look.hair)) draft.look.beard = null;
           for (const [entry, id] of entries) entry.setAttribute('aria-pressed', String(id === selected()));
           watchPreview(preview?.update(draft), runner);
           onSelect(key);
@@ -193,6 +205,8 @@ export function mount(container, ctx) {
       style: { '--picture-size': `${size}px` },
     });
     Promise.resolve().then(draw).then(canvas => {
+      // 캔버스는 기기 배율만큼 크게 그려진다 → 화면 높이를 size로 정해 둬야 폰에서 또렷하다(2026-11-23 아트 디렉터 방, smoke 그림 점검 "흐림")
+      if (canvas && !canvas.style.height) { canvas.style.height = `${size}px`; canvas.style.width = 'auto'; }
       slot.replaceChildren(canvas);
     }).catch(() => {
       slot.textContent = fallback;
@@ -200,13 +214,30 @@ export function mount(container, ctx) {
     return slot;
   }
 
+  // 러너 고르기: 완성 전신 그림을 보고 고른다(글자 이름 없음, 화면 읽어 주기용 번호만)
+  function runnerChoices(onSelect) {
+    const list = character.runnersOf(draft.bodyType);
+    const grid = h('div', { class: 'rn-grid-4 rn-onboarding__picture-grid rn-onboarding__runner-grid', role: 'group', 'aria-label': LOOK.pickRunner });
+    const choices = list.map((person, index) => h('button', {
+      type: 'button', class: 'rn-choice rn-onboarding__picture-choice', 'aria-label': `러너 ${index + 1}`,
+      'aria-pressed': String(draft.look.person === person.id),
+      onclick: event => {
+        draft.look = { ...draft.look, ...character.lookForPerson(person.id) };
+        for (const choice of choices) choice.setAttribute('aria-pressed', String(choice === event.currentTarget));
+        watchPreview(preview?.update(draft), runner);
+        onSelect?.('runner');
+      },
+    }, picture(RUNNER_SIZE, () => character.image({ ...draft, look: { ...draft.look, ...character.lookForPerson(person.id) }, stage: 1, equipped: {} }, 'stand',
+      { size: RUNNER_SIZE, scale: character.pixelScale?.() ?? 1 }), String(index + 1))));
+    grid.append(...choices);
+    return grid;
+  }
+
   function pictureChoices(key, onSelect, recommended = null) {
     const isHeight = key === 'height';
-    const isBuild = key === 'build';
-    const size = HEAD_SIZES[key] ?? (isBuild ? 280 : isHeight ? 150 : 140);   // 체격은 전신 두 장을 크게 나란히
-    const isHead = Boolean(HEAD_SIZES[key]);
-    const grid = h('div', { class: `rn-grid-${isHead || isHeight ? 3 : 2} rn-onboarding__picture-grid` + (key === 'build' ? ' rn-onboarding__build-grid' : '') });
-    const current = () => (key === 'bodyType' ? draft.bodyType : isHeight ? draft.height : draft.look[key]);
+    const size = isHeight ? 150 : 140;
+    const grid = h('div', { class: `rn-grid-${isHeight ? 3 : 2} rn-onboarding__picture-grid` });
+    const current = () => (key === 'bodyType' ? draft.bodyType : draft.height);
     const choices = options[key].map(option => {
       return h('button', {
         type: 'button',
@@ -214,10 +245,8 @@ export function mount(container, ctx) {
         'aria-label': option.name,
         'aria-pressed': String(current() === option.id),
         onclick: event => {
-          if (key === 'bodyType') draft.bodyType = option.id;
-          else if (isHeight) draft.height = option.id;
-          else draft.look = { ...draft.look, [key]: option.id };
-          if (!allowsBeard(draft.look.hair)) draft.look.beard = null;
+          if (key === 'bodyType') { draft.bodyType = option.id; syncPerson(); }
+          else draft.height = option.id;
           for (const choice of choices) choice.setAttribute('aria-pressed', String(choice === event.currentTarget));
           watchPreview(preview?.update(draft), runner);
           onSelect(key);
@@ -228,19 +257,20 @@ export function mount(container, ctx) {
       options[key].forEach((option, index) => {
         const data = key === 'bodyType'
           ? { ...draft, bodyType: option.id }
-          : isHeight ? { ...draft, height: option.id }
-            : { ...draft, look: { ...draft.look, [key]: option.id } };
-        if (isBuild) data.height = 'mid';
-        if (!allowsBeard(data.look.hair)) data.look = { ...data.look, beard: null };
-        const draw = isHead
-          ? () => character.headImage(data, { size, scale: character.pixelScale?.() ?? 1 })
-          : isHeight
-            // 키는 세 그림을 바닥에 맞춰 나란히 놓아야 차이가 보인다(캔버스 크기를 그대로 CSS 높이로)
-            ? () => character.image({ ...data, stage: 1, equipped: {} }, 'stand', { size, scale: character.pixelScale?.() ?? 1 })
-              .then(canvas => { canvas.style.height = Math.round(size * (character.options?.heightScale?.(data) ?? 1)) + 'px'; canvas.style.maxHeight = 'none'; return canvas; })
-            : () => character.image({ ...data, stage: 1, equipped: {} }, 'stand', { size, scale: character.pixelScale?.() ?? 1, ...(isBuild && { full: false }) });
-        choices[index].replaceChildren(...[picture(size, draw, isHead ? option.name : String(index + 1), isHeight ? 'rn-onboarding__picture--height' : ''),
-          (isHeight || isBuild) ? h('span', { class: 'rn-onboarding__height-name' }, option.name) : null,
+          : { ...draft, height: option.id };
+        if (key === 'bodyType') {   // 이 체형으로 시작할 때의 러너(같은 헤어·몸 모양)
+          const people = character.WHOLE_PEOPLE ?? {};
+          const from = people[draft.look.person] ?? draft.look;
+          const next = personFor(option.id, from.hair, from.build ?? 'a');
+          if (next) data.look = { ...draft.look, ...character.lookForPerson(next.id) };
+        }
+        // 키는 세 그림을 바닥에 맞춰 나란히 놓아야 차이가 보인다(캔버스 크기를 그대로 CSS 높이로)
+        const draw = isHeight
+          ? () => character.image({ ...data, stage: 1, equipped: {} }, 'stand', { size, scale: character.pixelScale?.() ?? 1 })
+            .then(canvas => { canvas.style.height = Math.round(size * (character.options?.heightScale?.(data) ?? 1)) + 'px'; canvas.style.maxHeight = 'none'; return canvas; })
+          : () => character.image({ ...data, stage: 1, equipped: {} }, 'stand', { size, scale: character.pixelScale?.() ?? 1 });
+        choices[index].replaceChildren(...[picture(size, draw, String(index + 1), isHeight ? 'rn-onboarding__picture--height' : ''),
+          isHeight ? h('span', { class: 'rn-onboarding__height-name' }, option.name) : null,
           recommended && option.id === recommended ? h('span', { class: 'rn-onboarding__rec', 'aria-label': '고른 답에 어울리는 체형' }, '추천') : null].filter(Boolean));
       });
     }
@@ -272,38 +302,24 @@ export function mount(container, ctx) {
     return [
       examples,
       grid,
-      rec ? h('p', { class: 'rn-sub' }, '설문 답에 어울리는 체형을 골라 뒀어요. 마음에 드는 쪽으로 바꿔도 돼요.') : null,
-      note('체형은 능력치와 상관없어요. 달릴수록 모습이 바뀌고, 원하는 단계의 모습으로 고정할 수도 있어요.'),
+      rec ? h('p', { class: 'rn-sub' }, '답에 맞춰 골라 뒀어요. 바꿔도 돼요.') : null,
+      note('체형은 능력치와 상관없어요. 달릴수록 모습이 바뀌어요.'),
     ];
   }
 
   function lookContent(keys) {
-    const refreshPictures = new Map();
-    let beardField;
-    function onSelect(key) {
-      if (beardField) beardField.hidden = !allowsBeard(draft.look.hair);
-      for (const [pictureKey, refresh] of refreshPictures) {
-        if (pictureKey !== key) refresh();
-      }
-    }
     return keys.map(key => {
-      if (key === 'build' || key === 'height' || HEAD_SIZES[key]) {
-        const { grid, refresh } = pictureChoices(key, onSelect);
-        refreshPictures.set(key, refresh);
-        if (key === 'build' || key === 'height') {
-          grid.setAttribute('role', 'group');
-          grid.setAttribute('aria-label', key === 'build' ? BUILD_COMPARE.build : BUILD_COMPARE.height);
-          return key === 'height' ? h('div', { class: 'rn-stack' }, grid, h('p', { class: 'rn-sub' }, BUILD_COMPARE.heightInfo)) : grid;
-        }
-        return h('fieldset', { class: 'rn-onboarding__choices' }, h('legend', {}, NAMES[key]), grid);
+      if (key === 'runner') {
+        return h('div', { class: 'rn-stack' }, runnerChoices(), h('p', { class: 'rn-sub' }, LOOK.pickRunnerHint));
       }
-      const field = h('fieldset', { class: 'rn-onboarding__choices' },
-        h('legend', {}, NAMES[key]), h('div', { class: 'rn-onboarding__chips' }, choiceButtons(key, options[key], onSelect)));
-      if (key === 'beard') {
-        beardField = field;
-        field.hidden = !allowsBeard(draft.look.hair);
+      if (key === 'height') {
+        const { grid } = pictureChoices(key, () => {});
+        grid.setAttribute('role', 'group');
+        grid.setAttribute('aria-label', BUILD_COMPARE.height);
+        return h('div', { class: 'rn-stack' }, grid, h('p', { class: 'rn-sub' }, BUILD_COMPARE.heightInfo));
       }
-      return field;
+      return h('fieldset', { class: 'rn-onboarding__choices' },
+        h('legend', {}, NAMES[key]), h('div', { class: 'rn-onboarding__chips' }, choiceButtons(key, options[key], () => {})));
     });
   }
 
@@ -335,7 +351,7 @@ export function mount(container, ctx) {
         else go(step + 1);
       },
     }, h('label', { for: input.id }, '캐릭터 이름'), input,
-    h('p', { id: 'rn-onboarding-name-hint', class: 'rn-sub' }, '1~10자로 적어 주세요. 설정에서 언제든 바꿀 수 있어요.'), error);
+    h('p', { id: 'rn-onboarding-name-hint', class: 'rn-sub' }, '1~10자 · 나중에 바꿀 수 있어요'), error);
   }
 
   function surveyContent(index) {
@@ -347,24 +363,33 @@ export function mount(container, ctx) {
         return btn;
       }));
     return [h('p', { class: 'rn-sub' }, `${index + 1} / ${OB.QUESTIONS.length} · ${q.use}`), list,
-      h('p', { class: 'rn-cap' }, '달리기 습관만 물어요. 답은 시작 능력치 배분과 추천에만 쓰고, 그 뒤 성장은 달린 기록으로만 정해져요.')];
+      h('p', { class: 'rn-cap' }, '달리기 습관을 물어요. 답은 시작 능력치와 추천에만 써요.')];
   }
 
   function healthContent() {
     return [
-      h('p', {}, '달린 기록은 안드로이드의 헬스 커넥트에서 읽어요. 폰 앱에서 쓸 수 있어요.'),
+      h('p', {}, '달린 기록은 헬스 커넥트에서 읽어요.'),
       ...(native.isNative()
         ? [h('div', { class: 'rn-stack' }, ...healthImportBody(ctx))]
-        : [note('지금은 웹 시험판이라 연결은 준비 중이에요. 견본 기록, 파일 가져오기, 위치 기록은 지금 쓸 수 있어요.')]),
-      h('p', { class: 'rn-sub' }, '위치·심박 같은 선택 권한은 그 기능을 처음 쓸 때 따로 물어요. 허락하지 않아도 앱은 계속 쓸 수 있어요.'),
+        : [note('웹 시험판은 연결이 준비 중이에요. 견본 기록·파일·위치 기록은 쓸 수 있어요.')]),
+      h('p', { class: 'rn-sub' }, '위치·심박은 그 기능을 처음 쓸 때 물어요.'),
     ];
   }
 
   function importContent() {
     return [
-      h('p', {}, '헬스 커넥트를 연결하면 지난 8주 달리기도 성장에 반영해요(하루·주간 한도는 똑같이 적용돼요).' + (native.isNative() ? '' : ' 지금은 준비 중이에요.')),
-      h('p', { class: 'rn-sub' }, native.isNative() ? '앞 단계에서 가져오지 않았다면 처음 설정을 마친 뒤 오늘의 훈련에서 가져올 수 있어요.' : '지금은 오늘부터 시작해요.'),
+      h('p', {}, '성장은 오늘부터 달린 기록으로 쌓여요.'),
+      h('p', {}, '지난 기록은 평소 달리기(속도·시간·거리)를 아는 데만 써요.' + (native.isNative() ? '' : ' 지금은 준비 중이에요.')),
+      baselineLine(),
+      h('p', { class: 'rn-sub' }, native.isNative() ? '나중에 오늘의 훈련에서도 읽을 수 있어요.' : '달릴수록 내 기준이 잡혀요.'),
     ];
+  }
+
+  // 앞 단계에서 지난 기록을 읽었으면 평소 달리기를 한 줄로 보여 준다
+  function baselineLine() {
+    const count = (store.get('runs') ?? []).filter(run => run?.past).length;
+    if (!count) return null;
+    return h('p', { class: 'rn-note' }, baselineText(baselineOf(store, ctx.engine)));
   }
 
   function save(name) {
@@ -396,6 +421,7 @@ export function mount(container, ctx) {
       store.set('body', ctx.engine.newBody?.() ?? { mastery: { ...zeros }, training: { ...zeros } });
     }
     store.set('app', { ...store.get('app'), onboarded: true });
+    markPastRuns(store); // 지금까지 읽어 둔 기록은 모두 가입 전의 것: 기준으로만 쓴다
     ctx.refreshBody?.(); // 시작 몫이 든 몸으로 다시 계산
     done = true;
     showGift(giftIds);
@@ -424,6 +450,23 @@ export function mount(container, ctx) {
 
   const importer = redo ? null : backupImporter(ctx, 'ghost sm');
 
+  // 화면 스타일 고르기: 두 스타일의 실제 홈 화면을 나란히 보여 준다. 고르면 바로 앱 전체에 입힌다(설정에서 언제든 바꿈).
+  function styleContent() {
+    const chosen = () => styleOf(store.get('settings'));
+    const cards = UI_STYLES.map(id => h('button', {
+      type: 'button', class: 'rn-choice rn-onboarding__style', role: 'radio', 'aria-checked': String(chosen() === id), 'data-ui-style': id,
+      onclick: () => {
+        saveStyle(store, id);
+        for (const card of cards) card.setAttribute('aria-checked', String(card.dataset.uiStyle === chosen()));
+      },
+    },
+    h('img', { class: 'rn-onboarding__style-shot', src: new URL(`../assets/ui/style-${id}.webp`, import.meta.url).href, alt: UI_STYLE.preview(id), width: 180, height: 400, loading: 'eager', decoding: 'async' }),
+    h('strong', {}, UI_STYLE[id].name),
+    h('span', { class: 'rn-sub' }, UI_STYLE[id].desc)));
+    return [h('p', { class: 'rn-sub' }, UI_STYLE.stepBody),
+      h('div', { class: 'rn-onboarding__styles', role: 'radiogroup', 'aria-label': UI_STYLE.settingTitle }, cards)];
+  }
+
   function draw() {
     const current = steps[step];
     const top = toolbar();
@@ -440,19 +483,29 @@ export function mount(container, ctx) {
           introStage,
           h('p', { class: 'rn-sub' }, `${shownStage(introCharacter)}단계`),
           title(slide.title), h('p', { class: 'rn-sub' }, slide.body),
-          note('달린 기록을 가져올 때 허락을 물어볼게요')),
+          note('기록을 가져오기 전에 권한을 물어요')),
         footer(button(index === intro.length - 1 ? '캐릭터 만들기' : '다음', () => go(step + 1), 'primary lg block'),
           index === 0 ? importer?.element : null));
       startPreview(introRunner, introCharacter, { pose: index === 1 ? 'run' : 'stand', size: 280 });
       return;
     }
-    if (!redo && (current.survey != null || current.health || current.importStep || (current.name && !redo))) {
+    if (!redo && (current.styleStep || current.survey != null || current.health || current.importStep || (current.name && !redo))) {
       releasePreview();
-      const body = current.name ? [nameForm()] : current.survey != null ? surveyContent(current.survey) : current.health ? healthContent() : importContent();
+      const body = current.styleStep ? styleContent() : current.name ? [nameForm()] : current.survey != null ? surveyContent(current.survey) : current.health ? healthContent() : importContent();
       heading = h('h1', { class: 'rn-h1', tabindex: '-1' }, current.title);
       const last = current.last;
-      const nextBtn = button(last ? '시작하기' : current.health ? '나중에' : '다음', last ? () => save(runnerName) : current.name ? null : () => go(step + 1), 'primary lg block');
+      const nextBtn = button(last ? '시작하기' : '다음', last ? () => save(runnerName) : current.name ? null : () => go(step + 1), 'primary lg block');
       if (current.name) { nextBtn.type = 'submit'; nextBtn.setAttribute('form', 'rn-onboarding-name-form'); }
+      if (current.health) {
+        // 헬스 커넥트 단계: 연결(또는 읽기)을 마쳤으면 '다음', 아니면 연결하지 않고 넘어간다는 것이 보이게(2026-11-22 사용자 지적: '나중에'가 애매함)
+        const healthLabel = () => {
+          const read = (ctx.store.get('runs') ?? []).some(r => r?.source === 'health');
+          const granted = ctx.store.get('settings')?.permissionsAsked?.health === 'granted';
+          nextBtn.textContent = read || granted ? '다음' : '연결하지 않고 넘어가기';
+        };
+        healthLabel();
+        const offs = ['runs', 'settings'].map(key => ctx.store.subscribe?.(key, () => { if (!nextBtn.isConnected) { offs.forEach(off => off?.()); return; } healthLabel(); }));
+      }
       page.replaceChildren(top, h('div', { class: 'rn-onboarding__scroll rn-onboarding__options' }, heading, ...body), footer(nextBtn));
       return;
     }
@@ -472,7 +525,7 @@ export function mount(container, ctx) {
         // 사진으로 만들기 안내는 맨 위에 둔다(아래로 스크롤해야만 보이면 못 찾는다)
         current.first ? h('div', { class: 'rn-card rn-card--tinted rn-card--tight rn-stack' },
           h('strong', {}, '사진으로 만들기 · 준비 중'),
-          h('p', { class: 'rn-sub' }, '지금은 사진 없이 아래에서 직접 골라 만들어요.')) : null,
+          h('p', { class: 'rn-sub' }, '아래에서 직접 골라 만들어요.')) : null,
         ...lookContent(current.keys)].filter(Boolean));
     page.replaceChildren(top, h('div', { class: 'rn-onboarding__preview' },
       previewTitle, redo ? note('능력치와 기록은 그대로예요') : null,

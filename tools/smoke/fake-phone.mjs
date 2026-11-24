@@ -36,6 +36,12 @@ function install(platform) {
     ];
   };
   const plugins = {
+    RuneeMusic: {
+      async playEffect(o) { log('RuneeMusic', 'playEffect', o); },
+      async sync(o) { log('RuneeMusic', 'sync', o); },
+      async duck() { log('RuneeMusic', 'duck'); },
+      async otherMusicActive() { return { active: false }; },
+    },
     Health: {
       async isAvailable() { log('Health', 'isAvailable'); return { available: true }; },
       async checkAuthorization(o) { log('Health', 'checkAuthorization', o); return { readAuthorized: o.read ?? [], historyAccessAuthorized: true }; },

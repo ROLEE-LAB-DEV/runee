@@ -1,8 +1,10 @@
+import { stageBg } from '../core/stage-bg.js';
 import { josa } from '../copy/josa.js';
 import { petPicture } from './pet-meet.js';
-const SECTIONS = [['gear', '장비'], ['history', '배지·메달'], ['pet', '펫'], ['look', '얼굴·머리']];
-const LOOK_OPTIONS = [['hair', '헤어스타일'], ['hairColor', '머리색'], ['face', '얼굴'], ['eyewear', '안경'], ['beard', '수염'], ['build', '체격']];
-const PICTURE_SIZES = { hair: 64, face: 72, build: 140 };
+const SECTIONS = [['gear', '장비'], ['history', '배지·메달'], ['pet', '펫'], ['look', '모습']];
+// 꾸미기의 모습 고르기도 처음 설정과 같은 "러너 고르기"다(2026-11-23). 얼굴·수염·체격 칸은 내렸다(러너 그림에 정해져 있다).
+const LOOK_OPTIONS = [['runner', LOOK.pickRunner], ['hairColor', '머리색'], ['eyewear', '안경']];
+const PICTURE_SIZES = { runner: 110 };
 
 export function equippedBonuses(ownedItems, character) {
   const equipped = character?.equipped ?? {};
@@ -11,6 +13,8 @@ export function equippedBonuses(ownedItems, character) {
     .map(({ id, slot, bonus }) => ({ id, slot, bonus }));
 }
 
+import { isWearable, previewLook } from './look-preview.js';
+import { look as LOOK } from '../copy/look.js';
 export function mount(container, ctx0) {
   let ctx = ctx0;
   const { store, ui, labels, engine, character: characterModule } = ctx0;
@@ -30,7 +34,7 @@ export function mount(container, ctx0) {
   const poses = h('div', { class: 'rn-row rn-wardrobe__poses', role: 'group', 'aria-label': '미리보기 자세' });
   const art = h('div', { class: 'rn-stage__char rn-wardrobe__art' });
   const stageLabel = h('span', { class: 'rn-badge rn-wardrobe__stage-label', hidden: true });
-  const stage = h('div', { class: 'rn-stage rn-wardrobe__stage' }, h('div', { class: 'rn-stage__floor' }), art, poses, stageLabel);
+  const stage = h('div', { class: 'rn-stage rn-wardrobe__stage', style: stageBg('home') ? { '--rn-stage-bg': `url('${stageBg('home')}')` } : null, 'data-bg': stageBg('home') ? '1' : null }, h('div', { class: 'rn-stage__floor' }), art, poses, stageLabel);
   const panel = h('div', { class: 'rn-stack-4' });
   const page = h('div', { class: 'rn-page rn-wardrobe' }, stage, tabs, panel);
   container.replaceChildren(page);
@@ -142,7 +146,7 @@ export function mount(container, ctx0) {
 
   function cutNote(gear) {
     const cut = Object.entries(gear.cut ?? {}).filter(([, amount]) => amount > 0);
-    return cut.length ? note('상한을 넘어 빠진 보정 · ' + cut.map(stat => statAmount(...stat)).join(' · ')) : null;
+    return cut.length ? note('최대치를 넘어 빠진 효과 · ' + cut.map(stat => statAmount(...stat)).join(' · ')) : null;
   }
 
   function itemRow(item, { description, extra, end, onclick, pressed } = {}) {
@@ -163,7 +167,7 @@ export function mount(container, ctx0) {
   }
 
   function lockedRow(item, gear) {
-    const isOutfit = item.slot === 'outfit';
+    const isOutfit = item.slot === 'outfit' && ctx.catalog.acquireOf(item).kind === 'shop';
     const progress = item.unlock ? ctx.milestones.progress(store, item) : null;
     const estimate = gear ? timeEstimate(item, gearForItem(item, gear, false), false) : null;
     const entry = itemRow(item, {
@@ -190,60 +194,76 @@ export function mount(container, ctx0) {
       h('i', { style: { '--val': ratio } })));
   }
 
-  function lookPicture(character, key, option, index) {
-    const size = PICTURE_SIZES[key];
+  function lookPicture(character, option, index) {
+    const size = PICTURE_SIZES.runner;
     const stage = store.get('body')?.mastery ? ctx.stageNow() : character.stage ?? 1;
-    const data = ctx.shownCharacter({ ...character, stage, look: { ...character.look, [key]: option.id } });
-    const fullBody = key === 'build';
+    const data = ctx.shownCharacter({ ...character, stage, look: { ...character.look, ...characterModule.lookForPerson?.(option.id) } });
     const slot = h('span', {
       class: 'rn-wardrobe__picture', 'data-loading': '', 'aria-hidden': 'true',
       style: { '--picture-size': `${size}px` },
     });
-    Promise.resolve().then(() => fullBody
-      ? characterModule.image({ ...data, equipped: {} }, 'stand', { size })
-      : characterModule.headImage(data, { size })).then(canvas => {
+    Promise.resolve().then(() => characterModule.image({ ...data, equipped: {} }, 'stand', { size, scale: characterModule.pixelScale?.() ?? 1 })).then(canvas => {
+      if (canvas && !canvas.style.height) { canvas.style.height = `${size}px`; canvas.style.width = 'auto'; }
       slot.replaceChildren(canvas);
     }).catch(() => {
-      slot.textContent = fullBody ? String(index + 1) : option.name;
+      slot.textContent = String(index + 1);
     }).finally(() => slot.removeAttribute('data-loading'));
     return slot;
   }
 
+  // 지금 캐릭터의 시작 체형과 같은 러너 16명 (전신 그림이 있는 인물). 고르면 look.person·헤어·몸 모양을 함께 저장한다.
+  function renderRunnerPicker(character) {
+    const people = characterModule.runnersOf?.(character.bodyType) ?? [];
+    const selectedId = characterModule.personOf?.(character) ?? null;
+    return [h('div', { class: 'rn-stack' }, h('h3', { class: 'rn-body' }, LOOK.pickRunner),
+      h('div', { class: 'rn-grid-4 rn-wardrobe__picture-grid', role: 'group', 'aria-label': LOOK.pickRunner },
+        people.map((person, index) => {
+          const selected = person.id === selectedId;
+          return h('button', {
+            type: 'button', class: 'rn-choice rn-wardrobe__picture-choice', 'aria-pressed': String(selected),
+            'aria-label': `러너 ${index + 1}`, 'data-control': 'runner-' + person.id,
+            onclick: () => {
+              if (selected) return;
+              saveCharacter(current => {
+                const look = { ...current.look, ...characterModule.lookForPerson(person.id) };
+                delete look.preset;
+                return { look };
+              });
+            },
+          }, lookPicture(character, person, index));
+        })))];
+  }
+
   function renderLook(character, items) {
     const lookOptions = characterModule.options ?? {};
-    const allowsBeard = hair => lookOptions.beardHair?.includes(hair) ?? true;
-    const hair = character.look?.hair ?? lookOptions.hair?.[0]?.id;
     const options = LOOK_OPTIONS.flatMap(([key, title]) => {
+      if (key === 'runner') return characterModule.runnersOf ? renderRunnerPicker(character) : [];
       const choices = lookOptions[key] ?? [];
-      if (!choices.length || (key === 'beard' && !allowsBeard(hair))) return [];
+      if (!choices.length) return [];
       const value = character.look?.[key] ?? choices[0]?.id;
-      const pictured = Boolean(PICTURE_SIZES[key]);
-      const groupClass = pictured ? `rn-grid-${key === 'build' ? 2 : 3} rn-wardrobe__picture-grid` : 'rn-wardrobe__choices';
       return [h('div', { class: 'rn-stack' }, h('h3', { class: 'rn-body' }, title),
-        h('div', { class: groupClass, role: 'group', 'aria-label': title },
-          choices.map((option, index) => {
+        h('div', { class: 'rn-wardrobe__choices', role: 'group', 'aria-label': title },
+          choices.map(option => {
             const { id, name, hex } = option;
             const selected = id === value;
             const control = h('button', {
-              type: 'button', class: pictured ? 'rn-choice rn-wardrobe__picture-choice' : hex ? 'rn-swatch' : 'rn-chip',
+              type: 'button', class: hex ? 'rn-swatch' : 'rn-chip',
               'aria-pressed': String(selected),
-              'aria-label': pictured || hex ? name : null, title: hex ? name : null, 'data-control': key + '-' + id,
+              'aria-label': hex ? name : null, title: hex ? name : null, 'data-control': key + '-' + id,
               onclick: () => {
                 if (selected) return;
                 saveCharacter(current => {
                   const look = { ...current.look, [key]: id };
-                  if (key === 'hair' && !allowsBeard(id)) look.beard = null;
                   delete look.preset;
                   return { look };
                 });
               },
-            }, pictured ? lookPicture(character, key, option, index)
-              : hex ? (selected ? icon('check') : null) : (selected ? [icon('check'), name] : name));
+            }, hex ? (selected ? icon('check') : null) : (selected ? [icon('check'), name] : name));
             if (hex) control.style.setProperty('--sw', hex);
             return control;
           })))];
     });
-    return [card(h('section', { class: 'rn-stack-4' }, heading('얼굴·머리'), ...options))];
+    return [card(h('section', { class: 'rn-stack-4' }, heading('모습'), ...options))];
   }
 
   function openSheet(options) {
@@ -336,7 +356,34 @@ export function mount(container, ctx0) {
     const owned = new Set(ctx.ownedItems().map(item => item.id));
     return ctx.catalog.ITEMS.filter(item => (slot === 'top' ? item.slot === 'outfit' : item.lookSlot === slot))
       .filter(item => ctx.catalog.visibleItem(item, ctx.petsPhase2(), owned.has(item.id)))   // 2차 겉모습은 스위치가 켜졌고, 보상은 얻었을 때만
+      .filter(item => owned.has(item.id) || ctx.catalog.acquireOf(item).kind !== 'closed')   // 지금 얻을 길이 없는 것(상점에서 감춘 배색)은 안 보인다
       .map(item => ({ item, has: owned.has(item.id) }));
+  }
+
+  // 가슴 번호표(겉모습, 2026-11-23 시범): 러너복 스킨 목록 끝에 켜고 끄는 줄
+  function bibRow() {
+    const on = ctx.appearance.read(store).bib;
+    return h('li', {}, h('button', {
+      type: 'button', class: 'rn-item rn-wardrobe__item', 'aria-pressed': String(on),
+      onclick: () => { ctx.appearance.setBib(store, !on); closeSheet?.(); renderPanel(); renderPreview(); },
+    }, h('span', { class: 'rn-item__body' }, h('span', { class: 'rn-item__title' }, LOOK.bibTitle),
+      h('span', { class: 'rn-item__sub' }, on ? LOOK.bibOn(ctx.appearance.bibNumber(store.get('character'))) : LOOK.bibOff)), on ? icon('check') : null));
+  }
+
+  // 가슴 패치(2026-11-24 밤샘 그림): 번호표와 같은 자리에 하나만 단다. 가진 것은 눌러 달고 떼고, 없는 것은 받는 법을 보여 준다.
+  function patchRows() {
+    const owned = new Set(ctx.ownedItems().map(item => item.id));
+    const current = ctx.appearance.read(store).patch;
+    return ctx.catalog.ITEMS.filter(item => item.patch).map(item => {
+      const has = owned.has(item.id), selected = has && current === item.id;
+      return itemRow(item, {
+        pressed: has ? selected : null,
+        description: has ? (selected ? LOOK.patchOn : LOOK.patchNone) : LOOK.patchHow(item.how),
+        end: selected ? icon('check') : null,
+        onclick: has ? () => { ctx.appearance.setPatch(store, selected ? null : item.id); closeSheet?.(); renderPanel(); renderPreview(); }
+          : item.source === 'shop' ? () => { closeSheet?.(); ctx.navigate('shop'); } : null,
+      });
+    });
   }
 
   function openLooks(slot) {
@@ -349,10 +396,16 @@ export function mount(container, ctx0) {
     };
     const rows = lookChoices(slot).map(({ item, has }) => {
       const selected = current?.id === item.id;
+      const way = ctx.catalog.acquireOf(item), inShop = way.kind === 'shop';
       return itemRow(item, {
-        pressed: has ? selected : null, description: has ? (selected ? '입고 있어요' : '능력치 없음') : '아직 없어요 · 상점에서 살 수 있어요',
+        pressed: has ? selected : null,
+        description: has ? (selected ? '입고 있어요' : '능력치 없음')
+          : inShop ? '아직 없어요 · 상점에서 살 수 있어요' : way.kind === 'soon' ? '아직 없어요 · 곧 열려요' : LOOK.patchHow(item.how || '준비 중이에요'),
         end: selected ? icon('check') : null,
-        onclick: has ? () => { choose(item); closeSheet?.(); } : () => ctx.navigate('shop'),
+        // 아직 없는 입는 상품은 바로 상점으로 가지 않고 내 러너로 미리 보여 준다(2026-11-23). 상점에서 안 파는 것은 상점 단추를 두지 않는다.
+        onclick: has ? () => { choose(item); closeSheet?.(); } : isWearable(item)
+          ? () => { closeSheet?.(); closeSheet = previewLook(ctx, item, { actions: [...(inShop ? [{ label: LOOK.toShop, cls: 'primary', onclick: () => ctx.navigate('shop') }] : []), { label: LOOK.close }] }); }
+          : inShop ? () => ctx.navigate('shop') : null,
       });
     });
     const defaultRow = slot === 'top' ? null : h('li', {}, h('button', {
@@ -362,7 +415,7 @@ export function mount(container, ctx0) {
     openSheet({
       title: `${SLOTS[slot]} 스킨`,
       body: h('div', { class: 'rn-stack' }, h('p', { class: 'rn-sub' }, '스킨은 능력치가 없어요. 어떤 장비에든 입힐 수 있어요.'),
-        h('ul', { class: 'rn-list' }, [defaultRow, ...rows].filter(Boolean))),
+        h('ul', { class: 'rn-list' }, [defaultRow, ...rows, slot === 'top' ? bibRow() : null, ...(slot === 'top' ? patchRows() : [])].filter(Boolean))),
       actions: [{ label: '닫기' }],
     });
   }
@@ -407,11 +460,11 @@ export function mount(container, ctx0) {
     const sum = gear.sum ?? Object.values(gear.total ?? {}).reduce((total, value) => total + value, 0);
     const cap = gear.cap ?? { total: 2, perStat: 1 };
     return card(h('section', { class: 'rn-stack' },
-      h('div', { class: 'rn-between' }, ui.titleWithInfo(heading('장비 보정 합계'), '장비 보정 합계', [
-        `상한은 총 +${cap.total}이고, 능력치 하나당 +${cap.perStat}이에요.`,
-        '능력치가 같을 때 장비가 승부에 주는 영향에도 상한이 있어요.',
+      h('div', { class: 'rn-between' }, ui.titleWithInfo(heading('장비 효과 합계'), '장비 효과 합계', [
+        `최대 총 +${cap.total}, 능력치 하나당 +${cap.perStat}`,
+        '장비가 승부에 주는 영향에도 최대치가 있어요.',
         ...ui.INFO.match.slice(0, 2)]), h('strong', { class: 'rn-num' }, '+' + sum.toFixed(2))),
-      h('p', { class: 'rn-sub' }, `상한: 총 +${cap.total}, 능력치 하나당 +${cap.perStat}`),
+      h('p', { class: 'rn-sub' }, `최대 총 +${cap.total} · 능력치당 +${cap.perStat}`),
       cutNote(gear)));
   }
 
@@ -420,7 +473,7 @@ export function mount(container, ctx0) {
     const medals = ctx.catalog.ITEMS.filter(item => item.slot === 'charm' && item.medal);
     const auto = ui.button('추천 메달 장착하기', () => { ctx.medals.resetPick(); ctx.medals.sync(); ctx.toast('추천 메달을 장착했어요'); }, 'ghost');
     return card(h('section', { class: 'rn-stack' },
-      ui.titleWithInfo(heading('메달'), '메달', ['메달은 캐릭터 대결 공식 경기의 순위로 따요. 한 번 따면 계속 남아요.', '메달은 하나만 장착하고, 능력치가 조금 더해져요. 장비 보정 상한은 그대로예요.', '메달은 사고팔 수 없어요.']),
+      ui.titleWithInfo(heading('메달'), '메달', ['메달은 캐릭터 대결 공식 경기의 순위로 따요. 한 번 따면 계속 남아요.', '메달은 하나만 장착해요. 능력치가 조금 더해지고, 장비 효과 최대치 안에서 계산해요.', '메달은 사고팔 수 없어요.']),
       h('ul', { class: 'rn-list' }, medals.map(item => owned.has(item.id) ? equipmentRow(owned.get(item.id), gear) : lockedRow(item))),
       medals.some(item => owned.has(item.id)) ? auto : h('p', { class: 'rn-sub' }, '공식 경기에서 순위권에 들면 메달을 따요.')));
   }
@@ -446,7 +499,7 @@ export function mount(container, ctx0) {
   const TIER_NAME = { basic: '기본', special: '특별', rare: '희귀' };
   const hearts = index => '♥'.repeat(index + 1) + '♡'.repeat(2 - index);
   function bondText(bond) {
-    return bond.next ? `${bond.label} · ${bond.next.label}까지 달리기 땀방울 ${Math.ceil(bond.left)}` : `${bond.label}`;
+    return bond.next ? `${bond.label} · ${bond.next.label}까지 땀방울 ${Math.ceil(bond.left)}` : `${bond.label}`;
   }
   function statText(id, entry) {
     try {
@@ -469,7 +522,7 @@ export function mount(container, ctx0) {
       Object.entries(ctx.pet.ROLES).map(([key, info]) => h('button', {
         type: 'button', class: 'rn-choice', role: 'radio', 'aria-checked': String(entry.role === key),
         disabled: entry.role !== key && !ctx.pet.canChangeRole(entry) ? true : null,
-        onclick: () => { if (ctx.pet.setRole(store, key, new Date(), id)) { ctx.toast('역할을 바꿨어요. 다음 바꾸기는 일주일 뒤예요.'); closeSheet?.(); } },
+        onclick: () => { if (ctx.pet.setRole(store, key, new Date(), id)) { ctx.toast('역할을 바꿨어요. 일주일 뒤에 다시 바꿀 수 있어요.'); closeSheet?.(); } },
       }, h('strong', {}, info.name), h('span', { class: 'rn-sub' }, info.line)))) : null;
     openSheet({
       title: '',
@@ -479,8 +532,8 @@ export function mount(container, ctx0) {
         h('p', { class: 'rn-sub', style: { textAlign: 'center' } }, `${item?.name ?? ''} · ${TIER_NAME[meta?.tier] ?? ''}`),
         h('p', { class: 'pd__hearts', style: { textAlign: 'center' } }, hearts(bond.index), ' ', bondText(bond)),
         h('p', { class: 'rn-sub rn-num', style: { textAlign: 'center' } }, `능력치 ${statText(id, entry)}`),
-        isActive ? null : h('p', { class: 'rn-cap', style: { textAlign: 'center' } }, '친해지는 값은 함께 달린 친구에게만 쌓여요.'),
-        ui.button(isActive ? '집에서 기다리게 해요' : '함께 달려요', () => { ctx.pet.setActive(store, isActive ? null : id); ctx.toast(isActive ? '집에서 기다려요' : '함께 달려요'); closeSheet?.(); }, isActive ? 'block' : 'primary block'),
+        isActive ? null : h('p', { class: 'rn-cap', style: { textAlign: 'center' } }, '친밀도는 함께 달린 펫만 올라요.'),
+        ui.button(isActive ? '집에 두기' : '함께 달려요', () => { ctx.pet.setActive(store, isActive ? null : id); ctx.toast(isActive ? '집에서 기다려요' : '함께 달려요'); closeSheet?.(); }, isActive ? 'block' : 'primary block'),
         h('label', { class: 'rn-stack' }, h('span', {}, '이름(1~8자)'), name, error),
         ui.button('이름 바꾸기', () => {
           const bad = ctx.pet.validName(name.value);
@@ -540,18 +593,18 @@ export function mount(container, ctx0) {
             h('p', { class: 'rn-sub' }, `${ctx.catalog.itemById(state.active)?.name ?? ''} · 함께 달리는 친구`),
             h('p', { class: 'rn-sub rn-num' }, `능력치 ${statText(state.active, activeEntry)}`))),
         (() => { const bond = engine.petBond(activeEntry.sweat || 0); return h('p', { class: 'pd__hearts' }, hearts(bond.index), ' ', bondText(bond)); })(),
-        h('p', { class: 'rn-cap' }, '친해지는 값은 함께 달린 친구에게만 쌓여요.'),
+        h('p', { class: 'rn-cap' }, '친밀도는 함께 달린 펫만 올라요.'),
         ui.button('자세히 보기', () => openPetSheet(state.active), 'block')))
       : card(h('section', { class: 'rn-stack' }, heading('함께 달리는 친구'),
-        h('p', { class: 'rn-sub' }, Object.keys(state.owned).length ? '지금은 집에서 기다리고 있어요. 아래 도감에서 함께 달릴 친구를 골라요.' : '달리다 보면 친구를 만나요.')));
+        h('p', { class: 'rn-sub' }, Object.keys(state.owned).length ? '지금은 집에 있어요. 도감에서 함께 달릴 펫을 골라요.' : '달리다 보면 친구를 만나요.')));
     const dex = ['basic', 'special', 'rare'].map(tier => card(h('section', { class: 'rn-stack pd' },
       ui.titleWithInfo(heading(`${TIER_NAME[tier]} 친구`), `${TIER_NAME[tier]} 친구`, tier === 'basic'
-        ? ['기본 친구는 쉬운 퀘스트로 차례로 만나요. 만날 때마다 아직 없는 친구 가운데 하나를 골라요.', '역할을 골라 대결에서 어떤 능력치를 받칠지 정해요.']
-        : ['정해진 조건을 채우면 만나요. 뽑기나 판매는 없어요.', '친구마다 받쳐 주는 능력치가 달라요.']),
+        ? ['기본 친구는 조건을 채우면 차례로 만나요. 만날 때마다 하나를 골라요.', '역할에 따라 대결에서 오르는 능력치가 달라요.']
+        : ['정해진 조건을 채우면 만나요. 뽑기나 판매는 없어요.', '펫마다 올려 주는 능력치가 달라요.']),
       h('div', { class: 'pd__grid' }, engine.PETS.filter(pet => pet.tier === tier).map(pet => dexCard(pet, state, meets, items))))));
     return [
       waiting, top, ...dex,
-      card(h('section', { class: 'rn-stack' }, ui.titleWithInfo(heading('펫 꾸미기'), '펫 꾸미기', ['하네스는 기본으로 하고 있어요. 반다나를 더해 꾸밀 수 있어요.', '펫 꾸미기는 능력치가 없어요. 상점에서 땀방울로 살 수 있어요.']),
+      card(h('section', { class: 'rn-stack' }, ui.titleWithInfo(heading('펫 꾸미기'), '펫 꾸미기', ['기본은 하네스예요. 반다나를 더할 수 있어요.', '펫 꾸미기는 능력치가 없어요. 상점에서 땀방울로 살 수 있어요.']),
         h('div', { class: 'rn-chips', style: { flexWrap: 'wrap' }, role: 'group', 'aria-label': '펫 꾸미기' }, [
           h('button', { type: 'button', class: 'rn-chip', 'aria-pressed': String(!wear), onclick: () => ctx.appearance.setPetWear(store, null) }, '하네스만'),
           ...wears.map(entry => {
@@ -560,7 +613,7 @@ export function mount(container, ctx0) {
               onclick: () => ctx.appearance.setPetWear(store, entry.id) }, entry.name, has ? null : ' · 상점');
           })]),
         items.some(own => own.slot === 'petWear') && wears.every(entry => items.some(own => own.id === entry.id)) ? null
-          : ui.button('상점에서 반다나 보기', () => ctx.navigate('shop'), 'sm'))),
+          : ui.button('반다나 보러 가기', () => ctx.navigate('shop'), 'sm'))),
     ].filter(Boolean);
   }
 
@@ -568,14 +621,15 @@ export function mount(container, ctx0) {
     const focused = panel.contains(document.activeElement) ? document.activeElement.dataset.control : null;
     const character = store.get('character');
     if (!character) {
-      panel.replaceChildren(empty('아직 캐릭터가 없어요', '처음 설정에서 캐릭터를 만들 수 있어요.'));
+      panel.replaceChildren(empty('아직 캐릭터가 없어요', '처음 설정에서 캐릭터를 만들 수 있어요.', null, 'ui/empty-wardrobe.webp'));
       return;
     }
 
     const items = ctx.ownedItems();
     if (section === 'look') panel.replaceChildren(...renderLook(character, items));
     else if (section === 'gear') panel.replaceChildren(
-      note('장비는 대결 능력치를, 스킨은 보이는 모습을 정해요. 스킨은 어떤 장비에든 입힐 수 있어요.'),
+      note('장비는 능력치를, 스킨은 모습을 바꿔요. 스킨은 어떤 장비에든 입힐 수 있어요.'),
+      h('p', { class: 'rn-sub' }, LOOK.gearShow),
       renderSlots(items, GEAR_SLOTS), h('p', { class: 'rn-sub' }, nextGearLine(items)), renderGearTotal(items, character));
     else if (section === 'history') panel.replaceChildren(...renderHistory(items, character));
     else panel.replaceChildren(...[renderPets(items)].flat());

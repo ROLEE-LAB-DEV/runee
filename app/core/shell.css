@@ -1,6 +1,6 @@
 /* 뼈대 스타일: 화면 틀과 공통 여백만. 색·글자 크기·간격은 design/tokens.css의 값을 쓴다. */
 html, body { margin: 0; min-height: 100%; }
-body { background: radial-gradient(120% 90% at 50% 0%, #fff3e8 0%, #f1e4d6 100%); }
+body { background: var(--c-page); }
 @media (min-width: 431px) { body { padding: 14px 0; } }
 #frame { --scale: 1; width: calc(390px * var(--scale)); height: calc(844px * var(--scale)); margin: 0 auto; }
 #frame .rn-device { transform: scale(var(--scale)); transform-origin: top left; margin: 0; }

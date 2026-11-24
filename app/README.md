@@ -201,7 +201,7 @@ engine.gearBonus(equippedItems)           // → 상한을 적용한 실제 보�
 7. 한도 문장은 모든 화면이 `app/copy/ko.js`의 `LIMITS`를 그대로 쓴다. 한도 화면에는 상점·결제·땀방울 쓰기 단추를 두지 않는다.
 8. 사실이 아닌 시각·일정을 쓰지 않는다. 안 되는 것은 "준비 중이에요", "폰 앱에서 쓸 수 있어요".
 9. 진동은 세 곳(성장 반영, 단계 오름, 배지·메달 받음)에서만, 달리는 중에는 쓰지 않는다(`ui.vibrate`).
-10. **문구가 사는 곳: `app/copy/`.** `terms.js`(용어표·이름), `josa.js`(이름 뒤 조사 도우미: `josa('콩이', '이/가')`), `ko.js`(한도·성장·쉼·ⓘ·소개·선물 문장), `engine-text.js`(엔진 이유 코드 → 앱 문장), `lines.js`(혼잣말). `core/labels.js`·`gift-copy.js`·`lines.js`·`ui.INFO`·`catalog.INTRO`는 예전 이름 그대로 이것을 다시 내보낸다. 이름 뒤 조사는 고정하지 말고 `josa()`로 붙인다.
+10. **문구가 사는 곳: `app/copy/`.** `terms.js`(용어표·이름), `josa.js`(이름 뒤 조사 도우미: `josa('콩이', '이/가')`), `ko.js`(한도·성장·쉼·ⓘ·소개·선물 문장), `engine-text.js`(엔진 이유 코드 → 앱 문장), `lines.js`(혼잣말). `core/labels.js`·`gift-copy.js`·`lines.js`·`ui.INFO`·`catalog.INTRO`는 예전 이름 그대로 이것을 다시 내보낸다. 이름 뒤 조사는 고정하지 말고 `josa()`로 붙인다. **(2026-11-22 D1 2판) 새 화면 문구는 `app/copy/`에만 둔다.** 화면 코드(`screens/`·`core/`·`run/`·`game/`) 안에 새 한글 글을 쓰지 않고 `app/copy/`의 묶음을 불러 쓴다(자동 검사 `copy-scan.test.js`가 화면 코드 안 글 개수가 늘면 막는다). 스타일(스포츠·포근)마다 다른 줄은 `app/copy/voice.js`. 자리별 길이·안심 문장 한도는 D1 0장·4-10장.
 11. 엔진이 돌려주는 문장(`applyRun().notices·reasons`, `checkRun`)은 화면에 그대로 쓰지 않는다. `core/app.js`와 `run/lib/notices.js`가 `code`로 `app/copy/engine-text.js`의 문장을 고르고, 모르는 code만 엔진 글을 쓴다.
 
 ## 11. 러너 유형 칭호와 4차 공용 함수 (2026-11-19)
@@ -356,3 +356,21 @@ character.render(el, ch, { pose, size, petStage, petWear })
 - **오류 모음** `core/error-log.js`: 전역 오류·약속 거부·`ctx.reportError(error, where)`를 localStorage `runee.errors`(store와 따로, 최근 200개·약 120KB)에 둔다. **진단 파일** `core/diagnostics.js`(설정 > 문제 보내기): 빌드·기종·안드로이드·웹뷰 버전·화면 크기·최근 오류 50개·헬스 가져오기 요약(개수·기록 방식별·출처별). 건강 기록 내용·달린 길·이름은 넣지 않는다.
 - **빌드 번호** `core/build-info.js`: `mobile/scripts/build-debug.mjs`가 빌드마다 `versionCode`(1970년부터 지난 분)·`versionName`(`0.1.YYYYMMDD`)·시각을 gradle과 `app/build-info.json`(앱 파일 안에만 생김)에 넣는다. 웹은 파일이 없어 "웹 판".
 - **저장 한도** `core/store.js`: `store.usage()`(글자 수·한도 5백만 대비)와 한도 초과 시 `runee:storage-full` 알림(앱이 안내 토스트). 달린 길은 점이 200개를 넘으면 `run/lib/route-slim.js`로 줄여 저장(소수 6자리 + 오차 2m 이내 점 빼기, 시작·끝·시각·구간 끊김 유지).
+
+## 21. 가져오기 한 장 요약·GIF 속도·웹 빌드 정보 (2026-11-21)
+
+- **지난 기록 한 장 요약**: 홈에 반영 전 기록이 2개 이상이면 단추가 "지난 기록 N개 성장에 반영하기" 하나가 되고, 누르면 오래된 기록부터 차례로 반영한 뒤 **창을 한 번만** 띄운다(기간, 능력치별 오른 양 합계, 기본기·폼 변화, 단계·승급 하나, 직접 입력·합친 기록 수, 한도에 닿은 날이 있으면 `SAVED` 문장, 효과음·진동 한 번). 기록이 1개면 예전 창 그대로. 합계 계산은 `core/growth-batch.js`(`summarizeBatch`, node 시험 `core/test/growth-batch.test.js`), 창은 `screens/home.js`의 `applyBatch`. 처음 설정 뒤 헬스 커넥트 가져오기(`importHealthRuns`)는 지금처럼 창 없이 조용히 반영한다.
+- **인증 GIF**: 색 줄이기·압축(`run/lib/gif.js`)을 Web Worker(`run/lib/gif-worker.js`, 포장 `gif-async.js`)에서 한다. Worker가 없으면(시험·옛 환경) 같은 줄기 인코더로 물러난다. 기본값은 너비 540·초당 10장(전 12장). 가만히 있는 구간(출발 전·"완주!"·마지막 장면이 다 나온 뒤)은 `card.js` `frameKey`가 같은 이름을 주어 한 번만 그리고 보여 주는 시간만 늘린다. GIF를 만드는 동안만 배경 원본을 CPU 쪽 캔버스에 둔다(`useCpuLayers`). 진행 %는 기존 그대로.
+- **웹 빌드 정보**: `app/build-info.js`(웹 기본 `export default null`)를 `core/build-info.js`가 불러온다. 폰 앱 빌드(`mobile/scripts/build-debug.mjs`)는 `mobile/www/app/build-info.js`만 빌드 번호가 든 모듈로 바꾼다. 개발 서버 콘솔의 404가 없어졌다(`tools/smoke/lib.mjs`의 예외도 지움).
+- `tools/smoke/perf.mjs`: `--gif-only`(GIF만 빠르게), `--save-gif <이름>`(만든 GIF 저장), `--profile`(함수별 시간). GIF 단계별 시간은 `window.__runeeProfile = true`일 때 `window.__runeeGifTimings`에 남는다.
+
+## 22. 지난 기록은 성장에 넣지 않고 기준으로만 (2026-11-22 사용자 결정, 엔진 2.9)
+
+- **규칙**: 성장은 가입한 뒤(store `profile.joinedAt`)에 달린 기록으로만 쌓는다. 가입 전에 시작한 달리기는 `past: true`가 붙고 `applied`가 되지 않는다. 성장·땀방울·완주 선물·배지·메달·목표·펫 만남·도장 어디에도 세지 않고, "내 평소 달리기"(강도와 알림의 기준)로만 쓴다.
+- **`core/past-runs.js`**: `markPastRuns(store)`(가입 시각에 맞춰 `past`를 붙이거나 떼고, 가입 전 기록의 반영 표시·변화 기록을 걷는다. 앱을 열 때·백업을 불러올 때·처음 설정을 마칠 때·가져올 때 돈다), `startedBeforeJoin`, `baselineOf(store, engine)`(계산 모듈의 `baselineFrom`).
+- **`core/run-eligibility.js`**: `isRecordedRun`은 가입 전 기록을 뺀다. `isWaitingRun`(반영할 수 있는 기록), `engineRuns(runs)`(**계산 모듈에 넘길 기록 = 반영한 기록 + 가입 전 기록**. 가입 전 기록을 빼고 넘기면 내 기준이 사라진다). 계산 모듈을 부르는 곳은 `ctx.engineOptions()`(이제 `profile.joinedAt`이 들어 있다)와 `engineRuns`를 함께 쓴다.
+- **가져오기**(`core/health-import.js`): 읽는 범위는 가입한 뒤 전부 + 그 앞 8주(`importWeeks`). 기준으로 삼을 기록이 셋이 안 되면 지난 1년까지 한 번 넓혀 읽는다. 결과에 `past`(가입 전 기록 수)·`baseline`(평소 달리기)이 붙는다. 처음 설정 중에 읽은 기록은 모두 가입 전의 것이다.
+- **화면**: 처음 설정의 "지난 8주 기록 가져오기" → "평소 달리기 수준 알아보기"(읽은 기록 수·기간·평소 속도·한 번에 달린 시간, "지난 기록은 성장에 넣지 않고 내 기준으로만 써요"). 가입한 뒤의 단추는 "달린 기록 가져오기". 홈의 한꺼번에 반영 단추는 "달린 기록 N개 성장에 반영하기"("지난 기록"은 가입 전 기록을 가리키는 말이 됐다). 기록장의 가입 전 기록은 "가입 전 기록 · 내 기준으로만" 표시만 있고 반영 단추가 없다.
+- **옛 자료**: 지난 기록이 성장에 들어가 있던 자료는 앱을 열 때(`rebuildStoredBody`) 바로잡힌다. 이미 받은 땀방울·선물은 되돌리지 않는다.
+- **출처 이름**: `mobile/patches/HealthManager.kt`가 운동 기록의 `sourceId`(기록한 앱의 패키지 이름)·`sourceName`(그 앱의 이름, 못 찾으면 패키지 이름)·`device`(기기 이름)를 따로 싣는다. 앱의 기록에도 `sourceId`·`device`가 들어간다. 앱 코드에는 다른 회사의 앱 이름 표를 두지 않는다(문구 검사).
+- 시험: `core/test/past-runs.test.js`, `engine/test/joined.test.js`, `tools/smoke/flow-native.mjs`(처음 설정에서 읽은 기록이 기준으로만 들어오는지 → 가입 두 달 뒤를 흉내 내 한 장 요약).

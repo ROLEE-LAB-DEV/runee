@@ -36,13 +36,58 @@ export function podiumPlaces(places) {
   return [2, 1, 3].map(rank => places.find(place => place.rank === rank)).filter(Boolean);
 }
 
-export function drawBattleCard(data, { hideNames = true, runners = new Map(), medal } = {}) {
+// 밤샘 그림(2026-11-24): 시상대 장면 그림 위에 그린다. 밤 장면 하나로 고정(아래 sceneKeyOf). 그림이 없으면 예전 도형 그림.
+const SCENE_H = 1620;
+// 장면마다 단상 위치(그림 1080x1620 기준): 서는 자리 x·발 y(위 면), 앞면 위 y, 바닥 y
+const SCENES = {
+  night: { file: 'podium-scene-night.jpg', ink: '#fff5ef', soft: '#d6cce7', x: { 1: 540, 2: 226, 3: 855 }, foot: { 1: 888, 2: 996, 3: 1080 }, face: { 1: 910, 2: 1018, 3: 1108 } },
+};
+// 시상대 공유 그림은 밤 장면 하나로 고정한다(2026-11-24 사용자 결정). 낮 장면(podium-scene-day)은 앱에서 뺐다(원본은 art/밤샘/3-시상대/). 달린 시각은 쓰지 않는다.
+export const sceneKeyOf = _at => 'night';
+export const sceneSrc = key => new URL('../../assets/ui/' + SCENES[key].file, import.meta.url).href;
+
+function drawSceneCard(g, data, { hideNames, runners, medal, scene, sceneKey }) {
+  const { course, places, me, at, official } = data;
+  const S = SCENES[sceneKey];
+  const opponentLabel = official ? '리그 러너' : '연습 상대';
+  g.drawImage(scene, 0, 0, WIDTH, SCENE_H);
+  write(g, course.name, 80, 122, 56, S.ink, { weight: 800, width: 680 });
+  write(g, dayOf(at), 1000, 122, 30, S.soft, { align: 'right', width: 225 });
+  write(g, copy.podium, 540, 190, 32, S.soft, { align: 'center' });
+  for (const place of podiumPlaces(places)) {
+    const mine = place.id === me.id;
+    const x = S.x[place.rank], foot = S.foot[place.rank], face = S.face[place.rank];
+    const name = mine ? place.name + ' (나)' : hideNames ? opponentLabel : runnerName(place.name);
+    const color = mine ? '#c2410c' : '#3a2e28';
+    const figure = drawRunner(g, runners.get(place.id), x, foot + 6, 260, mine ? 430 : 360);
+    if (mine && medal && figure) g.drawImage(medal, x - 32, figure.top + figure.height * .36, 64, 64);
+    write(g, place.rank + '위', x, face + 62, 47, color, { weight: 900, align: 'center' });
+    write(g, name, x, face + 104, 30, color, { align: 'center', width: 250 });
+    write(g, formatTime(place.timeSec, true), x, face + 140, 27, color, { align: 'center' });
+  }
+  // 아래 띠: 내 기록. 대결 상대가 아닌 내 그림(4위 아래)은 띠 오른쪽에 선다. 띠 밖 맨 아래 줄에 서비스 이름.
+  const top = 1392, bandBottom = 1545;
+  g.fillStyle = 'rgba(24, 20, 40, .58)';
+  g.beginPath(); g.roundRect(60, top - 40, 960, bandBottom - top + 40, 30); g.fill();
+  if (me.rank > 3) {
+    const figure = drawRunner(g, runners.get(me.id), 880, bandBottom - 6, 220, 190);
+    if (medal && figure) g.drawImage(medal, 880 - 24, figure.top + figure.height * .36, 48, 48);
+    write(g, me.name, 100, top + 4, 28, '#d6cce7', { width: 420 });
+  }
+  write(g, copy.personalFinish, 100, top + 44, 30, '#d6cce7');
+  write(g, me.rank + '위 · ' + formatTime(me.timeSec, true), 100, top + 112, 54, '#fff5ef', { weight: 800 });
+  write(g, 'runee', 80, 1594, 34, '#ffcfb2', { weight: 900 });
+  write(g, official ? '공식 대결' : '연습 대결', 1000, 1594, 28, '#ffe9dc', { align: 'right' });
+}
+
+export function drawBattleCard(data, { hideNames = true, runners = new Map(), medal, scene, sceneKey } = {}) {
   const canvas = globalThis.document?.createElement('canvas');
   if (!canvas) return null;
   canvas.width = WIDTH;
-  canvas.height = HEIGHT;
+  canvas.height = scene && SCENES[sceneKey] ? SCENE_H : HEIGHT;
   const g = canvas.getContext('2d');
   if (!g) return null;
+  if (scene && SCENES[sceneKey]) { drawSceneCard(g, data, { hideNames, runners, medal, scene, sceneKey }); return canvas; }
 
   const { course, places, me, at, official } = data;
   const opponentLabel = official ? '리그 러너' : '연습 상대';
@@ -165,7 +210,7 @@ export function resultShare(character, data, looks, wornMedal) {
       button(icon('close'), () => dialog.close(), 'rn-btn--icon', { 'aria-label': '미리보기 닫기', autofocus: '' })),
     el('label', { className: 'rn-between rg-share-toggle' }, '상대 이름 가리기', hideNames),
     preview, status, save);
-  const open = button('결과 그림 저장·공유', () => {
+  const open = button('이미지 저장·공유', () => {
     dialog.showModal();
     refresh();
   }, 'rn-btn--block', { 'aria-haspopup': 'dialog' });
@@ -188,9 +233,9 @@ export function resultShare(character, data, looks, wornMedal) {
         art = undefined;
         throw error;
       });
-      const { runners, medal } = await art;
+      const { runners, medal, scene, sceneKey } = await art;
       if (current !== revision || !dialog.open) return;
-      const canvas = drawBattleCard(data, { hideNames: hideNames.checked, runners, medal });
+      const canvas = drawBattleCard(data, { hideNames: hideNames.checked, runners, medal, scene, sceneKey });
       const blob = canvas && await pngOf(canvas);
       if (current !== revision || !dialog.open) return;
       if (!blob) throw new Error('PNG unavailable');
@@ -222,7 +267,10 @@ export function resultShare(character, data, looks, wornMedal) {
         try { await image.decode(); medal = image; } catch { /* 선수 그림은 계속 저장한다 */ }
       })(),
     ]);
-    return { runners, medal };
+    let scene;
+    const sceneKey = sceneKeyOf(at);
+    try { const image = new Image(); image.src = sceneSrc(sceneKey); await image.decode(); scene = image; } catch { /* 장면 그림이 없으면 예전 도형 그림 */ }
+    return { runners, medal, scene, sceneKey };
   }
 
   function reset() {

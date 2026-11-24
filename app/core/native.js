@@ -60,6 +60,31 @@ export async function getPlugin(name, env) {
   return { api: store.get(name) };
 }
 
+// iOS: 나중에 AVAudioSession으로 다른 앱 오디오 상태와 혼합 정책을 연결한다.
+function iosOtherMusicActive() {}
+
+export async function otherMusicActive(env) {
+  if (platform(env) === 'ios') return iosOtherMusicActive();
+  if (platform(env) !== 'android') return;
+  try {
+    const { api } = await getPlugin('RuneeMusic', env);
+    return (await api?.otherMusicActive())?.active;
+  } catch { return undefined; }
+}
+
+export function androidMusic(env) {
+  if (platform(env) !== 'android') return null;
+  const call = (method, options) => {
+    getPlugin('RuneeMusic', env).then(({ api }) => api?.[method](options)).catch(() => {});
+  };
+  return {
+    startsWithoutInput: true,
+    sync: options => call('sync', options),
+    duck: () => call('duck', {}),
+    playEffect: (kind, duckMusic) => call('playEffect', { kind, duckMusic }),
+  };
+}
+
 // ───────────────────────── 공유 ─────────────────────────
 
 function toBase64(blob) {

@@ -30,7 +30,7 @@
     import * as engine from './lib/engine-lite.js';
 
     const { button, card, h, header, toast } = ui;
-    const preset = new URL('../assets/character/preset/p01/', import.meta.url);
+    const whole = new URL('../assets/character/whole/', import.meta.url);   // 전신 그림(옛 preset/p01 대체)
     const frame = document.querySelector('#frame');
     const screen = document.querySelector('#screen');
     const container = document.querySelector('#mount');
@@ -61,7 +61,7 @@
     const character = {
       async image(_character, pose) {
         const image = new Image();
-        image.src = new URL(`${pose}.png`, preset).href;
+        image.src = new URL(`w-1-${pose === 'run' ? 'run' : 'stand'}.webp`, whole).href;
         await image.decode();
         return image;
       },

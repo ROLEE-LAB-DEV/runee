@@ -5,14 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fbf3eb">
   <title>runee</title>
-  <link rel="icon" type="image/svg+xml" href="assets/ui/logo-mark.svg">
-  <link rel="apple-touch-icon" href="assets/ui/app-icon-art.png">
+  <link rel="icon" type="image/svg+xml" href="assets/ui/app-icon.svg">
+  <link rel="apple-touch-icon" href="assets/ui/app-icon-180.png">
   <!-- 디자인 방의 공통 스타일(색·글자·간격은 여기 값만 쓴다) -->
   <link rel="stylesheet" href="design/tokens.css">
   <link rel="stylesheet" href="design/components.css">
   <link rel="stylesheet" href="design/icons.css">
   <!-- 이 방의 뼈대 스타일(화면 틀·여백만) -->
   <link rel="stylesheet" href="core/shell.css">
+  <!-- 화면 스타일(베이직·포근)을 첫 화면 전에 입힌다. 자세한 것은 core/ui-style.js -->
+  <script>try{var t=JSON.parse(localStorage.getItem('runee.v1.__transaction')||'{}')||{},s=t.settings?t.settings[0]:JSON.parse(localStorage.getItem('runee.v1.settings')||'null');document.documentElement.dataset.style=s&&(s.uiStyle==='cozy'||s.uiStyle==='sport')?s.uiStyle:'sport'}catch(e){document.documentElement.dataset.style='sport'}</script>
 </head>
 <body class="rn-app">
   <div id="frame">

@@ -1,4 +1,7 @@
-import { LIMITS, SAVED } from '../copy/ko.js';
+import { GROWTH, LIMITS, SAVED } from '../copy/ko.js';
+import { voice } from '../copy/voice.js';
+import { stageBg } from '../core/stage-bg.js';
+import * as growthBatch from '../core/growth-batch.js';
 import { josa } from '../copy/josa.js';
 import { reasonText } from '../copy/engine-text.js';
 import { recentLevelThree, selectNotices } from '../run/lib/notices.js';
@@ -33,12 +36,12 @@ function greeting(now, runs) {
     const day = calendarDay(new Date(run.startedAt));
     if (day <= today) latest = Math.max(latest, day);
   }
-  if (latest === -Infinity) return '첫 기록을 기다리고 있어요';
+  if (latest === -Infinity) return voice('firstWait');
   const days = today - latest;
-  if (days === 0) return '오늘도 함께 달렸어요!';
+  if (days === 0) return voice('ranToday');
   if (days <= 2) return null;
-  if (days <= 13) return '다시 만나서 반가워요';
-  return '기다리고 있었어요. 천천히 시작해요';
+  if (days <= 13) return voice('backSoon');
+  return voice('backLong');
 }
 
 /** 마지막 달리기(직접 입력 제외) 뒤로 며칠이 지났는지. 기록이 없으면 null. */
@@ -161,6 +164,80 @@ export function mount(container, ctx) {
     }
   }
 
+  // 지난 기록 여러 개를 한꺼번에 반영: 창은 한 번, 효과음·진동도 한 번(한 장 요약). 기록 하나면 apply()의 창 그대로.
+  function applyBatch(ids) {
+    if (ids.length < 2) { if (ids.length) apply(ids[0]); return; }
+    const runsBefore = store.get('runs') ?? [];
+    const picked = ids.map(id => runsBefore.find(run => run.id === id)).filter(Boolean);
+    const partsBefore = ctx.engine.statParts?.(store.get('body')) ?? null;
+    const firstGoalBefore = store.get('goals')?.firstMetWeek;
+    const results = [];
+    const done = [];
+    let stuck = 0;
+    for (const run of picked) {
+      let result;
+      try { result = ctx.applyRun(run.id); } catch { result = { pending: true }; }
+      if (!result) continue;
+      if (result.pending) { stuck++; continue; }
+      results.push(result);
+      done.push(run);
+    }
+    if (!results.length) { draw(); if (stuck) ctx.toast?.('성장을 반영하지 못했어요. 기록은 그대로 있어요.'); return; }
+    const partsAfter = ctx.engine.statParts?.(store.get('body')) ?? null;
+    const sum = growthBatch.summarizeBatch(results, done, { parts: { before: partsBefore, after: partsAfter }, statKeys: labels.STAT_KEYS });
+    const lookChanges = store.get('settings')?.bodyChangeVisible !== false && !store.get('appearance')?.lockStage;
+    const stage = lookChanges ? sum.stageUp : null;
+    const promotion = sum.leagueUp ? ctx.promotion?.pending?.() : null;
+    const dateText = iso => labels.dateKo(new Date(iso));
+    const bigStat = growthBatch.biggest(sum.gains);
+    const big = stage ? { text: GROWTH.stageUp(stage.to, labels.STAGES.find(item => item.n === stage.to)?.name) }
+      : promotion ? { text: `${labels.leagueLabel(promotion.from)} → ${labels.leagueLabel(promotion.to)} 승급` }
+        : bigStat ? { text: GROWTH.statUp(labels.STATS[bigStat.stat].name, bigStat.value) } : null;
+    const copy = growthBatch.BATCH_COPY;
+    const content = h('div', { class: 'rn-stack home-result' },
+      h('div', { class: 'rn-stack home-result-summary' },
+        sum.from ? h('p', { class: 'rn-sub' }, copy.period(dateText(sum.from), dateText(sum.to), sum.days)) : null,
+        big ? h('p', { class: 'home-stage-up' }, big.text) : null,
+        h('dl', { class: 'home-gains' }, labels.STAT_KEYS.map((key, index) => {
+          const gain = sum.gains[key] ?? 0;
+          const amount = h('span', { class: 'rn-num', 'aria-hidden': 'true' });
+          ui.countUp(amount, 0, gain, { digits: 1, ms: 600, delay: index * 150 });
+          return h('div', { class: 'rn-between' },
+            h('dt', {}, labels.STATS[key].name),
+            h('dd', { class: 'home-gain-value' }, h('span', { class: 'rn-cap' }, '오른 능력치'), amount, h('span', { class: 'rn-sr' }, gain.toFixed(1))));
+        })),
+        sum.form ? h('p', { class: 'rn-sub rn-num' }, copy.formLine(sum.form)) : null,
+        h('p', { class: 'rn-row' }, icon('sweat'), h('strong', {}, `땀방울 +${sum.sweat}`))),
+      sum.manual ? h('p', { class: 'rn-sub' }, copy.manual(sum.manual)) : null,
+      sum.merged ? h('p', { class: 'rn-sub' }, copy.merged(sum.merged)) : null,
+      sum.capLine ? ui.note(sum.capLine) : null,
+      sum.collection.length ? ui.note(ctx.medals.lib.collectionLine(sum.collection)) : null,
+      sum.newItems.length ? ui.note('기록 기념을 받았어요') : null,
+      results.at(-1)?.giftWeekFull ? h('p', { class: 'rn-sub' }, ctx.giftCopy.TEXT.weekFull) : null,
+      stuck ? ui.errorBox(`${stuck}개는 성장을 반영하지 못했어요`, button('다시 시도', () => {
+        sheetObserver?.disconnect(); sheetObserver = null; closeSheet?.(); closeSheet = null;
+        applyBatch(ids.filter(id => (store.get('runs') ?? []).some(run => run.id === id && !run.applied && !run.past)));
+      })) : null);
+    closeSheet = ui.sheet({ title: copy.title(sum.count), body: content });
+    const dialog = content.closest('.rn-sheet');
+    dialog.setAttribute('aria-label', copy.title(sum.count));
+    const meeting = !firstGoalBefore && store.get('goals')?.firstMetWeek && results.flatMap(r => r.petQueue ?? []).find(entry => entry.kind === 'basic');
+    sheetObserver = new MutationObserver(() => {
+      if (dialog.isConnected) return;
+      sheetObserver.disconnect(); sheetObserver = null; closeSheet = null;
+      draw();
+      if (meeting && ctx.pets.queue().some(entry => entry.key === meeting.key)) { ctx.pets.openMeet(meeting); return; }
+      const next = container.querySelector('.home-next-step');
+      (next?.querySelector('button') ?? next)?.focus({ preventScroll: true });
+    });
+    sheetObserver.observe(dialog.parentElement, { childList: true });
+    const settings = store.get('settings');
+    ui.vibrate('growth', settings);
+    ui.sound(sum.leagueUp ? 'promotion' : stage ? 'stage' : 'growth', settings);
+    if (stage) vibrationTimers.push(setTimeout(() => ui.vibrate('stage', settings), 115));
+    if (sum.newItems.length) vibrationTimers.push(setTimeout(() => ui.vibrate('medal', settings), stage ? 215 : 115));
+  }
+
   function retryPending() {
     ctx.retryPending();
     scheduleDraw();
@@ -191,7 +268,7 @@ export function mount(container, ctx) {
     return h('div', { class: 'rn-stack home-result' },
       notice ? loadNotice(h, notice) : null,
       h('div', { class: compact ? 'rn-stack home-result-summary home-result-summary--quiet' : 'rn-stack home-result-summary' },
-        result.stageUp ? h('p', { class: 'home-stage-up' }, `${result.stageUp.to}단계로 성장했어요`) : null,
+        result.stageUp ? h('p', { class: 'home-stage-up' }, voice('stageUpLine', result.stageUp.to)) : null,
         h('dl', { class: 'home-gains' }, labels.STAT_KEYS.map((key, index) => {
           const gain = Math.max(0, result.gains?.[key] ?? 0);
           const amount = h('span', { class: 'rn-num', 'aria-hidden': 'true' });
@@ -200,7 +277,7 @@ export function mount(container, ctx) {
           return h('div', { class: 'rn-between' },
             h('dt', {}, labels.STATS[key].name),
             h('dd', { class: 'home-gain-value' },
-              h('span', { class: 'rn-cap' }, '오른 값'),
+              h('span', { class: 'rn-cap' }, '오른 능력치'),
               amount,
               h('span', { class: 'rn-sr' }, gain.toFixed(1)),
               gain > 0 ? h('span', {
@@ -215,11 +292,11 @@ export function mount(container, ctx) {
       cappedToday ? h('div', { class: 'rn-between' },
         h('span', { class: 'rn-sub' }, '오늘 성장 배터리'), batteryCells(4, true))
         : battery ? h('p', { class: 'rn-sub rn-num' }, `성장 배터리 ${Math.round(battery.before)}% → ${Math.round(battery.after)}%`) : null,
-      result.sweatFull && !cappedToday ? ui.note('땀방울이 가득 찼어요. 쓰고 나면 다시 모여요.') : null,
+      result.sweatFull && !cappedToday ? ui.note('땀방울이 가득 찼어요. 쓰면 다시 모여요.') : null,
       result.collection?.length ? ui.note(ctx.medals.lib.collectionLine(result.collection)) : null,
       result.bondUp ? h('p', { class: 'rn-row home-bond-up' }, '♥ ', `${josa(result.bondUp.name, '과/와')} 친해졌어요 · ${result.bondUp.to.label}`) : null,
       ctx.pets.card({ compact: true }),
-      newItems.length ? ui.note(['새 기념 아이템을 받았어요', itemNames.length ? ` · ${itemNames.join(', ')}` : null]) : null,
+      newItems.length ? ui.note(['기록 기념을 받았어요', itemNames.length ? ` · ${itemNames.join(', ')}` : null]) : null,
       cappedToday ? ui.note(CAP_COPY)
         : week || distance
           ? ui.note(week ? LIMITS.week : `오늘 성장은 여기까지예요. ${SAVED}`) : null);
@@ -261,7 +338,7 @@ export function mount(container, ctx) {
           [ui.curveFigure(ctx.store.get('app')?.lastRun?.curve), ...ui.INFO.curve]),
         batteryCells(step)),
       dayCapHit ? h('p', { class: 'rn-sub' }, CAP_COPY)
-        : fullMinutesLeft > 0 ? h('p', { class: 'rn-sub' }, `앞으로 ${Math.ceil(fullMinutesLeft)}분은 성장이 잘 붙어요`) : null);
+        : fullMinutesLeft > 0 ? h('p', { class: 'rn-sub' }, `최고 효율 ${Math.ceil(fullMinutesLeft)}분 남음`) : null);
   }
 
   function goalRow(runs) {
@@ -299,19 +376,27 @@ export function mount(container, ctx) {
           return h('li', { class: 'home-week-day', 'aria-current': today ? 'date' : null },
             h('span', { class: 'rn-sr' }, `${labels.dateKo(date)}${ran ? `, 달리기 ${labels.km(meters)}` : ''}${made ? ', 캐릭터를 만든 날' : ''}`),
             h('span', { class: 'home-week-marks', 'aria-hidden': 'true' },
-              h('span', { class: ran ? 'home-week-stamp home-week-stamp--ran' : 'home-week-stamp' },
-                ran ? icon('check') : null),
-              made ? icon('star', 'home-week-star') : null),
+              h('span', { class: ran ? 'home-week-stamp home-week-stamp--ran home-week-stamp--art' : 'home-week-stamp' },
+                ran ? h('img', { class: 'rn-stamp-art', src: 'assets/badges/stamp-ran-s.webp', alt: '', width: 24, height: 24, onerror: stampFallback }) : null),   // 달린 날에만 도장(원칙 9-1). 그림이 안 불러와지면 예전 체크 도형
+              made ? h('img', { class: 'rn-stamp-art home-week-star', src: 'assets/badges/stamp-special-s.webp', alt: '', width: 20, height: 20, onerror: stampFallback }) : null),
             h('span', { class: 'home-week-track', 'aria-hidden': 'true' },
               ran ? h('i', { style: { height: `${meters / scale * 100}%` } }) : null),
             h('span', { class: 'rn-num', 'aria-hidden': 'true' }, ran ? labels.km(meters).slice(0, -2) : null),
             h('span', { class: 'home-week-label', 'aria-hidden': 'true' }, '월화수목금토일'[index]));
         })),
       days.some(({ date }) => calendarDay(date) === madeDay)
-        ? h('p', { class: 'rn-row rn-cap home-week-legend' }, icon('star'), '캐릭터를 만든 날이에요') : null,
+        ? h('p', { class: 'rn-row rn-cap home-week-legend' }, icon('star'), '캐릭터를 만든 날') : null,
       h('p', { class: 'rn-sub rn-num' }, `이번 주 달린 날 ${count}일 · 합계 ${labels.km(total)}`),
       streak >= 2 ? h('p', { class: 'rn-cap' }, `${streak}주째 이어 달리는 중`) : null,
       goalRow(runs));
+  }
+
+  // 도장 그림이 안 불러와지면 예전 도형(체크·별 아이콘)으로 돌아간다
+  function stampFallback(event) {
+    const img = event.target, mark = img.parentElement;
+    const star = img.classList.contains('home-week-star');
+    if (!star) mark?.classList.remove('home-week-stamp--art');
+    img.replaceWith(icon(star ? 'star' : 'check', star ? 'home-week-star' : ''));
   }
 
   function nextStep(newRun, battleAvailable, nextStage, weeklyDays, openBattle) {
@@ -320,22 +405,26 @@ export function mount(container, ctx) {
     const aim = store.get('profile')?.onboarding?.answers?.aim;
     const lastRun = [...(store.get('runs') ?? [])].filter(run => run?.startedAt).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt)).at(-1);
     if (newRun) {
-      step = button('성장에 반영하기', () => apply(newRun.id), 'primary lg block');
+      const waiting = (store.get('runs') ?? []).filter(run => !run.applied && !run.past && !run.pending && run.startedAt)
+        .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt)).map(run => run.id);
+      step = waiting.length > 1
+        ? button(growthBatch.BATCH_COPY.button(waiting.length), () => applyBatch(waiting), 'primary lg block')
+        : button('성장에 반영하기', () => apply(newRun.id), 'primary lg block');
     } else if (aim === 'share' && lastRun) {
       step = button('인증 만들기', () => navigate('share', { runId: lastRun.id }), 'primary lg block');
     } else if (aim === 'habit' && !ctx.goals.status(store.get('runs') ?? []).target) {
       step = button('주간 목표 정하기', () => navigate('goals'), 'primary lg block');
     } else if (aim === 'character' && nextStage) {
-      step = button(`${nextStage.name}까지 조금 남았어요`, () => navigate('growth'), 'primary lg block');
+      step = button('다음 단계 보기', () => navigate('growth'), 'primary lg block');
     } else if (battleAvailable) {
       step = button('오늘의 대결', openBattle, 'primary lg block');
     } else if (nextStage) {
-      step = button(`${nextStage.name}까지 조금 남았어요`, () => navigate('growth'), 'primary lg block');
+      step = button('다음 단계 보기', () => navigate('growth'), 'primary lg block');
     } else {
       step = h('p', { class: 'rn-h2 rn-num' }, `이번 주 달린 날 ${weeklyDays}일`);
     }
-    return h('section', { class: 'rn-card rn-stack home-next-step', tabindex: '-1', 'aria-label': '다음 한 걸음' },
-      h('h2', { class: 'rn-h3' }, '다음 한 걸음'), step);
+    return h('section', { class: 'rn-card rn-stack home-next-step', tabindex: '-1', 'aria-label': '추천' },
+      h('h2', { class: 'rn-h3' }, '추천'), step);
   }
 
   // 내 리그(가장 높이 오른 칸, 안 내려감)와 오늘의 상대 칸, 다음 칸까지. 쉬고 돌아온 화면은 리그를 크게 말한다(A4 6장).
@@ -352,7 +441,7 @@ export function mount(container, ctx) {
     return h('section', { class: 'rn-card rn-stack home-league', 'aria-label': '내 리그' },
       h('div', { class: 'rn-between' },
         ui.titleWithInfo(h('h2', { class: 'rn-h3' }, '내 리그'), '내 리그와 오늘의 상대', ui.INFO.league),
-        h('strong', { class: 'home-league-name' }, myLabel)),
+        h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '8px' } }, ui.leagueEmblem(mine, 40), h('strong', { class: 'home-league-name' }, myLabel))),
       away ? h('p', { class: 'rn-body', 'data-rest': 'true' }, labels.REST_COPY.welcomeBack(myLabel)) : null,
       h('div', { class: 'rn-progress', role: 'progressbar', 'aria-label': '다음 승급까지', 'aria-valuenow': Math.round(inCell * 100), 'aria-valuemin': 0, 'aria-valuemax': 100 },
         h('i', { style: { '--val': inCell } })),
@@ -380,7 +469,7 @@ export function mount(container, ctx) {
     const battery = ctx.growthBattery?.();
     const week = weekOf(now, runs);
     const pendingCount = ctx.pendingRuns().length;
-    const newRun = runs.filter(run => !run.applied && !run.pending)
+    const newRun = runs.filter(run => !run.applied && !run.past && !run.pending)
       .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))[0];
     const { stage, average, next, toNext } = ctx.engine.stageProgress(body);
     const shown = Math.max(1, Math.min(5, Math.round(character?.stage ?? stage))); // 이름·단계는 진짜 단계(그림만 고정할 수 있다)
@@ -418,7 +507,7 @@ export function mount(container, ctx) {
     container.replaceChildren(h('div', { class: 'rn-page home-page' },
       ui.header(character?.name ? `${character.name} 님, 안녕하세요` : '안녕하세요', labels.dateKo(now.toISOString()),
         h('div', { class: 'rn-row home-header-actions' }, coin, settings)),
-      h('section', { class: 'rn-stage rn-stage--float home-stage' },
+      h('section', { class: 'rn-stage rn-stage--float home-stage', style: stageBg('home') ? { '--rn-stage-bg': `url('${stageBg('home')}')` } : null },
         h('div', { class: 'rn-stage__floor', 'aria-hidden': 'true' }),
         figure,
         napPet ? h('img', { class: 'home-nap', src: ctx.character.petNapSrc(napPet.id), alt: `${josa(napPet.name, '이/가')} 낮잠을 자요`,
@@ -428,7 +517,7 @@ export function mount(container, ctx) {
           h('h2', { class: 'home-stage-name' }, character?.name || '내 캐릭터'),
           h('p', { class: 'home-stage-level' }, `${shown}단계 · ${stageName}`),
           h('div', {
-            class: 'rn-progress', role: 'progressbar', 'aria-label': '다음 단계까지 진행',
+            class: 'rn-progress', role: 'progressbar', 'aria-label': '다음 단계까지',
             'aria-valuenow': Math.round(progress * 100), 'aria-valuetext': nextLabel,
           }, h('i', { style: { '--val': progress } })),
           h('p', { class: 'home-stage-next rn-num' }, nextLabel))),
@@ -464,7 +553,7 @@ export function mount(container, ctx) {
         button('성장 자세히 보기', () => navigate('growth'), 'block')),
       h('section', { class: 'rn-card rn-stack' },
         h('div', { class: 'rn-row' }, icon('swords'), ui.titleWithInfo(h('h2', { class: 'rn-h2' }, '오늘의 대결'), '비슷한 실력끼리 붙어요', ui.INFO.match)),
-        h('p', { class: 'rn-sub' }, '달리기로 올린 능력치와 장착한 장비로 겨뤄요'),
+        h('p', { class: 'rn-sub' }, '능력치와 장비로 겨뤄요'),
         todayBattles.length ? h('p', { class: 'rn-body' }, `오늘의 결과 · ${todayBattles[0].place}위`) : null,
         !battleAvailable ? button('연습 대결 보기', openBattle, 'block')
           : newRun ? button('대결 보기', openBattle, 'block') : null),

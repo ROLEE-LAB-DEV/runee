@@ -1,0 +1,23 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>달릴까 말까 전곡 12곡</title>
+<style>body{font-family:system-ui,'Malgun Gothic',sans-serif;max-width:860px;margin:20px auto;padding:0 12px;background:#111;color:#eee}
+.c{background:#1c1c1f;border-radius:10px;padding:12px 14px;margin:10px 0}.c.통과{border-left:4px solid #3c9}.c.일부{border-left:4px solid #db4}.c.탈락{border-left:4px solid #888}
+h1{font-size:20px}.m{color:#aaa;font-size:13px}.t{font-size:13px;color:#cfd;margin:6px 0}audio{width:100%;margin:6px 0}
+textarea{width:100%;background:#111;color:#eee;border:1px solid #444;border-radius:6px;box-sizing:border-box}.s button{font-size:20px;background:none;border:0;color:#666;cursor:pointer}.s button.on{color:#fc3}
+button.copy{padding:8px 14px;font-size:15px}pre{white-space:pre-wrap;font-size:12px;color:#bbb}</style>
+<h1>달릴까 말까 → 일단 뛰어 → 달리길 잘했잖아 · 전곡 12곡</h1>
+<p class="m">초록=제미나이 받아쓰기에서 가사 순서와 세 핵심 구절이 모두 들림 / 노랑=일부 빠지거나 늘어짐 / 회색=탈락. 이 곡들은 A-2·B-6 훅 클립의 가락을 이은 것이 아니라 같은 소리 지시문과 가사로 새로 만든 곡입니다(acemusic에서 클립 이어 만들기가 길이를 못 늘려서). 가락이 클립과 닮았는지는 귀로 확인하세요.</p>
+<details><summary class="m">가사 전체 보기</summary><pre>[Intro] 달릴까 말까 달릴까 말까 / 침대가 자꾸 날 부르는데
+[Verse] 오늘은 좀 피곤한데 / 비 올 것 같기도 한데 / 신발만 일단 신어 볼까 / 문 앞까지만 가 볼까
+[Pre-Chorus] 한 블록만, 딱 한 블록만
+[Chorus] 일단 뛰어 일단 뛰어 / 생각은 뛰면서 해 / 일단 뛰어 일단 뛰어 / 거봐, 달리길 잘했잖아
+[Final Chorus] 달릴까 말까 하던 내가 / 지금 웃고 있잖아 / 일단 뛰어 일단 뛰어 / 거봐, 달리길 잘했잖아</pre></details>
+<div id="list"></div><p><button class="copy" onclick="cp()">결과 복사</button> <span id="msg" class="m"></span></p>
+<script>
+const clips=[{"id": "A-3", "sound": "① 102 BPM 힙합팝", "dur": "1:05", "verdict": "통과", "note": "가사 순서·세 핵심 구절 모두 또렷"}, {"id": "A-4", "sound": "① 102 BPM 힙합팝", "dur": "1:05", "verdict": "통과", "note": "가사 순서·세 핵심 구절 모두 또렷"}, {"id": "B-1", "sound": "② 128 BPM 팝록", "dur": "1:12", "verdict": "통과", "note": "가사 순서·세 핵심 구절 모두 또렷"}, {"id": "B-3", "sound": "② 128 BPM 팝록", "dur": "1:00", "verdict": "통과", "note": "가사 순서·세 핵심 구절 모두 또렷"}, {"id": "B-4", "sound": "② 128 BPM 팝록", "dur": "1:00", "verdict": "통과", "note": "가사 순서·세 핵심 구절 모두 또렷"}, {"id": "B-5", "sound": "② 128 BPM 팝록", "dur": "1:02", "verdict": "통과", "note": "가사 순서·세 핵심 구절 또렷, 끝에 \"잘했잖아\" 한 번 더"}, {"id": "B-6", "sound": "② 128 BPM 팝록", "dur": "1:02", "verdict": "통과", "note": "세 핵심 구절 또렷, 벌스 넷째 줄 \"문 앞까지만 가 볼까\" 뒤 한 줄 불명확"}, {"id": "A-2", "sound": "① 102 BPM 힙합팝", "dur": "1:07", "verdict": "일부", "note": "\"일단 뛰어 뛰어 뛰어…\"로 늘어짐, 마지막 후렴의 \"달릴까 말까 하던 내가 / 지금 웃고 있잖아\" 줄이 빠짐"}, {"id": "A-5", "sound": "① 102 BPM 힙합팝", "dur": "3:28", "verdict": "일부", "note": "3분 28초로 너무 김, 후렴 반복이 많고 \"달리길\"이 \"달리기\"로 들림"}, {"id": "B-2", "sound": "② 128 BPM 팝록", "dur": "1:12", "verdict": "일부", "note": "마지막 후렴의 \"달릴까 말까 하던 내가 / 지금 웃고 있잖아\" 줄이 빠짐"}, {"id": "A-1", "sound": "① 102 BPM 힙합팝", "dur": "1:07", "verdict": "탈락", "note": "곡 첫머리가 \"달릴까 말까\"가 아니라 애드리브(\"아우!\")로 시작. 두 번째 후렴 앞 \"달릴까 말까 하던 내가\" 줄 뒤섞임"}, {"id": "A-6", "sound": "① 102 BPM 힙합팝", "dur": "3:28", "verdict": "탈락", "note": "3분 28초, 첫머리 \"달릴까 말까\" 빠짐, 의미 없는 소리·순서 뒤섞임"}];const st={};
+const L=document.getElementById('list');
+clips.forEach(c=>{st[c.id]={star:0,sim:false,memo:''};const d=document.createElement('div');d.className='c '+c.verdict;
+d.innerHTML='<b>'+c.id+'</b> <span class="m">'+c.sound+' · '+c.dur+' · 받아쓰기 '+c.verdict+'</span><audio controls preload="none" src="'+c.id+'.mp3"></audio><div class="t">'+c.note+'</div><div class="s">'+[1,2,3,4,5].map(function(n){return '<button data-n="'+n+'">★</button>'}).join('')+' <label class="m"><input type="checkbox"> 유명한 곡과 비슷하게 들림</label></div><textarea rows="2" placeholder="메모"></textarea>';
+const bs=d.querySelectorAll('.s button');bs.forEach(function(b){b.onclick=function(){st[c.id].star=+b.dataset.n;bs.forEach(function(x){x.classList.toggle('on',+x.dataset.n<=st[c.id].star)})}});
+d.querySelector('input').onchange=function(e){st[c.id].sim=e.target.checked};d.querySelector('textarea').oninput=function(e){st[c.id].memo=e.target.value};L.appendChild(d)});
+function cp(){const t=clips.map(function(c){return c.id+'\t별'+st[c.id].star+'\t'+(st[c.id].sim?'비슷함':'-')+'\t'+st[c.id].memo}).join('\n');navigator.clipboard.writeText(t).then(function(){document.getElementById('msg').textContent='복사했습니다'},function(){prompt('복사하세요',t)})}
+</script></html>

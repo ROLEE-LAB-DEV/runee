@@ -1,5 +1,5 @@
 export const competition = {
-  standing: ({ ahead, of }) => `같은 리그 러너 ${of}명 중 예상 기록으로 ${ahead}명 앞서요.`,
+  standing: ({ ahead, of }) => `예상 기록이 같은 리그 ${of}명 중 ${ahead}명보다 빨라요.`,
   aheadCount: ({ ahead, of }) => `예상 기록 · ${of}명 중 ${ahead}명 앞섬`,
   gap: (seconds) => {
     const gap = Math.round(Math.abs(seconds) * 10) / 10;
@@ -14,7 +14,7 @@ export const competition = {
   growthTitle: '4주 전과 지금',
   growthPast: '4주 전',
   growthNow: '지금',
-  growthUnavailable: '시작한 지 4주가 되면 비교할 수 있어요.',
+  growthUnavailable: '시작하고 4주 뒤부터 비교할 수 있어요.',
   expectedRiver: '강변 5km 예상 기록',
   meanStats: '평균 능력치',
   runDays: '최근 4주 달린 날',
@@ -27,7 +27,7 @@ export const competition = {
   medalWon: name => `${name} 땄어요`,
   otherMedalsWon: names => `${names.join(', ')}도 땄어요`,
   medalEquipped: '장착했어요',
-  medalCapped: '상한에 닿아 보정이 줄었어요',
-  changeMedal: '꾸미기에서 메달을 바꿔 장착할 수 있어요.',
+  medalCapped: '장비 효과 최대치라 일부만 더해져요',
+  changeMedal: '메달은 꾸미기에서 바꿀 수 있어요.',
   confirm: '확인',
 };

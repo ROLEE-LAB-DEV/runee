@@ -1,0 +1,3 @@
+Saved: [theme-snow.png](C:/Users/user/Documents/runee/art/밤샘/10-지도테마/원본/theme-snow.png)  
+Redraws: 1  
+Visible problem: The green background varies slightly and is not exactly #00B140.

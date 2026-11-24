@@ -39,12 +39,14 @@
   min-height: calc(4 * var(--sp-12));
   border: 0;
   background: linear-gradient(to bottom, transparent, var(--ink-900) 70%),
-    url('../assets/ui/poster-autumn-river.jpg') center 55% / cover no-repeat,
+    var(--rn-poster, url('../assets/ui/poster-autumn-river.jpg')) center 55% / cover no-repeat,
     var(--grad-dawn);
-  color: var(--c-on-primary);
+  color: var(--c-on-dark);
   text-align: start;
 }
 
+.rn-contests__poster-img { display: block; width: 100%; aspect-ratio: 3 / 4; max-height: 320px; object-fit: cover; object-position: center bottom; border-radius: var(--r-lg, 16px); }
+.rn-contests__medal { width: 56px; height: 56px; object-fit: contain; flex: none; }
 .rn-contests__poster-info {
   font-size: var(--fs-13);
 }

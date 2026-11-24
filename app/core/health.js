@@ -56,7 +56,7 @@ export const health = {
 
   /**
    * 지난 N주의 달리기 운동 기록을 읽어 앱이 쓰는 모양으로 돌려준다(저장은 하지 않는다).
-   * 반환: [{ platformId, workoutType, startedAt, endedAt, durationSec, distanceM, avgHeartRate?, sourceName }]
+   * 반환: [{ platformId, workoutType, startedAt, endedAt, durationSec, distanceM, avgHeartRate?, sourceName, sourceId, device }]
    * 오류는 던진다(호출하는 화면이 세 마디 오류로 알린다).
    */
   async readRuns(env, { weeks = 8, now = Date.now(), pageSize = 100, maxPages = 20 } = {}) {
@@ -87,6 +87,9 @@ export const health = {
         distanceM,
         ...(avgHeartRate != null && { avgHeartRate }),
         sourceName: w.sourceName ?? null,
+        // 출처: sourceName = 기록한 앱의 이름(못 찾으면 패키지 이름), sourceId = 그 앱의 패키지 이름, device = 기기 이름(고친 플러그인이 따로 싣는다. 없으면 null)
+        sourceId: w.sourceId ?? null,
+        device: w.device ?? null,
         recordingMethod: recordingMethod(w),
       });
     }

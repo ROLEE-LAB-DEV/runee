@@ -17,7 +17,7 @@ test('export steps follow progress and the real finish signal, including a GIF r
 });
 
 test('default share title and text use only the distance, to one decimal place', () => {
-  const expected = '오늘 달린 길 5.2km #runee';
+  const expected = '5.2km 러닝 #runee';
   assert.deepEqual(shareCopy(5210), { title: expected, text: expected });
   assert.match(shareCopy(5000).text, /5\.0km/);
 });

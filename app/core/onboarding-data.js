@@ -6,7 +6,7 @@ export const QUESTIONS = [
   { key: 'duration', title: '한 번 달리면 보통 얼마나 달려요?', options: [['lt10', '10분 안쪽'], ['20-30', '20~30분'], ['40-60', '40분~1시간'], ['gt60', '1시간 넘게']], use: '주간 목표 추천에만 써요' },
   { key: 'likes', title: '어떤 달리기가 끌려요?', options: [['long', '천천히 오래'], ['fast', '짧고 빠르게'], ['hill', '오르막이 있는 길']], use: '시작 체형 추천에 써요' },
   { key: 'tiresFirst', title: '달리다 보면 어디가 먼저 힘들어요?', options: [['breath', '숨이 먼저 차요'], ['legs', '다리가 먼저 무거워요'], ['late', '뒤로 갈수록 힘이 빠져요']], use: '시작 능력치 배분에 써요' },
-  { key: 'aim', title: 'runee에서 가장 해 보고 싶은 것은?', options: [['habit', '꾸준한 습관'], ['character', '캐릭터 성장'], ['contest', '대회 나가 보기'], ['share', '기분 좋은 인증']], use: '홈에서 먼저 보여 줄 것을 정할 때 써요' },
+  { key: 'aim', title: 'runee에서 가장 해 보고 싶은 것은?', options: [['habit', '꾸준한 습관'], ['character', '캐릭터 성장'], ['contest', '대회 나가 보기'], ['share', '기분 좋은 인증']], use: '홈 화면 구성에 써요' },
 ];
 export const UNKNOWN = ['unknown', '잘 모르겠어요'];
 export const emptyAnswers = () => ({ freq: 'unknown', duration: 'unknown', likes: 'unknown', tiresFirst: 'unknown', aim: 'unknown' });

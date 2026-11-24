@@ -24,9 +24,13 @@ const { values } = parseArgs({ options: {
   slow: { type: 'string', default: '4' },
   'save-baseline': { type: 'boolean' },
   'skip-video': { type: 'boolean' },
+  'profile': { type: 'boolean' },   // GIF 만드는 동안 자바스크립트 프로파일을 떠서 무거운 함수 상위를 메모에 적는다
+  'save-gif': { type: 'string' },   // 만든 GIF를 결과 폴더에 이 이름으로 저장(전후 화질 비교용)
+  'gif-only': { type: 'boolean' },   // 인증 GIF 시간만 빠르게 잰다(기준 파일에는 쓰지 않음)
   seconds: { type: 'string', default: '5' },
 } });
 const slow = Number(values.slow);
+const gifOnly = values['gif-only'];
 const seconds = Number(values.seconds);
 
 const freeGb = freemem() / 1024 ** 3;
@@ -78,18 +82,23 @@ try {
       put(`${label} · 화면이 뜰 때까지(ms)`, times[Math.floor(times.length / 2)], 'ms');
       if (paint) put(`${label} · 첫 그림(FCP, ms)`, paint, 'ms');
     }
-    await page.send('Page.navigate', { url: 'about:blank' });
-    await firstScreen('처음 켠 폰(처음 설정)', '', 'onboarding', 3);
+    await page.send('Page.navigate', { url: gifOnly ? url : 'about:blank' });
+    if (gifOnly) await wait(routeReady('onboarding'), '처음 설정', 60_000);
+    else await firstScreen('처음 켠 폰(처음 설정)', '', 'onboarding', 3);
 
     // 2) 기록이 쌓인 폰: active 견본을 넣고 다시 열어 홈까지
     await page.eval(`(async () => {
       const { loadSample } = await import(new URL('./core/sample.js', location.href));
       loadSample(window.runee.store, 'active', window.runee.ctx.engine);
     })()`);
-    await firstScreen('기록이 쌓인 폰(홈)', '#/home', 'home', 3);
-    put('JS 메모리 · 홈(MB)', await heapMb(), 'MB');
+    if (gifOnly) { await page.send('Page.navigate', { url: url + '#/home' }); await wait(routeReady('home'), '홈', 60_000); }
+    else {
+      await firstScreen('기록이 쌓인 폰(홈)', '#/home', 'home', 3);
+      put('JS 메모리 · 홈(MB)', await heapMb(), 'MB');
+    }
 
     // 3) 대결 관전 프레임
+    if (!gifOnly) {
     await control('대회', '#tabs'); await wait(routeReady('contests'), '대회 화면');
     await control('대결 보기', '#screen');
     await wait("document.querySelector('.rg-entry')?.textContent.includes('오늘 공식 대결')", '공식 대결 출전', 30_000);
@@ -112,6 +121,7 @@ try {
       put('대결 관전 · 33ms 넘는 프레임 비율(%)', (frames.filter(f => f > 33.4).length / frames.length) * 100, '%');
     } else result.notes.push(`대결 관전 프레임을 못 쟀어요(${frames.length}개).`);
     put('JS 메모리 · 경주 뒤(MB)', await heapMb(), 'MB');
+    }
 
     // 4) 인증 그림·영상·GIF
     await page.send('Page.navigate', { url: url + '#/home' });
@@ -121,6 +131,7 @@ try {
     await wait(`(() => { const box = document.querySelector('.j4-confirm input'); if (!box) return false; if (!box.checked) box.click(); return box.checked; })()`, '가려진 결과 확인', 30_000);
     const made = async (chipLabel, key, timeout) => {
       if (chipLabel) await control(chipLabel, '.rn-chips');
+      await page.eval('window.__runeeProfile = true; window.__runeeGifTimings = null');
       const t0 = Date.now();
       await control('저장', 'body', true, 30_000);
       // 허락 안내 창이 뜨면 계속
@@ -138,12 +149,29 @@ try {
       if (state === 'done') {
         const text = await page.eval("document.querySelector('.j4-result h3')?.textContent + ' ' + (document.querySelector('.j4-result .j4-caption')?.textContent ?? '')");
         put(`인증 ${key} 만들기(ms)`, ms, 'ms');
+        const parts = await page.eval('window.__runeeGifTimings');
+        if (parts) result.notes.push(`${key} 단계별(ms, 합계): ${Object.entries(parts).map(([k, v]) => `${k}=${typeof v === 'number' ? Math.round(v) : Array.isArray(v) ? v.join(',') : v}`).join(' ')}`);
         result.notes.push(`${key}: ${text}`);
       } else result.notes.push(`${key} 만들기 실패 또는 시간 초과(${ms}ms): ${state} · 화면 글: ${await page.eval('window.__lastMsg ?? ""')}`);
     };
-    await made(null, '그림', 60_000);
-    if (!values['skip-video']) await made('영상', '영상', 240_000);
+    if (!gifOnly) await made(null, '그림', 60_000);
+    if (!values['skip-video'] && !gifOnly) await made('영상', '영상', 240_000);
+    if (values.profile) { await page.send('Profiler.enable'); await page.send('Profiler.setSamplingInterval', { interval: 500 }); await page.send('Profiler.start'); }
     await made('GIF', 'GIF', 240_000);
+    if (values['save-gif']) {
+      await page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      const total = await page.eval(`(async () => { const img = document.querySelector('img[alt="만든 GIF"]'); if (!img) return 0; const blob = await (await fetch(img.src)).blob(); window.__b64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(blob); }); return window.__b64.length; })()`);
+      let b64 = '';
+      for (let at = 0; at < total; at += 400_000) b64 += await page.eval(`window.__b64.slice(${at}, ${at + 400_000})`);
+      if (b64) { await mkdir(outDir, { recursive: true }); await writeFile(join(outDir, `gif-${values['save-gif']}.gif`), Buffer.from(b64, 'base64')); result.notes.push(`GIF 저장: 결과/gif-${values['save-gif']}.gif`); }
+    }
+    if (values.profile) {
+      const { profile } = await page.send('Profiler.stop');
+      const self = new Map(); const byId = new Map(profile.nodes.map(n => [n.id, n]));
+      profile.samples.forEach((id, i) => { const n = byId.get(id); const f = n.callFrame; const key = `${f.functionName || '(익명)'} ${f.url.split('/').slice(-2).join('/')}:${f.lineNumber + 1}`; self.set(key, (self.get(key) ?? 0) + (profile.timeDeltas[i] ?? 0)); });
+      const top = [...self].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `${k} ${Math.round(v / 1000)}ms`);
+      result.notes.push('프로파일 상위(주 줄기): ' + top.join(' | '));
+    }
     put('JS 메모리 · 인증 만든 뒤(MB)', await heapMb(), 'MB');
   });
 } catch (error) {

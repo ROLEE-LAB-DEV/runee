@@ -105,7 +105,8 @@ export function rivalTrend(log, rivalId, courseId, limit = 3) {
 const FOUR_WEEKS = 28 * 86_400_000;
 
 export function comparisonRuns(store, at) {
-  const runs = (store.get('runs') ?? []).filter(run => run?.applied);
+  // 가입 전 기록(past)도 함께 넘긴다: 계산 모듈이 성장에서는 빼고 내 기준으로만 쓴다
+  const runs = (store.get('runs') ?? []).filter(run => run?.applied || run?.past === true);
   const now = new Date(Date.parse(at) - FOUR_WEEKS).toISOString();
   const cutoff = Date.parse(now);
   const pastRuns = runs.filter(run => Date.parse(run.startedAt) + run.durationSec * 1000 <= cutoff);

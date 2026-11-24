@@ -166,7 +166,149 @@ const night = {
   }
 };
 
-export const themes = { game, light, night };
+// 스포츠 인증 지도(2026-11-22 화면 스타일): 남색·보라 기운을 뺀 흑연 지도에 주황 길 하나.
+const sport = {
+  ...game,
+  "name": "스포츠",
+  "bg_top": [12, 14, 17],
+  "bg_bottom": [22, 25, 30],
+  "bg_glow": [60, 64, 72],
+  "sub": [170, 176, 188],
+  "accent": [255, 106, 26],
+  "accent2": [255, 255, 255],
+  "panel_line": [255, 255, 255, 60],
+  "chip_fill": [255, 106, 26, 255],
+  "chip_text": [12, 14, 17],
+  "map_bg": [26, 29, 34],
+  "map_bg2": [19, 21, 25],
+  "grid": [40, 44, 51],
+  "grid_dot": [62, 67, 76],
+  "frame_outer": [6, 7, 9],
+  "frame": [90, 96, 108],
+  "frame_inner": [40, 44, 51],
+  "route_future": [150, 156, 168],
+  "route_done": [255, 106, 26],
+  "route_core": [255, 226, 205],
+  "route_glow": [255, 120, 40],
+  "trail": [255, 200, 160],
+  "player_ring": [255, 106, 26],
+  "km_fill": [14, 16, 19],
+  "km_line": [255, 106, 26],
+  "km_dim_line": [100, 106, 118],
+  "km_dim_text": [150, 156, 168],
+  "start": [70, 220, 150],
+  "finish": [255, 255, 255],
+  "compass_fill": [12, 14, 17, 220],
+  "compass_ring": [90, 96, 108],
+  "needle_n": [255, 106, 26],
+  "scale_alt": [14, 16, 19],
+  "osm": {
+    "land": [26, 29, 34],
+    "water": [34, 44, 58],
+    "water_edge": [50, 62, 80],
+    "park": [30, 42, 38],
+    "park_edge": [40, 54, 48],
+    "building": [38, 42, 48],
+    "building_top": [46, 50, 57],
+    "building_shadow": [8, 9, 11],
+    "road_major": [112, 118, 130],
+    "road_minor": [70, 75, 85],
+    "road_casing": [8, 9, 11],
+    "path": [80, 92, 100],
+    "credit": [190, 196, 206]
+  }
+};
+
+// 지도 테마 3종(2026-11-24 밤샘 그림의 제안 팔레트: 길·블록·강·공원·경로선). 밝은 지도(light) 위에 색만 바꾼다. 상점 "새벽·노을·눈길 지도 테마".
+const dawn = {
+  ...light,
+  "name": "새벽",
+  "map_bg": [251, 238, 232],
+  "map_bg2": [243, 228, 222],
+  "grid": [236, 218, 214],
+  "grid_dot": [220, 200, 200],
+  "route_future": [150, 136, 160],
+  "route_done": [255, 122, 89],
+  "route_core": [255, 232, 214],
+  "route_glow": [255, 150, 110],
+  "trail": [255, 150, 110],
+  "player_ring": [255, 122, 89],
+  "osm": {
+    "land": [251, 238, 232],
+    "water": [143, 184, 232],
+    "water_edge": [118, 160, 214],
+    "park": [217, 210, 166],
+    "park_edge": [196, 190, 146],
+    "building": [199, 178, 224],
+    "building_top": [214, 196, 234],
+    "building_shadow": [214, 190, 180],
+    "road_major": [246, 220, 203],
+    "road_minor": [250, 232, 222],
+    "road_casing": [214, 190, 180],
+    "path": [246, 220, 203],
+    "credit": [110, 96, 120]
+  }
+};
+const sunset = {
+  ...light,
+  "name": "노을",
+  "map_bg": [250, 224, 194],
+  "map_bg2": [241, 210, 178],
+  "grid": [232, 196, 160],
+  "grid_dot": [214, 170, 130],
+  "route_future": [150, 136, 160],
+  "route_done": [245, 197, 66],
+  "route_core": [255, 244, 200],
+  "route_glow": [255, 214, 110],
+  "trail": [255, 214, 110],
+  "player_ring": [245, 197, 66],
+  "osm": {
+    "land": [250, 224, 194],
+    "water": [232, 116, 59],
+    "water_edge": [200, 92, 40],
+    "park": [227, 195, 143],
+    "park_edge": [204, 172, 118],
+    "building": [217, 133, 133],
+    "building_top": [232, 154, 154],
+    "building_shadow": [200, 140, 100],
+    "road_major": [244, 185, 138],
+    "road_minor": [248, 202, 160],
+    "road_casing": [200, 140, 100],
+    "path": [244, 185, 138],
+    "credit": [110, 96, 120]
+  }
+};
+const snow = {
+  ...light,
+  "name": "눈길",
+  "map_bg": [238, 243, 249],
+  "map_bg2": [226, 234, 243],
+  "grid": [212, 222, 234],
+  "grid_dot": [190, 203, 220],
+  "route_future": [150, 136, 160],
+  "route_done": [255, 122, 89],
+  "route_core": [255, 232, 214],
+  "route_glow": [255, 150, 110],
+  "trail": [255, 150, 110],
+  "player_ring": [255, 122, 89],
+  "osm": {
+    "land": [238, 243, 249],
+    "water": [111, 143, 168],
+    "water_edge": [88, 120, 146],
+    "park": [214, 211, 184],
+    "park_edge": [192, 190, 160],
+    "building": [199, 217, 236],
+    "building_top": [214, 228, 242],
+    "building_shadow": [190, 204, 220],
+    "road_major": [247, 249, 252],
+    "road_minor": [240, 244, 249],
+    "road_casing": [190, 204, 220],
+    "path": [247, 249, 252],
+    "credit": [110, 96, 120]
+  }
+};
+
+export const themes = { game, light, night, sport, dawn, sunset, snow };
 
 // Color channels in the theme arrays use the same 0?255 range as the templates.
 export function css([r, g, b, a = 255], alphaMul = 1) {

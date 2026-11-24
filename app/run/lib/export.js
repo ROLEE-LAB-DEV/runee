@@ -1,8 +1,9 @@
 import {videoFormats as nativeVideoFormats, shareFiles as nativeShareFiles} from '../../core/native.js';
 import {CERT_EXPORT} from '../../copy/run-8.js';
-import {renderCard, renderStill} from './card.js';
+import {frameKey, renderCard, renderStill, useCpuLayers} from './card.js';
 import {cardSize} from './card-layout.js';
 import {createGifEncoder} from './gif.js';
+import {canUseGifWorker, createWorkerGifEncoder} from './gif-async.js';
 
 const GIF_LIMIT = 10_000_000;
 const VIDEO_TYPES = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
@@ -25,7 +26,13 @@ function services(env = {}) {
     schedule,
     unschedule: env.clearTimeout ?? globalThis.clearTimeout.bind(globalThis),
     yieldTask: env.yieldTask ?? (() => new Promise(resolve => schedule(resolve, 0))),
-    makeGif: env.createGifEncoder ?? createGifEncoder,
+    // 시험·다른 환경은 env.createGifEncoder를 준다. 아니면 Worker가 있을 때 화면과 다른 줄기에서 만든다.
+    makeGif: env.createGifEncoder ?? (options => {
+      if (canUseGifWorker(env.Worker ? env : globalThis)) {
+        try { return createWorkerGifEncoder(options, {env: env.Worker ? env : globalThis}); } catch { /* 워커를 못 열면 같은 줄기로 */ }
+      }
+      return createGifEncoder(options);
+    }),
     createCanvas: env.createCanvas ?? ((width, height, {capture}) => {
       if (!capture && typeof OffscreenCanvas === 'function') return new OffscreenCanvas(width, height);
       if (!document) return null;
@@ -101,25 +108,46 @@ async function encodeGif(spec, {width, fps, seconds}, api, signal, report) {
   const canvas = api.createCanvas(width, height, {capture: false});
   const ctx = openContext(canvas, {read: true});
   ctx.setTransform(width / baseW, 0, 0, height / baseH, 0, 0);
+  useCpuLayers(true);
   const encoder = api.makeGif({width, height});
+  let bytes;
+  const timings = {renderMs: 0, readMs: 0, addMs: 0};
   const frames = Math.max(1, Math.round(fps * seconds));
   const delay = seconds * 1000 / frames;
+  try {
+  const at = i => frames === 1 ? 1 : i / (frames - 1);
+  const stamp = i => Math.round(i * delay / 10) * 10;
   for (let i = 0; i < frames; i++) {
     checkAbort(signal);
-    renderCard(ctx, spec, frames === 1 ? 1 : i / (frames - 1));
+    // 가만히 있는 구간의 같은 그림은 한 번만 그리고 보여 주는 시간만 늘린다(보이는 움직임은 그대로)
+    const key = frameKey(spec, at(i));
+    let last = i;
+    while (last + 1 < frames && frameKey(spec, at(last + 1)) === key) last++;
+    let t = api.now();
+    renderCard(ctx, spec, at(i));
+    timings.renderMs += api.now() - t; t = api.now();
     const {data} = ctx.getImageData(0, 0, width, height);
-    const delayMs = (Math.round((i + 1) * delay / 10) - Math.round(i * delay / 10)) * 10;
-    encoder.addFrame(data, delayMs);
+    timings.readMs += api.now() - t; t = api.now();
+    const delayMs = stamp(last + 1) - stamp(i);
+    await encoder.addFrame(data, delayMs); // 워커가 밀리면 여기서 기다린다
+    timings.addMs += api.now() - t;
+    i = last;
     report((i + 1) / frames);
     checkAbort(signal);
     // Let the browser draw progress and dispatch cancellation between frames.
     await api.yieldTask();
   }
   checkAbort(signal);
-  return {data: encoder.finish(), frames};
+  bytes = await encoder.finish();
+  } finally {
+    useCpuLayers(false);
+    encoder.dispose?.(); // 취소·오류에도 워커를 닫는다
+  }
+  if (globalThis.__runeeProfile) globalThis.__runeeGifTimings = {frames, width, height, bytes: bytes.byteLength, ...timings, ...encoder.stats};
+  return {data: bytes, frames};
 }
 
-export async function exportGif(spec, {width = 540, fps = 12, seconds = 8, onProgress, signal, env} = {}) {
+export async function exportGif(spec, {width = 540, fps = 10, seconds = 8, onProgress, signal, env} = {}) {
   checkAbort(signal);
   checkPositive(width, 'GIF 너비');
   checkPositive(fps, '초당 그림 수');

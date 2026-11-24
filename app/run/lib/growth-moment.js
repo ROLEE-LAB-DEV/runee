@@ -1,8 +1,10 @@
 import { badge, button, card, h, icon, note } from '../../core/ui.js';
+import { assetUrl } from '../../character/asset-url.js';
 import { STATS, STAT_BAR_MAX } from '../../core/labels.js';
 import { GROWTH } from '../../copy/ko.js';
+import { stageBg } from '../../core/stage-bg.js';
 
-const standUrl = new URL('../../assets/character/preset/p01/stand.png', import.meta.url);
+const standUrl = { href: assetUrl('whole/w-1-stand.webp') };   // 캐릭터 그림 주소를 못 받을 때 대신 쓰는 전신 그림(옛 preset/p01 대체)
 
 export function biggestGain(gains, stats = STATS) {
   let biggest = null;
@@ -73,6 +75,11 @@ export function createGrowthSequence(notices) {
   };
 }
 
+// 내 캐릭터의 지금 전신 그림(작은 것). 못 구하면 null → 기본 그림
+function ownFigure(ctx) {
+  try { return ctx.character?.figureSrc?.(ctx.shownCharacter ? ctx.shownCharacter(ctx.store.get('character')) : ctx.store.get('character'), 'stand', true) || null; } catch { return null; }
+}
+
 export function showGrowthMoment({ ctx, result, summary, runId, signal, returnFocus, onClose }) {
   const stats = ctx.labels?.STATS ?? STATS;
   const max = ctx.labels?.STAT_BAR_MAX ?? STAT_BAR_MAX;
@@ -83,7 +90,7 @@ export function showGrowthMoment({ ctx, result, summary, runId, signal, returnFo
   ctx.ui?.sound?.(result.ladder?.leagueUp ? 'promotion' : stage ? 'stage' : 'growth', ctx.store.get('settings'));
   const body = ctx.store.get('body');
   const stand = h('div', { class: 'j4-moment-character rn-anim-pop' },
-    h('img', { src: standUrl.href, alt: '내 캐릭터' }));
+    h('img', { src: ownFigure(ctx) || standUrl.href, alt: '내 캐릭터' }));
   const bars = summary.gains.map(({ stat, label, value }, index) => {
     const gain = result.gains[stat];
     const total = 10 + (body?.mastery?.[stat] ?? 0) + (body?.training?.[stat] ?? 0);
@@ -111,7 +118,7 @@ export function showGrowthMoment({ ctx, result, summary, runId, signal, returnFo
     ctx.navigate(route, params);
     onClose?.();
   }
-  const dialog = h('dialog', { class: 'j4-moment', 'aria-labelledby': 'j4-moment-title', onclick: finish });
+  const dialog = h('dialog', { class: 'j4-moment', 'aria-labelledby': 'j4-moment-title', onclick: finish, style: stageBg('growth') ? { '--rn-moment-bg': `url('${stageBg('growth')}')` } : null, 'data-bg': stageBg('growth') ? '1' : null });
   const quiet = h('div', { class: 'j4-notice-stack', hidden: true }, sequence.quiet.map(noticeText));
   function finish() {
     if (sequence.phase !== 'celebration') return;

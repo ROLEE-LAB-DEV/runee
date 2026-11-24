@@ -1,0 +1,5 @@
+Saved: [gift-box-open-new.png](C:/Users/user/Documents/runee/art/밤샘/2-선물상자/원본/gift-box-open-new.png) (1024×1024; existing requested file preserved).
+
+Redraws: 1.
+
+Visible problem: A faint ground shadow remains beneath the box and ribbon.

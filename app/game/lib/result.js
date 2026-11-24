@@ -31,16 +31,16 @@ export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabe
   const stage = me.rank <= 3
     ? el('section', { className: 'rg-podium', 'aria-label': copy.podium }, finalists.map((place) =>
       el('div', { className: 'rg-podium-place rg-podium-place--' + place.rank },
-        figure(place, place.rank === 1 ? 152 : 134),
+        el('div', { className: 'rg-podium-figure' }, figure(place, place.rank === 1 ? 152 : 134)),
         el('div', { className: 'rg-podium-block' },
           el('strong', { className: 'rn-num' }, place.rank + '위'),
           el('span', { className: 'rg-podium-name' }, nameOf(place), place.id === me.id ? badge('나') : null)))))
     : el('section', { className: 'rg-solo', 'aria-label': draft.me.name + ' (나)' },
       figure(me, 204));
 
-  const lossNote = me.rank > 1 ? el('section', { className: 'rg-section', 'aria-label': '승부 구간과 다음 한 수' },
+  const lossNote = me.rank > 1 ? el('section', { className: 'rg-section', 'aria-label': '승부 구간과 다음 작전' },
     el('p', { className: 'rn-sub' }, decisive.text),
-    tip ? el('p', { className: 'rn-cap' }, el('strong', {}, '다음 한 수'), ' · ' + tip.text) : null) : null;
+    tip ? el('p', { className: 'rn-cap' }, el('strong', {}, '다음 작전'), ' · ' + tip.text) : null) : null;
 
   const table = el('table', { className: 'rg-table' },
     el('thead', {}, el('tr', {}, ['순위', '선수', '기록', '작전'].map((label) => el('th', { scope: 'col' }, label)))),
@@ -65,7 +65,7 @@ export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabe
         icon('medal'), el('strong', {}, rewards.title), hint(newTitle ? '새 칭호' : '칭호')) : null,
       rewards.keepsake ? el('div', { className: 'rg-reward-tile' },
         icon('medal'), el('strong', {}, memorialName(rewards.keepsake.name)), badge('기념')) : null)
-    : el('p', { className: 'rn-sub' }, '연습 — 보상 없음');
+    : el('p', { className: 'rn-sub' }, '연습 · 보상 없음');
   const gap = me.rank === 1 ? '1위 기록' : '1위와 ' + formatGap(me.gapSec) + ' 차이';
   const rival = rewards.official && places.find(place => place.id === draft.rival?.id);
   const content = el('div', { className: 'rg-screen rg-result', 'data-theme': 'night' },

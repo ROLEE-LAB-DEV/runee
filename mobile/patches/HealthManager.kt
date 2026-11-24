@@ -799,6 +799,17 @@ private fun mapSleepStageToString(stage: Int): String? {
         }
     }
 /**
+ * [runee patch] 패키지 이름으로 앱 이름을 찾는다. 이 클래스는 Context를 받지 않아 지금 앱의 Application을 통해 묻는다.
+ * 그 앱이 이 앱에 보이지 않으면(안드로이드 11 이상의 패키지 가시성) 찾지 못하고 null을 돌려준다.
+ */
+private fun appLabel(packageName: String): String? = try {
+    val app = Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null) as? android.content.Context
+    app?.packageManager?.let { pm -> pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString().takeIf { it.isNotBlank() } }
+} catch (e: Throwable) {
+    null
+}
+
+/**
  * Stable, lowercase token for a Health Connect device type, or null when the type
  * carries no useful information. Deliberately a token rather than a display string
  * so callers can localise it themselves.
@@ -1222,13 +1233,16 @@ private fun createSamplePayload(
         // Source information
         val dataOrigin = session.metadata.dataOrigin
         payload.put("sourceId", dataOrigin.packageName)
-        payload.put("sourceName", dataOrigin.packageName)
+        // [runee patch] sourceName = 기록한 앱의 이름(알 수 없으면 패키지 이름). 기기 이름은 아래에서 device로 따로 싣는다.
+        payload.put("sourceName", appLabel(dataOrigin.packageName) ?: dataOrigin.packageName)
         session.metadata.device?.let { device ->
             val manufacturer = device.manufacturer?.takeIf { it.isNotBlank() }
             val model = device.model?.takeIf { it.isNotBlank() }
             val label = listOfNotNull(manufacturer, model).joinToString(" ").trim()
+            // [runee patch] 출처와 기기를 가른다: sourceId·sourceName은 기록한 앱(패키지 이름), 기기 이름은 device로 따로.
+            // (원래는 기기 이름이 sourceName을 덮어써서, 같은 폰의 다른 앱 기록이 모두 폰 이름으로 보였다)
             if (label.isNotEmpty()) {
-                payload.put("sourceName", label)
+                payload.put("device", label)
             }
         }
         

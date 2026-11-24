@@ -1,0 +1,3 @@
+Saved: [theme-dawn.png](C:/Users/user/Documents/runee/art/밤샘/10-지도테마/원본/theme-dawn.png)  
+Redraws: 1  
+Visible problems: The background is green but differs from #00B140; the card appears nearly front-facing, with greenish parks and a rounded border.

@@ -3,9 +3,6 @@ import { setTimeout as delay } from 'node:timers/promises';
 export const firstLine = value => String(value ?? '').split(/\r?\n/, 1)[0];
 export const md = value => String(value).replace(/[<>|]/g, character => ({ '<': '&lt;', '>': '&gt;', '|': '&#124;' })[character]);
 
-// 개발 서버에서만 나는 알려진 404: app/build-info.json 은 폰 앱 빌드(mobile/scripts/build-debug.mjs)가 만들어 넣는 파일이라
-// 브라우저로 여는 개발 서버에는 없다. 앱은 없으면 건너뛰지만 크롬이 콘솔에 404를 남긴다. (앱 쪽 정리는 결과 문서에 적음)
-const KNOWN_DEV_404 = /\/app\/build-info\.json(\?|$)/;
 export function monitor(page) {
   const requests = new Map();
   let active;
@@ -15,7 +12,7 @@ export function monitor(page) {
       requests.set(data.requestId, { url: data.request.url, row: active });
       lastChange = Date.now();
     }
-    if (event === 'Network.responseReceived' && data.response.status >= 400 && !KNOWN_DEV_404.test(data.response.url)) {
+    if (event === 'Network.responseReceived' && data.response.status >= 400) {
       const row = requests.get(data.requestId)?.row ?? active;
       row?.requests.add(`HTTP ${data.response.status} ${data.response.url}`);
     }
@@ -38,7 +35,6 @@ export function monitor(page) {
     }
     if (event === 'Log.entryAdded' && data.entry.level === 'error') {
       const { text, url } = data.entry;
-      if (url && KNOWN_DEV_404.test(url)) return;
       active?.errors.push(firstLine(text) + (url ? ` (${url})` : ''));
     }
   };
@@ -66,11 +62,48 @@ export function measure() {
   }).length;
   const title = document.querySelector('#screen h1')?.textContent.trim();
   const appError = document.querySelector('#screen .rn-err')?.textContent.trim();
-  return { width, scrollWidth, small, title, appError };
+  // 그림 점검(2026-11-22, 아트 디렉터 방): 자리표시·깨진 그림·흰 네모 배경·흐린 그림.
+  //   art = 실패(자리표시·깨진 그림·흰 네모, 캐릭터·아이템·배지·펫 그림의 흐림), artNote = 관찰(배경·지도·화면 견본 같은 다른 그림의 흐림)
+  const art = [], artNote = [];
+  const dpr = window.devicePixelRatio || 1;
+  const visible = el => { const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(el).visibility === 'visible' && !el.closest('[hidden], [aria-hidden="true"] [aria-hidden="true"]'); };
+  const label = el => (el.getAttribute('src') || el.className || el.tagName).toString().split('/').pop().slice(0, 60);
+  const scope = modal || document.getElementById('screen') || document.body;
+  // 1) 자리표시: 그림 칸(클래스 이름에 thumb·art·icon·pic·img·figure·swatch·media)인데 그림 없이 글자 한두 자만 있는 것
+  for (const el of scope.querySelectorAll('[class*="thumb"], [class*="art"], [class*="icon"], [class*="pic"], [class*="img"], [class*="figure"], [class*="media"]')) {
+    if (!visible(el) || el.querySelector('img, canvas, svg, video')) continue;
+    if (getComputedStyle(el).backgroundImage !== 'none') continue;
+    const t = el.textContent.trim();
+    if (t.length >= 1 && t.length <= 2 && /[가-힣A-Za-z]/.test(t) && el.children.length === 0) art.push(`자리표시 "${t}" (${label(el)})`);
+  }
+  const probe = document.createElement('canvas'); probe.width = probe.height = 8;
+  const pg = probe.getContext('2d', { willReadFrequently: true });
+  const whiteBox = src => {
+    try {
+      pg.clearRect(0, 0, 8, 8); pg.drawImage(src, 0, 0, 8, 8);
+      const d = pg.getImageData(0, 0, 8, 8).data;
+      return [0, 7, 56, 63].every(i => d[i * 4 + 3] > 245 && d[i * 4] > 238 && d[i * 4 + 1] > 238 && d[i * 4 + 2] > 238);
+    } catch { return false; }
+  };
+  for (const el of scope.querySelectorAll('img, canvas')) {
+    if (!visible(el)) continue;
+    const r = el.getBoundingClientRect();
+    const isImg = el.tagName === 'IMG';
+    // 2) 깨진 그림
+    if (isImg && el.complete && el.getAttribute('src') && !el.naturalWidth) { art.push(`깨진 그림 (${label(el)})`); continue; }
+    const nh = isImg ? el.naturalHeight : el.height;
+    if (!nh) continue;
+    // 3) 흰 네모 배경: 캐릭터·아이템·배지·펫 그림인데 네 귀퉁이가 불투명한 흰색
+    const own = isImg ? /\/assets\/(items|character|badges)\//.test(el.src) : !!(el.closest('.rn-char') || el.dataset.pose);   // 캐릭터 캔버스는 dataset.pose가 있다
+    if (own && whiteBox(el)) art.push(`흰 네모 배경 (${label(el)})`);
+    // 4) 흐림: 그림 픽셀이 화면 픽셀(기기 배율 포함)의 75%보다 적다 (높이 24px 이상만)
+    if (r.height >= 24 && nh < r.height * dpr * 0.75 && (isImg ? !/\.svg/.test(el.src) : true)) (own ? art : artNote).push(`흐림 ${nh}px < ${Math.round(r.height * dpr)}px (${label(el)})`);
+  }
+  return { width, scrollWidth, small, title, appError, art: [...new Set(art)].slice(0, 30), artNote: [...new Set(artNote)].slice(0, 30) };
 }
 
 export function report(rows, width, height, only, { title = '앱 자동 흐름 점검' } = {}) {
-  const issues = rows.filter(row => row.errors.length || row.requests.size || row.failure || row.scrollWidth > row.width);
+  const issues = rows.filter(row => row.errors.length || row.requests.size || row.failure || row.scrollWidth > row.width || row.art?.length);
   const shown = rows.filter(row => row.capture || issues.includes(row));
   const lines = [
     `# ${title}`, '',
@@ -78,13 +111,13 @@ export function report(rows, width, height, only, { title = '앱 자동 흐름 �
     `- 화면 크기 ${width} × ${height} CSS px`,
     `- 범위 ${only ? [...only].join(', ') : '전체'}`,
     `- 점검 ${shown.length}개 · 오류 화면 또는 단계 ${issues.length}개`, '',
-    '| 화면 | 오류 | 실패한 요청 | 넘침 | 작은 단추 | 캡처 파일 |',
-    '| --- | ---: | ---: | --- | ---: | --- |',
+    '| 화면 | 오류 | 실패한 요청 | 넘침 | 작은 단추 | 그림 점검 | 캡처 파일 |',
+    '| --- | ---: | ---: | --- | ---: | ---: | --- |',
     ...shown.map(row => {
       const overflow = row.width ? row.scrollWidth > row.width ? `있음 (${row.scrollWidth} / ${row.width}px)` : '없음' : '—';
       const label = row.title && row.name.startsWith('처음 설정 ') ? `${row.name} · ${row.title}` : row.name;
       const errors = row.failure ? `${row.errors.length} + 흐름 실패` : row.errors.length;
-      return `| ${md(label)} | ${errors} | ${row.requests.size} | ${overflow} | ${row.small ?? '—'} | ${row.capture ? `[${row.capture}](${row.capture})` : '—'} |`;
+      return `| ${md(label)} | ${errors} | ${row.requests.size} | ${overflow} | ${row.small ?? '—'} | ${row.art ? row.art.length + (row.artNote?.length ? ` (+관찰 ${row.artNote.length})` : '') : '—'} | ${row.capture ? `[${row.capture}](${row.capture})` : '—'} |`;
     }), '',
   ];
   for (const row of issues) {
@@ -97,6 +130,19 @@ export function report(rows, width, height, only, { title = '앱 자동 흐름 �
     if (row.scrollWidth > row.width) lines.push(`- 가로 넘침 · ${row.scrollWidth}px > ${row.width}px`);
     for (const error of row.errors) lines.push(`- 콘솔 · ${md(error)}`);
     for (const request of row.requests) lines.push(`- 요청 · ${md(request)}`);
+    for (const a of row.art ?? []) lines.push(`- 그림 · ${md(a)}`);
+    lines.push('');
+  }
+  const arted = rows.filter(row => row.art?.length);
+  if (arted.length) {
+    lines.push('## 그림 점검 실패(자리표시·깨진 그림·흰 네모 배경·캐릭터·아이템·배지·펫 그림의 흐림)', '');
+    for (const row of arted) for (const a of row.art) lines.push(`- ${md(row.name)} · ${md(a)}`);
+    lines.push('');
+  }
+  const artNoted = rows.filter(row => row.artNote?.length);
+  if (artNoted.length) {
+    lines.push('## 그림 점검 관찰(배경·지도·화면 견본 그림의 흐림, 실패로 세지 않음)', '');
+    for (const row of artNoted) for (const a of row.artNote) lines.push(`- ${md(row.name)} · ${md(a)}`);
     lines.push('');
   }
   const noted = rows.filter(row => row.notes?.length);
@@ -105,7 +151,7 @@ export function report(rows, width, height, only, { title = '앱 자동 흐름 �
     for (const row of noted) for (const note of row.notes) lines.push(`- ${md(row.name)} · ${md(note)}`);
     lines.push('');
   }
-  if (!issues.length) lines.push('콘솔 오류, 요청 실패, 가로 넘침, 흐름 실패가 없었습니다.', '');
+  if (!issues.length) lines.push('콘솔 오류, 요청 실패, 가로 넘침, 흐름 실패, 그림 점검 실패가 없었습니다.', '');
   return { markdown: lines.join('\n'), issueCount: issues.length };
 }
 

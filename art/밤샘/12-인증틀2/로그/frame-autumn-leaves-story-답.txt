@@ -1,0 +1,5 @@
+Saved: [frame-autumn-leaves-story.png](</C:/Users/user/Documents/runee/art/밤샘/12-인증틀2/원본/frame-autumn-leaves-story.png>)
+
+Redraws: 1
+
+Visible problem: The window is close to magenta but is RGB (250, 4, 250), not exact #FF00FF.

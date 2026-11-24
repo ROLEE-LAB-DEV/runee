@@ -1,0 +1,3 @@
+Saved: [frame-autumn-leaves-square.png](</C:/Users/user/Documents/runee/art/밤샘/12-인증틀2/원본/frame-autumn-leaves-square.png>)  
+Redraws: 1  
+Visible problem: Leaves overlap the window; the magenta is not exactly #FF00FF.

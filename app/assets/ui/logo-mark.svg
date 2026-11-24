@@ -1,7 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-  <!-- runee 표시 후보 A: 둥근 네모 + "r." (글꼴 없이 선으로 그림) -->
-  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a3d"/><stop offset=".55" stop-color="#f24a2c"/><stop offset="1" stop-color="#e8336a"/></linearGradient></defs>
-  <rect width="120" height="120" rx="30" fill="url(#g)"/>
-  <path d="M40 88V56c0-10 8-18 18-18h10" fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="84" cy="83" r="8.5" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- runee 표시(2026-11-22 앱 아이콘 후보 A "길 r"): 흑연 둥근 네모 + 주황 길 r + 러너 점. tools/icons/candidates.mjs와 같은 모양 -->
+  <rect width="108" height="108" rx="24" fill="#111316"/>
+  <path d="M40 75V55c0-9 7-16 16-16h9" fill="none" stroke="#ff6a1a" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="69" cy="71" r="6.5" fill="#fff"/>
 </svg>

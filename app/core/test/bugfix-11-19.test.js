@@ -157,36 +157,13 @@ test('8. 보유한 신발·액세서리 색이 렌더링에 전달되고 성능 
   const shown = shownCharacter(state, character);
   assert.deepEqual(shown.equipped, character.equipped);
   assert.deepEqual(shown.skinColors, { shoes: '#c6ff3d', accessory: '#e8453c' });
-  const { assemble, partsFor } = await import('../../character/assemble.js');
-  assert.ok(partsFor(shown, 'stand').patches.includes('cap'));
-
-  // 신발 마스크와 액세서리 레이어를 대표하는 픽셀을 실제 합성기에 넘긴다.
-  const recolored = new Map();
-  const fakeDocument = { createElement() {
-    let source;
-    const context = {
-      drawImage(image) { source = image.src; },
-      getImageData() { return { data: Uint8ClampedArray.from(source?.includes('-mask.') ? [0, 0, 255, 255] : [128, 128, 128, 255]) }; },
-      putImageData({ data }) { if (source) recolored.set(source, Array.from(data)); },
-    };
-    return { getContext: () => context };
-  } };
-  const fakeImage = class {
-    naturalWidth = 1;
-    naturalHeight = 1;
-    set src(value) { this.url = value; queueMicrotask(() => this.onload()); }
-    get src() { return this.url; }
-  };
-  for (const [key, value] of Object.entries({ document: fakeDocument, Image: fakeImage })) {
-    Object.defineProperty(globalThis, key, { configurable: true, value });
-    t.after(() => { delete globalThis[key]; });
-  }
-  await assemble(shown, 'stand', { 'shoes-2': '#808080' });
-  const painted = suffix => [...recolored].find(([url]) => url.endsWith(suffix))?.[1];
-  const [r, g, b] = painted('/round-2-stand.webp');
-  assert.ok(g > r && r > b);
-  const [red, green, blue] = painted('/short-up.cap.webp');
-  assert.ok(red > green && red > blue);
+  // 전신 그림은 신발 칸의 색(겉모습 skinColors.shoes)으로 신발을 칠한다(조립 그림은 없앴다, 2026-11-23)
+  const { resolve } = await import('../../character/index.js');
+  const drawn = resolve(shown, 'stand');
+  assert.equal(drawn.whole, true);
+  assert.equal(drawn.shoeHex, '#c6ff3d');
+  // 겉모습이 없으면 성능 신발의 대표 색을 쓴다
+  assert.equal(resolve({ ...shown, skinColors: { shoes: null } }, 'stand').shoeHex, '#68a3cd');
   state.set('inventory', []);
   assert.deepEqual(shownCharacter(state, character).skinColors, { shoes: null, accessory: null });
 });

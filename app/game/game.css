@@ -397,23 +397,14 @@
 }
 .rg-result-rank small { margin-inline-start: var(--sp-1); font-size: var(--fs-30); }
 .rg-result-time .rn-icon { color: var(--c-primary-ink); }
-.rg-podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: var(--sp-1); }
-.rg-podium-place { min-width: 0; text-align: center; animation: rg-rise .18s var(--ease-out) var(--rg-delay) both; }
-.rg-podium-place--1 { --rg-delay: .24s; --rg-block: 80px; --rg-medal: var(--grad-gold); --rg-medal-text: var(--ink-900); }
-.rg-podium-place--2 { --rg-delay: .39s; --rg-block: 64px; --rg-medal: #bd4623; --rg-medal-text: #fff; }
-.rg-podium-place--3 { --rg-delay: .54s; --rg-block: 56px; --rg-medal: #565b94; --rg-medal-text: #fff; }
-.rg-podium-block {
-  position: relative;
-  display: grid;
-  align-content: space-between;
-  justify-items: center;
-  gap: var(--sp-1);
-  min-height: var(--rg-block);
-  padding: var(--sp-1);
-  border-radius: var(--r-md) var(--r-md) 0 0;
-  background: var(--rg-medal);
-  color: var(--rg-medal-text);
-}
+/* 시상대 그림(밤샘 그림 podium-stage.webp, 1059x480): 세 단 위 면에 캐릭터를 세우고 앞면에 순위·이름을 쓴다. 위치는 그림 가로·세로 비율. */
+.rg-podium { position: relative; display: block; aspect-ratio: 1059 / 480; margin-top: 156px; background: url('../assets/ui/podium-stage.webp') center / 100% 100% no-repeat; }
+.rg-podium-place { position: absolute; inset: 0; pointer-events: none; text-align: center; animation: rg-rise .18s var(--ease-out) var(--rg-delay) both; }
+.rg-podium-place--1 { --rg-delay: .24s; --rg-x: 50%; --rg-feet: 11%; --rg-lab: 20%; }
+.rg-podium-place--2 { --rg-delay: .39s; --rg-x: 17.5%; --rg-feet: 34%; --rg-lab: 44%; }
+.rg-podium-place--3 { --rg-delay: .54s; --rg-x: 83%; --rg-feet: 54%; --rg-lab: 63%; }
+.rg-podium-figure { position: absolute; left: var(--rg-x); bottom: calc(100% - var(--rg-feet)); transform: translateX(-50%); }
+.rg-podium-block { position: absolute; left: var(--rg-x); top: var(--rg-lab); width: 30%; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; color: #3a2a20; }
 .rg-podium-block > strong { font-size: var(--fs-20); }
 .rg-podium-name { max-width: 100%; font-size: var(--fs-12); font-weight: var(--fw-bold); overflow-wrap: anywhere; }
 .rg-podium-name .rn-badge { margin-inline-start: var(--sp-1); background: var(--ink-900); color: #fff; }

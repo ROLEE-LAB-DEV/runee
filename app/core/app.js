@@ -19,7 +19,9 @@ import * as appearance from './appearance.js';
 import * as petLib from './pet.js';
 import * as features from './features.js';
 import * as onboardingLib from './onboarding-data.js';
-import { installUnlock as installSoundUnlock } from './sfx.js';
+import { installUnlock as installSoundUnlock, installTapSounds } from './sfx.js';
+import * as music from './music.js';
+import { watchStyle } from './ui-style.js';
 import * as medalsLib from './medals.js';
 import { medalImg } from '../screens/medal-moment.js';
 import { openMedalMoment } from '../game/lib/medal-moment.js';
@@ -32,6 +34,7 @@ import * as giftCopy from './gift-copy.js';
 import * as ladderSeen from './ladder-seen.js';
 import { openGifts as openGiftSheetUi, giftCard } from '../screens/gift-sheet.js';
 import * as growthProfile from './growth-profile.js';
+import { engineRuns } from './run-eligibility.js';
 import { engineOptions, cleanBody, isBodyV2, rebuildStoredBody, stageWithFloor } from './growth-profile.js';
 import { migrate as migrateStore } from './migrate.js';
 import { restoreBackup } from './backup.js';
@@ -74,9 +77,17 @@ function migrateIds() {
   if (ch?.equipped && Object.values(ch.equipped).some(v => OLD_IDS[v])) { for (const k of Object.keys(ch.equipped)) ch.equipped[k] = ch.equipped[k] ? fix(ch.equipped[k]) : ch.equipped[k]; store.set('character', ch); }
 }
 
+/** 높은 깃 러닝 재킷은 첫날 무료 선물이다(2026-11-24). 이미 쓰던 이용자도 다음 실행 때 한 번 받는다. 이미 있으면 아무것도 안 한다. */
+function migrateJacketGift() {
+  const inv = store.get('inventory');
+  if (!Array.isArray(inv) || !store.has('character') || inv.some(i => i?.id === 'outfit-jacket')) return;
+  store.set('inventory', [...inv, { id: 'outfit-jacket', got: new Date().toISOString(), paid: false }]);
+}
+
 function ensureInitialState() {
   try { features.applyUrlFlags(store); } catch (e) { console.warn('[features]', e); }   // ?phase=2 로 2차 펫 스위치(개발 확인용)
   migrateIds();
+  try { migrateJacketGift(); } catch (e) { console.warn('[migrate]', e); }
   try { appearance.migrate(store); petLib.persist(store); } catch (e) { console.warn('[migrate]', e); }
   if (store.has('app')) return;
   for (const [k, v] of Object.entries(EMPTY_STATE)) store.set(k, v);
@@ -213,7 +224,7 @@ function petItems() {
 function stageNow() { return stageWithFloor(shared.engine, store.get('body'), store.get('character')); }
 
 /** 반영을 기다리는 기록(계산이 실패한 것) */
-function pendingRuns() { return (store.get('runs', []) || []).filter(r => r.pending && !r.applied); }
+function pendingRuns() { return (store.get('runs', []) || []).filter(r => r.pending && !r.applied && !r.past); }
 
 function isCollectionSkin(id) {
   return id === medalsLib.COLLECTION_SKIN.id && Boolean(store.get('medals')?.collection?.['10']);
@@ -235,10 +246,10 @@ export function applyRunToStore(store, engine, runId) {
 function applyRunDraft(store, engine, runId) {
   const runs = store.get('runs', []);
   const run = runs.find(r => r.id === runId);
-  if (!run || run.applied) return null;
+  if (!run || run.applied || run.past) return null; // 가입 전 기록은 성장에 반영하지 않는다(기준으로만)
   const saved = store.get('body');
   const body = isBodyV2(saved) ? saved : null; // 옛 모양의 몸은 비교 기준으로 쓰지 않는다
-  const recent = runs.filter(r => r.applied && r.id !== runId); // 이번 기록은 빼고 넘긴다(이번 몫의 변화를 알려고)
+  const recent = engineRuns(runs).filter(r => r.id !== runId); // 이번 기록은 빼고 넘긴다(이번 몫의 변화를 알려고)
   let result = null;
   if (engine) {
     try { result = engine.applyRun(body, run, recent, engineOptions(store.get('profile'))); }
@@ -270,7 +281,7 @@ function applyRunDraft(store, engine, runId) {
   const reasons = withReasonText(result.reasons || []);
   if (notices.length) { const a = store.get('app', {}) || {}; store.set('app', { ...a, lastNotice: { at: new Date().toISOString(), items: notices } }); }
   { const a = store.get('app', {}) || {}; store.set('app', { ...a, lastRun: { at: new Date().toISOString(), runId, curve: result.curve || null, reasons } }); }
-  const newItems = milestones.grant(store);
+  const newItems = milestones.grant(store, { stage: after });
   badges.sync(store);
   // 배지 수집(3·6·10개): 새 단계의 칭호·테두리·수집 선물을 한 번씩
   let collection = [];
@@ -395,7 +406,7 @@ async function render() {
   } catch (e) {
     console.error('[화면 오류]', route, e);
     holder.innerHTML = '';
-    holder.append(h('div', { class: 'rn-screen' }, header('화면을 열지 못했어요'), card(h('p', {}, '화면을 열지 못했어요. 기록은 그대로 있어요. 다시 시도해 볼까요?'), h('pre', { class: 'rn-err' }, String(e?.message || e)), button('다시 시도', () => render(), 'primary'), button('홈으로', () => navigate('home')))));
+    holder.append(h('div', { class: 'rn-screen' }, header('화면을 열지 못했어요'), card(h('p', {}, '화면을 열지 못했어요. 기록은 그대로 있어요. 다시 시도해 주세요.'), h('pre', { class: 'rn-err' }, String(e?.message || e)), button('다시 시도', () => render(), 'primary'), button('홈으로', () => navigate('home')))));
   }
 }
 
@@ -429,7 +440,8 @@ function drawTabs(route, onboarded) {
 function applyLargeText() { document.body.dataset.large = store.get('settings')?.largeText ? '1' : ''; }
 
 export function settleOnStart(store, now = new Date(), engine = null) {
-  milestones.grant(store);
+  let stage = 0; try { stage = engine ? stageWithFloor(engine, store.get('body'), store.get('character')) : 0; } catch { /* 단계를 몰라도 */ }
+  milestones.grant(store, { stage });
   goalsLib.make(store, walletLib.make(store)).settle(store.get('runs', []) || [], now);
   badges.sync(store, now);
   contestLog.sync(store);
@@ -449,7 +461,7 @@ function openGiftSheet(entries) {
 export async function start() {
   installErrorLog(); // 전역 오류·약속 거부를 기기 안에 최근 200개까지 모은다
   // 저장 한도에 닿아 저장하지 못했을 때(store.js가 알림): 이미 저장된 기록은 그대로다
-  window.addEventListener('runee:storage-full', () => toast('저장 공간이 가득 차서 저장하지 못했어요. 이미 저장한 기록은 그대로예요. 설정에서 백업 파일을 만들어 두고 다시 시도해 주세요.'));
+  window.addEventListener('runee:storage-full', () => toast('저장 공간이 가득 차서 저장하지 못했어요. 저장된 기록은 그대로 있어요. 설정에서 백업한 뒤 다시 시도해 주세요.'));
   ensureInitialState();
   shared = await modules.loadShared();
   if (shared.status.engine === 'real') {
@@ -460,6 +472,7 @@ export async function start() {
   try { giftsLib.ensureSince(store); } catch (e) { console.warn('[gifts] 원장 시작일을 저장하지 못했어요', e); }
   applyLargeText();
   store.subscribe('settings', applyLargeText);
+  watchStyle(store); // 화면 스타일(베이직·포근)
   store.subscribe('battles', () => {
     // 복원할 때는 대결과 기록장을 백업 값 그대로 함께 적용한다.
     if (restoringBackup) return;
@@ -473,7 +486,9 @@ export async function start() {
   // 다른 방의 파일이 나중에 생겼는지도 슬롯 이동 때마다 다시 확인한다.
   // 달리기·대결 모듈은 그 화면을 열 때 불러온다(처음 열 때 받는 파일을 줄이려고 여기서 미리 받지 않는다). 설정의 연결 상태는 ctx.refreshModuleStatus가 그때 확인한다.
   window.addEventListener('hashchange', render);
-  installSoundUnlock(); // 첫 누름에서 효과음 오디오를 깨운다
+  music.install(store);
+  installSoundUnlock(document, music.unlock); // 첫 입력에서 효과음과 웹 배경음악을 깨운다
+  installTapSounds(document, () => store.get('settings')); // 버튼 소리(효과음 설정을 따른다)
   fitPhone();
   window.addEventListener('resize', fitPhone);
   window.runee = { store, navigate, get ctx() { return ctx; } }; // 점검용

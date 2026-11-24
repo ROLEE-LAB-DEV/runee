@@ -27,7 +27,7 @@ export const STAGES = [
 // 장착 자리 이름. medal=꾸준함 배지, tattoo=훈련량 배지, charm=메달(B3 3-4), outfit=러닝복
 export const SLOTS = {
   shoes: '신발', top: '의류', accessory: '액세서리',
-  medal: '꾸준함 배지', tattoo: '훈련량 배지', charm: '메달', pet: '펫', outfit: '러닝복',
+  medal: '꾸준함 배지', tattoo: '훈련량 배지', charm: '메달', pet: '펫', outfit: '러닝복', patch: '가슴 패치',
 };
 // 장비 등급 0~3, 4(한정)는 스킨 전용
 export const GRADES = ['입문', '데일리', '템포', '레이스', '한정'];

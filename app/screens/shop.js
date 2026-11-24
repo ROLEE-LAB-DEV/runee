@@ -1,4 +1,6 @@
 import * as features from '../core/features.js';
+import { isWearable, previewLook } from './look-preview.js';
+import { look as LOOK } from '../copy/look.js';
 export function mount(container, ctx) {
   const { catalog, labels, navigate, store, toast, ui, wallet } = ctx;
   const { badge, button, card, h, icon, info, INFO, itemImg, loadCss, note, sheet, soon } = ui;
@@ -71,16 +73,16 @@ export function mount(container, ctx) {
         caption.textContent = useMine ? '내 마지막 기록에 입혀 본 모습이에요' : '견본 길에 입혀 본 모습이에요';
       } catch { caption.textContent = '미리보기를 그리지 못했어요'; }
     };
-    const toggle = lastRun ? button('내 마지막 기록으로 보기', event => {
+    const toggle = lastRun ? button('내 기록으로 보기', event => {
       useMine = !useMine;
-      event.currentTarget.textContent = useMine ? '견본 길로 보기' : '내 마지막 기록으로 보기';
+      event.currentTarget.textContent = useMine ? '견본 길로 보기' : '내 기록으로 보기';
       draw();
     }, 'sm') : null;
     closeSheet?.();
     closeSheet = sheet({
       title: `${product.name} 미리보기`,
       body: h('div', { class: 'rn-stack rn-shop__preview' }, canvas, caption, toggle,
-        h('p', { class: 'rn-sub' }, kind === 'frame' ? '산 틀은 인증 만들기에서 고르면 그림·영상·GIF에 들어가요.' : '산 지도 테마는 인증 만들기와 오늘의 훈련 지도에서 고를 수 있어요.')),
+        h('p', { class: 'rn-sub' }, kind === 'frame' ? '산 틀은 인증 만들기에서 고를 수 있어요.' : '산 지도 테마는 인증 만들기와 오늘의 훈련 지도에서 고를 수 있어요.')),
       actions: owned || product.later ? [{ label: '닫기' }] : [{ label: '사기', cls: 'primary', onclick: () => { setTimeout(() => buyWithSweat(product), 0); } }, { label: '닫기' }],
     });
     draw();
@@ -90,7 +92,7 @@ export function mount(container, ctx) {
     const item = catalog.itemById(product.id) ?? product;
     const isMoney = currency === 'money';
     const buy = isMoney
-      ? button('폰 앱에서 살 수 있어요', null, 'ghost block')
+      ? button('폰 앱에서 구매', null, 'ghost block')
       : button(product.later ? '준비 중' : '사기', () => buyWithSweat(product), 'soft block');
     buy.setAttribute('aria-label', `${product.name} ${buy.textContent}`);
     buy.disabled = isMoney || owned || Boolean(product.later);
@@ -104,7 +106,12 @@ export function mount(container, ctx) {
         owned ? badge('가지고 있어요', 'accent') : null,
         product.later ? soon('나중에') : null) : null,
       h('div', { class: 'rn-shop__product-action' },
-        SKIN_KIND(product.id) ? button('미리보기', () => previewSkin(product, owned), 'ghost block') : null, buy));
+        SKIN_KIND(product.id) ? button('미리보기', () => previewSkin(product, owned), 'ghost block') : null,
+        isWearable(item) ? button(LOOK.previewButton, () => {
+          closeSheet?.();
+          closeSheet = previewLook(ctx, item, { actions: owned || product.later || isMoney ? [{ label: LOOK.close }]
+            : [{ label: LOOK.buy, cls: 'primary', onclick: () => { setTimeout(() => buyWithSweat(product), 0); } }, { label: LOOK.close }] });
+        }, 'ghost block') : null, buy));
   }
 
   function section(title, content) {
@@ -125,7 +132,7 @@ export function mount(container, ctx) {
   function updateProducts() {
     const ownedIds = new Set(inventory().map(item => item?.id));
     const phase2 = features.petsPhase2(store);   // 2차 상품(phase: 2)은 기능 스위치가 켜졌을 때만
-    const shown = list => list.filter(product => product.phase !== 2 || phase2);
+    const shown = list => list.filter(product => (product.phase !== 2 || phase2) && !(product.hidden && !ownedIds.has(product.id)));   // hidden: 그림이 다 오기 전에는 상점에 내놓지 않는다(유료 옷의 약속)
     moneyGrid.replaceChildren(...shown(money).map(product => productCard(product, 'money', ownedIds.has(product.id))));
     sweatGrid.replaceChildren(...shown(sweat).map(product => productCard(product, 'sweat', ownedIds.has(product.id))));
   }
@@ -154,7 +161,7 @@ export function mount(container, ctx) {
       h('li', { class: 'rn-item' },
         h('div', { class: 'rn-item__body' }, h('div', { class: 'rn-item__title' }, name)),
         soon()))))),
-    note('돈으로 사는 상품은 폰 앱에서 살 수 있어요. 가격은 아직 정해지지 않았어요.'));
+    note('돈으로 사는 상품은 준비 중이에요.'));
 
   updateBalance();
   updateProducts();

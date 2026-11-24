@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="120" height="120">
+  <!-- runee 앱 아이콘 후보 A "길 r" (tools/icons/candidates.mjs가 만든다) -->
+  <rect width="108" height="108" rx="23.76" fill="#111316"/>
+  <path d="M40 75V55c0-9 7-16 16-16h9" fill="none" stroke="#ff6a1a" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+         <circle cx="69" cy="71" r="6.5" fill="#fff"/>
+</svg>

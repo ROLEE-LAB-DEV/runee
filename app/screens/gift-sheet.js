@@ -40,12 +40,21 @@ export function oddsPanel(ctx, entry) {
     h('p', { class: 'rn-sub' }, TEXT.howDaily, ' ', TEXT.howWeekly));
 }
 
+// 밤샘 그림(2026-11-24): 선물 상자 닫힘·열림, 품질 표지(우수·특선·희귀). 그림이 안 불러와지면 그림만 빠지고 글자 표지가 남는다.
+const art = (name, cls, px) => h('img', { class: cls, src: `assets/ui/${name}.webp`, alt: '', width: px, height: px, onerror: e => e.target.remove() });
+const QUALITY_ART = { fine: 'gift-q-fine', select: 'gift-q-select' };
+const qualityMark = (quality, rarity) => {
+  const name = rarity === 'rare' ? 'gift-q-rare' : QUALITY_ART[quality];
+  return name ? art(name, 'gift-item__q', 44) : null;
+};
+
 /** 받은 것 하나: 품질 표지를 크게, 숫자는 작게 */
 function itemView(ctx, item) {
   if (item.type === 'gear') {
     const owned = ctx.ownedItems?.().find(i => i.id === item.itemId);
     const [stat, value] = Object.entries(item.bonus || {})[0] || [];
     return h('div', { class: 'gift-item', 'data-quality': item.quality },
+      qualityMark(item.quality),
       h('p', { class: 'gift-item__mark' }, QUALITY[item.quality]),
       owned ? itemImg({ ...owned, id: owned.from || owned.id }, 'gift-item__img') : null,
       h('p', { class: 'gift-item__name' }, item.name, item.first ? badge(TEXT.first, 'accent') : null),
@@ -55,11 +64,13 @@ function itemView(ctx, item) {
   if (item.type === 'look') {
     if (item.converted) {
       return h('div', { class: 'gift-item', 'data-rarity': item.rarity },
+        qualityMark(null, item.rarity),
         h('p', { class: 'gift-item__mark' }, RARITY[item.rarity]),
         h('p', { class: 'gift-item__name' }, `${CATEGORY.sweat} ${item.added}`),
         h('p', { class: 'rn-sub' }, TEXT.converted));
     }
     return h('div', { class: 'gift-item', 'data-rarity': item.rarity },
+      qualityMark(null, item.rarity),
       h('p', { class: 'gift-item__mark' }, item.rarity === 'rare' ? `${RARITY.rare} ${CATEGORY.look}` : CATEGORY.look), // '기본 스킨'은 꾸미기의 기본 모습과 헷갈려서 희귀만 붙인다
       h('span', { class: 'gift-item__swatch', style: { '--swatch': item.color || '#ccc' }, 'aria-hidden': 'true' }),
       h('p', { class: 'gift-item__name' }, item.name, item.first ? badge(TEXT.first, 'accent') : null),
@@ -87,7 +98,7 @@ export function openGifts(ctx, list) {
     if (!opened) {
       const wrap = h('button', { type: 'button', class: 'gift-wrap', 'data-kind': entry.kind, 'aria-label': `${NAME[entry.kind]} ${TEXT.open}`,
         onclick: () => { gifts.markSeen(ctx.store, [entry]); draw(true); } },
-        h('span', { class: 'gift-wrap__ribbon', 'aria-hidden': 'true' }),
+        art('gift-box-closed', 'gift-wrap__box', 120),
         h('span', { class: 'gift-wrap__name' }, NAME[entry.kind]),
         h('span', { class: 'gift-wrap__date rn-sub' }, keyText(entry)),
         h('span', { class: 'gift-wrap__tap' }, TEXT.tapToOpen));
@@ -107,6 +118,7 @@ export function openGifts(ctx, list) {
     }, 'ghost');
     oddsBtn.setAttribute('aria-expanded', 'false');
     const result = h('div', { class: 'gift-open' + (reduce ? '' : ' is-anim'), 'aria-live': 'polite' },
+      art('gift-box-open', 'gift-open__box', 96),
       h('p', { class: 'gift-open__name' }, NAME[entry.kind], h('span', { class: 'rn-sub' }, ' · ', keyText(entry))),
       ...entry.items.map(item => itemView(ctx, item)),
       h('p', { class: 'rn-sub' }, TEXT.saved));

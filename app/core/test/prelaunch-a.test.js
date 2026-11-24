@@ -76,7 +76,7 @@ test('합치기: 같은 날 안 겹치는 두 번은 둘 다 남고, 세 개가 
 });
 
 test('가져오기: GPS 기록이 있는 날 헬스 커넥트 기록이 겹치면 합치고, 다시 가져와도 되살아나지 않는다', () => {
-  const store = memStore({ runs: [run('gps-1', 0, 30, { source: 'gps', route: route(4), recordingMethod: 'active', applied: true })] });
+  const store = memStore({ app: { onboarded: true }, profile: { joinedAt: '2026-01-01T00:00:00.000Z' }, runs: [run('gps-1', 0, 30, { source: 'gps', route: route(4), recordingMethod: 'active', applied: true })] });
   const item = (id, startMin, minutes, name) => ({ platformId: id, workoutType: 'running', startedAt: iso(startMin), durationSec: minutes * 60, distanceM: minutes * 170, sourceName: name, recordingMethod: 'auto' });
   const items = [item('hc-1', 1, 29, '삼성 헬스'), item('hc-2', 2, 28, 'Strava'), item('hc-3', 600, 20, '삼성 헬스')];
   const first = mergeRuns(store, items);
@@ -92,7 +92,7 @@ test('가져오기: GPS 기록이 있는 날 헬스 커넥트 기록이 겹치�
 });
 
 test('가져오기: 합쳐진 기록은 성장 반영에 한 번만 쓰인다', async () => {
-  const store = memStore({ app: { onboarded: true } });
+  const store = memStore({ app: { onboarded: true }, profile: { joinedAt: '2026-01-01T00:00:00.000Z' } });
   const applied = [];
   const ctx = { store, applyRun: id => { applied.push(id); const runs = store.get('runs'); store.set('runs', runs.map(r => (r.id === id ? { ...r, applied: true } : r))); return {}; } };
   const w = (id, method, name) => ({ platformId: id, workoutType: 'running', startDate: iso(0), endDate: iso(30), duration: 1800, totalDistance: 5000, sourceName: name, recordingMethod: method });

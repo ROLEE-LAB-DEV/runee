@@ -45,12 +45,12 @@ const number = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
 export const points = (value) => number.format(value);
 export const distance = (meters) => meters >= 1000 ? points(meters / 1000) + 'km' : Math.round(meters) + 'm';
 
-const samples = ['01-여성20대', '02-남성30대', '03-여성30대', '04-남성40대',
-  '05-여성50대', '06-남성20대'];
+// 그림이 아직 안 왔을 때 대신 보이는 상대 그림: 앱 안의 전신 인물 그림(작은 것). 예전에는 앱 밖 폴더의 견본 그림을 가리켜 폰 앱에서 깨졌다(2026-11-24).
+const samples = ['m', 'w', 'f-round-bob', 'slim-buzz', 'round-ponytail', 'f-slim-short-curly'];
 export function fallbackPicture(index = 0) {
   return el('img', {
     className: 'rg-sample', alt: '', draggable: 'false',
-    src: new URL('../../../art/견본세트/' + samples[index % samples.length] + '-b.png', import.meta.url).href,
+    src: new URL('../../assets/character/whole/' + samples[index % samples.length] + '-3-stand-s.webp', import.meta.url).href,
   });
 }
 
@@ -106,8 +106,8 @@ export function titleWithMatchInfo(ctx, node, official) {
   const ui = ctx?.ui;
   if (!ui?.info) return node;
   const matching = official
-    ? '지금 능력치로 오늘 달릴 리그가 정해져요. 같은 리그 러너 7명과 달려요.'
-    : '장비를 뺀 예상 기록이 비슷한 연습 상대 일곱 명과 달려요.';
+    ? '오늘 리그는 지금 능력치로 정해요. 같은 리그 러너 7명과 달려요.'
+    : '예상 기록이 비슷한 연습 상대 7명과 달려요.';
   return el('div', { className: 'rg-title-info' }, node,
-    ui.info('대결 상대', [matching, '장비 보정은 최대 +2점이에요.']));
+    ui.info('대결 상대', [matching, '장비 효과는 최대 +2점이에요.']));
 }

@@ -282,3 +282,126 @@
     --dur-1: 1ms; --dur-2: 1ms; --dur-3: 1ms; --dur-4: 1ms; --dur-5: 1ms;
   }
 }
+
+/* =====================================================================
+   화면 스타일 두 가지 (2026-11-22, briefs/디자인-두버전-아이콘-소리.md)
+   <html data-style="sport|cozy"> 로 바꾼다(core/ui-style.js). 값이 없으면 위의 :root 값(포근)이다.
+   - data-theme="night"는 "이 구역만 어두운 화면"이라는 뜻으로 그대로 쓰고, 화면 전체의 결은 data-style로 나눈다.
+   - 캐릭터·펫 그림은 두 스타일 모두 같다(T5). 바뀌는 것은 색·굵기·모서리·그림자·장식뿐이다.
+   ===================================================================== */
+
+/* 두 스타일이 함께 쓰는 새 이름(포근 값). 부품은 이 이름을 쓴다 */
+:root {
+  --r-btn: var(--r-pill);     /* 버튼 모서리 */
+  --r-chip: var(--r-pill);    /* 칩·나눔 탭 모서리 */
+  --r-icon: 10px;             /* 능력치 아이콘 칸 */
+  --num-style: normal;        /* 큰 숫자 모양 */
+  --num-weight: var(--fw-heavy);
+  --c-page: radial-gradient(120% 90% at 50% 0%, #fff3e8 0%, #f1e4d6 100%); /* PC에서 폰 틀 바깥 */
+  --c-btn-primary-text-shadow: 0 1px 2px rgba(120, 20, 0, .25);
+  --theme-color: #fbf3eb;     /* 폰 상태 표시줄 색 */
+  --c-on-dark: #ffffff;       /* 사진·어두운 띠 위 글자(두 스타일 같음) */
+}
+
+/* 포근: 지금 결을 다듬는다. 주색 그라데이션의 진분홍 끝을 빼고 살구→산호로(유치하거나 한쪽 성별로 읽히는 분홍을 줄임) */
+:root, [data-style="cozy"] {
+  --grad-sun: linear-gradient(135deg, #f0641f 0%, #e2472a 60%, #d83c3c 100%); /* 흰 글자 대비 4.5:1 이상 */
+}
+
+/* 스포츠: 어두운 흑연 바탕, 주황 포인트 하나, 덜 둥근 모서리, 장식 없음, 굵은 숫자 */
+[data-style="sport"] {
+  --sport-0: #0c0e11;
+  --sport-1: #14171b;
+  --sport-2: #1a1d22;
+  --sport-3: #23272e;
+  --sport-4: #2e333b;
+
+  --c-bg:          var(--sport-0);
+  --c-bg-soft:     var(--sport-1);
+  --c-surface:     var(--sport-2);
+  --c-surface-2:   var(--sport-3);
+  --c-line:        rgba(255, 255, 255, .08);
+  --c-line-strong: rgba(255, 255, 255, .18);
+  --c-text:        #f5f6f8;
+  --c-text-2:      #c3c8d1;
+  --c-text-3:      #9097a3;   /* 카드(#1a1d22) 위 대비 5.6:1 */
+  --c-text-invert: var(--sport-0);
+
+  --c-primary:       #ff6a1a;   /* 포인트 색 하나 */
+  --c-primary-press: #e65a0c;
+  --c-primary-soft:  rgba(255, 106, 26, .15);
+  --c-primary-ink:   #ff8f55;   /* 어두운 카드 위 주색 글자 6.4:1 */
+  --c-on-primary:    #0c0e11;   /* 주황 위 글자는 검정(대비 7:1) */
+
+  --c-accent:      #2fd99b;
+  --c-accent-soft: rgba(47, 217, 155, .14);
+  --c-accent-ink:  #62ebb9;
+  --c-success: #2fd99b;
+  --c-focus: #7fb0ff;
+  --c-scrim: rgba(0, 0, 0, .62);
+
+  --c-stage-top:    #262a31;
+  --c-stage-bottom: #101215;
+  --c-stage-glow:   rgba(255, 255, 255, .10);
+
+  --stat-cardio-soft:    rgba(255, 79, 109, .18);
+  --stat-tempo-soft:     rgba(255, 138, 31, .18);
+  --stat-endurance-soft: rgba(18, 176, 127, .2);
+  --stat-sprint-soft:    rgba(139, 92, 246, .22);
+  --stat-legs-soft:      rgba(47, 124, 246, .22);
+  --stat-condition-soft: rgba(245, 179, 1, .18);
+  --stat-cardio-ink: #ff8da2; --stat-tempo-ink: #ffb26b; --stat-endurance-ink: #5fe0b4;
+  --stat-sprint-ink: #b9a0ff; --stat-legs-ink: #8db8ff; --stat-condition-ink: #ffd75e;
+  --grade-1-ink: #c3c5d6; --grade-2-ink: #5fe0b4; --grade-3-ink: #8db8ff; --grade-4-ink: #b9a0ff; --grade-5-ink: #ffd75e;
+  --grade-1-soft: rgba(140, 144, 168, .18);
+  --grade-2-soft: rgba(20, 184, 143, .18);
+  --grade-3-soft: rgba(47, 124, 246, .2);
+  --grade-4-soft: rgba(139, 92, 246, .22);
+  --grade-5-soft: rgba(245, 163, 0, .2);
+
+  --grad-sun:   linear-gradient(0deg, var(--c-primary), var(--c-primary));   /* 그라데이션 없이 한 색 */
+  --grad-dawn:  linear-gradient(180deg, #23272e 0%, #14171b 100%);
+  --grad-mint:  linear-gradient(0deg, var(--c-accent), var(--c-accent));
+  --grad-night: linear-gradient(180deg, #1f2329 0%, #121418 100%);
+  --grad-stage: radial-gradient(120% 80% at 50% 30%, #333943 0%, var(--c-stage-top) 42%, var(--c-stage-bottom) 100%);
+
+  --r-xs: 3px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-xl: 16px;
+  --r-btn: 10px;
+  --r-chip: 8px;
+  --r-icon: 6px;
+
+  --fw-heavy: 900;
+  --num-style: italic;
+  --num-weight: 900;
+  --ls-tight: -0.03em;
+  --ls-num: -0.04em;
+
+  --sh-1: 0 0 0 1px rgba(255, 255, 255, .05);
+  --sh-2: 0 0 0 1px rgba(255, 255, 255, .06), 0 6px 16px rgba(0, 0, 0, .28);
+  --sh-3: 0 16px 40px rgba(0, 0, 0, .55);
+  --sh-primary: none;
+  --sh-inset: none;
+
+  --c-page: #050607;
+  --c-btn-primary-text-shadow: none;
+  --theme-color: #0c0e11;
+
+  color-scheme: dark;
+}
+
+/* 스포츠에서 "이 구역만 어두운 화면"(대결·인증)은 남색 대신 같은 흑연 결로 */
+[data-style="sport"] [data-theme="night"] {
+  --c-bg:          var(--sport-0);
+  --c-bg-soft:     var(--sport-1);
+  --c-surface:     var(--sport-2);
+  --c-surface-2:   var(--sport-3);
+  --c-stage-top:    #262a31;
+  --c-stage-bottom: #101215;
+  --c-primary-soft: rgba(255, 106, 26, .15);
+  --c-primary-ink:  #ff8f55;
+  --grad-stage: radial-gradient(120% 80% at 50% 30%, #333943 0%, var(--c-stage-top) 42%, var(--c-stage-bottom) 100%);
+}

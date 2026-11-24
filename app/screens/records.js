@@ -1,3 +1,4 @@
+import { voice } from '../copy/voice.js';
 const PAGE_SIZE = 10;
 const SECTIONS = [
   ['runs', '달린 기록'],
@@ -12,7 +13,7 @@ const SOURCES = {
   manual: '직접 입력',
 };
 const CERT_KINDS = {
-  image: '그림',
+  image: '이미지',
   video: '영상',
   gif: 'GIF',
   그림: '그림',
@@ -25,7 +26,7 @@ function newestFirst(items, field) {
 
 export function mount(container, ctx) {
   const { store, navigate, labels, toast, ui } = ctx;
-  const { h, badge, button, icon } = ui;
+  const { h, badge, button, icon, emptyArt } = ui;
   ui.loadCss(import.meta.url, 'records.css');
 
   let selected = 'runs';
@@ -37,7 +38,7 @@ export function mount(container, ctx) {
   const summary = h('section', { class: 'rn-card rn-card--tight rn-stack', 'aria-label': '달리기 요약' });
   const weekPreview = h('p', { class: 'rn-sub records-week-preview' });
   const copyStatus = h('div', { class: 'records-copy-status' });
-  const copyButton = button('이번 주 복사', copyWeek, 'soft');
+  const copyButton = button('이번 주 기록 복사', copyWeek, 'soft');
   const weekSummary = h('section', { class: 'rn-stack', 'aria-label': '이번 주' },
     h('div', { class: 'records-week' }, h('h2', { class: 'rn-h3' }, '이번 주'), weekPreview, copyButton),
     copyStatus);
@@ -192,8 +193,8 @@ export function mount(container, ctx) {
     details.setAttribute('aria-haspopup', 'dialog');
     const row = h('li', { class: 'rn-item records-run-row' }, details,
       h('div', { class: 'rn-between records-run-status' },
-        badge(run.applied ? '성장 반영됨' : '반영 전', run.applied ? 'accent' : ''),
-        run.applied ? null : button('성장에 반영하기', () => {
+        badge(run.past ? '가입 전 기록 · 기준용' : run.applied ? '성장 반영됨' : '반영 전', run.applied ? 'accent' : ''),
+        run.applied || run.past ? null : button('성장에 반영하기', () => {
           try {
             const result = ctx.applyRun(run.id);
             if (result?.pending) ctx.toast('성장을 반영하지 못했어요. 기록은 그대로 있어요. 다시 시도해 주세요.');
@@ -211,13 +212,13 @@ export function mount(container, ctx) {
     return row;
   }
 
-  function emptyState(symbol, text, label, route) {
+  function emptyState(symbol, text, label, route, art) {
     return h('div', { class: 'rn-card rn-stack records-empty' },
-      icon(symbol), h('p', {}, text), button(label, () => navigate(route), 'primary'));
+      art ? emptyArt(art) : icon(symbol), h('p', {}, text), button(label, () => navigate(route), 'primary'));
   }
 
   function runList(runs) {
-    if (!runs.length) return emptyState('run', '첫 기록을 기다리고 있어요', '달리기로 가기', 'run');
+    if (!runs.length) return emptyState('run', voice('emptyRuns'), '달리기로 가기', 'run', 'ui/empty-no-runs.webp');
 
     const ordered = newestFirst(runs, 'startedAt');
     const list = h('ul', { class: 'rn-list' }, ordered.slice(0, limit).map(runRow));

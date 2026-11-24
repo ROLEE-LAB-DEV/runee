@@ -16,7 +16,7 @@
 
 .home-stage {
   height: 420px;
-  background: var(--grad-dawn);
+  background: var(--rn-stage-bg, var(--grad-dawn)) center / cover no-repeat;   /* --rn-stage-bg: core/stage-bg.js (기본 꺼짐) */
   box-shadow: var(--sh-3);
 }
 
@@ -61,7 +61,7 @@
   z-index: 2;
   display: grid;
   gap: var(--sp-1);
-  color: var(--c-on-primary);
+  color: var(--c-on-dark);
 }
 
 .home-stage-name {
@@ -150,6 +150,9 @@
   box-shadow: none;
 }
 
+.home-week-stamp--art { background: none; box-shadow: none; }
+.home-week-stamp .rn-stamp-art { width: var(--sp-6); height: var(--sp-6); object-fit: contain; }
+.home-week-marks > img.home-week-star { width: var(--sp-4); height: var(--sp-4); object-fit: contain; }
 .home-week-stamp .rn-icon {
   width: var(--sp-4);
   height: var(--sp-4);

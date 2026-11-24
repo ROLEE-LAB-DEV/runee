@@ -237,6 +237,8 @@ function writeLzw(out, pixels, stride, { x, y, w, h }) {
   out.byte(0);
 }
 
+const now = () => globalThis.performance?.now() ?? Date.now();
+
 export function createGifEncoder({ width, height, loop = 0, dither = false }) {
   if (![width, height].every(value => Number.isInteger(value) && value > 0 && value <= 65535)) {
     throw new RangeError("GIF의 가로와 세로는 1~65535픽셀이어야 해요.");
@@ -253,10 +255,14 @@ export function createGifEncoder({ width, height, loop = 0, dither = false }) {
   let result;
   let totalDelay = 0;
   let writtenDelay = 0;
+  const stats = { paletteMs: 0, indexMs: 0, diffMs: 0, lzwMs: 0 }; // 어느 단계가 무거운지 재려고 모은다(시간 합계)
 
   function writeFrame({ rgba, delayMs }) {
+    let t = now();
     const pixels = indexPixels(rgba, width, palette, cache, dither);
+    stats.indexMs += now() - t; t = now();
     const rect = changedRect(pixels, previous, width, height);
+    stats.diffMs += now() - t; t = now();
     totalDelay += delayMs / 10;
     const delay = Math.min(65535, Math.max(0, Math.round(totalDelay) - writtenDelay));
     writtenDelay += delay;
@@ -266,11 +272,14 @@ export function createGifEncoder({ width, height, loop = 0, dither = false }) {
     for (const value of [rect.x, rect.y, rect.w, rect.h]) out.word(value);
     out.byte(0);
     writeLzw(out, pixels, width, rect);
+    stats.lzwMs += now() - t;
     previous = pixels;
   }
 
   function start() {
+    const t = now();
     palette = buildPalette(pending);
+    stats.paletteMs += now() - t;
     out.bytes([71, 73, 70, 56, 57, 97]); // GIF89a
     out.word(width);
     out.word(height);
@@ -284,6 +293,7 @@ export function createGifEncoder({ width, height, loop = 0, dither = false }) {
   }
 
   return {
+    stats,
     // GIF output is opaque. Composite source alpha over white before quantizing.
     addFrame(rgba, delayMs) {
       if (result) throw new Error("이미 GIF를 만들었어요.");

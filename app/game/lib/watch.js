@@ -74,7 +74,7 @@ export function watch(ctx, draft, result, onFinish, onClose) {
   let cameraCenter = 0;
 
   const remaining = el('strong', { className: 'rg-watch-number rn-num' }, distance(course.distanceM));
-  const tank = el('span', { className: 'rn-cap rn-num' }, '힘 100%');
+  const tank = el('span', { className: 'rn-cap rn-num' }, '체력 100%');
   const fill = el('span', { className: 'rg-progress-fill' });
   const progress = el('div', { className: 'rg-course-progress', 'aria-hidden': 'true' },
     el('span', { className: 'rg-progress-line' }), fill, icon('flag'));
@@ -312,7 +312,7 @@ export function watch(ctx, draft, result, onFinish, onClose) {
     const left = Math.max(0, Math.round(course.distanceM - meters[myIndex]));
     const energy = Math.round(interpolate(a.tank[myIndex], b.tank[myIndex]));
     if (left !== lastDistance) remaining.textContent = distance(lastDistance = left);
-    if (energy !== lastTank) tank.textContent = '힘 ' + (lastTank = energy) + '%';
+    if (energy !== lastTank) tank.textContent = '체력 ' + (lastTank = energy) + '%';
     if (course.distanceM - Math.max(...meters) <= 200) scene.classList.add('is-final');
     if (reduced.matches) runners.forEach(({ pop }) => pop?.cancel());
     drawCamera(meters, delta, zoom);

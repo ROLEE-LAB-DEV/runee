@@ -23,7 +23,7 @@ const p2 = n => String(n).padStart(2, '0');
 const versionCode = Math.floor(now.getTime() / 60000);
 const versionName = `0.1.${now.getFullYear()}${p2(now.getMonth() + 1)}${p2(now.getDate())}`;
 const builtAt = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())} ${p2(now.getHours())}:${p2(now.getMinutes())}`;
-writeFileSync(join(mobile, 'www', 'app', 'build-info.json'), JSON.stringify({ versionCode, versionName, builtAt }));
+writeFileSync(join(mobile, 'www', 'app', 'build-info.js'), `export default ${JSON.stringify({ versionCode, versionName, builtAt })};\n`);
 console.log(`빌드 번호: ${versionCode} (${versionName}, ${builtAt})`);
 run('npx', ['cap', 'sync'], mobile);
 const android = join(mobile, 'android');

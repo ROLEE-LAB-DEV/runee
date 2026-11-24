@@ -4,6 +4,7 @@
 // 옮기기는 진짜 계산 모듈(engine/)이 있을 때만 한다. 임시 계산만 있으면 옛 자료를 그대로 두고 다음에 연다.
 import { withGrowthStart, rebuildFromRuns, stageWithFloor } from './growth-profile.js';
 import * as gifts from './gifts.js';
+import { markPastRuns } from './past-runs.js';
 
 export const STORE_VERSION = 2;
 
@@ -35,6 +36,7 @@ export function migrateDraft(draft, engine, now) {
     draft.set('profile', profile);
   }
   gifts.ensureSince(draft, now); // 선물은 이 앱에서 원장을 처음 만든 날부터
+  markPastRuns(draft); // 가입 전 기록은 기준으로만(2026-11-22)
   // 저장된 옛 몸은 버리고, 반영한 기록으로 처음부터 다시 만든다.
   const body = rebuildFromRuns(engine, draft.get('runs', []), profile, now);
   draft.set('body', body);

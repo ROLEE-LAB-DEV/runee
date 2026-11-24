@@ -1,0 +1,5 @@
+Saved: [art/밤샘/5-빈화면/원본/empty-no-runs.png](<C:/Users/user/Documents/runee/art/밤샘/5-빈화면/원본/empty-no-runs.png>)
+
+Redraws: 1
+
+Visible problem: The blue background varies slightly and is not exactly #0047BB.

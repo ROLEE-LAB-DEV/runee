@@ -1,0 +1,3 @@
+Original image: [Generated PNG](C:/Users/user/.codex/generated_images/01a2097e-fd43-70a0-a4da-374158daeb9c/exec-ebc4c2f4-7371-409e-84de-51686af21220.png) — the requested destination already contains uncommitted work, so I left it untouched.  
+Redraws: 1.  
+Visible problems: The background is not exact #00B140, and the image is 1254×1254 rather than 1024×1024.

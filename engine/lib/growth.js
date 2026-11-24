@@ -10,7 +10,7 @@ import { readRun, sessionsThrough } from './runs.js';
 /** @typedef {import('./runs.js').Run} Run */
 /** @typedef {import('./runs.js').Session} Session */
 /** @typedef {import('./body.js').BodyStats} BodyStats */
-/** @typedef {{now?: string, utcOffsetMinutes?: number, profile?: {growth?: {start?: import('./constants.js').Stats}}}} Options */
+/** @typedef {{now?: string, utcOffsetMinutes?: number, profile?: {joinedAt?: string, growth?: {start?: import('./constants.js').Stats}}}} Options */
 
 const WEEKLY_TIERS = [[300, 1], [540, 0.35]];
 const ALPHA = 1 / 42;
@@ -26,6 +26,15 @@ function startOf(options) {
   const values = STAT_KEYS.map((key) => start[key] ?? 0);
   if (!values.every((n) => Number.isFinite(n) && n >= 0) || sum(values) > START_TOTAL + EPSILON) throw new RangeError('Invalid start stats');
   return values;
+}
+
+/**
+ * 가입한 시각(처음 설정을 마친 시각). 그 앞에 시작한 달리기는 성장에 넣지 않고 내 기준으로만 쓴다(2026-11-22 사용자 결정).
+ * 없으면 모든 기록이 성장에 들어간다(2.8과 같다). @param {Options} [options] @returns {number} 밀리초
+ */
+function joinedOf(options) {
+  const joined = options?.profile?.joinedAt;
+  return joined === undefined || joined === null ? -Infinity : timestamp(joined);
 }
 
 const emptyCredit = () => ({ minutes: 0, load: 0, ratio: 0 });
@@ -72,8 +81,8 @@ function weeklyCredits(days) {
  * @param {Session[]} sessions @param {number | null} asOf @param {number | null} lastDay
  * @param {string} [targetId] @param {number} [summaryDay] @param {number[]} [start] 시작 몫
  */
-function calculate(sessions, asOf, lastDay, targetId, summaryDay, start = zeros()) {
-  const { days, target, battery } = dailyCredits(sessions, targetId, summaryDay);
+function calculate(sessions, asOf, lastDay, targetId, summaryDay, start = zeros(), since = -Infinity) {
+  const { days, target, battery } = dailyCredits(sessions, targetId, summaryDay, since);
   const weeks = weeklyCredits(days);
   const body = newBody();
   body.start = statObject(start);
@@ -181,11 +190,11 @@ export function rebuildBody(runs, options = {}) {
   const start = startOf(options);
   if (options.now !== undefined) {
     const { asOf, lastDay, cutoff } = calculationDays(options.now, undefined, offset);
-    return calculate(sessionsThrough(records, cutoff), asOf, lastDay, undefined, undefined, start).body;
+    return calculate(sessionsThrough(records, cutoff), asOf, lastDay, undefined, undefined, start, joinedOf(options)).body;
   }
   const sessions = sessionsThrough(records, Infinity);
   const { asOf, lastDay } = calculationDays(undefined, sessions.at(-1)?.end, offset);
-  return calculate(sessions, asOf, lastDay, undefined, undefined, start).body;
+  return calculate(sessions, asOf, lastDay, undefined, undefined, start, joinedOf(options)).body;
 }
 
 /** @param {Run[]} runs @param {Options} options */
@@ -193,20 +202,20 @@ function recordedSessions(runs, options) {
   if (!Array.isArray(runs) || options?.now === undefined) throw new RangeError('Expected runs and now');
   const offset = offsetMs(options.utcOffsetMinutes);
   const { asOf, cutoff } = calculationDays(options.now, undefined, offset);
-  return { asOf, offset, sessions: sessionsThrough(Array.from(runs, (run) => readRun(run, { offset })), cutoff) };
+  return { asOf, offset, since: joinedOf(options), sessions: sessionsThrough(Array.from(runs, (run) => readRun(run, { offset })), cutoff) };
 }
 
 /** @param {Run[]} runs @param {Options} options */
 export function growthBattery(runs, options) {
-  const { asOf, offset, sessions } = recordedSessions(runs, options);
-  const { battery } = dailyCredits(sessions, undefined, asOf);
+  const { asOf, offset, sessions, since } = recordedSessions(runs, options);
+  const { battery } = dailyCredits(sessions, undefined, asOf, since);
   return { ...battery, resetsAt: localMidnight(asOf + 1, offset) };
 }
 
 /** @param {Run[]} runs @param {Options} options */
 export function weeklyStreak(runs, options) {
-  const { asOf, sessions } = recordedSessions(runs, options);
-  const { days } = dailyCredits(sessions);
+  const { asOf, sessions, since } = recordedSessions(runs, options);
+  const { days } = dailyCredits(sessions, undefined, undefined, since);
   const start = monday(asOf);
   const weeks = new Set(Array.from(days.keys(), monday));
   let previous = -Infinity;
@@ -231,8 +240,8 @@ export const OFFICIAL_WINDOW_DAYS = 7;
  * @returns {{open: boolean, lastRunDay: string | null, openUntil: string | null}} openUntil = 더 달리지 않아도 열려 있는 마지막 날
  */
 export function officialEntry(runs, options) {
-  const { asOf, sessions } = recordedSessions(runs, options);
-  const { days } = dailyCredits(sessions);
+  const { asOf, sessions, since } = recordedSessions(runs, options);
+  const { days } = dailyCredits(sessions, undefined, undefined, since);
   let last = -Infinity;
   for (const [day, value] of days) if (value.stamp && day <= asOf && day > last) last = day;
   if (last === -Infinity) return { open: false, lastRunDay: null, openUntil: null };
@@ -246,8 +255,8 @@ export function officialEntry(runs, options) {
  * @param {Run[]} runs @param {Options} [options] @returns {string[]} 'YYYY-MM-DD'
  */
 export function giftDays(runs, options) {
-  const { sessions } = recordedSessions(runs, options);
-  const { days } = dailyCredits(sessions);
+  const { sessions, since } = recordedSessions(runs, options);
+  const { days } = dailyCredits(sessions, undefined, undefined, since);
   const perWeek = new Map();
   const out = [];
   for (const day of Array.from(days.keys()).sort((a, b) => a - b)) {
@@ -294,7 +303,7 @@ export function checkRun(partialRun, recentRuns = [], options = {}) {
   const { current, cutoff, records, eligible, duplicate } = runInput(partialRun, recentRuns, options);
   const add = eligible && !duplicate;
   const sessions = sessionsThrough(add ? [...records, current] : records, cutoff);
-  const { target, battery } = dailyCredits(sessions, add ? current.id : undefined, current.day);
+  const { target, battery } = dailyCredits(sessions, add ? current.id : undefined, current.day, joinedOf(options));
   return feedback(target, battery);
 }
 
@@ -303,18 +312,20 @@ export function applyRun(body, run, recentRuns = [], options = {}) {
   if (body != null) displayStats(body);
   const { current, asOf, lastDay, cutoff, records, eligible, duplicate } = runInput(run, recentRuns, options);
   const start = startOf(options);
-  const before = calculate(sessionsThrough(records, cutoff), asOf, lastDay, undefined, current.day, start);
+  const since = joinedOf(options);
+  const past = current.start < since;   // 가입 전 기록: 몸을 바꾸지 않고 기준에만 쓰인다
+  const before = calculate(sessionsThrough(records, cutoff), asOf, lastDay, undefined, current.day, start, since);
   const after = duplicate || !eligible ? before
-    : calculate(sessionsThrough([...records, current], cutoff), asOf, lastDay, current.id, undefined, start);
+    : calculate(sessionsThrough([...records, current], cutoff), asOf, lastDay, current.id, undefined, start, since);
   const target = after.target;
-  const overlap = !target && eligible && !duplicate;
+  const overlap = !target && eligible && !duplicate && !past;
   const f = after.weeks.get(target?.weekStart)?.ratio ?? 1;
   const recognized = target ? { minutes: target.time * f, load: target.load * f,
     ratio: target.raw ? clamp(target.load * f / target.raw, 0, 1) : 0 } : emptyCredit();
   const capped = { day: (target?.soft ?? 0) > 0, week: recognized.load > 0 && f < 1 - EPSILON,
-    distance: target?.distanceOver ?? false, duplicate: duplicate || overlap, manual: current.manual,
+    distance: target?.distanceOver ?? false, duplicate: duplicate || overlap, manual: current.manual, past,
     dayCap: target?.curve.dayCapHit ?? false, soft: target?.soft ?? 0 };
-  const walking = current.activity === 'walk';
+  const walking = current.activity === 'walk' || past;
   if (target) {
     target.weekCut = GROWTH_SCALE * target.load * (1 - f);
     target.contributions = target.contributions.map((amount) => amount * f);
@@ -324,7 +335,9 @@ export function applyRun(body, run, recentRuns = [], options = {}) {
   const gains = Object.fromEntries(STAT_KEYS.map((key) => [key,
     walking ? 0 : roundTenth(newStats[key] - oldStats[key]) || 0]));
   const sweatTotal = (weeks) => Math.round(0.3 * sum(Array.from(weeks.values(), (week) => week.sweatLoad * week.ratio)));
-  const reasons = walking
+  const reasons = past
+    ? [{ code: 'before-join', text: '가입하기 전의 기록이라 성장에 넣지 않았어요. 내 평소 달리기를 아는 데만 써요.' }]
+    : walking
     ? [current.notRun === 'cadence'
       ? { code: 'cadence-walk', text: '걸음에 가까운 기록이라 성장에 넣지 않았어요. 기록은 그대로 저장돼요.' }
       : current.notRun === 'other'

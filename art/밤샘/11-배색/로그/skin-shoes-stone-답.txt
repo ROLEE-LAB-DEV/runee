@@ -1,0 +1,5 @@
+Saved: [art/밤샘/11-배색/원본/skin-shoes-stone.png](</C:/Users/user/Documents/runee/art/밤샘/11-배색/원본/skin-shoes-stone.png>)
+
+Redraws: 1
+
+Visible problems: The background varies slightly from the requested green, and the shoe has a white side stripe.

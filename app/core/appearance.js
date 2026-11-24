@@ -11,7 +11,7 @@ export const SKIN_SLOTS = [['shoes', '신발', 'skinShoes'], ['accessory', '액�
 
 export function read(store) {
   const a = store.get('appearance') || {};
-  return { lockStage: Number.isInteger(a.lockStage) && a.lockStage >= 1 && a.lockStage <= 5 ? a.lockStage : null, skin: { shoes: null, accessory: null, ...(a.skin || {}) }, petWear: a.petWear ?? null };
+  return { lockStage: Number.isInteger(a.lockStage) && a.lockStage >= 1 && a.lockStage <= 5 ? a.lockStage : null, skin: { shoes: null, accessory: null, ...(a.skin || {}) }, petWear: a.petWear ?? null, bib: a.bib === true, patch: typeof a.patch === 'string' ? a.patch : null };
 }
 export function write(store, next) { store.set('appearance', next); return next; }
 
@@ -22,12 +22,15 @@ export function shownCharacter(store, character) {
   const owned = new Set((store.get('inventory', []) || []).map(item => item.id));
   const skinColors = Object.fromEntries(SKIN_SLOTS.map(([slot, , itemSlot]) =>
     [slot, owned.has(skin[slot]) ? ITEMS.find(item => item.id === skin[slot] && item.slot === itemSlot)?.color ?? null : null]));
-  // 2차 한정 겉모습(새벽빛 러닝 캡·새해 머리띠)은 머리 덧그림 이름(look)을 넘긴다. character/assemble.js가 기본 캡·머리띠 대신 이 덧그림을 쓴다.
+  // 2차 한정 겉모습(새벽빛 러닝 캡·새해 머리띠)은 머리 덧그림 이름(look)을 넘긴다. 옛 조립 그림이 쓰던 값이다(전신 그림에는 아직 머리 덧그림이 없어 지금은 그리지 않는다, 2026-11-23).
   const accessoryItem = petsPhase2(store) && owned.has(skin.accessory) ? ITEMS.find(item => item.id === skin.accessory && item.look) : null;
   // 완주 선물 장비(gift-…)는 그림을 바탕 장비(from)로 그린다(캐릭터 모듈은 카탈로그 id만 안다)
   const inv = store.get('inventory', []) || [];
   const equipped = character.equipped ? Object.fromEntries(Object.entries(character.equipped).map(([slot, id]) => [slot, inv.find(e => e.id === id && e.from)?.from ?? id])) : character.equipped;
-  return { ...character, equipped, ...(lockStage ? { stage: lockStage } : {}), bodyChangeVisible: true, skinColors, ...(accessoryItem ? { accessoryLook: accessoryItem.look } : {}) };
+  const chest = read(store);
+  const patch = chest.patch && owned.has(chest.patch) ? chest.patch : null;   // 가슴 패치(2026-11-24): 가진 것만, 번호표와 한 자리에 하나만
+  const bib = !patch && chest.bib ? bibNumber(character) : null;   // 가슴 번호표(2026-11-23 시범): 켜면 러너마다 정해진 네 자리 번호
+  return { ...character, equipped, ...(lockStage ? { stage: lockStage } : {}), bodyChangeVisible: true, skinColors, ...(bib ? { bib } : {}), ...(patch ? { patch } : {}), ...(accessoryItem ? { accessoryLook: accessoryItem.look } : {}) };
 }
 
 export function setLock(store, stage) {
@@ -65,3 +68,13 @@ export function petWearOf(store) {
   return item?.wear ?? null;
 }
 export function setPetWear(store, id) { write(store, { ...read(store), petWear: id || null }); }
+
+/** 가슴 번호표 달기(겉모습, 능력치 0). 번호는 러너 이름에서 정해지는 네 자리(1000~9999) */
+export function setBib(store, on) { write(store, { ...read(store), bib: !!on, ...(on ? { patch: null } : {}) }); }
+/** 가슴 패치 달기(번호표와 같은 자리라 패치를 달면 번호표는 꺼진다). id가 없으면 뗀다. */
+export function setPatch(store, id) { write(store, { ...read(store), patch: id || null, ...(id ? { bib: false } : {}) }); }
+export function bibNumber(character) {
+  const s = String(character?.name || character?.id || 'runee');
+  let x = 7; for (const ch of s) x = (x * 31 + ch.codePointAt(0)) % 9000;
+  return 1000 + x;
+}

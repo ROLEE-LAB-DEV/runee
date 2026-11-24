@@ -23,7 +23,7 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>달린 시간과 거리를 건강 앱에서 읽어 캐릭터 성장에 반영해요. 읽기만 하고, 건강 기록은 광고나 구매 권유에 쓰지 않아요.</string>
+	<string>달린 시간과 거리를 건강 앱에서 읽어 캐릭터 성장에 반영해요. 가입하기 전의 기록은 내 평소 달리기를 아는 데만 써요. 읽기만 하고, 건강 기록은 광고나 구매 권유에 쓰지 않아요.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>달리는 동안 달린 길을 이 기기에 기록해요. 공유할 때는 출발·도착 근처가 가려져요.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

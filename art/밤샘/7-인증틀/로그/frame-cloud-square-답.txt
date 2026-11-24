@@ -1,0 +1,5 @@
+Saved: [frame-cloud-square.png](</C:/Users/user/Documents/runee/art/밤샘/7-인증틀/원본/frame-cloud-square.png>)
+
+Redraws: 1
+
+Visible problem: The window is nearly magenta, but its color varies slightly and is not exactly #FF00FF.

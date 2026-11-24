@@ -1,4 +1,8 @@
+import { UI_STYLE } from '../copy/ui-style.js';
+import { UI_STYLES, styleOf, saveStyle } from '../core/ui-style.js';
 import { RUN_NOTICE } from '../copy/run-8.js';
+import { BACKGROUND_MUSIC } from '../copy/ko.js';
+import { musicVolume } from '../core/music.js';
 import { levelOneEnabled } from '../run/lib/notices.js';
 import { loadSample } from '../core/sample.js';
 import { PERMISSIONS as ASKABLE, browserState, recorded } from '../core/permissions.js';
@@ -18,7 +22,7 @@ const COMING = [
 const ASKED_TEXT = { granted: '허락했어요', denied: '허락하지 않았어요', informed: '안내를 봤어요' };
 const EXPLAIN = {
   route: '달리는 동안 위치를 받아 달린 길을 기록해요. 처음 시작할 때 물어요.',
-  photo: '인증 그림·영상을 저장하거나 보낼 때 써요. 처음 저장·공유할 때 안내해요.',
+  photo: '인증 이미지·영상을 저장하거나 보낼 때 써요. 처음 저장할 때 물어요.',
 };
 
 const EXPORT_KEYS = ['app', 'character', 'body', 'runs', 'inventory', 'wallet', 'goals', 'pets', 'certs', 'battles', 'history', 'settings', 'skins'];
@@ -142,6 +146,35 @@ export function mount(container, ctx) {
     return h('div', { class: 'rn-settings__preference' }, row, description);
   }
 
+  // 화면 스타일(스포츠·포근, 2026-11-22). 고르면 바로 앱 전체에 입힌다.
+  function styleSetting() {
+    const buttons = UI_STYLES.map(id => h('button', {
+      type: 'button', class: 'rn-seg__item', 'aria-pressed': 'false', 'data-ui-style': id,
+      onclick: () => { if (styleOf(store.get('settings')) !== id) { saveStyle(store, id); toast('저장했어요'); } },
+    }, UI_STYLE[id].name));
+    function sync(prefs) { for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.uiStyle === styleOf(prefs))); }
+    sync(store.get('settings'));
+    unsubscribers.push(store.subscribe('settings', sync));
+    return h('div', { class: 'rn-settings__preference rn-settings__preference--info' },
+      h('div', { class: 'rn-settings__style' }, h('span', {}, UI_STYLE.settingTitle),
+        h('div', { class: 'rn-seg', role: 'group', 'aria-label': UI_STYLE.settingTitle }, buttons)),
+      ui.info(UI_STYLE.settingTitle, UI_STYLE.settingInfo));
+  }
+
+  function musicVolumeSetting() {
+    const input = h('input', {
+      id: 'rn-setting-music-volume', type: 'range', min: 0, max: 100, step: 5,
+      oninput: () => store.set('settings', { ...store.get('settings'), musicVolume: Number(input.value) }),
+    });
+    function sync(prefs) {
+      input.value = musicVolume(prefs);
+      input.disabled = prefs?.music === false;
+    }
+    sync(store.get('settings'));
+    unsubscribers.push(store.subscribe('settings', sync));
+    return h('label', { for: input.id, class: 'rn-settings__music-volume' }, BACKGROUND_MUSIC.volume, input);
+  }
+
   function confirm(title, body, label, action, trigger, cls = 'primary') {
     closeSheet?.();
     closeSheet = ui.sheet({
@@ -157,9 +190,9 @@ export function mount(container, ctx) {
   const warning = sub('집 근처가 보일 수 있어요');
   warning.id = 'rn-settings-route-warning';
   warning.classList.add('rn-settings__warning');
-  const BODY_INFO = ['지금까지 열린 단계 가운데 원하는 모습으로 그림을 고정해요.', '그림만 고정돼요. 성장과 단계 이름은 그대로 올라가요.'];
-  const SOUND_INFO = ['성장 반영, 단계가 오를 때, 선물을 받을 때, 메달을 땄을 때 짧은 소리가 나요.', '달리기를 기록하는 중에는 나지 않아요.'];
-  const VIBRATION_INFO = ['성장 반영, 단계가 오를 때, 배지를 받을 때 짧게 울려요.', '달리는 중에는 울리지 않아요.'];
+  const BODY_INFO = ['열린 단계 중 원하는 모습으로 그림을 고정해요.', '그림만 고정되고 성장은 그대로 이어져요.'];
+  const SOUND_INFO = ['버튼, 성장 반영, 단계 오름, 선물, 메달에 짧은 소리가 나요.', '달리기 기록 중에는 꺼져요.'];
+  const VIBRATION_INFO = ['성장 반영, 단계 오름, 배지에 짧게 울려요.', '달리기 기록 중에는 꺼져요.'];
   const largeTextExplanation = sub('화면 글자를 조금 키워요.');
   largeTextExplanation.id = 'rn-settings-large-text-explanation';
 
@@ -239,10 +272,10 @@ export function mount(container, ctx) {
         h('th', { scope: 'col' }, '쓰지 않는 것'))),
       h('tbody', {}, h('tr', {},
         h('td', {},
-          h('p', {}, '내 자료(캐릭터, 달린 기록, 장비)는 이 기기에만 저장돼요. 다른 곳으로 보내지 않아요.'),
+          h('p', {}, '내 자료(캐릭터·달린 기록·장비)는 이 기기에만 저장돼요.'),
           h('p', {}, '달린 길도 이 기기에만 있어요. 공유할 때는 출발·도착 근처가 자동으로 가려져요.'),
-          h('p', {}, '지도는 동의했을 때만 공개 지도 서비스에서 받아 와요. 이때 이 근처 범위가 그 서비스로 전달돼요.')),
-        h('td', {}, '건강 기록은 광고·분석·협찬에 쓰지 않아요.')))),
+          h('p', {}, '지도는 동의한 뒤에만 공개 지도 서비스에서 받아요. 이때 주변 지도 범위가 그 서비스에 전달돼요.')),
+        h('td', {}, '건강 기록을 광고·분석·구매 권유·협찬사 제공에 쓰는 일')))),
     h('div', { class: 'rn-settings__data-actions' },
       button('기록 요약 내려받기', () => goToControl(downloadButton), 'ghost'),
       button('자료 지우기', () => goToControl(erase), 'ghost')));
@@ -333,21 +366,23 @@ export function mount(container, ctx) {
     section('권한 안내',
       h('h3', { class: 'rn-settings__subhead' }, '필수'),
       h('ul', { class: 'rn-settings__permissions' },
-        permissionRow('달린 기록 읽기', '안드로이드의 헬스 커넥트에서 달린 기록을 읽어요. 폰 앱에서 쓸 수 있고, 지금은 견본 기록·파일 가져오기·위치 기록을 쓸 수 있어요.', requiredStatus)),
+        permissionRow('달린 기록 읽기', '헬스 커넥트에서 달린 기록을 읽어요(폰 앱).', requiredStatus)),
       h('h3', { class: 'rn-settings__subhead' }, '선택'),
       optionalPermissions,
       h('div', { class: 'rn-info-row' }, sub('선택 권한을 거부해도 앱을 계속 쓸 수 있어요.'),
-        ui.info('권한 안내', ['위치는 처음 위치 기록을 시작할 때, 사진은 처음 인증을 저장·공유할 때 짧게 안내하고 물어요.', '심박·알림은 폰 앱에서 쓸 수 있어서 지금은 묻지 않아요.', '필수 권한은 달린 기록 읽기 하나예요. 폰 앱에서 물어요.'])),
-      note('건강 기록은 광고, 구매 권유, 협찬사 제공에 쓰지 않아요.', 'shield')),
+        ui.info('권한 안내', ['위치는 처음 위치 기록 때, 사진은 처음 인증 저장 때 물어요.', '심박·알림은 폰 앱에서 물어요.', '필수 권한은 달린 기록 읽기 하나예요. 폰 앱에서 물어요.'])),
+      null),
     section('알림·성장 안내',
       settingSwitch('loadNotices', RUN_NOTICE.setting, true, null, RUN_NOTICE.info),
       settingSwitch('vibration', '진동', true, null, VIBRATION_INFO),
-      settingSwitch('sound', '효과음', true, null, SOUND_INFO)),
+      settingSwitch('sound', '효과음', true, null, SOUND_INFO),
+      settingSwitch('music', BACKGROUND_MUSIC.label, true, null, BACKGROUND_MUSIC.info),
+      musicVolumeSetting()),
     section('인증·달린 길',
       settingSwitch('hideRouteEnds', '공유할 때 출발·도착 구간 가리기', true, warning),
-      settingSwitch('showPlaceName', '인증 그림에 장소 이름 넣기', false)),
-    section('화면', settingSwitch('largeText', '글자 크게', false, largeTextExplanation),
-      settingSwitch('showMedalMark', '메달 표지와 수집 테두리 보이기', true, null, ['성장 화면의 이름 옆 메달 표지, 칭호, 캐릭터 둘레의 수집 테두리를 보여요.', '끄면 이 기기 화면에서만 숨겨요. 메달과 보상은 그대로 남아요.'])),
+      settingSwitch('showPlaceName', '인증에 장소 이름 넣기', false)),
+    section('화면', styleSetting(), settingSwitch('largeText', '글자 크게', false, largeTextExplanation),
+      settingSwitch('showMedalMark', '메달·칭호·테두리 표시', true, null, ['이름 옆 메달 표지·칭호·캐릭터 테두리를 보여요.', '끄면 화면에서만 숨겨요.'])),
     lookLockSection(),
     section('캐릭터',
       button('이름 바꾸기', renameSheet, 'block'),
@@ -357,7 +392,7 @@ export function mount(container, ctx) {
       sub('고르는 중인 그림체를 미리 보는 기능이에요. 일부 그림은 지금 그림체로 보일 수 있어요.')) : null,
     section('견본 자료(시연용)', sampleStatus, sampleButton('empty'), sampleButton('active')),
     section('기록 요약 내려받기',
-      sub('달린 기록과 캐릭터를 읽기 쉽게 정리한 파일이에요. 모든 자료를 옮기려면 아래 "자료 옮기기"를 써요.'),
+      sub('읽기 쉽게 정리한 기록 파일이에요. 전체를 옮기려면 "자료 옮기기"를 써요.'),
       h('label', { class: 'rn-settings__export-option' }, includeRoute, '달린 길(위치 좌표)도 넣기'),
       downloadButton, exportStatus,
       sub('달린 길은 이 기기에만 저장돼요.')),
@@ -372,7 +407,7 @@ export function mount(container, ctx) {
       button('자료 지우기로 가기', () => goToControl(erase), 'block'),
       sub('계정이 생기면 웹에서도 삭제를 요청할 수 있어요. 지금은 위의 자료 지우기로 모두 지워요.')),
     section('시험판 안내',
-      sub('지금 앱은 개발 중인 시험판이에요. 결제, 온라인 대회, 헬스 커넥트 연결, 알림, 계정은 준비 중이고, 견본 기록이 들어 있어요.')),
+      sub('개발 중인 시험판이에요. 결제·온라인 대회·알림·계정은 준비 중이에요.')),
     section('개발 연결 상태', status, buildLine),
     section('문제 보내기',
       sub('앱이 잘 안 될 때 진단 파일을 만들어 보낼 수 있어요. 보내기 전에 내용을 먼저 보여 줘요.'),

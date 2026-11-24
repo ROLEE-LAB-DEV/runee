@@ -1,0 +1,3 @@
+Saved: [podium-stage.png](C:/Users/user/Documents/runee/art/밤샘/3-시상대/원본/podium-stage.png)  
+Redraws: 1  
+Visible problem: The background appears green, but its exact color uniformity could not be verified.

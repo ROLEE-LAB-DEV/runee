@@ -69,6 +69,20 @@
 
 .rn-settings__warning { color: var(--c-primary-ink); }
 
+.rn-settings__music-volume {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: var(--tap-min);
+}
+
+.rn-settings__music-volume input {
+  width: 45%;
+  min-height: var(--tap-min);
+  accent-color: var(--c-primary);
+}
+
 .rn-settings__export-option {
   display: flex;
   align-items: center;
@@ -147,3 +161,7 @@
 }
 
 .rn-settings__report { max-height: 40vh; overflow: auto; font-size: 11px; line-height: 1.4; white-space: pre-wrap; word-break: break-all; background: var(--rn-surface-2, #f4efe9); padding: 8px; border-radius: 8px; }
+
+/* 화면 스타일 고르기(2026-11-22) */
+.rn-settings__style { display: grid; gap: var(--sp-2); padding: var(--sp-2) 0; }
+.rn-settings__style .rn-seg { width: 100%; }

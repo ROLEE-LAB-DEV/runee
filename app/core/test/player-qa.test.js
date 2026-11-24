@@ -103,6 +103,6 @@ test('5. 배지·이정표의 도장 날과 주는 기기 시간대와 상관없
 
 test('6. 달린 시간 보상 한 줄은 엔진 결과의 실제 값(분·땀방울·성장 합)으로 만든다', async () => {
   const { timeRewardLine } = await import('../labels.js');
-  assert.equal(timeRewardLine({ durationSec: 1805, sweat: 12, gains: { cardio: 0.5, tempo: 0.25, legs: -1 } }), '오늘 30분 달려서 땀방울 +12 · 성장 +0.8');
-  assert.equal(timeRewardLine({ durationSec: 600, sweat: 0, gains: {} }), '오늘 10분 달려서 땀방울 +0 · 성장 +0.0');
+  assert.equal(timeRewardLine({ durationSec: 1805, sweat: 12, gains: { cardio: 0.5, tempo: 0.25, legs: -1 } }), '30분 · 땀방울 +12 · 성장 +0.8');
+  assert.equal(timeRewardLine({ durationSec: 600, sweat: 0, gains: {} }), '10분 · 땀방울 +0 · 성장 +0.0');
 });

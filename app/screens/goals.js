@@ -1,7 +1,8 @@
 const REWARD_COUNTS = [1, 2, 3, 4, 6, 8];
 import { josa } from '../copy/josa.js';
+import { voice } from '../copy/voice.js';
 
-const EXAMPLE = { days: '하루에 10분 넘게 달린 날을 1회로 세요', minutes: '그 주에 달린 시간을 모두 더해요' };
+const EXAMPLE = { days: '하루 10분 넘게 달리면 1회', minutes: '그 주에 달린 시간을 모두 더해요' };
 
 export function mount(container, ctx) {
   const { catalog, engine, goals, goalsLib, labels, store, toast, ui } = ctx;
@@ -21,7 +22,7 @@ export function mount(container, ctx) {
 
   ui.loadCss(import.meta.url, 'goals.css');
   container.replaceChildren(page);
-  if (goals.settle(runs()) > 0) toast(`지난주 목표를 달성했어요! 땀방울 +${GOAL_SWEAT}`);
+  if (goals.settle(runs()) > 0) toast(voice('goalDoneToast', GOAL_SWEAT));
 
   const sameChoice = (a, b) => Boolean(a && b && a.type === b.type && a.n === b.n);
   const labelOf = t => t && (TARGET_CHOICES.find(choice => sameChoice(choice, t))?.label ?? `주 ${t.n}${unit(t)}`);
@@ -34,7 +35,7 @@ export function mount(container, ctx) {
       h('p', { class: 'rn-sub' }, '이번 주는 지금 목표로 세요.'),
       button('바꾸기 취소', () => {
         goals.setTarget(target);
-        toast('목표를 바꾸지 않기로 했어요.');
+        toast('목표 변경을 취소했어요.');
       }, 'ghost')) : null;
     if (target && !changingTarget) {
       return card(h('div', { class: 'rn-stack' },
@@ -64,7 +65,7 @@ export function mount(container, ctx) {
       return h('section', { class: 'rn-stack rn-goals__group', 'aria-label': question },
         h('div', { class: 'rn-info-row' }, h('h3', { class: 'rn-body rn-goals__question' }, question), info(question, INFO[type === 'days' ? 'goalCount' : 'goalMinutes'])),
         sub(EXAMPLE[type]),
-        avg ? sub(avgText) : hinted ? sub('아직 지난 4주 기록이 없어서, 처음 설정의 답으로 추천했어요.') : sub('지난 4주 기록이 쌓이면 추천해 드려요.'),
+        avg ? sub(avgText) : hinted ? sub('처음 설정 답으로 추천했어요.') : sub('4주 기록이 쌓이면 추천해요.'),
         h('div', { class: 'rn-grid-3 rn-goals__choices' }, TARGET_CHOICES.filter(choice => choice.type === type).map(choice => {
           const isRec = recommended && recommended.n === choice.n;
           const isNow = sameChoice(choice, target);
@@ -84,7 +85,7 @@ export function mount(container, ctx) {
       changingTarget = false;
       picked = null;
       goals.setTarget(choice);
-      toast(firstPick ? `이번 주부터 ${josa(choice.label, '으로/로')} 세요.` : sameChoice(choice, target) ? '목표를 바꾸지 않기로 했어요.' : changeNow ? `이번 주부터 ${josa(choice.label, '으로/로')} 세요.` : `다음 주 월요일부터 ${josa(choice.label, '으로/로')} 바뀌어요.`);
+      toast(firstPick ? `이번 주부터 ${josa(choice.label, '으로/로')} 세요.` : sameChoice(choice, target) ? '목표 변경을 취소했어요.' : changeNow ? `이번 주부터 ${josa(choice.label, '으로/로')} 세요.` : `다음 주 월요일부터 ${josa(choice.label, '으로/로')} 바뀌어요.`);
       page.querySelector('button')?.focus();
     }, 'primary');
     commit.disabled = unchanged;
@@ -97,9 +98,9 @@ export function mount(container, ctx) {
           page.querySelector('button')?.focus();
         }, 'ghost') : null),
       scheduled,
-      sub((target ? (changeNow ? '이번 주 안에는 바로 바뀌어요. ' : '바꾸면 다음 주 월요일부터 적용돼요. ') : '이번 주부터 적용돼요. ') + '어떤 목표를 골라도 보상은 같아요.'),
-      group('days', '횟수로 정하기', avg ? `지난 4주 평균은 주 ${fmt(avg.days)}회예요` : ''),
-      group('minutes', '시간으로 정하기', avg ? `지난 4주 평균은 주 ${fmt(avg.minutes)}분이에요` : ''),
+      sub((target ? (changeNow ? '이번 주 안에는 바로 바뀌어요. ' : '바꾸면 다음 주 월요일부터 적용돼요. ') : '이번 주부터 적용돼요. ') + '어떤 목표든 보상은 같아요.'),
+      group('days', '횟수로 정하기', avg ? `지난 4주 평균 주 ${fmt(avg.days)}회` : ''),
+      group('minutes', '시간으로 정하기', avg ? `지난 4주 평균 주 ${fmt(avg.minutes)}분` : ''),
       h('p', { class: 'rn-sub', role: 'status' }, picked ? `고른 목표 · ${picked.label}` : target ? '바꿀 목표를 골라 주세요.' : '목표를 하나 골라 주세요.'),
       commit));
   }
@@ -114,7 +115,7 @@ export function mount(container, ctx) {
         'aria-valuemin': 0, 'aria-valuemax': target.n, 'aria-valuenow': Math.min(value, target.n),
         'aria-valuetext': progress, style: { '--val': Math.min(value / target.n, 1) },
       }, h('i', {})),
-      met ? h('span', { class: 'rn-goals__stamp rn-row' }, icon('check'), '이번 주 목표를 달성했어요') : null));
+      met ? h('span', { class: 'rn-goals__stamp rn-row' }, h('img', { class: 'rn-stamp-art', src: 'assets/badges/stamp-week-goal-s.webp', alt: '', width: 28, height: 28, style: { width: '28px', height: '28px', objectFit: 'contain' }, onerror: event => event.target.replaceWith(icon('check')) }), voice('goalDoneStamp')) : null));
   }
 
   function rewardsCard(achieved) {
@@ -127,7 +128,7 @@ export function mount(container, ctx) {
         h('ul', { class: 'rn-goals__rewards rn-sub' }, upcoming.map(no =>
           h('li', {}, rewardLabel({ no, grade: gradeForAchievement(no) })))),
         sub(`다음 장비 보상까지 ${upcoming[0] - achieved}번 남았어요.`))
-        : sub(`목표를 달성할 때마다 땀방울 ${GOAL_SWEAT}개를 받아요.`)));
+        : sub(`달성할 때마다 땀방울 +${GOAL_SWEAT}`)));
   }
 
   function gearOptions(title, items, select, hint) {
@@ -159,7 +160,7 @@ export function mount(container, ctx) {
         estimate ? h('span', { class: 'rn-item__sub' }, estimate) : null), icon('chevron')));
     }));
     const body = h('div', { class: 'rn-stack' }, hint ? note(hint) : null,
-      items.length ? list : empty('고를 수 있는 장비가 없어요.'));
+      items.length ? list : empty('고를 수 있는 장비가 없어요.', null, null, 'ui/empty-goals.webp'));
     closeSheet?.();
     closeSheet = sheet({ title, body });
     return body;
@@ -172,10 +173,10 @@ export function mount(container, ctx) {
         const pending = goals.read()?.pending?.some(reward => reward.no === entry.no);
         const available = pending && goals.options(entry, ITEMS).some(option => option.id === item.id);
         const chosen = available && goals.choose(entry.no, item);
-        toast(chosen ? `${item.name} 장비를 골랐어요!` : '이 장비를 지금은 고를 수 없어요.');
+        toast(chosen ? `${josa(item.name, '을/를')} 골랐어요!` : '이 장비를 지금은 고를 수 없어요.');
         closeSheet();
       }, 'primary');
-      body.replaceChildren(h('p', {}, `${item.name} 장비를 고를까요?`),
+      body.replaceChildren(h('p', {}, `${josa(item.name, '을/를')} 고를까요?`),
         h('div', { class: 'rn-row' }, confirm, button('다시 고르기', () => {
           body.replaceChildren(...original);
           opener.focus();
@@ -195,7 +196,7 @@ export function mount(container, ctx) {
         const change = button('종류 바꾸기', () => {
           gearOptions('종류 바꾸기', alternatives, replacement => {
             const swapped = goals.swap(pick.itemId, replacement);
-            toast(swapped ? `${replacement.name} 장비로 바꿨어요!` : '지금은 장비를 바꿀 수 없어요.');
+            toast(swapped ? `${josa(replacement.name, '으로/로')} 바꿨어요` : '지금은 장비를 바꿀 수 없어요.');
             closeSheet();
           });
         }, 'ghost');
