@@ -3,7 +3,7 @@
 import sys
 import numpy as np
 from PIL import Image
-kit = sys.argv[1]; sf = {'race': 'race', 'halfzip': 'halfzip'}[kit]; A = {'race': 'art/전신/레이스/앱용/', 'halfzip': 'art/전신/하프집/앱용/'}[kit]
+kit = sys.argv[1]; sf = kit; import os; sys.path.insert(0, os.path.dirname(__file__)); import kits; A = kits.cfg(kit)['dir'] + '앱용/'
 out = sys.argv[2]; rows = []
 for i in sys.argv[3:]:
     base = Image.open(f'{A}{i}-{sf}.webp').convert('RGBA')

@@ -7,7 +7,8 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
 import cloth as CL
 KIT = sys.argv[1]      # race | halfzip
-K = {'race': dict(dir='art/전신/레이스/', suf='race', P='RACE'), 'halfzip': dict(dir='art/전신/하프집/', suf='halfzip', P='HALFZIP')}[KIT]
+import kits
+K = kits.cfg(KIT)
 SUF, P = K['suf'], K['P']
 APP = K['dir'] + '앱용/'
 JS = APP + f'whole-{SUF}.js'

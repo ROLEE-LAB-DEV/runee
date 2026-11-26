@@ -2,7 +2,7 @@
 # 인물별 모음표: python art/전신/도구/jacket_sheet.py [인물 ...] → art/전신/재킷/모음표/<인물>.jpg (위 서기 1~5단계, 아래 달리기 1~5단계, 재킷 그림, 회색 바탕)
 import sys, os
 from PIL import Image
-KIT=sys.argv[1]; sys.argv=[sys.argv[0]]+sys.argv[2:]; K={'race':dict(dir='art/전신/레이스/',suf='race'),'halfzip':dict(dir='art/전신/하프집/',suf='halfzip')}[KIT]; SUF=K['suf']
+KIT=sys.argv[1]; sys.argv=[sys.argv[0]]+sys.argv[2:]; import kits; K=kits.cfg(KIT); SUF=K['suf']
 A=K['dir']+'앱용/'; O=K['dir']+'모음표/'; os.makedirs(O,exist_ok=True)
 ids=sys.argv[1:] or sorted({f[:-len(f'-1-stand-{SUF}.webp')] for f in os.listdir(A) if f.endswith(f'-1-stand-{SUF}.webp')})
 S=0.5

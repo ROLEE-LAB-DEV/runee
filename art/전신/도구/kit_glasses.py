@@ -7,7 +7,8 @@ import numpy as np, cv2
 from PIL import Image
 import sys
 KIT = sys.argv[1]
-K = {'race': dict(dir='art/전신/레이스/', suf='race'), 'halfzip': dict(dir='art/전신/하프집/', suf='halfzip')}[KIT]
+import kits
+K = kits.cfg(KIT)
 SUF = K['suf']; OUTD = K['dir'] + '앱용/'
 t = open('app/character/whole-data.js', encoding='utf-8').read()
 G = json.loads(t.split('export const GLASSES = ', 1)[1].split(';\n', 1)[0])

@@ -1,0 +1,496 @@
+{
+ "winter-ivory": {
+  "n": 320,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "f-round-wavy-short-5-stand-winter-ivory.webp"
+   ],
+   [
+    0.0,
+    "f-slim-short-curly-5-run-winter-ivory.webp"
+   ]
+  ],
+  "top_mask_mean": 0.1152,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "wave-crew": {
+  "n": 320,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "round-buzz-4-run-wave-crew.webp"
+   ],
+   [
+    0.0,
+    "w-5-stand-wave-crew.webp"
+   ]
+  ],
+  "top_mask_mean": 0.1156,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "charcoal-sage": {
+  "n": 320,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "round-buzz-2-stand-charcoal-sage.webp"
+   ],
+   [
+    0.0,
+    "round-short-curly-4-run-charcoal-sage.webp"
+   ]
+  ],
+  "top_mask_mean": 0.1087,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "all-black": {
+  "n": 320,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "slim-ponytail-1-stand-all-black.webp"
+   ],
+   [
+    0.0,
+    "f-round-wavy-short-5-stand-all-black.webp"
+   ]
+  ],
+  "top_mask_mean": 0.1239,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "sand-anorak": {
+  "n": 320,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "f-round-wavy-short-4-run-sand-anorak.webp"
+   ],
+   [
+    0.0,
+    "round-bob-5-run-sand-anorak.webp"
+   ]
+  ],
+  "top_mask_mean": 0.1273,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "blackgold-race": {
+  "n": 320,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "round-wavy-short-2-stand-blackgold-race.webp"
+   ],
+   [
+    0.0,
+    "round-buzz-3-run-blackgold-race.webp"
+   ]
+  ],
+  "top_mask_mean": 0.0889,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "oat-mono": {
+  "n": 320,
+  "fixed": 309,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "slim-bob-1-stand-oat-mono.webp"
+   ],
+   [
+    0.0,
+    "slim-short-curly-5-run-oat-mono.webp"
+   ]
+  ],
+  "top_mask_mean": 0.0462,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "ringer-80s": {
+  "n": 320,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "slim-ponytail-5-run-ringer-80s.webp"
+   ],
+   [
+    0.0,
+    "f-slim-short-curly-2-run-ringer-80s.webp"
+   ]
+  ],
+  "top_mask_mean": 0.0919,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "moss-fleece": {
+  "n": 320,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "w-5-stand-moss-fleece.webp"
+   ],
+   [
+    0.0,
+    "w-5-run-moss-fleece.webp"
+   ]
+  ],
+  "top_mask_mean": 0.1148,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "maple-zip": {
+  "n": 320,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "round-long-straight-5-stand-maple-zip.webp"
+   ],
+   [
+    0.0,
+    "f-round-side-part-3-stand-maple-zip.webp"
+   ]
+  ],
+  "top_mask_mean": 0.0869,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "white-shell": {
+  "n": 320,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "slim-buzz-3-stand-white-shell.webp"
+   ],
+   [
+    0.0,
+    "f-slim-wavy-short-1-run-white-shell.webp"
+   ]
+  ],
+  "top_mask_mean": 0.0252,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "pb-coral": {
+  "n": 320,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "w-3-stand-pb-coral.webp"
+   ],
+   [
+    0.0,
+    "round-long-straight-2-stand-pb-coral.webp"
+   ]
+  ],
+  "top_mask_mean": 0.0006,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "cobalt-lime": {
+  "n": 320,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "f-round-buzz-5-run-cobalt-lime.webp"
+   ],
+   [
+    0.0,
+    "f-slim-bob-3-stand-cobalt-lime.webp"
+   ]
+  ],
+  "top_mask_mean": 0.0766,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "mocha-set": {
+  "n": 320,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "f-round-side-part-2-run-mocha-set.webp"
+   ],
+   [
+    0.0,
+    "slim-bob-1-run-mocha-set.webp"
+   ]
+  ],
+  "top_mask_mean": 0.0508,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "cherry-jacket": {
+  "n": 320,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.001,
+    "f-slim-wavy-short-4-run-cherry-jacket.webp"
+   ],
+   [
+    0.0,
+    "round-side-part-5-run-cherry-jacket.webp"
+   ]
+  ],
+  "top_mask_mean": 0.0275,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "vintage-marathon": {
+  "n": 320,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "slim-short-curly-4-run-vintage-marathon.webp"
+   ],
+   [
+    0.0,
+    "f-round-ponytail-5-run-vintage-marathon.webp"
+   ]
+  ],
+  "top_mask_mean": 0.0124,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "terracotta-trail": {
+  "n": 320,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "round-long-straight-5-stand-terracotta-trail.webp"
+   ],
+   [
+    0.0,
+    "f-round-wavy-short-3-run-terracotta-trail.webp"
+   ]
+  ],
+  "top_mask_mean": 0.0394,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "neon-black": {
+  "n": 320,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "f-slim-short-up-2-run-neon-black.webp"
+   ],
+   [
+    0.0,
+    "round-bob-3-run-neon-black.webp"
+   ]
+  ],
+  "top_mask_mean": 0.0707,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "half-blue": {
+  "n": 320,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "f-round-short-up-4-run-half-blue.webp"
+   ],
+   [
+    0.0,
+    "m-3-stand-half-blue.webp"
+   ]
+  ],
+  "top_mask_mean": 0.0894,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "wind2": {
+  "n": 320,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "slim-ponytail-1-stand-wind2.webp"
+   ],
+   [
+    0.0,
+    "m-5-stand-wind2.webp"
+   ]
+  ],
+  "top_mask_mean": 0.1253,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "coral-plum": {
+  "n": 320,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "f-round-long-straight-5-run-coral-plum.webp"
+   ],
+   [
+    0.0,
+    "slim-ponytail-1-stand-coral-plum.webp"
+   ]
+  ],
+  "top_mask_mean": 0.0135,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "race": {
+  "n": 320,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "slim-long-straight-3-stand-race.webp"
+   ],
+   [
+    0.0,
+    "f-slim-long-straight-1-run-race.webp"
+   ]
+  ],
+  "top_mask_mean": 0.0712,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "halfzip": {
+  "n": 321,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "f-slim-buzz-1-run-halfzip.webp"
+   ],
+   [
+    0.0,
+    "slim-buzz-4-stand-halfzip.webp"
+   ]
+  ],
+  "top_mask_mean": 0.1181,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "vest": {
+  "n": 321,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "w-3-run-vest.webp"
+   ],
+   [
+    0.0,
+    "f-slim-bob-4-run-vest.webp"
+   ]
+  ],
+  "top_mask_mean": 0.0929,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "hoodie": {
+  "n": 321,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "f-slim-short-curly-3-run-hoodie.webp"
+   ],
+   [
+    0.0,
+    "slim-wavy-short-1-run-hoodie.webp"
+   ]
+  ],
+  "top_mask_mean": 0.1472,
+  "white_suspects": [],
+  "white_n": 0
+ },
+ "wind": {
+  "n": 321,
+  "fixed": 320,
+  "cloth_changed_mean": 0.0,
+  "cloth_changed_over5pct": 0,
+  "worst": [
+   [
+    0.0,
+    "round-side-part-5-stand-wind.webp"
+   ],
+   [
+    0.0,
+    "slim-ponytail-1-stand-wind.webp"
+   ]
+  ],
+  "top_mask_mean": 0.1256,
+  "white_suspects": [],
+  "white_n": 0
+ }
+}

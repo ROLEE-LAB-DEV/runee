@@ -49,7 +49,7 @@ def work(p):
 
 if __name__ == '__main__':
     os.makedirs(DST, exist_ok=True)
-    suffix = {'jacket': '-jacket', 'race': '-race', 'halfzip': '-halfzip'}[KIT]
+    suffix = '-' + KIT
     files = sorted(f for f in glob.glob(os.path.join(SRC, '*.webp')) if suffix in os.path.basename(f) and 'item-' not in os.path.basename(f))
     with Pool(3) as pool:
         rs = pool.map(work, files, chunksize=8)

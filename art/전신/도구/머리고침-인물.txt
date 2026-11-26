@@ -1,0 +1,12 @@
+f-round-long-straight
+round-long-straight
+f-slim-long-straight
+slim-long-straight
+f-round-ponytail
+slim-ponytail
+round-ponytail
+w
+f-round-bob
+f-slim-bob
+round-bob
+f-round-wavy-short

@@ -18,6 +18,14 @@ ITEMS = {
                       'sand-beige shoulders and sleeves (color block at the chest line), and navy running shorts with a coral hem trim band', GREEN),
     'outfit-winter': ('a running outfit set floating as if worn by an invisible body: a short-sleeve raglan running T-shirt with a deep navy body and '
                       'light gray shoulders and sleeves (color block at the chest line), and charcoal running shorts with a light sky-blue hem trim band', GREEN),
+    # 모양이 다른 새 옷 세 벌(2026-11-24 그림 방): 앱 전신 그림과 같은 색
+    'item-wind': ('a running outfit set floating as if worn by an invisible body: a thin loose teal-blue (peacock blue) spring running windbreaker, zipper pulled down halfway '
+                  'showing a small V of a dark navy inner tee, stand-up collar, hood folded down on the back, long sleeves with soft elastic cuffs, hem just below the hips, '
+                  'and black running shorts', GREEN),
+    'item-vest': ('a running outfit set floating as if worn by an invisible body: a dark navy short-sleeve running tee with a light lavender-violet lightweight padded running vest over it '
+                  '(softly quilted with wide horizontal channels, stand-up collar zipped up, two zipped waist pockets, one thin silver-grey reflective band across the chest), both layers clearly visible, and black running shorts', GREEN),
+    'item-hoodie': ('a running outfit set floating as if worn by an invisible body: a light powder blue (pale sky blue) thin technical running hoodie with a relaxed roomy fit, the hood down as a soft rounded roll behind the neck, '
+                    'large front kangaroo pocket, ribbed cuffs and hem, no drawstrings, and full-length black running tights', GREEN),
     'skin-shoes-white': ('one modern running shoe, clean white knit upper with light gray details and a white cushioned sole', GREEN),
     'skin-shoes-neon': ('one modern running shoe, bright neon yellow-green knit upper with white sole and dark gray laces', BLUE),
     'skin-shoes-black': ('one modern running shoe, matte black knit upper with dark gray details and a black sole', GREEN),

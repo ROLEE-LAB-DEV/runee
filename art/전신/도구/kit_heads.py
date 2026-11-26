@@ -2,7 +2,7 @@
 # 머리·깃 1:1 점검판: python art/전신/도구/jacket_heads.py → art/전신/재킷/점검/머리깃-<몸조합>.jpg (열 = 1~5단계 서기·달리기 10, 행 = 인물 8)
 import os, sys, numpy as np
 from PIL import Image
-KIT=sys.argv[1]; K={'race':dict(dir='art/전신/레이스/',suf='race'),'halfzip':dict(dir='art/전신/하프집/',suf='halfzip')}[KIT]; SUF=K['suf']
+KIT=sys.argv[1]; import kits; K=kits.cfg(KIT); SUF=K['suf']
 A=K['dir']+'앱용/'; O=K['dir']+'점검/'
 CW,CH=260,330
 def crop(i):
