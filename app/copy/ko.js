@@ -18,7 +18,8 @@ export const GROWTH = {
   stageUpCheer: n => `${n}단계로 성장했어요!`,
   statUp: (statName, value) => `${josa(statName, '이/가')} ${Number(value).toFixed(1)} 올랐어요`,
   /** 달린 시간이 보상으로 들어간 것을 한 줄로(결과 화면). 달리라고 권하지 않고 받은 것만 말한다. */
-  timeReward: (minutes, sweat, growth) => `${minutes}분 · 땀방울 +${sweat} · 성장 +${growth}`,
+  // 땀방울은 화면의 "땀방울 +N" 칸에 따로 있어서 여기서는 빼고 한 번만 보인다("+28" 중복 표시, 2026-11-24)
+  timeReward: (minutes, sweat, growth) => `${minutes}분 · 성장 +${growth}`,
   battery: (before, after) => (before === after ? `성장 배터리 ${after}%` : `성장 배터리 ${before}% → ${after}%`),
 };
 

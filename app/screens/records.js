@@ -29,7 +29,7 @@ export function mount(container, ctx) {
   const { h, badge, button, icon, emptyArt } = ui;
   ui.loadCss(import.meta.url, 'records.css');
 
-  let selected = 'runs';
+  let selected = ctx.memo.get('tab', 'runs');
   let limit = PAGE_SIZE;
   let closeDetail;
   let copying = false;
@@ -54,6 +54,7 @@ export function mount(container, ctx) {
     onclick: () => {
       if (selected === key) return;
       selected = key;
+      ctx.memo.set('tab', key);
       tabs.forEach((tab, index) => tab.setAttribute('aria-pressed', String(SECTIONS[index][0] === key)));
       panel.setAttribute('aria-label', label);
       drawPanel();

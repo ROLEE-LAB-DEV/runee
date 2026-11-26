@@ -54,15 +54,15 @@ export const ITEMS = [
   it('pet-bird', 'pet', '작은 새', 1, {}, 'pet-bird', '(보관)', { source: 'start', hidden: true }),
   // 겉모습(수치 0, B3 1-4): 의류 세트는 outfit 슬롯, 신발·액세서리는 색 바꾸기(코드). 고른 값은 store 'appearance'.skin
   it('outfit-basic', 'outfit', '기본 러닝복', 0, {}, 'item-top-1', '처음 설정 선물', { source: 'start', color: '#6bb7ff', key: 'basic' }),
-  it('outfit-dawn', 'outfit', '새벽 배색 러닝복', 0, {}, 'item-top-2', '땀방울 400 또는 상점(4,400원)', { source: 'shop', color: '#9cc3ee', price: 4400, sweat: 400, key: 'dawn' }),
-  it('outfit-sunset', 'outfit', '노을 배색 러닝복', 0, {}, 'item-jacket', '땀방울 400 또는 상점(6,600원)', { source: 'shop', color: '#ee8a66', price: 6600, sweat: 400, key: 'sunset' }),
-  it('outfit-winter', 'outfit', '밤길 배색 러닝복', 0, {}, 'item-top-4', '땀방울 400 또는 상점(9,900원)', { source: 'shop', color: '#2c3b66', price: 9900, sweat: 400, key: 'winter' }),
-  it('outfit-river-mint', 'outfit', '강변 민트 배색 러닝복', 0, {}, null, '땀방울 400 또는 상점(6,600원)', { source: 'shop', color: '#8fd6c3', price: 6600, sweat: 400, key: 'river-mint' }),
-  it('outfit-cherry-pink', 'outfit', '벚꽃 분홍 배색 러닝복', 0, {}, null, '땀방울 400 또는 상점(6,600원)', { source: 'shop', color: '#f3b9c4', price: 6600, sweat: 400, key: 'cherry-pink' }),
-  it('outfit-maple', 'outfit', '단풍 주황 배색 러닝복', 0, {}, null, '땀방울 400 또는 상점(6,600원)', { source: 'shop', color: '#e07b3c', price: 6600, sweat: 400, key: 'maple' }),
-  it('outfit-dawn-slate', 'outfit', '새벽 회청 배색 러닝복', 0, {}, null, '땀방울 400 또는 상점(6,600원)', { source: 'shop', color: '#7d93a8', price: 6600, sweat: 400, key: 'dawn-slate' }),
-  it('outfit-forest', 'outfit', '숲길 초록 배색 러닝복', 0, {}, null, '땀방울 400 또는 상점(6,600원)', { source: 'shop', color: '#4f7a5a', price: 6600, sweat: 400, key: 'forest' }),
-  it('outfit-city-mono', 'outfit', '도심 흑백 배색 러닝복', 0, {}, null, '땀방울 400 또는 상점(6,600원)', { source: 'shop', color: '#2b2b2e', price: 6600, sweat: 400, key: 'city-mono' }),
+  it('outfit-dawn', 'outfit', '새벽 배색 러닝복', 0, {}, 'item-top-2', '땀방울 250', { source: 'shop', color: '#9cc3ee', sweat: 250, key: 'dawn' }),
+  it('outfit-sunset', 'outfit', '노을 배색 러닝복', 0, {}, 'item-jacket', '땀방울 250', { source: 'shop', color: '#ee8a66', sweat: 250, key: 'sunset' }),
+  it('outfit-winter', 'outfit', '밤길 배색 러닝복', 0, {}, 'item-top-4', '땀방울 250', { source: 'shop', color: '#2c3b66', sweat: 250, key: 'winter' }),
+  it('outfit-river-mint', 'outfit', '강변 민트 배색 러닝복', 0, {}, null, '땀방울 250', { source: 'shop', color: '#8fd6c3', sweat: 250, key: 'river-mint' }),
+  it('outfit-cherry-pink', 'outfit', '벚꽃 분홍 배색 러닝복', 0, {}, null, '땀방울 250', { source: 'shop', color: '#f3b9c4', sweat: 250, key: 'cherry-pink' }),
+  it('outfit-maple', 'outfit', '단풍 주황 배색 러닝복', 0, {}, null, '땀방울 250', { source: 'shop', color: '#e07b3c', sweat: 250, key: 'maple' }),
+  it('outfit-dawn-slate', 'outfit', '새벽 회청 배색 러닝복', 0, {}, null, '땀방울 250', { source: 'shop', color: '#7d93a8', sweat: 250, key: 'dawn-slate' }),
+  it('outfit-forest', 'outfit', '숲길 초록 배색 러닝복', 0, {}, null, '땀방울 250', { source: 'shop', color: '#4f7a5a', sweat: 250, key: 'forest' }),
+  it('outfit-city-mono', 'outfit', '도심 흑백 배색 러닝복', 0, {}, null, '땀방울 250', { source: 'shop', color: '#2b2b2e', sweat: 250, key: 'city-mono' }),
   // 첫 모양 옷(2026-11-24 사용자 결정, research/52 7장): 그림이 따로 있는 기본 남색 한 벌을 첫날 무료로 준다(처음 설정 선물 STARTER_IDS, 기존 이용자는 core/app.js migrateJacketGift가 다음 실행 때 준다).
   //   같은 칸(옷)이라 배색 러닝복과 둘 중 하나만 입는다. 팔지 않는다(상점 값 없음). 다른 배색은 재킷 옷 지도가 오면 상품으로 더한다(tint.js OUTFIT_PALETTES.jacket).
   it('outfit-jacket', 'outfit', '높은 깃 러닝 재킷', 0, {}, null, '처음 설정 선물', { source: 'start', color: '#27324f', key: 'jacket', shape: true }),
@@ -70,6 +70,20 @@ export const ITEMS = [
   //   레이스 킷: 4단계에 처음 닿으면 받는다(이미 4단계 이상이면 다음 실행 때, core/milestones.js). 하프집: 첫 주간 목표를 채우면 받는다(정해서 줌, 무작위 아님).
   it('outfit-race', 'outfit', '레이스 킷', 0, {}, null, '4단계에 처음 오르면 받아요', { source: 'milestone', color: '#2a55c4', key: 'race', shape: true, unlock: { stage: 4 } }),
   it('outfit-halfzip', 'outfit', '넥워머 하프집', 0, {}, null, '첫 주간 목표를 채우면 받아요', { source: 'milestone', color: '#7a2a3a', key: 'halfzip', shape: true, unlock: { weekGoal: 1 } }),
+  // 출시 새 옷 3벌(2026-11-26 사용자 결정, design/A11 "한 옷에는 한 길"). 능력치 0. 옷 하나에 얻는 길은 하나뿐이다.
+  //   겨울 아이보리·올블랙: 돈으로만 사는 완성 코디 세트(옷 + 맞춘 신발·밑창·양말 색 + 머리 소품, SETS). 결제는 아직 없다(값표를 누르면 "곧 열려요", core/trial-stats.js가 센다).
+  //   차콜 세이지: 땀방울 400으로만. 신발·밑창·양말 색은 옷에 맞춘 코디로 함께 입혀진다(character/coordi.js).
+  it('outfit-winter-ivory', 'outfit', '겨울 아이보리', 0, {}, null, '완성 코디 세트로만 열려요', { source: 'set', set: 'set-winter-ivory', color: '#f0d9c3', key: 'winter-ivory', shape: true }),
+  it('outfit-all-black', 'outfit', '올블랙', 0, {}, null, '완성 코디 세트로만 열려요', { source: 'set', set: 'set-all-black', color: '#2a292c', key: 'all-black', shape: true }),
+  it('outfit-charcoal-sage', 'outfit', '차콜 세이지', 0, {}, null, '땀방울 400', { source: 'shop', color: '#4c4a4c', key: 'charcoal-sage', shape: true, sweat: 400 }),
+  // 머리 소품(2026-11-26 코디, 덧그림 assets/character/headwear/). slot 'skinHead', look = 덧그림 이름. 비니·검정 캡은 세트에만 들어 있고, 크림 캡은 땀방울 200.
+  it('head-beanie-ivory', 'skinHead', '아이보리 러닝 비니', 0, {}, null, '겨울 아이보리 세트에 들어 있어요', { source: 'set', set: 'set-winter-ivory', look: 'beanie-ivory', lookSlot: 'head', color: '#efe6d6' }),
+  it('head-cap-black', 'skinHead', '검정 러닝 캡', 0, {}, null, '올블랙 세트에 들어 있어요', { source: 'set', set: 'set-all-black', look: 'cap-black', lookSlot: 'head', color: '#2b2b2e' }),
+  it('head-cap-cream', 'skinHead', '크림 러닝 캡', 0, {}, null, '땀방울 200', { source: 'shop', look: 'cap-cream', lookSlot: 'head', color: '#efe3c8', sweat: 200 }),
+  // 양말 색(2026-11-26 코디, 땀방울 100). 양말 지도가 있는 옷에서만 보인다(긴 바지가 덮으면 안 보임, 옛 옷 4벌은 아직 지도가 없다).
+  it('socks-navy', 'skinSocks', '남색 양말', 0, {}, null, '땀방울 100', { source: 'shop', color: '#2b3463', sweat: 100, lookSlot: 'socks' }),
+  it('socks-charcoal', 'skinSocks', '차콜 양말', 0, {}, null, '땀방울 100', { source: 'shop', color: '#4c4a4c', sweat: 100, lookSlot: 'socks' }),
+  it('socks-sage', 'skinSocks', '세이지 양말', 0, {}, null, '땀방울 100', { source: 'shop', color: '#7d9870', sweat: 100, lookSlot: 'socks' }),
   // 가슴 패치 7종(2026-11-24 밤샘 그림, 겉모습·능력치 0). 번호표와 가슴의 같은 자리에 하나만 단다(appearance.patch / bib). slot 'patch'.
   //   완주 패치 3: 한 번에 5km·10km·하프 이상 달린 기록이 있으면 받는다(B3 4-2 기록 기념과 같은 규칙, core/milestones.js). 달리기로만 얻고 팔지 않는다.
   //   크루 패치 3: 땀방울 상점(소품 값 150). 레이스 기념 패치: 5단계 첫 달성 때 영구로 받는다(research/52 4장, 팔지 않는다).
@@ -128,43 +142,50 @@ export const petLabel = item => item?.name ?? '펫';
 /** 2차 전용(phase: 2)이거나 숨겨진 보상(secret)을 목록에서 걸러 낸다: 2차가 꺼져 있으면 2차 것은 안 보이고, 보상은 가졌을 때만 보인다 */
 export const visibleItem = (item, phase2, owned = false) => !(item.phase === 2 && !phase2) && !(item.secret && !owned);
 
+/**
+ * 완성 코디 세트(2026-11-26): 돈으로만 산다. items = 받는 아이템(옷 + 머리 소품). 신발·밑창·양말 색은 옷에 맞춘 코디로 함께 입혀진다(character/coordi.js).
+ * price는 가설(6,600원, A11 2장). soon: 결제가 아직 없다(값표를 누르면 "곧 열려요"). 구성품이 어떤 인물·단계·자세에서 빠지면 팔지 않는다(A11 규칙 6).
+ */
+export const SETS = [
+  { id: 'set-winter-ivory', name: '겨울 아이보리 세트', outfit: 'outfit-winter-ivory', items: ['outfit-winter-ivory', 'head-beanie-ivory'], price: 6600, soon: true },
+  { id: 'set-all-black', name: '올블랙 세트', outfit: 'outfit-all-black', items: ['outfit-all-black', 'head-cap-black'], price: 6600, soon: true },
+];
+export const setById = id => SETS.find(set => set.id === id);
+function SETS_LIST() { return SETS.map(set => ({ id: set.id, name: set.name, price: set.price, cat: '세트', set: true, later: set.soon })); }
+
 // 상점. 돈으로 사는 것은 외형 중심이고 확정 상품이다. 결제는 아직 "준비 중"이다. 땀방울(달려서 모음)로 사는 것도 있다.
 export const SHOP = {
   notSold: ['능력치', '성장 속도', '성장 한도 늘리기', '능력치가 붙은 장비(모든 등급)', '배지·펫의 능력치', '땀방울·재료', '한정 스킨', '뽑기 상품', '대결 횟수·결과'],
   // 새 배색 6종 가운데 처음 상점에 여는 것은 강변 민트·도심 흑백·단풍 주황 3종(2026-11-24 사용자 결정). 벚꽃 분홍은 벚꽃 주간 보상으로 남겨 두고(이벤트 기능 전까지 닫음), 새벽 회청·숲길 초록은 다음 차례(hidden: true = 상점 목록에서 감춤, 카탈로그에는 남김).
-  money: [  // 돈으로 사는 것은 겉모습·인증 틀·지도 모습·펫 꾸미기뿐이다(B3 2장). 능력치가 붙은 장비는 어떤 등급도 팔지 않는다.
-    { id: 'outfit-dawn', name: '새벽 배색 러닝복', price: 4400, cat: '러닝복' },
-    { id: 'outfit-sunset', name: '노을 배색 러닝복', price: 6600, cat: '러닝복' },
-    { id: 'outfit-winter', name: '밤길 배색 러닝복', price: 9900, cat: '러닝복' },
-    { id: 'outfit-river-mint', name: '강변 민트 배색 러닝복', price: 6600, cat: '러닝복' },
-    { id: 'outfit-cherry-pink', name: '벚꽃 분홍 배색 러닝복', price: 6600, cat: '러닝복', hidden: true },
-    { id: 'outfit-maple', name: '단풍 주황 배색 러닝복', price: 6600, cat: '러닝복' },
-    { id: 'outfit-dawn-slate', name: '새벽 회청 배색 러닝복', price: 6600, cat: '러닝복', hidden: true },
-    { id: 'outfit-forest', name: '숲길 초록 배색 러닝복', price: 6600, cat: '러닝복', hidden: true },
-    { id: 'outfit-city-mono', name: '도심 흑백 배색 러닝복', price: 6600, cat: '러닝복' },
-    { id: 'frame-night', name: '야경 지도 테마', price: 2200, cat: '꾸미기', later: true },
-    { id: 'frame-cherry', name: '벚꽃 인증 틀', price: 1200, cat: '꾸미기', later: true },
-  ],
-  // 땀방울 상점(B2 4-2): 겉모습 3벌 각 400, 인증 틀 2개 각 100, 미니맵 테마 1개 200. 보유 상한 800
+  // 돈으로 사는 것은 완성 코디 세트뿐이다(2026-11-26 사용자 결정, A11 2장). 한 번 사면 계속 가진다. 결제는 아직 없어 값표를 누르면 "곧 열려요"만 보인다.
+  //   능력치가 붙은 장비·색만 바꾼 옷(배색)·땀방울로 파는 것은 돈으로 팔지 않는다(한 아이템에 값은 하나).
+  money: SETS_LIST(),
+  // 땀방울 상점(B2 4-2, 2026-11-26 A11 값): 낱개 옷 400, 배색 250, 머리 소품 200, 신발 색 150, 양말 색 100, 인증 틀 100, 지도 테마 200. 보유 상한 800
   sweat: [
-    { id: 'outfit-dawn', name: '새벽 배색 러닝복', price: 400, cat: '러닝복' },
-    { id: 'outfit-sunset', name: '노을 배색 러닝복', price: 400, cat: '러닝복' },
-    { id: 'outfit-winter', name: '밤길 배색 러닝복', price: 400, cat: '러닝복' },
-    { id: 'outfit-river-mint', name: '강변 민트 배색 러닝복', price: 400, cat: '러닝복' },
-    { id: 'outfit-cherry-pink', name: '벚꽃 분홍 배색 러닝복', price: 400, cat: '러닝복', hidden: true },
-    { id: 'outfit-maple', name: '단풍 주황 배색 러닝복', price: 400, cat: '러닝복' },
-    { id: 'outfit-dawn-slate', name: '새벽 회청 배색 러닝복', price: 400, cat: '러닝복', hidden: true },
-    { id: 'outfit-forest', name: '숲길 초록 배색 러닝복', price: 400, cat: '러닝복', hidden: true },
-    { id: 'outfit-city-mono', name: '도심 흑백 배색 러닝복', price: 400, cat: '러닝복' },
-    { id: 'frame-cloud', name: '구름 인증 틀', price: 100, cat: '꾸미기' },
-    { id: 'frame-cherry-s', name: '벚꽃 인증 틀', price: 100, cat: '꾸미기' },
-    { id: 'frame-night-river', name: '강변 야경 틀', price: 100, cat: '꾸미기' },
-    { id: 'frame-first-snow', name: '첫눈 틀', price: 100, cat: '꾸미기' },
-    { id: 'frame-autumn-leaves', name: '단풍 틀', price: 100, cat: '꾸미기' },
-    { id: 'frame-night-s', name: '야경 지도 테마', price: 200, cat: '꾸미기' },
-    { id: 'frame-map-dawn', name: '새벽 지도 테마', price: 200, cat: '꾸미기' },
-    { id: 'frame-map-sunset', name: '노을 지도 테마', price: 200, cat: '꾸미기' },
-    { id: 'frame-map-snow', name: '눈길 지도 테마', price: 200, cat: '꾸미기' },
+    { id: 'outfit-dawn', name: '새벽 배색 러닝복', price: 250, cat: '러닝복' },
+    { id: 'outfit-sunset', name: '노을 배색 러닝복', price: 250, cat: '러닝복' },
+    { id: 'outfit-winter', name: '밤길 배색 러닝복', price: 250, cat: '러닝복' },
+    { id: 'outfit-river-mint', name: '강변 민트 배색 러닝복', price: 250, cat: '러닝복' },
+    { id: 'outfit-cherry-pink', name: '벚꽃 분홍 배색 러닝복', price: 250, cat: '러닝복', hidden: true },
+    { id: 'outfit-maple', name: '단풍 주황 배색 러닝복', price: 250, cat: '러닝복' },
+    { id: 'outfit-dawn-slate', name: '새벽 회청 배색 러닝복', price: 250, cat: '러닝복', hidden: true },
+    { id: 'outfit-forest', name: '숲길 초록 배색 러닝복', price: 250, cat: '러닝복', hidden: true },
+    { id: 'outfit-city-mono', name: '도심 흑백 배색 러닝복', price: 250, cat: '러닝복' },
+    { id: 'outfit-charcoal-sage', name: '차콜 세이지', price: 400, cat: '러닝복' },
+    { id: 'head-cap-cream', name: '크림 러닝 캡', price: 200, cat: '소품' },
+    // 양말 색 3종은 감춘다(2026-11-26 본기지: 양말이 보이는 그림이 적어 사도 안 보일 수 있다. 카탈로그에는 남김)
+    { id: 'socks-navy', name: '남색 양말', price: 100, cat: '소품', hidden: true },
+    { id: 'socks-charcoal', name: '차콜 양말', price: 100, cat: '소품', hidden: true },
+    { id: 'socks-sage', name: '세이지 양말', price: 100, cat: '소품', hidden: true },
+    { id: 'frame-cloud', name: '인증 카드 테두리 · 구름', price: 100, cat: '꾸미기' },
+    { id: 'frame-cherry-s', name: '인증 카드 테두리 · 벚꽃', price: 100, cat: '꾸미기' },
+    { id: 'frame-night-river', name: '인증 카드 테두리 · 강변 야경', price: 100, cat: '꾸미기' },
+    { id: 'frame-first-snow', name: '인증 카드 테두리 · 첫눈', price: 100, cat: '꾸미기' },
+    { id: 'frame-autumn-leaves', name: '인증 카드 테두리 · 단풍', price: 100, cat: '꾸미기' },
+    { id: 'frame-night-s', name: '훈련 지도 · 야경', price: 200, cat: '꾸미기' },
+    { id: 'frame-map-dawn', name: '훈련 지도 · 새벽', price: 200, cat: '꾸미기' },
+    { id: 'frame-map-sunset', name: '훈련 지도 · 노을', price: 200, cat: '꾸미기' },
+    { id: 'frame-map-snow', name: '훈련 지도 · 눈길', price: 200, cat: '꾸미기' },
     { id: 'patch-crew-wave', name: '물결 크루 패치', price: 150, cat: '패치' },
     { id: 'patch-crew-mountain', name: '산길 크루 패치', price: 150, cat: '패치' },
     { id: 'patch-crew-bolt', name: '러닝화 크루 패치', price: 150, cat: '패치' },
@@ -185,8 +206,9 @@ export const SHOP = {
   later: ['펫 러닝 조끼', '시즌 패스(검토 중)', '편의 기능'],
 };
 
-/** 아직 없는 아이템을 어떻게 얻는지(2026-11-24 6차): shop 상점에서 산다 · soon 상점에 곧 열린다 · closed 지금 얻을 길이 없다(목록에서 감춘다) · earn 달려서 받는다(how를 보여 준다) */
+/** 아직 없는 아이템을 어떻게 얻는지(2026-11-24 6차, 11-26 set 더함): set 완성 코디 세트로만 · shop 상점에서 산다 · soon 상점에 곧 열린다 · closed 지금 얻을 길이 없다(목록에서 감춘다) · earn 달려서 받는다(how를 보여 준다) */
 export function acquireOf(item) {
+  if (item.set) { const set = setById(item.set); return { kind: 'set', set, how: item.how }; }   // 완성 코디 세트로만(돈, 결제 준비 중)
   const products = [...SHOP.money, ...SHOP.sweat].filter(p => p.id === item.id);
   if (products.length || item.source === 'shop') {
     if (!products.length || products.every(p => p.hidden)) return { kind: 'closed' };

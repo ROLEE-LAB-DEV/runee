@@ -14,7 +14,9 @@ import { SHOE_TINTS } from './shoe-tints.js';
 import { assetUrl } from './asset-url.js';
 import { personOf, wholeSrc, wholeId, maskSrc, glassesSrc, glassesBox, clothSrc, zoneSrc, bibSrc, statsOf, clothStatsOf, bibOf, setWholeMode, wholeModeOf, runnersOf, lookForPerson, PEOPLE as WHOLE_PEOPLE } from './whole.js';
 import { tintCanvas, tintCloth, drawBib, drawPatch, OUTFIT_PALETTES, hexToLab } from './tint.js';
-import { hasKit, kitOfOutfit, isKitBase, KITS, jacketReady, setJacketData } from './jacket.js';
+import { hasKit, kitOfOutfit, isKitBase, KITS, jacketReady, setJacketData, kitReady } from './jacket.js';
+import { coordiOf, isHead, headSrc, COORDI, HEADS } from './coordi.js';
+export { kitReady, COORDI, HEADS };
 export { jacketReady, setJacketData };
 export { setWholeMode, wholeModeOf, WHOLE_PEOPLE, personOf, runnersOf, lookForPerson, assetUrl };
 // 전신 완성 그림(whole.js)은 달리기 8컷 돌림을 쓰지 않는다(대표 동작 1장 + 몸 흔들림)
@@ -64,11 +66,18 @@ export function resolve(ch, pose = 'stand', size = 400) {
   const hairColor = ch.look.hairColor || 'black', skin = ch.look.skin || P.skin;
   // 옷 배색(ch.outfit = 'basic'|'dawn'|'sunset'|'winter')·신발 색(겉모습 skinColors.shoes, 없으면 성능 신발 색)·가슴 번호표(ch.bib = 번호)
   const outfit = kit ? (OUTFIT_PALETTES[ch.outfit] ? ch.outfit : KITS[kit].outfit) : (!kitName && OUTFIT_PALETTES[ch.outfit] ? ch.outfit : 'basic');   // 한 벌 옷의 배색 이름은 그 옷 그림이 있을 때만 쓴다
-  const shoeHex = (clothStatsOf(rid) && (ch.skinColors?.shoes ?? SHOE_TINTS[ch.equipped?.shoes])) || null;
+  // 코디(2026-11-26): 한 벌 옷에 맞춘 신발·밑창·양말 색. 이용자가 고른 신발·양말 색(겉모습)이 있으면 그것이 먼저다(신발 색을 바꾸면 밑창 색은 뺀다).
+  const coordi = kit ? coordiOf(KITS[kit].outfit) : null;
+  const pickedShoes = ch.skinColors?.shoes ?? null;
+  const shoeHex = (clothStatsOf(rid) && (pickedShoes ?? coordi?.shoes ?? SHOE_TINTS[ch.equipped?.shoes])) || null;
+  const soleHex = clothStatsOf(rid) && !pickedShoes ? coordi?.sole ?? null : null;
+  const socksHex = (clothStatsOf(rid) && (ch.skinColors?.socks ?? coordi?.socks)) || null;
+  // 머리 소품(ch.head = 'beanie-ivory'|'cap-black'|'cap-cream'): 모든 옷에서 같은 덧그림을 얹는다
+  const head = isHead(ch.head) ? ch.head : null;
   // 가슴 패치(ch.patch = 카탈로그 patch-* id)는 번호표와 같은 자리라 하나만 그린다(패치가 먼저). 번호표 자리가 없는 그림이면 달지 않는다.
   const patch = ch.patch && /^patch-[a-z0-9-]+$/.test(ch.patch) && bibOf(rid) ? ch.patch : null;
   const bib = !patch && ch.bib && bibOf(rid) ? String(ch.bib).slice(0, 5) : null;
-  return { whole: true, person, id: rid, jacket, kit, patch, src: wholeSrc(person, ch.stage, pose, false, kit), srcSmall: wholeSrc(person, ch.stage, pose, true, kit), baseSrc: wholeSrc(person, ch.stage, pose), baseSrcSmall: wholeSrc(person, ch.stage, pose, true), pose, character: ch,
+  return { whole: true, person, id: rid, baseId: id, jacket, kit, patch, soleHex, socksHex, head, src: wholeSrc(person, ch.stage, pose, false, kit), srcSmall: wholeSrc(person, ch.stage, pose, true, kit), baseSrc: wholeSrc(person, ch.stage, pose), baseSrcSmall: wholeSrc(person, ch.stage, pose, true), pose, character: ch,
     hairColor, skin, baseSkin: P.skin, glasses, lens: null, outfit, shoeHex, bib, exactLook: (ch.look.eyewear !== 'glasses' || glasses) };
 }
 
@@ -109,10 +118,10 @@ const lookCache = new Map();   // 키: 그림 경로|머리색|피부|안경 →
 const LOOK_CACHE_MAX = 48;
 function wholeLook(r, small) {
   const src = small ? r.srcSmall : r.src;
-  const dressed = (r.outfit !== 'basic' && !isKitBase(r.outfit)) || r.shoeHex || r.bib || r.patch;   // 재킷은 그림 자체가 다르다(배색 칠하기는 아직 없음)
-  const plain = r.hairColor === 'black' && r.skin === r.baseSkin && !r.glasses && !dressed;
+  const dressed = (r.outfit !== 'basic' && !isKitBase(r.outfit)) || r.shoeHex || r.soleHex || r.socksHex || r.bib || r.patch;   // 재킷은 그림 자체가 다르다(배색 칠하기는 아직 없음)
+  const plain = r.hairColor === 'black' && r.skin === r.baseSkin && !r.glasses && !dressed && !r.head;
   if (plain) return loadImg(src);
-  const key = [src, r.hairColor, r.skin, r.glasses ? 'g' : '', r.jacket ? 'j:' + r.outfit : r.outfit, r.shoeHex || '', r.bib || '', r.patch || ''].join('|');
+  const key = [src, r.hairColor, r.skin, r.glasses ? 'g' : '', r.jacket ? 'j:' + r.outfit : r.outfit, r.shoeHex || '', r.soleHex || '', r.socksHex || '', r.head || '', r.bib || '', r.patch || ''].join('|');
   if (!lookCache.has(key)) {
     const job = (async () => {
       const [im, mask, gl] = await Promise.all([loadImg(src), loadImg(maskSrc(r.id)), r.glasses ? loadImg(glassesSrc(r.id)) : null]);
@@ -124,9 +133,14 @@ function wholeLook(r, small) {
       if (dressed && clothStatsOf(r.id)) {
         const [cloth, zone, bibImg, patchImg] = await Promise.all([loadImg(clothSrc(r.id)), loadImg(zoneSrc(r.id)),
           r.bib || r.patch ? loadImg(bibSrc(r.pose)) : null, r.patch ? loadImg(patchSrc(r.patch, r.pose)).catch(() => null) : null]);
-        tintCloth(c, cloth, zone, { palette: OUTFIT_PALETTES[r.outfit], shoe: r.shoeHex ? hexToLab(r.shoeHex) : null, stats: clothStatsOf(r.id) });
+        tintCloth(c, cloth, zone, { palette: OUTFIT_PALETTES[r.outfit], shoe: r.shoeHex ? hexToLab(r.shoeHex) : null,
+          sole: r.soleHex ? hexToLab(r.soleHex) : null, socks: r.socksHex ? hexToLab(r.socksHex) : null, mask, stats: clothStatsOf(r.id) });
         if (bibImg && r.bib) drawBib(c, bibImg, cloth, bibOf(r.id), r.bib);
         else if (bibImg && patchImg) drawPatch(c, patchImg, bibImg, cloth, bibOf(r.id));   // 패치 그림이 안 불러와지면 패치만 빠진다
+      }
+      if (r.head) {   // 머리 소품은 맨 위(안경 테 위로). 덧그림이 안 불러와지면 소품만 빠진다
+        const hd = await loadImg(headSrc(r.baseId, r.head)).catch(() => null);
+        if (hd) g.drawImage(hd, 0, 0, c.width, c.height);
       }
       return c;
     })();

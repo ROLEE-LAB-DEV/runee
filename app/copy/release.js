@@ -23,6 +23,7 @@ export const release = {
   // 심사자용 견본(설정 맨 아래, 빌드 번호를 7번 누르면 열려요)
   reviewTitle: '심사자용 견본',
   reviewHint: '달리지 않고도 성장·인증·대결·친선전을 볼 수 있게 견본을 넣어요.',
+  reviewHintBasic: '달리지 않고도 성장·인증·대결을 볼 수 있게 견본을 넣어요.',
   reviewRuns: '견본 기록 넣기',
   reviewRunsConfirm: '이 기기에 저장한 runee 자료를 몇 주 달린 사람의 견본 자료로 바꿔요.',
   reviewFriend: '견본 친구 러너 넣기',

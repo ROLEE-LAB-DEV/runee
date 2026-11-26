@@ -71,7 +71,6 @@ function drawSceneCard(g, data, { hideNames, runners, medal, scene, sceneKey }) 
   g.beginPath(); g.roundRect(60, top - 40, 960, bandBottom - top + 40, 30); g.fill();
   if (me.rank > 3) {
     const figure = drawRunner(g, runners.get(me.id), 880, bandBottom - 6, 220, 190);
-    if (medal && figure) g.drawImage(medal, 880 - 24, figure.top + figure.height * .36, 48, 48);
     write(g, me.name, 100, top + 4, 28, '#d6cce7', { width: 420 });
   }
   write(g, copy.personalFinish, 100, top + 44, 30, '#d6cce7');
@@ -125,7 +124,6 @@ export function drawBattleCard(data, { hideNames = true, runners = new Map(), me
   if (me.rank > 3) {
     box(g, 110, 800, 860, 390, 30, '#332b55');
     const figure = drawRunner(g, runners.get(me.id), 705, 1176, 390, 360);
-    if (medal && figure) g.drawImage(medal, 673, figure.top + figure.height * .36, 64, 64);
     write(g, me.name, 152, 900, 34, soft, { width: 370 });
   }
   const labelY = me.rank <= 3 ? 1085 : 974;

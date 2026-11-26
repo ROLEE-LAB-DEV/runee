@@ -1,4 +1,5 @@
 // "문제 보내기" 진단 파일. 넣는 것: 빌드 번호, 폰 기종·안드로이드 버전·웹뷰 버전, 화면 크기, 최근 오류, 헬스 가져오기 요약(개수·기록 방식별·출처별).
+// 2026-11-26: 비공개 시험 숫자(core/trial-stats.js summary)는 settings.js가 diag.trial로 덧붙인다(옷·상품 id와 횟수·날짜만).
 // 넣지 않는 것: 건강 기록 내용(날짜·거리·시간·심박), 달린 길, 캐릭터·펫 이름, 어떤 자료의 값도 아니다. 보내기 전에 화면에 그대로 보여 준다.
 import { readBuildInfo } from './build-info.js';
 import { readErrors } from './error-log.js';

@@ -1,6 +1,6 @@
 import { voice } from '../copy/voice.js';
 import { assetUrl } from '../character/asset-url.js';
-import { badge, button, card, h, icon, loadCss, note, section, soon } from '../core/ui.js';
+import { badge, button, card, h, icon, loadCss, note, section, sheet, soon } from '../core/ui.js';
 import { STATS, dateKo, timeRewardLine } from '../core/labels.js';
 import { collectionLine } from '../core/medals.js';
 import { addRunOnce, buildRun, computeStats, formatDuration, formatKm, formatPace, localIsoTime, playbackDistance, prepareRoute, timeAt, visibleRoute } from './lib/geo.js';
@@ -26,11 +26,17 @@ import { resolveRunnerType } from './lib/runner-type.js';
 import { CERT_EXPORT } from '../copy/run-8.js';
 import { shareDays, sync as syncBadges } from '../core/badges.js';
 import { recordDay } from '../core/kst.js';
+import { noteExport } from '../core/trial-stats.js';
 import { GROWTH, LIMITS } from '../copy/ko.js';
 import { josa } from '../copy/josa.js';
 import { reasonText } from '../copy/engine-text.js';
 import { ensure as ensurePermission } from '../core/permissions.js';
 import * as native from '../core/native.js';
+import { nativeGeo } from '../core/native-track.js';
+import { gate as ageGate } from '../core/friends.js';
+import { friends as AGE_TEXT } from '../copy/friends.js';
+import { track as TRACK } from '../copy/track.js';
+import { processTrack } from './lib/track.js';
 import { healthImportBody } from '../core/health-ui.js';
 import { FRAMES, MAP_THEMES, ownedSkinIds, resolveSkins, themeName, visibleSkins, preloadFrameSkin, watchMapTheme } from './lib/skins.js';
 import { fixFutureSampleRun, isSampleRouteCandidate, loadSampleRoute, sampleStartMs } from './lib/sample-route.js';
@@ -41,7 +47,7 @@ const maps = createMapStore({ baseUrl: new URL('mapdata/', import.meta.url).href
 const attribution = '© OpenStreetMap contributors';
 // replaceChildren/append는 null·false를 글자로 찍어 버린다. 비어 있는 자리는 걸러서 넘긴다.
 const cleanKids = (...items) => items.flat().filter(item => item !== null && item !== undefined && item !== false && item !== '');
-const noRoute = '달린 길이 없는 기록이에요. 실내 달리기일 수 있어요.';
+const noRoute = TRACK.noRoute;
 const sampleRouteNotice = '견본 길이에요.';
 const restArt = new URL('../assets/ui/empty-rest-day.png', import.meta.url);
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -354,16 +360,27 @@ function createPlayback({ seconds = 8, clock, speeds = [1], draw, onPlay, sceneA
   };
 }
 
+// 위치 기록기는 화면을 옮겨도 이어지게 한 번만 만든다(폰 앱은 화면이 꺼져도 서비스가 기록한다). 기록 중이 아니면 화면을 떠날 때 멈춘다.
+let sharedRecorder = null;
+let sharedGeo;
+function trackRecorder(ctx) {
+  if (sharedGeo === undefined) sharedGeo = nativeGeo() ?? null;
+  if (sharedGeo) sharedGeo.provider = ctx.store.get('settings')?.locationMode === 'gps' ? 'gps' : 'auto';   // 시험 스위치(설정). 폰 서비스가 다음 달리기부터 읽는다
+  sharedRecorder ??= createRecorder({ ctx, geo: sharedGeo ?? undefined });
+  return sharedRecorder;
+}
+
 function importPanel(ctx, signal, openRun, empty = false) {
   const status = h('div', { role: 'status', 'aria-live': 'polite' });
   const announce = (message, action) => status.replaceChildren(message ? card(note(message), action) : '');
-  const samples = h('div', { class: 'j4-actions', hidden: empty }, h('p', { class: 'j4-caption' }, '견본 기록을 불러오는 중이에요.'));
+  const samples = h('div', { class: 'j4-actions' }, h('p', { class: 'j4-caption' }, '견본 기록을 불러오는 중이에요.'));
   let busy = false;
   let askingLocation = false;
   let unsavedGps;
   let timer;
   let displayedNotices;
-  const recorder = createRecorder({ ctx });
+  const recorder = trackRecorder(ctx);   // 폰 앱이면 화면이 꺼져도 기록하는 앞 단계 서비스, 아니면 브라우저 위치 읽기
+  const geo = sharedGeo;
   const noticeStrip = recordingNoticeStrip(signal);
   const beforeRun = h('div', { class: 'j4-notice-stack' });
   function showBeforeRun() {
@@ -372,6 +389,8 @@ function importPanel(ctx, signal, openRun, empty = false) {
   }
   showBeforeRun();
   const recorded = h('p', { class: 'j4-recording rn-num' });
+  // 남은 기록을 확인하는 동안과 복구 선택이 열려 있는 동안은 새 기록을 시작하지 못한다(복구할 기록을 덮어쓰지 않게, 2026-11-25 코드 검수 2)
+  let recoveryHold = Boolean(geo);
   const recorderMessage = h('p', { class: 'j4-caption', role: 'status' });
   const begin = button('시작', async () => {
     if (askingLocation || signal.aborted) return;
@@ -383,7 +402,7 @@ function importPanel(ctx, signal, openRun, empty = false) {
     try {
       const allowed = await ensurePermission(ctx, 'route', { signal });
       if (signal.aborted) return;
-      if (allowed) { recorder.start(); beforeRun.replaceChildren(); }
+      if (allowed) { recorder.start(); beforeRun.replaceChildren(); void batteryOnce(); }
       else announce('위치 없이도 견본 기록·파일 가져오기를 쓸 수 있어요.');
     } catch {
       if (!signal.aborted) announce('위치 기록을 시작하지 못했어요. 다시 시도해 주세요.');
@@ -392,20 +411,33 @@ function importPanel(ctx, signal, openRun, empty = false) {
       if (!signal.aborted) updateButtons();
     }
   });
-  const pause = button('일시 정지', () => {
+  const pause = button('일시 정지', async () => {
     if (recorder.state.status === 'paused') recorder.resume();
-    else recorder.pause();
+    else { await recorder.flush(); recorder.pause(); }
   });
-  const stop = button('종료', () => {
+  // 끝내기는 실수로 누르기 쉬워서 두 번 눌러야 한다(첫 번째 누름 뒤 3초 안에 한 번 더)
+  let stopArmed = 0;
+  const stop = button('종료', async () => {
+    if (!stopArmed || Date.now() - stopArmed > 3000) {
+      stopArmed = Date.now();
+      stop.textContent = TRACK.stopAsk;
+      setTimeout(() => { if (stopArmed && Date.now() - stopArmed >= 2900) { stopArmed = 0; stop.textContent = '종료'; } }, 3000);
+      return;
+    }
+    stopArmed = 0;
+    stop.textContent = '종료';
+    stop.disabled = true;
+    await recorder.flush();   // 서비스에 남은 마지막 위치점까지 가져온 뒤 끝낸다
     const { points, durationSec, notices } = recorder.stop();
-    const { startedAt } = recorder.state;
+    const { startedAt, id: trackId } = recorder.state;
     try {
       const route = prepareRoute(points);
       if (!route.ok || route.totalM <= 0) throw new Error('저장하기엔 달린 거리가 너무 짧아요.');
-      save(buildRun({ source: 'gps', startedAt, points, durationSec, key: startedAt, title: '지금 달린 길', recordingMethod: 'active' }), notices);
+      save(buildRun({ source: 'gps', startedAt, points, durationSec, key: startedAt, title: '지금 달린 길', recordingMethod: 'active' }), notices, { fromTrack: trackId });
     } catch (error) {
       noticeStrip.show(notices);
       announce(error.message);
+      if (geo) announce(error.message, button(TRACK.discardYes, () => void discardTrack().then(() => announce(''))));
     }
   });
   const file = h('input', { type: 'file', accept: '.gpx,.csv', 'aria-label': 'GPX 또는 CSV 파일', onchange: () => {
@@ -417,7 +449,7 @@ function importPanel(ctx, signal, openRun, empty = false) {
   function updateButtons() {
     const recording = recorder.state.status === 'recording';
     const paused = recorder.state.status === 'paused';
-    begin.disabled = busy || askingLocation || Boolean(unsavedGps) || recording || paused;
+    begin.disabled = busy || askingLocation || recoveryHold || Boolean(unsavedGps) || recording || paused;
     pause.disabled = !recording && !paused;
     pause.textContent = paused ? '이어서 기록' : '일시 정지';
     stop.disabled = !recording && !paused && !recorder.state.points.length;
@@ -429,7 +461,7 @@ function importPanel(ctx, signal, openRun, empty = false) {
     recorded.textContent = `${formatDuration(seconds)} · ${formatKm(distance)} km`;
   }
 
-  const unsubscribe = recorder.onUpdate(state => {
+  const render = state => {
     if (state.notices !== displayedNotices) {
       displayedNotices = state.notices;
       noticeStrip.show(displayedNotices);
@@ -437,29 +469,92 @@ function importPanel(ctx, signal, openRun, empty = false) {
     updateButtons();
     ctx.ui?.soundHold?.(state.status === 'recording' || state.status === 'paused');   // 기록 중에는 효과음과 배경음악을 쉰다
     readout(state.durationSec, state.distanceM);
-    const message = state.error || state.warning || (state.status === 'recording' ? '위치를 기록하고 있어요.' : '');
+    const message = state.error || state.warning || (state.status === 'recording' ? (state.signal === 'tracking' ? TRACK.tracking : TRACK.waiting) : '');
     if (recorderMessage.textContent !== message) recorderMessage.textContent = message;
     clearInterval(timer);
     if (state.status === 'recording') {
       const sampledAt = performance.now();
       timer = setInterval(() => readout(state.durationSec + (performance.now() - sampledAt) / 1000, state.distanceM), 250);
     }
-  });
+  };
+  const unsubscribe = recorder.onUpdate(render);
   signal.addEventListener('abort', () => {
     unsubscribe();
     clearInterval(timer);
-    recorder.stop({ check: false });
-    ctx.ui?.soundHold?.(false);
+    // 기록 중이거나 일시 정지 중이면 화면을 옮겨도 이어진다(기록기는 하나뿐이다). 아니면 멈춘다.
+    if (!['recording', 'paused'].includes(recorder.state.status)) { recorder.stop({ check: false }); ctx.ui?.soundHold?.(false); }
   }, { once: true });
   document.addEventListener('visibilitychange', () => {
+    if (geo?.background) return;   // 폰 앱은 화면이 꺼져도 서비스가 계속 기록하므로 멈추지 않는다
     if (!document.hidden || recorder.state.status !== 'recording') return;
     recorder.pause();
     recorderMessage.textContent = '화면을 벗어나 일시 정지했어요. 돌아오면 이어서 기록할 수 있어요.';
   }, { signal });
   readout(0, 0);
   updateButtons();
+  if (recorder.state.status !== 'idle') render(recorder.state);   // 화면을 옮겼다 돌아와도 기록 중인 달리기가 그대로 보인다
 
-  function save(run, notices = []) {
+  async function discardTrack(id) { if (geo) await geo.discard(id); }
+
+  // 앱이 죽었다 다시 열려도 남아 있는 달리기: 이어 달리기 / 저장 / 버리기
+  const recovery = h('div', { class: 'j4-stack' });
+  async function checkRecovery() {
+    if (!geo || ['recording', 'paused'].includes(recorder.state.status)) { recoveryHold = false; return; }
+    if (ageGate(ctx.store.get('profile')) === 'under') {   // 만 14세 미만: 남은 위치 원본은 복구하지 않고 지운다
+      await geo.discard();
+      recoveryHold = false;
+      updateButtons();
+      return;
+    }
+    const found = await geo.recover();
+    if (signal.aborted || ['recording', 'paused'].includes(recorder.state.status)) { recoveryHold = false; return; }
+    if (found?.failed) {   // 읽지 못했다: 남은 기록이 없는 것으로 보지 않고 다시 시도하게 한다
+      recovery.replaceChildren(card(h('p', {}, TRACK.recoverReadFail), h('div', { class: 'j4-actions' }, button(TRACK.recoverRetry, () => { recovery.replaceChildren(); void checkRecovery(); }))));
+      updateButtons();
+      return;
+    }
+    if (!found) { recoveryHold = false; updateButtons(); return; }
+    const args = { id: found.id, startedAt: found.startedAt, startTs: found.startTs, pointsRaw: found.points ?? [], events: found.events ?? [] };
+    if (found.serviceRunning && found.state !== 'ended') {   // 서비스가 아직 기록 중이다: 복구 대신 기록 중 화면으로 다시 붙는다
+      recoveryHold = false;
+      recorder.attach(args);
+      updateButtons();
+      return;
+    }
+    recorder.restore(args);   // 일시 정지 상태로 불러와 시간·거리를 읽고, 이어 달리기는 resume()
+    const summary = TRACK.recoverBody(formatDuration(recorder.state.durationSec), formatKm(recorder.state.distanceM));
+    const done = () => { recovery.replaceChildren(); recoveryHold = false; updateButtons(); };
+    const askDiscard = () => recovery.replaceChildren(card(h('p', {}, TRACK.discardAsk), h('div', { class: 'j4-actions' },
+      button(TRACK.discardYes, async () => { recorder.stop({ check: false }); await discardTrack(found.id); done(); announce(''); }), button(TRACK.discardNo, show))));
+    const saveIt = () => {
+      const { points, durationSec } = recorder.stop({ check: false });
+      try {
+        const route = prepareRoute(points);
+        if (!route.ok || route.totalM <= 0) throw new Error(TRACK.recoverShort);
+        save(buildRun({ source: 'gps', startedAt: found.startedAt, points, durationSec, key: found.startedAt, title: '지금 달린 길', recordingMethod: 'active' }), [], { fromTrack: found.id });
+        done();
+      } catch (error) { show(); announce(error.message); }
+    };
+    function show() {
+      recovery.replaceChildren(card(h('h3', { class: 'rn-item__title' }, TRACK.recoverTitle), h('p', { class: 'rn-item__sub rn-num' }, summary),
+        h('div', { class: 'j4-actions' }, button(TRACK.recoverContinue, () => { done(); recorder.resume(); }, 'primary'), button(TRACK.recoverSave, saveIt), button(TRACK.recoverDiscard, askDiscard))));
+    }
+    show();
+    updateButtons();
+  }
+  void checkRecovery().catch(() => { recoveryHold = false; updateButtons(); });
+
+  // 배터리 안내: 처음 기록할 때 한 번, 배터리 최적화 예외가 아닐 때만(강제로 요청하지 않는다)
+  async function batteryOnce() {
+    if (!geo || ctx.store.get('settings')?.batteryAsked) return;
+    const status = await geo.battery();
+    if (!status || status.ignoring) return;
+    ctx.store.set('settings', { ...(ctx.store.get('settings') ?? {}), batteryAsked: true });
+    sheet({ title: TRACK.batteryTitle, body: [h('p', {}, TRACK.batteryBody), h('p', { class: 'rn-sub' }, TRACK.batteryHow(String(status.manufacturer ?? '')))],
+      actions: [{ label: TRACK.batteryOpen, cls: 'primary', onclick: () => { void geo.openBatterySettings(); } }, { label: TRACK.batteryLater }] });
+  }
+
+  function save(run, notices = [], opts = {}) {
     if (signal.aborted) return;
     const result = addRunOnce(ctx.store, run);
     if (result.error) {
@@ -467,11 +562,12 @@ function importPanel(ctx, signal, openRun, empty = false) {
       if (run.source === 'gps') {
         unsavedGps = run;
         updateButtons();
-        announce(result.error, button('다시 저장', () => save(unsavedGps)));
+        announce(result.error, button('다시 저장', () => save(unsavedGps, [], opts)));
       } else announce(result.error);
       return;
     }
     unsavedGps = undefined;
+    if (opts.fromTrack) void discardTrack(typeof opts.fromTrack === 'string' ? opts.fromTrack : undefined);   // 저장을 마친 뒤에만 점 파일을 지운다(같은 기록은 한 번만 저장된다)
     openRun(result.run, result.added ? '' : '이미 가져온 기록이에요', notices);
   }
 
@@ -544,24 +640,21 @@ function importPanel(ctx, signal, openRun, empty = false) {
     if (!signal.aborted) samples.replaceChildren(h('p', { class: 'j4-caption' }, '견본 목록을 열지 못했어요.'));
   });
 
-  const samplePicker = empty ? h('section', { class: 'rn-empty' },
-    h('img', { class: 'rn-empty__art', src: restArt.href, alt: '' }),
-    h('h2', { class: 'rn-empty__title' }, voice('emptyToday')),
-    button('견본으로 해 보기', event => {
-      samples.hidden = !samples.hidden;
-      event.currentTarget.setAttribute('aria-expanded', String(!samples.hidden));
-    }, 'primary lg'), samples) : card(h('h3', {}, '견본 기록 고르기'), samples);
-  if (empty) samplePicker.querySelector('button').setAttribute('aria-expanded', 'false');
-  return h('div', { class: 'j4-stack' }, samplePicker, status,
+  const samplePicker = card(h('h3', {}, '견본 기록 고르기'), samples);
+  // 처음 보이는 것: 워치 기록 가져오기 / 이 폰으로 기록하기. 견본·파일 가져오기는 아래 "더 보기"로 내렸다.
+  const more = h('details', { class: 'rn-card j4-more' },
+    h('summary', { class: 'rn-item__title' }, TRACK.moreTitle, ' ', h('span', { class: 'rn-cap' }, TRACK.moreHint)),
+    h('div', { class: 'j4-stack' }, samplePicker,
+      h('div', { class: 'rn-item__body j4-stack' }, h('h3', { class: 'rn-item__title' }, 'GPX 파일 불러오기'),
+        h('p', { class: 'rn-item__sub' }, 'GPX와 CSV 파일을 읽을 수 있어요.'), file)));
+  return h('div', { class: 'j4-stack' }, recovery, status,
     card(h('div', { class: 'rn-list j4-import-list' },
+      h('div', { class: 'rn-item' }, h('div', { class: 'rn-item__body j4-stack' }, h('h3', { class: 'rn-item__title' }, TRACK.watchTitle), ...healthImportBody(ctx, { signal }))),
       h('div', { class: 'rn-item' }, h('div', { class: 'rn-item__body j4-stack' },
-        h('h3', { class: 'rn-item__title' }, 'GPX 파일 불러오기'),
-        h('p', { class: 'rn-item__sub' }, 'GPX와 CSV 파일을 읽을 수 있어요.'), file)),
-      h('div', { class: 'rn-item' }, h('div', { class: 'rn-item__body j4-stack' },
-        h('div', { class: 'j4-row' }, h('h3', { class: 'rn-item__title' }, '지금 달리며 기록하기'), badge('실험 기능', 'primary')),
-        h('p', { class: 'rn-item__sub' }, '화면을 켜 둔 동안만 기록돼요.'),
-        beforeRun, noticeStrip.element, recorded, recorderMessage, h('div', { class: 'j4-actions' }, begin, pause, stop))),
-      h('div', { class: 'rn-item' }, h('div', { class: 'rn-item__body j4-stack' }, h('h3', { class: 'rn-item__title' }, '헬스 커넥트 연결'), ...healthImportBody(ctx, { signal }))))));
+        h('h3', { class: 'rn-item__title' }, TRACK.phoneTitle),
+        h('p', { class: 'rn-item__sub' }, native.isNative() ? TRACK.phoneHint : TRACK.phoneHintWeb),
+        beforeRun, noticeStrip.element, recorded, recorderMessage, h('div', { class: 'j4-actions' }, begin, pause, stop))))),
+    more);
 }
 
 function routePrivacyMessage(route) {
@@ -1009,6 +1102,8 @@ function growthCard(run, ctx, signal, share, pauseMap) {
   if (run.applied) alreadyApplied();
   // 가입 전 기록: 성장에 넣지 않고 내 평소 달리기를 아는 데만 쓴다(2026-11-22)
   else if (run.past) content.append(h('p', {}, '가입 전 기록이에요.'), h('p', { class: 'j4-caption' }, '평소 수준을 아는 데만 써요.'));
+  // 견본 기록: 보여 주기용이라 성장·땀방울·선물·목표에 넣지 않는다(2026-11-24)
+  else if (run.source === 'sample') content.append(h('p', {}, '견본 기록이에요.'), h('p', { class: 'j4-caption' }, '성장에는 반영하지 않아요. 내 달리기로 해 보세요.'));
   else content.append(apply, error);
   return card(h('h2', { class: 'rn-h3' }, '오늘의 성장'), content);
 }
@@ -1138,7 +1233,9 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     ends.input.checked = sheetEnds.input.checked;
     routeChanged();
   });
-  const hideAll = switchRow('길 전체 가리기', false, routeChanged);
+  // 만 14세 미만은 내 달린 길을 공유하지 않는다(길 전체 가리기를 켜 두고 끌 수 없다). 견본 길은 내 위치가 아니라 그대로 쓴다.
+  const forceHide = !isSampleRoute && ageGate(ctx.store.get('profile')) === 'under';
+  const hideAll = switchRow('길 전체 가리기', forceHide, routeChanged);
   const hideNames = switchRow('장소 이름 가리기', true, routeChanged);
   // 장착한 메달의 그림을 인증에 넣는다(기본 켬).
   const equippedMedal = ctx.medals?.earned?.().find(medal => medal.id === ctx.store.get('character')?.equipped?.charm) ?? null;
@@ -1222,16 +1319,18 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     fadeFrame = undefined;
     mapOpacity = 1;
     const distance = Number(meters.value);
-    ends.label.textContent = `출발·도착 가리기 · 약 ${distance}m`;
     ends.input.disabled = !hasRoute || hideAll.input.checked;
     sheetEnds.input.disabled = ends.input.disabled;
     sheetEnds.input.checked = ends.input.checked;
-    hideAll.input.disabled = !hasRoute;
+    hideAll.input.disabled = !hasRoute || forceHide;
+    if (forceHide) hideAll.input.checked = true;
     meters.disabled = ends.input.disabled || !ends.input.checked;
     route = hasRoute ? shareRoute(run, prepared, {
       hideEndsM: ends.input.checked ? distance : 0,
       hideAll: hideAll.input.checked,
     }) : null;
+    // 안내 글은 실제로 가려지는 반경과 같게 쓴다(예전에는 "약 200m"라 적고 실제는 290m로 가려졌다)
+    ends.label.textContent = `출발·도착 가리기 · 약 ${ends.input.checked && route?.radiusM ? Math.ceil(route.radiusM / 10) * 10 : distance}m`;
     scene = sceneIsVisible(defaultScene?.scene, route) ? defaultScene.scene
       : stats && pickScene(stats, prepared, { ...defaultScene.options, visible: route });
     const hidden = route?.hiddenM > 0 || route?.allHidden;
@@ -1315,6 +1414,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     playback.pause();
     if (key === 'png' || key === 'sticker') playback.seek(1);
     if (saved.has(key)) return saved.get(key);
+    await preloadFrameSkin(skins.frame).catch(() => null);   // 틀 그림이 다 와야 안전 구역을 알고 저장본에 틀이 들어간다
     frozen ??= makeSpec();
     const controller = new AbortController();
     job = controller;
@@ -1360,8 +1460,9 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     }
   }
 
-  function recordExport(key) {
+  function recordExport(key, action = 'share') {
     try {
+      noteExport(ctx.store, action, runnerLook(ctx)?.look);   // 비공개 시험 숫자: 저장·공유할 때 입은 옷
       const daysBefore = shareDays(ctx.store.get('certs'));
       logCard(ctx.store, run, formats[key].kind);
       syncBadges(ctx.store);
@@ -1393,7 +1494,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
       // 폰 앱: 웹뷰는 파일 내려받기가 안 되므로 공유 창으로 보낸다(안내 문구는 플랫폼마다 native.saveFile이 준다)
       const saving = await native.saveFile(ready.file, shareCopy(run.distanceM));
       if (signal.aborted || saved.get(key) !== ready || format !== key) return;
-      if (saving?.ok) { message.textContent = saving.hint; recordExport(key); } else message.textContent = '파일을 저장하지 못했어요.';
+      if (saving?.ok) { message.textContent = saving.hint; recordExport(key, 'save'); } else message.textContent = '파일을 저장하지 못했어요.';
       return;
     }
     if (action === 'save') {
@@ -1402,7 +1503,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
       link.click();
       link.remove();
       message.textContent = CERT_EXPORT.downloaded;
-      recordExport(key);
+      recordExport(key, 'save');
       return;
     }
     if (!native.isNative() && canShareFiles(navigator, [ready.file]) && navigator.userActivation?.isActive === false) {
@@ -1413,7 +1514,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     refreshActions();
     try {
       const outcome = await shareFiles([ready.file], shareCopy(run.distanceM));
-      if (outcome.ok) recordExport(key);
+      if (outcome.ok) recordExport(key, 'share');
       if (signal.aborted || saved.get(key) !== ready || format !== key) return;
       if (outcome.ok) message.textContent = outcome.method === 'share' ? voice('shareDone') : CERT_EXPORT.downloadInstead;
       else message.textContent = outcome.method === 'share' ? '공유를 취소했어요.' : '파일을 공유하지 못했어요.';
@@ -1531,7 +1632,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   const sheet = h('dialog', { class: 'rn-sheet j4-share-sheet', 'aria-labelledby': 'j4-options-title' },
     h('div', { class: 'j4-row' }, h('h2', { class: 'rn-h2', id: 'j4-options-title' }, '더 보기'),
       actionIcon('close', '닫기', () => sheet.close())),
-    sheetEnds.row, h('label', { class: 'j4-option' }, '가릴 거리', meters), hideAll.row, hideNames.row, medalMark?.row ?? null,
+    sheetEnds.row, h('label', { class: 'j4-option' }, '가릴 거리', meters), hideAll.row, forceHide ? h('p', { class: 'rn-sub' }, AGE_TEXT.underShare) : null, hideNames.row, medalMark?.row ?? null,
     h('label', { class: 'j4-option' }, '캐릭터 이름', nickname));
   sheet.addEventListener('click', event => {
     if (event.target !== sheet) return;

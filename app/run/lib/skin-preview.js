@@ -24,10 +24,10 @@ export function lastRunWithRoute(runs) {
 }
 
 /**
- * canvas에 미리보기를 그린다. skin = { frame, theme }(상점 아이템 id 또는 'none'/'default'), run이 있으면 그 기록의 길을 쓴다.
+ * canvas에 미리보기를 그린다. character를 주면 그 러너를 도착 장면에 크게 그린다(입어 보기의 인증 카드 미리 보기). skin = { frame, theme }(상점 아이템 id 또는 'none'/'default'), run이 있으면 그 기록의 길을 쓴다.
  * 인증을 만드는 화면과 같은 renderStill을 쓰므로 만든 그림에 실제로 들어가는 모습과 같다.
  */
-export async function drawSkinPreview(canvas, { skin = {}, run = null } = {}) {
+export async function drawSkinPreview(canvas, { skin = {}, run = null, character = null } = {}) {   // character: { img, stand } 캔버스(입어 보기, 2026-11-26)
   const ctx = canvas.getContext('2d');
   let prepared;
   let isSampleRoute = false;
@@ -45,7 +45,7 @@ export async function drawSkinPreview(canvas, { skin = {}, run = null } = {}) {
   renderStill(ctx, {
     run: fake, route, scene: null, map: null, theme: themeName(skin.theme), frame: skin.frame ?? 'none',
     nickname: '', growth: null, runnerType: null, isSampleRoute,
-    size: [canvas.width, canvas.height], character: null,
+    size: [canvas.width, canvas.height], character,
     options: { showPlace: false, reducedMotion: true },
   });
 }

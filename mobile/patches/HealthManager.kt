@@ -16,6 +16,7 @@ import androidx.health.connect.client.records.BloodPressureRecord
 import androidx.health.connect.client.records.BodyFatRecord
 import androidx.health.connect.client.records.BodyTemperatureRecord
 import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.ExerciseRouteResult
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.FloorsClimbedRecord
 import androidx.health.connect.client.records.HeartRateRecord
@@ -58,6 +59,8 @@ import kotlinx.coroutines.CancellationException
 
 @OptIn(ExperimentalMindfulnessSessionApi::class)
 class HealthManager {
+    private val ROUTE_PERMISSION = "android.permission.health.READ_EXERCISE_ROUTES"
+
 
     private val formatter: DateTimeFormatter = DateTimeFormatter.ISO_INSTANT
 
@@ -87,6 +90,9 @@ class HealthManager {
         // Include workout read permission if explicitly requested
         if (includeWorkouts) {
             add(HealthPermission.getReadPermission(ExerciseSessionRecord::class))
+            // [runee patch 2026-11-24 GPS 2차] 운동 경로 읽기(선택): 헬스 커넥트 화면에서 따로 끌 수 있고, 거부해도 기록 가져오기는 그대로다.
+            // 안드로이드 14+(헬스 커넥트가 기본 내장된 판)에서만 요청한다.
+            if (android.os.Build.VERSION.SDK_INT >= 34) add(ROUTE_PERMISSION)
         }
         // Include history-access permission if explicitly requested so reads can
         // exceed Health Connect's default 30-day window. Requires the consumer to
@@ -1208,6 +1214,31 @@ private fun createSamplePayload(
     
     private fun createWorkoutPayload(session: ExerciseSessionRecord, aggregatedData: WorkoutAggregatedData): JSObject {
         val payload = JSObject()
+
+        // [runee patch 2026-11-24 GPS 2차] 운동 경로: 권한이 있고 기록에 경로가 있을 때만 route 에 점(lat, lon, t, ele, acc)을 싣는다.
+        // 점이 너무 많으면 균등하게 3000개 안쪽으로 줄인다. 권한이 없거나(ConsentRequired) 경로가 없으면 route 를 싣지 않는다.
+        try {
+            val routeResult = session.exerciseRouteResult
+            if (routeResult is ExerciseRouteResult.Data) {
+                val points = routeResult.exerciseRoute.route
+                val step = (points.size / 3000) + 1
+                val routeArray = JSArray()
+                points.forEachIndexed { index, point ->
+                    if (index % step == 0 || index == points.lastIndex) {
+                        val o = JSObject()
+                        o.put("lat", point.latitude)
+                        o.put("lon", point.longitude)
+                        o.put("t", point.time.toEpochMilli())
+                        point.altitude?.let { o.put("ele", it.inMeters) }
+                        point.horizontalAccuracy?.let { o.put("acc", it.inMeters) }
+                        routeArray.put(o)
+                    }
+                }
+                if (routeArray.length() > 1) payload.put("route", routeArray)
+            }
+        } catch (e: Exception) {
+            // 경로를 못 읽어도 운동 기록은 그대로 돌려 준다
+        }
         
         // Workout type
         payload.put("workoutType", WorkoutType.toWorkoutTypeString(session.exerciseType))

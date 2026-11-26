@@ -43,10 +43,10 @@ test('정확도가 낮거나 시간 간격이 이상한 점을 버리고 3m 미�
   fix(37.00004);
   assert.ok(recorder.state.distanceM > 4 && recorder.state.distanceM < 5);
   tick(65_000);
-  fix(38);
-  assert.equal(recorder.state.points.length, 3);
+  fix(38);   // 65초 만에 111km: 달리기 속도가 아니라 이어지지 않는 새 출발(길을 끊는다)
+  assert.equal(recorder.state.points.length, 4);
   tick(1000);
-  fix(38.0001);
+  fix(38.00005);
   unsubscribe();
   const result = recorder.stop();
   assert.equal(result.durationSec, 68);

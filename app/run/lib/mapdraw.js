@@ -525,6 +525,28 @@ function drawRoutePass(ctx, route, segments, screen, progress, pad, completed, s
   for (const fade of fades) drawFade(ctx, screen, styles, dashLength, ...fade);
 }
 
+/** 위치가 끊겼다 이어진 추정 구간은 실선 대신 점선으로 보인다(끊긴 곳에는 실선을 긋지 않는다) */
+function drawEstimated(ctx, route, screen, theme, ui, progress) {
+  const pts = route?.pts;
+  if (!pts?.length || !pts.some(point => point.est)) return;   // 추정 구간이 없으면 아무것도 그리지 않는다
+  ctx.save();
+  ctx.setLineDash([Math.max(3, 6 * ui), Math.max(4, 8 * ui)]);
+  ctx.lineCap = 'round';
+  ctx.lineWidth = Math.max(1.6, 2.4 * ui);
+  ctx.strokeStyle = theme.route_core;
+  ctx.globalAlpha = 0.85;
+  for (let i = 1; i < pts.length; i++) {
+    if (!pts[i].est || pts[i].d > progress) continue;
+    const a = screen.point(pts[i - 1]);
+    const b = screen.point(pts[i]);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawProgress(ctx, route, segments, screen, progress, theme, ui, reveal) {
   const core = Math.max(4, 9 * ui);
   if (!reveal && progress < segments.at(-1).at(-1).d) {
@@ -833,6 +855,7 @@ export function drawScene(ctx, { w, h, view, map, theme = 'game', route, progres
       const progress = progressM ?? end;
       const reveal = options.reveal === true;
       drawProgress(ctx, route, segments, screen, progress, colors, ui, reveal);
+      drawEstimated(ctx, route, screen, colors, ui, progress);
       if (options.km !== false) {
         const marks = kilometerMarks(route, { progressM: progress, showNumbers: options.showKmNumbers, reveal });
         drawKilometers(ctx, marks, screen, colors, ui);

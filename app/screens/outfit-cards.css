@@ -1,0 +1,30 @@
+/* 한 벌 한 카드 (2026-11-24): 가졌음·입는 중·없음을 글자만이 아니라 모양으로도 나눈다 */
+.rn-outfits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3, 12px); }
+.rn-outfits__card { display: flex; flex-direction: column; gap: var(--sp-2, 8px); min-width: 0; }
+.rn-outfits__art { position: relative; border-radius: 14px; overflow: hidden; aspect-ratio: 1; display: grid; place-items: center; border: 2px solid transparent; }
+.rn-outfits__art img { width: 100%; height: 100%; object-fit: contain; }
+.rn-outfits__art--owned { border-color: transparent; }
+.rn-outfits__art--worn { border-color: var(--accent, #3b82f6); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #3b82f6) 25%, transparent); }
+.rn-outfits__art--locked img { opacity: .38; filter: grayscale(.7); }
+.rn-outfits__lock, .rn-outfits__worn { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: rgba(20, 24, 36, .72); color: #fff; }
+.rn-outfits__worn { background: var(--accent, #3b82f6); }
+.rn-outfits__state { font-weight: 700; margin: 0; }
+.rn-outfits__card--worn .rn-outfits__state { color: var(--accent, #3b82f6); }
+.rn-outfits__swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.rn-outfits__swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; background: var(--sw, #888); display: grid; place-items: center; color: #fff; padding: 0; position: relative; }
+.rn-outfits__swatch .rn-icon { width: 14px; height: 14px; }
+.rn-outfits__swatch[aria-pressed="true"] { outline: 2px solid var(--text, #222); outline-offset: 2px; }
+.rn-outfits__swatch--locked { opacity: .45; border-style: dashed; border-color: rgba(255, 255, 255, .8); }
+.rn-outfits__swatch--worn { border-color: #fff; }
+.rn-outfits__mark { margin: 0; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent, #3b82f6) 14%, transparent); font-size: 12px; font-weight: 700; align-self: flex-start; }
+.rn-outfits__acts { margin-top: auto; display: grid; gap: 6px; }
+/* 코디(2026-11-26): 함께 입는 신발·밑창·양말 색 점, 완성 코디 세트 상자 */
+.rn-outfits__coordi { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; }
+.rn-outfits__dot { width: 14px; height: 14px; border-radius: 50%; background: var(--sw, #888); border: 1px solid rgba(127, 127, 127, .5); display: inline-block; }
+.rn-outfits__set { display: grid; gap: 6px; }
+.rn-outfits__set .rn-sub { margin: 0; }
+/* 소품 이름 옆 작은 아이콘, 옷 그림 칸의 옅은 밝은 바탕(어두운 소품·옷이 카드 바탕에 묻히지 않게, 2026-11-26) */
+.rn-outfits__head { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; }
+.rn-outfits__head-img { width: 22px; height: 22px; border-radius: 50%; overflow: hidden; background: #e7eaf0; display: inline-grid; place-items: center; flex: none; }
+.rn-outfits__head-img img { width: 100%; height: 100%; object-fit: cover; }
+.rn-outfits__art { background: radial-gradient(ellipse at 50% 35%, rgba(238, 241, 247, .22), rgba(238, 241, 247, .06) 70%); }

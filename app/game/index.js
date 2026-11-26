@@ -294,15 +294,24 @@ export function mount(container, ctx) {
   }
 
   let newMedals = [];
+  // 새 친구(펫) 만남은 결과를 닫은 뒤에 띄운다(결과 화면을 가리지 않게, 2026-11-24)
+  let pendingMeet = null;
+  function openPendingMeet() {
+    if (!pendingMeet) return;
+    const entryToMeet = pendingMeet;
+    pendingMeet = null;
+    try { ctx.pets.openMeet(entryToMeet); } catch (error) { console.warn('[runee] 펫 만남 오류', error); }
+  }
   function results(result, rewards, newTitle, at, comparison) {
     const screen = resultScreen(ctx, draft, result, rewards, newTitle, (id) => plans[id]?.name ?? id,
-      () => entry(), [
-      button('다시 하기', () => { selected = null; entry(); }, primary),
+      () => { entry(); openPendingMeet(); }, [
+      button('다시 하기', () => { selected = null; entry(); openPendingMeet(); }, primary),
       rewards.official ? null : button('작전 바꿔 다시', () => {
         draft = { ...draft, official: false, retry: true };
         tactics();
+        openPendingMeet();
       }, 'rn-btn--block'),
-      button('대회 목록으로', () => ctx.navigate('contests'), 'rn-btn--block'),
+      button('대회 목록으로', () => { ctx.navigate('contests'); openPendingMeet(); }, 'rn-btn--block'),
     ], at, comparison, newMedals);
     show('result', screen.content, screen.dispose);
     if (newMedals.length) {
@@ -314,7 +323,7 @@ export function mount(container, ctx) {
     // 공식 경기 횟수 같은 대결 조건으로 새 친구를 만날 차례가 되면 결과 화면에서 만나게 한다(7차)
     try {
       const waiting = ctx.pets?.sync?.().added ?? [];
-      if (waiting.length) ctx.pets.openMeet(waiting[0]);
+      if (waiting.length) pendingMeet = waiting[0];
     } catch (error) { console.warn('[runee] 펫 정산 오류', error); }
   }
 
@@ -323,6 +332,7 @@ export function mount(container, ctx) {
     unmount() {
       if (disposed) return;
       disposed = true;
+      openPendingMeet();
       screenCleanup();
       setImmersive(false);
       root.remove();

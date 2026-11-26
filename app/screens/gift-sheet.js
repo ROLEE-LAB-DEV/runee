@@ -3,6 +3,7 @@
 // 문구는 core/gift-copy.js 한 곳.
 import { h, button, badge, itemImg, sheet, loadCss } from '../core/ui.js';
 import * as gifts from '../core/gifts.js';
+import { look as LOOK } from '../copy/look.js';
 import { NAME, QUALITY, RARITY, STAT, CATEGORY, TEXT, guaranteeLines, pct } from '../core/gift-copy.js';
 
 const dateText = key => { const [, m, d] = key.split('-').map(Number); return `${m}월 ${d}일`; };
@@ -82,6 +83,17 @@ function itemView(ctx, item) {
     item.added < item.amount ? h('p', { class: 'rn-sub' }, TEXT.walletFull) : null);
 }
 
+/** 받은 것 하나를 바로 입는다: 장비는 칸에 장착, 겉모습은 그 칸의 모습으로 */
+function wearGift(ctx, item) {
+  const { store } = ctx;
+  const id = item.itemId ?? item.id;
+  const owned = ctx.ownedItems?.().find(entry => entry.id === id);
+  if (!owned) return;
+  const character = store.get('character');
+  if (owned.lookSlot) ctx.appearance?.setSkin(store, owned.lookSlot, owned.id);
+  else if (character && ['shoes', 'top', 'accessory'].includes(owned.slot)) store.set('character', { ...character, equipped: { ...(character.equipped ?? {}), [owned.slot]: owned.id } });
+}
+
 /** 건네받는 창. list: 원장 줄 목록(날짜 순서). 하나씩 리본을 풀고, 푼 것은 "본 것"으로 남긴다. */
 export function openGifts(ctx, list) {
   loadCss(import.meta.url, 'gift-sheet.css');
@@ -122,8 +134,12 @@ export function openGifts(ctx, list) {
       h('p', { class: 'gift-open__name' }, NAME[entry.kind], h('span', { class: 'rn-sub' }, ' · ', keyText(entry))),
       ...entry.items.map(item => itemView(ctx, item)),
       h('p', { class: 'rn-sub' }, TEXT.saved));
+    // 받은 것을 바로 입거나 가방에서 보기(2026-11-24). 입는 길은 장비·겉모습 모두 꾸미기 가방과 같다.
+    const gotItems = entry.items.filter(item => (item.type === 'gear' || item.type === 'look') && !item.converted);
+    const wearBtn = gotItems.length ? button(LOOK.wearNow, () => { wearGift(ctx, gotItems[0]); wearBtn.disabled = true; wearBtn.textContent = LOOK.wearing; }, 'soft') : null;
+    const bagBtn = button(LOOK.seeInBag, () => ctx.navigate?.('wardrobe', { section: 'bag' }), 'soft');
     const nextBtn = i < entries.length - 1 ? button(TEXT.next, () => { i += 1; draw(false); }, 'primary block') : null;
-    body.replaceChildren(...[title, result, nextBtn, oddsBtn, odds].filter(Boolean));
+    body.replaceChildren(...[title, result, h('div', { class: 'rn-row gift-sheet__acts' }, ...[wearBtn, bagBtn].filter(Boolean)), nextBtn, oddsBtn, odds].filter(Boolean));
     (nextBtn || oddsBtn).focus({ preventScroll: true });
   }
 

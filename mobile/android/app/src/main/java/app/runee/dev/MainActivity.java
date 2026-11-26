@@ -1,12 +1,29 @@
 package app.runee.dev;
 
 import android.os.Bundle;
+import android.webkit.WebView;
+import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(RuneeMusicPlugin.class);
+        registerPlugin(RuneeTrackPlugin.class);
         super.onCreate(savedInstanceState);
+        // 뒤로 가기: 앱 안에서 갈 앞 화면(탭 이동·아래 창)이 있으면 웹뷰가 먼저 뒤로 가고, 없을 때만 앱을 끝낸다.
+        // (@capacitor/app 플러그인이 없어서 기본은 늘 앱이 끝났다. 2026-11-24 폰 점검)
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+                if (webView != null && webView.canGoBack()) {
+                    webView.goBack();
+                } else {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                }
+            }
+        });
     }
 }

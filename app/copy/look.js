@@ -1,8 +1,39 @@
 // 입는 상품 미리 보기·가슴 번호표 문구 (아트 디렉터 방, 2026-11-23, research/50)
 export const look = {
   previewButton: '내 러너로 보기',
+  badgeEffect: '배지 효과 · 강변 5km 예상 ', gearEffect: '이 장비 덕분에 강변 5km 예상 ', ifWorn: '장착하면 ',
+  // 입고 있는 표시는 한 가지 규칙: 옷·신발·액세서리는 "입는 중", 배지·메달은 "다는 중"
+  wearOn: '입는 중', pinOn: '다는 중', pinnedNow: '달았어요', pinnedOther: '다른 메달을 달고 있어요',
+  petNamePh: '이름을 지어 주세요',
+  // 한 벌 한 카드(옷 모양별 카드, 2026-11-24)
+  shape: {
+    tee: '기본 반팔', jacket: '재킷', race: '레이스 킷', halfzip: '하프집',
+    'winter-ivory': '겨울 아이보리', 'all-black': '올블랙', 'charcoal-sage': '차콜 세이지',
+    colors: '색 고르기', wear: '입기', buy: '사기', soon: '곧 열려요', earn: '달려서 받아요',
+    state: { worn: '입는 중', owned: '가지고 있어요', locked: '아직 없어요' },
+    reward: { race: '4단계에 받아요', halfzip: '첫 주간 목표에 받아요' },
+    sectionOutfit: '러닝복', sectionDecor: '꾸미기',
+    // 완성 코디 세트(2026-11-26): 돈으로만 사는 한 벌. 결제는 아직 없다
+    setTag: '완성 코디 세트', won: n => `${n.toLocaleString('ko-KR')}원`,
+    setSoonTitle: '곧 열려요', setSoonBody: '세트는 아직 살 수 없어요. 열리면 이 상점에서 살 수 있어요. 그 전에도 내 러너로 입어 볼 수 있어요.',
+    coordi: '함께 입는 것', coordiShoes: '신발', coordiSole: '밑창', coordiSocks: '양말', coordiHead: '머리',
+    head: '머리 소품', socks: '양말 색', none: '안 함', headNone: '머리 소품 없이', socksNone: '옷에 맞춘 색',
+    applyLast: '내 마지막 기록에 적용', applied: '적용했어요', noLastRun: '아직 적용할 기록이 없어요',
+  },
+  bag: {
+    tab: '내 가방', hint: '받은 것이 최근 받은 순으로 모여요. 눌러서 바로 입어 봐요.',
+    emptyTitle: '아직 받은 것이 없어요', emptyBody: '달리면 완주 선물과 기념이 여기에 들어와요.',
+    noEffect: '능력치 없음', fresh: 'NEW', worn: '입는 중',
+    where: { gift: '완주 선물', milestone: '기록 기념', shop: '상점', set: '코디 세트', badge: '배지 보상', weekly: '주간 목표', start: '처음 선물', other: '받은 것' },
+  },
+  wearNow: '바로 입기',
+  wearing: '입었어요',
+  seeInBag: '가방에서 보기',
   previewTitle: name => `${name} 미리 보기`,
   previewNote: '내 러너에게 입혀 본 모습이에요. 능력치는 바뀌지 않아요.',
+  tryNote: '아직 없는 것을 입혀 본 모습이에요. 저장·공유는 가진 뒤에 할 수 있어요.',
+  tryCard: '인증 카드로 보기', tryCardAlt: name => `인증 카드 미리 보기 · ${name}`, tryCardWait: '카드를 그리는 중이에요',
+  tryCardNote: '견본 길에 그려 본 인증 카드예요.', tryCardFail: '카드를 그리지 못했어요. 다시 눌러 주세요.',
   stand: '서기',
   run: '달리기',
   close: '닫기',

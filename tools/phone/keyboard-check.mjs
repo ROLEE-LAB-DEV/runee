@@ -1,0 +1,20 @@
+// 폰 키보드가 입력칸을 가리는지 본다: 설정의 "이름 바꾸기" 창에서 입력칸을 진짜로 눌러 키보드를 띄우고, 입력칸이 보이는 화면 안에 있는지 잰다(저장은 하지 않는다).
+import { openWebview } from './webview.mjs';
+import { Phone } from './adb.mjs';
+import { setTimeout as delay } from 'node:timers/promises';
+const phone = await Phone.find();
+const view = await openWebview(undefined, { phone });
+const ev = e => view.page.eval(e);
+const H = Number((await phone.shell('wm size')).stdout.match(/(\d+)x(\d+)/)[2]);
+await ev("location.hash = '#/settings'"); await delay(1500);
+await ev(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='이름 바꾸기').click()`); await delay(900);
+const rect = await ev(`(() => { const i=document.querySelector('.rn-sheet input'); const b=i.getBoundingClientRect(); return {x:b.x+b.width/2,y:b.y+b.height/2,dpr:devicePixelRatio,ih:innerHeight}; })()`);
+await phone.shell(`input tap ${Math.round(rect.x * rect.dpr)} ${Math.round(rect.y * rect.dpr + H - rect.ih * rect.dpr)}`);
+await delay(1500);
+const after = await ev(`(() => { const i=document.querySelector('.rn-sheet input'); const b=i.getBoundingClientRect(); return {focused: document.activeElement===i, inputTop:Math.round(b.top), inputBottom:Math.round(b.bottom), innerHeight, visualViewportHeight: Math.round(visualViewport.height)}; })()`);
+console.log(JSON.stringify(after));
+await phone.shell('input keyevent 4'); await delay(600);
+await phone.shell('input keyevent 4'); await delay(800);
+console.log('창 남음', await ev("Boolean(document.querySelector('.rn-sheet'))"));
+await ev("location.hash = '#/home'");
+await view.close();

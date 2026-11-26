@@ -185,7 +185,7 @@ export function mount(container, ctx) {
     }
     if (!results.length) { draw(); if (stuck) ctx.toast?.('성장을 반영하지 못했어요. 기록은 그대로 있어요.'); return; }
     const partsAfter = ctx.engine.statParts?.(store.get('body')) ?? null;
-    const sum = growthBatch.summarizeBatch(results, done, { parts: { before: partsBefore, after: partsAfter }, statKeys: labels.STAT_KEYS });
+    const sum = growthBatch.summarizeBatch(results, done, { parts: { before: partsBefore, after: partsAfter }, statKeys: labels.STAT_KEYS, checked: picked.length });
     const lookChanges = store.get('settings')?.bodyChangeVisible !== false && !store.get('appearance')?.lockStage;
     const stage = lookChanges ? sum.stageUp : null;
     const promotion = sum.leagueUp ? ctx.promotion?.pending?.() : null;
@@ -219,9 +219,9 @@ export function mount(container, ctx) {
         sheetObserver?.disconnect(); sheetObserver = null; closeSheet?.(); closeSheet = null;
         applyBatch(ids.filter(id => (store.get('runs') ?? []).some(run => run.id === id && !run.applied && !run.past)));
       })) : null);
-    closeSheet = ui.sheet({ title: copy.title(sum.count), body: content });
+    closeSheet = ui.sheet({ title: copy.title(sum), body: content });   // "N개 확인 · 성장 대상 M개 · 제외 K개"
     const dialog = content.closest('.rn-sheet');
-    dialog.setAttribute('aria-label', copy.title(sum.count));
+    dialog.setAttribute('aria-label', copy.title(sum));
     const meeting = !firstGoalBefore && store.get('goals')?.firstMetWeek && results.flatMap(r => r.petQueue ?? []).find(entry => entry.kind === 'basic');
     sheetObserver = new MutationObserver(() => {
       if (dialog.isConnected) return;
@@ -585,7 +585,7 @@ export function mount(container, ctx) {
 
   draw();
   ctx.badges.revealPending(ctx);
-  const unsubscribe = ['character', 'body', 'runs', 'wallet', 'battles', 'settings', 'app', 'goals', 'appearance']
+  const unsubscribe = ['character', 'body', 'runs', 'wallet', 'battles', 'settings', 'app', 'goals', 'appearance', 'gifts']   // 선물을 열면 홈의 받을 선물 숫자가 바로 줄어든다
     .map(key => store.subscribe(key, scheduleDraw));
   return {
     unmount() {

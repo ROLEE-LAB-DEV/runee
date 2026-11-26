@@ -91,6 +91,7 @@ export const health = {
         sourceId: w.sourceId ?? null,
         device: w.device ?? null,
         recordingMethod: recordingMethod(w),
+        ...(routeOf(w) && { routePoints: routeOf(w) }),
       });
     }
     return runs;
@@ -111,6 +112,17 @@ export function recordingMethod(w) {
   if (entered === true || entered === 1 || entered === '1' || String(entered).toLowerCase() === 'true') return 'manual';
   if (entered === false || entered === 0 || entered === '0' || String(entered).toLowerCase() === 'false') return 'active';
   return 'unknown';
+}
+
+/**
+ * 헬스 커넥트 운동 기록에 실려 온 경로(고친 플러그인의 w.route: [{ lat, lon, t(ms), ele?, acc? }]) → 점 처리기가 읽는 모양.
+ * 경로 권한을 안 줬거나 경로가 없는 기록이면 null. 점이 3개 미만이면 길로 보지 않는다.
+ */
+export function routeOf(w) {
+  if (!Array.isArray(w?.route) || w.route.length < 3) return null;
+  const pts = w.route.filter(p => Number.isFinite(p?.lat) && Number.isFinite(p?.lon) && Number.isFinite(p?.t))
+    .map(p => ({ lat: p.lat, lon: p.lon, ts: p.t, acc: Number.isFinite(p.acc) ? p.acc : 10, ...(Number.isFinite(p.ele) && { ele: p.ele }) }));
+  return pts.length >= 3 ? pts : null;
 }
 
 export const RUN_TYPES = new Set(['running', 'runningTreadmill', 'trackAndField']);

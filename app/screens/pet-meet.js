@@ -4,6 +4,7 @@
 import { h, loadCss, sheet } from '../core/ui.js';
 import { josa } from '../copy/index.js';
 import { stageBg } from '../core/stage-bg.js';
+import { look as LOOK } from '../copy/look.js';
 
 const STAT_LINE = {
   cardio: '숨이 가쁠 때 힘이 되는 친구예요',
@@ -90,7 +91,7 @@ export function openPetMeet(ctx, entry, { onDone } = {}) {
   function nameStep() {
     const item = ctx.catalog.itemById(petId);
     const input = h('input', { type: 'text', class: 'rn-input', maxlength: 8, autocomplete: 'off', 'aria-label': '친구 이름',
-      placeholder: ctx.pet.NAME_EXAMPLES[Math.floor(Date.now() / 1000) % ctx.pet.NAME_EXAMPLES.length], value: name });
+      placeholder: LOOK.petNamePh, value: name });
     const error = h('p', { class: 'pm__error', 'aria-live': 'polite' });
     const next = ui.button('다음', () => {
       const bad = PM.validName(input.value);

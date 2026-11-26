@@ -33,12 +33,12 @@ test('한 벌 옷 이름·그림 id 읽기: race·halfzip·jacket과 그 배색 
   assert.ok(isKitBase('race') && isKitBase('halfzip') && isKitBase('jacket') && !isKitBase('jacket-forest'));
 });
 
-test('레이스 킷·하프집 그림 자료는 32명 × 5단계 × 서기·달리기 320개가 다 있고, 파일(본그림·작은 그림·지도 3장)도 다 있다', () => {
+test('레이스 킷·하프집 그림 자료는 32명 × 5단계 × 서기·달리기 320개가 다 있고, 파일(본그림·지도 3장)도 다 있다(작은 그림은 2026-11-26에 뺐다)', () => {
   for (const kit of ['race', 'halfzip']) {
     const missing = [];
     for (const id of allIds()) {
       if (!hasKit(kit, id)) { missing.push(id + ' (자료)'); continue; }
-      for (const tail of ['', '-s', '-mask', '-cloth', '-zone']) if (!existsSync(join(WHOLE, `${id}${KITS[kit].suffix}${tail}.webp`))) missing.push(id + tail);
+      for (const tail of ['', '-mask', '-cloth', '-zone']) if (!existsSync(join(WHOLE, `${id}${KITS[kit].suffix}${tail}.webp`))) missing.push(id + tail);
     }
     assert.deepEqual(missing, [], kit);
   }
@@ -50,7 +50,7 @@ test('레이스 킷·하프집을 입으면 <id>-race·-halfzip 그림과 지도
     assert.equal(r.kit, kit);
     assert.equal(r.outfit, outfit);
     assert.ok(r.src.endsWith(`${person}-4-run${KITS[kit].suffix}.webp`), r.src);
-    assert.ok(r.srcSmall.endsWith(`-4-run${KITS[kit].suffix}-s.webp`));
+    assert.equal(r.srcSmall, r.src);   // 작은 그림 빼기(A9 5장)
     assert.ok(r.baseSrc.endsWith(`${person}-4-run.webp`));
     assert.equal(character.figureSrc(baseCh({ outfit }, 4), 'run'), r.src);
   }
@@ -91,14 +91,14 @@ test('넥워머 하프집은 첫 주간 목표를 채우면 받는다(끝난 주
   assert.ok(milestones.grant(flagged, { stage: 1 }).includes('outfit-halfzip'));
 });
 
-test('새 배색 상점: 강변 민트·도심 흑백·단풍 주황만 연다. 벚꽃 분홍·새벽 회청·숲길 초록은 상점에서 감추되 카탈로그에는 있고, 값은 6,600원 / 땀방울 400', () => {
+test('새 배색 상점: 강변 민트·도심 흑백·단풍 주황만 연다. 벚꽃 분홍·새벽 회청·숲길 초록은 상점에서 감추되 카탈로그에는 있고, 값은 땀방울 250 하나(2026-11-26 한 옷 한 길)', () => {
   const open = ['outfit-river-mint', 'outfit-city-mono', 'outfit-maple'], shut = ['outfit-cherry-pink', 'outfit-dawn-slate', 'outfit-forest'];
   for (const id of [...open, ...shut]) assert.ok(ITEMS.some(i => i.id === id), id);
   for (const id of open) {
-    assert.equal(SHOP.money.find(p => p.id === id).price, 6600); assert.ok(!SHOP.money.find(p => p.id === id).hidden);
-    assert.equal(SHOP.sweat.find(p => p.id === id).price, 400); assert.ok(!SHOP.sweat.find(p => p.id === id).hidden);
+    assert.ok(!SHOP.money.some(p => p.id === id), id);
+    assert.equal(SHOP.sweat.find(p => p.id === id).price, 250); assert.ok(!SHOP.sweat.find(p => p.id === id).hidden);
   }
-  for (const id of shut) { assert.ok(SHOP.money.find(p => p.id === id).hidden, id); assert.ok(SHOP.sweat.find(p => p.id === id).hidden, id); }
+  for (const id of shut) { assert.ok(!SHOP.money.some(p => p.id === id), id); assert.ok(SHOP.sweat.find(p => p.id === id).hidden, id); }
 });
 
 test('담백한 선 틀 2종: 늘 쓸 수 있고(무료) 세 비율 모두 코드로 그린다. 그림 파일은 없다', () => {

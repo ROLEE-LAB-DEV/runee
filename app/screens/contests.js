@@ -1,3 +1,4 @@
+import { friendsCode } from '../core/features.js';
 const TABS = [['battle', '캐릭터 대결'], ['record', '기록 대회']];
 const BATTLE_NOTE = '캐릭터 대결 보상은 게임 안에서만 써요.';
 const BATTLE_INFO = ['보상은 땀방울·칭호·메달·스킨처럼 게임 안에서만 써요.', '대결은 능력치와 장비로 겨뤄요.'];
@@ -75,7 +76,7 @@ export function mount(container, ctx) {
 
   function battleList() {
     const daily = contests.find(contest => contest.kind === 'battle' && contest.id === 'daily');
-    const battles = contests.filter(contest => contest.kind === 'battle' && contest.id !== 'daily');
+    const battles = contests.filter(contest => contest.kind === 'battle' && contest.id !== 'daily' && (contest.id !== 'friend' || friendsCode(store)));   // 친구 러너 친선전은 기능 스위치(core/features.js)가 켜졌을 때만
     const rowOf = contest => contestRow(contest, 'swords', () => showBattle(contest),
       contest.when, contest.rewards?.length ? '보상 ' + rewardsText(contest) : rewardsText(contest));
     const openNow = battles.filter(contest => contest.status === 'open');
@@ -134,7 +135,7 @@ export function mount(container, ctx) {
   }
 
   function listPage() {
-    let active = ctx.params?.tab === 'record' ? 'record' : 'battle';
+    let active = ctx.params?.tab ? (ctx.params.tab === 'record' ? 'record' : 'battle') : ctx.memo.get('tab', 'battle');
     const panel = h('div', { class: 'rn-stack-4' });
     const count = h('p', { class: 'rn-sub', 'aria-live': 'polite' });
 
@@ -163,6 +164,7 @@ export function mount(container, ctx) {
       class: 'rn-seg__item', type: 'button', onclick: () => {
         if (active === kind) return;
         active = kind;
+        ctx.memo.set('tab', kind);
         showTab();
       },
     }, label)]);

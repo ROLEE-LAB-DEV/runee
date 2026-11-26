@@ -14,7 +14,7 @@ const isManual = run => run?.source === 'manual' || run?.recordingMethod === 'ma
  * parts: { before, after } engine.statParts(body) 앞뒤(없으면 null)
  * → { count, from, to, gains(합계), total, form: {base, form}|null, stageUp|null, leagueUp, manual, merged, capped, sweat, newItems, collection, capLine }
  */
-export function summarizeBatch(results, runs, { parts = null, statKeys = ['cardio', 'tempo', 'endurance', 'sprint', 'legs'] } = {}) {
+export function summarizeBatch(results, runs, { parts = null, checked = null, statKeys = ['cardio', 'tempo', 'endurance', 'sprint', 'legs'] } = {}) {
   const gains = Object.fromEntries(statKeys.map(key => [key, 0]));
   let sweat = 0, capped = 0, leagueUp = false, stageUp = null;
   const newItems = [], collection = [];
@@ -34,8 +34,12 @@ export function summarizeBatch(results, runs, { parts = null, statKeys = ['cardi
     const sum = (p, field) => statKeys.reduce((acc, key) => acc + (p[key]?.[field] ?? 0), 0);
     form = { base: round1(sum(parts.after, 'base') - sum(parts.before, 'base')), form: round1(sum(parts.after, 'form') - sum(parts.before, 'form')) };
   }
+  // "N개 확인 · 성장 대상 M개 · 제외 K개": checked는 확인한 전체 기록 수(모르면 반영한 기록 수)
+  const target = results.length;
+  const total = Math.max(target, Number.isFinite(checked) ? checked : runs.length);
   return {
     count: results.length,
+    checked: total, target, excluded: total - target,
     from: times.length ? new Date(times[0]).toISOString() : null,
     to: times.length ? new Date(times.at(-1)).toISOString() : null,
     days: times.length ? Math.round((times.at(-1) - times[0]) / DAY_MS) + 1 : 0,
@@ -56,7 +60,8 @@ export function biggest(gains) {
 }
 
 export const BATCH_COPY = {
-  title: n => `기록 ${n}개를 성장에 반영했어요`,
+  // 요약 제목: 요약 값(summarizeBatch 결과)을 주면 "N개 확인 · 성장 대상 M개 · 제외 K개", 숫자만 주면 옛 문장
+  title: arg => (typeof arg === 'object' && arg ? `${arg.checked}개 확인 · 성장 대상 ${arg.target}개 · 제외 ${arg.excluded}개` : `기록 ${arg}개를 성장에 반영했어요`),
   period: (from, to, days) => `${from} ~ ${to} · ${days}일 동안`,
   formLine: ({ base, form }) => `기본기 ${base >= 0 ? '+' : ''}${base.toFixed(1)} · 폼 ${form >= 0 ? '+' : ''}${form.toFixed(1)}`,
   manual: n => `직접 입력한 기록 ${n}개는 뺐어요.`,

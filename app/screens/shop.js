@@ -2,6 +2,8 @@ import * as features from '../core/features.js';
 import { isWearable, previewLook } from './look-preview.js';
 import { look as LOOK } from '../copy/look.js';
 import { RELEASE } from '../core/release-flag.js';
+import { outfitCards } from './outfit-cards.js';
+import { noteSetTap, noteSweatBuy } from '../core/trial-stats.js';
 export function mount(container, ctx) {
   const { catalog, labels, navigate, store, toast, ui, wallet } = ctx;
   const { badge, button, card, h, icon, info, INFO, itemImg, loadCss, note, sheet, soon } = ui;
@@ -46,6 +48,7 @@ export function mount(container, ctx) {
             store.set('inventory', [...currentItems, {
               id: product.id, got: new Date().toISOString(), paid: false,
             }]);
+            noteSweatBuy(store, product.id);   // 비공개 시험 숫자: 땀방울로 처음 산 것과 날
             toast(`구매했어요 · ${product.name}`);
           },
         },
@@ -55,6 +58,18 @@ export function mount(container, ctx) {
   }
 
   const SKIN_KIND = id => (id.startsWith('frame-') ? true : null);
+  const isSkinProduct = id => id.startsWith('frame-');
+
+  // 산 틀·지도 테마를 다음 인증에 바로 쓰도록 고른다(store 'skins'). 마지막 기록이 있으면 그 기록에 입혀 본다.
+  async function applyToLast(product) {
+    let skins;
+    try { skins = await import('../run/lib/skins.js'); } catch { toast(LOOK.shape.noLastRun); return; }
+    const id = skins.canonicalSkinId(product.id);
+    const key = skins.isFrameId(id) ? 'frame' : skins.isThemeId(id) ? 'theme' : null;
+    if (!key) return;
+    store.set('skins', { ...(store.get('skins') ?? {}), [key]: id });
+    toast(store.get('runs')?.length ? LOOK.shape.applied : LOOK.shape.noLastRun);
+  }
 
   // 미리보기: 인증을 만드는 화면과 같은 그림 코드로, 견본 길(또는 내 마지막 기록)에 틀·모습을 씌운다.
   async function previewSkin(product, owned) {
@@ -74,7 +89,8 @@ export function mount(container, ctx) {
         caption.textContent = useMine ? '내 마지막 기록에 입혀 본 모습이에요' : '견본 길에 입혀 본 모습이에요';
       } catch { caption.textContent = '미리보기를 그리지 못했어요'; }
     };
-    const toggle = lastRun ? button('내 기록으로 보기', event => {
+    // 건강 기록에서 온 길을 구매 권유 화면에 쓰지 않는다(원칙 7, 2026-11-25 코드 검수 9): 구매 전 미리 보기는 견본 길만, 내 길은 이미 가진 겉모습에만
+    const toggle = lastRun && owned ? button('내 기록으로 보기', event => {
       useMine = !useMine;
       event.currentTarget.textContent = useMine ? '견본 길로 보기' : '내 기록으로 보기';
       draw();
@@ -89,20 +105,53 @@ export function mount(container, ctx) {
     draw();
   }
 
-  function productCard(product, currency, owned) {
+  // 완성 코디 세트 값표(2026-11-26): 결제가 아직 없어 "곧 열려요"만 보이고, 누른 횟수를 기기에 센다(core/trial-stats.js)
+  function openSetSoon(set) {
+    noteSetTap(store, set.id);
+    closeSheet?.();
+    closeSheet = sheet({ title: LOOK.shape.setSoonTitle, body: h('p', {}, LOOK.shape.setSoonBody), actions: [{ label: LOOK.close }] });
+  }
+
+  /**
+   * 같은 상품은 카드 하나: 원화 목록과 땀방울 목록에 같은 상품(같은 id, 또는 같은 이름·갈래)이 따로 있으면 하나로 합친다(사용자 편의 묶음, 2026-11-24).
+   * 값은 두 개를 함께 보인다("6,600원 · 땀방울 400"). 출시 빌드(RELEASE)에서는 원화를 숨기고 카드는 그대로 하나다. 살 수 있는 길은 땀방울뿐이다.
+   */
+  function mergedProducts() {
+    const byKey = new Map();
+    const add = (product, currency) => {
+      const key = product.cat + '|' + product.name;
+      const entry = byKey.get(key) ?? { id: product.id, name: product.name, cat: product.cat, ids: [], phase: product.phase, later: true, hidden: true };
+      entry.ids.push(product.id);
+      if (currency === 'sweat') { entry.id = product.id; entry.sweatPrice = product.price; } else { entry.moneyPrice = product.price; }
+      entry.later = entry.later && Boolean(product.later);
+      entry.hidden = entry.hidden && Boolean(product.hidden);
+      if (product.phase !== undefined) entry.phase = product.phase;
+      byKey.set(key, entry);
+    };
+    money.filter(product => !product.set).forEach(product => add(product, 'money'));   // 세트는 옷 카드가 보여 준다(한 아이템에 값은 하나, 2026-11-26)
+    sweat.forEach(product => add(product, 'sweat'));
+    return [...byKey.values()].map(entry => ({ ...entry, price: entry.sweatPrice, later: entry.later || entry.sweatPrice === undefined }));
+  }
+
+  function priceLine(product) {
+    const parts = [];
+    if (!RELEASE && product.moneyPrice !== undefined) parts.push(h('span', { class: 'rn-num' }, labels.won(product.moneyPrice)));
+    if (product.sweatPrice !== undefined) parts.push(coin(product.sweatPrice));
+    return h('div', { class: 'rn-shop__price' }, ...parts.flatMap((part, index) => (index ? [' / ', part] : [part])));
+  }
+
+  function productCard(product, owned) {
     const item = catalog.itemById(product.id) ?? product;
-    const isMoney = currency === 'money';
-    const buy = isMoney
-      ? button('폰 앱에서 구매', null, 'ghost block')
-      : button(product.later ? '준비 중' : '사기', () => buyWithSweat(product), 'soft block');
+    const applyable = owned && SKIN_KIND(product.id) !== undefined && isSkinProduct(product.id);
+    const buy = applyable ? button(LOOK.shape.applyLast, () => applyToLast(product), 'soft block')
+      : button(owned ? '가졌어요' : product.later ? '준비 중' : '사기', () => buyWithSweat(product), 'soft block');
     buy.setAttribute('aria-label', `${product.name} ${buy.textContent}`);
-    buy.disabled = isMoney || owned || Boolean(product.later);
+    buy.disabled = !applyable && (owned || Boolean(product.later));
 
     return h('article', { class: 'rn-card rn-card--flat rn-shop__product' },
       h('div', { class: 'rn-slot rn-shop__art', 'aria-hidden': 'true' }, itemImg(item)),
       h('h3', { class: 'rn-h3' }, product.name),
-      h('div', { class: 'rn-shop__price' },
-        isMoney ? h('span', { class: 'rn-num' }, labels.won(product.price)) : coin(product.price)),
+      priceLine(product),
       owned || product.later ? h('div', { class: 'rn-shop__badges' },
         owned ? badge('가지고 있어요', 'accent') : null,
         product.later ? soon('나중에') : null) : null,
@@ -110,7 +159,7 @@ export function mount(container, ctx) {
         SKIN_KIND(product.id) ? button('미리보기', () => previewSkin(product, owned), 'ghost block') : null,
         isWearable(item) ? button(LOOK.previewButton, () => {
           closeSheet?.();
-          closeSheet = previewLook(ctx, item, { actions: owned || product.later || isMoney ? [{ label: LOOK.close }]
+          closeSheet = previewLook(ctx, item, { actions: owned || product.later ? [{ label: LOOK.close }]
             : [{ label: LOOK.buy, cls: 'primary', onclick: () => { setTimeout(() => buyWithSweat(product), 0); } }, { label: LOOK.close }] });
         }, 'ghost block') : null, buy));
   }
@@ -121,8 +170,22 @@ export function mount(container, ctx) {
 
   const balance = h('div', { 'aria-live': 'polite' });
   const fullNotice = h('p', { class: 'rn-sub rn-shop__full', role: 'status' });
-  const moneyGrid = h('div', { class: 'rn-grid-2 rn-shop__grid' });
   const sweatGrid = h('div', { class: 'rn-grid-2 rn-shop__grid' });
+  const productOf = item => mergedProducts().find(product => product.ids.includes(item.id));
+  const outfits = outfitCards(ctx, {
+    mode: 'shop',
+    priceNode: item => { const product = productOf(item); return product ? priceLine(product) : null; },
+    onBuy: item => { const product = productOf(item); if (product) buyWithSweat({ ...product, id: item.id }); },
+    onPreview: item => {
+      closeSheet?.();
+      const product = productOf(item);
+      closeSheet = previewLook(ctx, item, { actions: product && !product.later && !inventory().some(own => own?.id === item.id)
+        ? [{ label: LOOK.buy, cls: 'primary', onclick: () => { setTimeout(() => buyWithSweat({ ...product, id: item.id }), 0); } }, { label: LOOK.close }]
+        : [{ label: LOOK.close }] });
+    },
+    onSetTap: set => openSetSoon(set),
+  });
+
 
   function updateBalance() {
     balance.replaceChildren(coin(wallet.total()));
@@ -133,10 +196,9 @@ export function mount(container, ctx) {
   function updateProducts() {
     const ownedIds = new Set(inventory().map(item => item?.id));
     const phase2 = features.petsPhase2(store);   // 2차 상품(phase: 2)은 기능 스위치가 켜졌을 때만
-    const shown = list => list.filter(product => (product.phase !== 2 || phase2) && !(product.hidden && !ownedIds.has(product.id)));   // hidden: 그림이 다 오기 전에는 상점에 내놓지 않는다(유료 옷의 약속)
-    // 출시 빌드: 결제가 없는 판이라 원화 가격이 붙은 칸은 아예 내놓지 않는다(땀방울 칸만)
-    moneyGrid.replaceChildren(...(RELEASE ? [] : shown(money)).map(product => productCard(product, 'money', ownedIds.has(product.id))));
-    sweatGrid.replaceChildren(...shown(sweat).map(product => productCard(product, 'sweat', ownedIds.has(product.id))));
+    const list = mergedProducts().filter(product => !product.id.startsWith('outfit-') && (product.phase !== 2 || phase2) && !(product.hidden && !product.ids.some(id => ownedIds.has(id))));
+    outfits.refresh();
+    sweatGrid.replaceChildren(...list.map(product => productCard(product, product.ids.some(id => ownedIds.has(id)))));
   }
 
   page.append(
@@ -147,8 +209,8 @@ export function mount(container, ctx) {
     h('div', { class: 'rn-card rn-card--tinted rn-card--tight rn-row' },
       h('p', { style: { flex: '1', minWidth: '0' } }, '능력치는 달리기로만 올라요. 상점에서는 꾸미기 아이템만 팔아요.'),
       info('상점 안내', INFO.shop)),
-    ...(RELEASE ? [] : [section('러닝복·꾸미기', moneyGrid)]),
-    section('땀방울로 사기', sweatGrid),
+    section(LOOK.shape.sectionOutfit, outfits.el),
+    section(LOOK.shape.sectionDecor, sweatGrid),
     h('section', {}, card(h('div', { class: 'rn-stack' },
       h('h2', { class: 'rn-h2' }, performance.name),
       h('p', { class: 'rn-sub' }, performance.note),
@@ -169,12 +231,14 @@ export function mount(container, ctx) {
   updateProducts();
   const unsubscribeWallet = store.subscribe('wallet', updateBalance);
   const unsubscribeInventory = store.subscribe('inventory', updateProducts);
+  const unsubscribeCharacter = store.subscribe('character', () => outfits.refresh());
 
   return {
     unmount() {
       closeSheet?.();
       unsubscribeWallet();
       unsubscribeInventory();
+      unsubscribeCharacter();
     },
   };
 }

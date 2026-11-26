@@ -1,6 +1,6 @@
 // 생년월일 고르기(연·월·일 목록) + launch 때 한 번 묻는 창 (2026-11-24 친선전 2차, A8 10장 지적 7).
 // 나이 확인에만 쓰고 이 폰에만 저장한다. 친구에게 보이지 않는다.
-import { h, sheet } from './ui.js';
+import { h, sheet, loadCss } from './ui.js';
 import { friends as T } from '../copy/friends.js';
 import { ageOn, gate, saveBirthDate } from './friends.js';
 
@@ -8,11 +8,12 @@ const pad = n => String(n).padStart(2, '0');
 
 /** { element, value() → 'YYYY-MM-DD' | '', set(value) } */
 export function birthPicker(initial = '', now = new Date()) {
+  loadCss(import.meta.url, '../screens/friends.css');   // 연·월·일 세 칸 배치(어느 화면에서 열어도 같은 모양)
   const [y0, m0, d0] = /^(\d{4})-(\d{2})-(\d{2})$/.exec(initial) ? initial.split('-').map(Number) : [0, 0, 0];
   const option = (value, label, selected) => h('option', { value, selected: selected || null }, label);
-  const year = h('select', { 'aria-label': T.year, class: 'rn-friends__birth' }, option('', T.year), ...Array.from({ length: 100 }, (_, i) => now.getFullYear() - i).map(v => option(String(v), `${v}${T.yearUnit}`, v === y0)));
-  const month = h('select', { 'aria-label': T.month, class: 'rn-friends__birth' }, option('', T.month), ...Array.from({ length: 12 }, (_, i) => i + 1).map(v => option(String(v), `${v}${T.monthUnit}`, v === m0)));
-  const day = h('select', { 'aria-label': T.day, class: 'rn-friends__birth' }, option('', T.day), ...Array.from({ length: 31 }, (_, i) => i + 1).map(v => option(String(v), `${v}${T.dayUnit}`, v === d0)));
+  const year = h('select', { 'aria-label': T.year, class: 'rn-select' }, option('', T.year), ...Array.from({ length: 100 }, (_, i) => now.getFullYear() - i).map(v => option(String(v), `${v}${T.yearUnit}`, v === y0)));
+  const month = h('select', { 'aria-label': T.month, class: 'rn-select' }, option('', T.month), ...Array.from({ length: 12 }, (_, i) => i + 1).map(v => option(String(v), `${v}${T.monthUnit}`, v === m0)));
+  const day = h('select', { 'aria-label': T.day, class: 'rn-select' }, option('', T.day), ...Array.from({ length: 31 }, (_, i) => i + 1).map(v => option(String(v), `${v}${T.dayUnit}`, v === d0)));
   const element = h('div', { class: 'rn-friends__birth-row', role: 'group', 'aria-label': T.ageLabel }, year, month, day);
   const value = () => (year.value && month.value && day.value ? `${year.value}-${pad(month.value)}-${pad(day.value)}` : '');
   return { element, value, selects: [year, month, day] };

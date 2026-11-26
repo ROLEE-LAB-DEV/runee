@@ -21,7 +21,7 @@ export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabe
     const holder = el('div', { className: 'rg-result-figure', 'aria-hidden': 'true' });
     holder.style.height = size + 'px';
     cleanups.push(portrait(holder, ctx.character, look, 'stand', size, sample));
-    if (place.id === me.id && wornMedal && ctx.medalImg) {
+    if (place.id === me.id && me.rank <= 3 && wornMedal && ctx.medalImg) {
       holder.append(ctx.medalImg(wornMedal, { small: true, cls: 'rg-result-pendant' }));
     }
     return holder;
@@ -72,10 +72,12 @@ export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabe
     el('header', { className: 'rg-immersive-head' }, closeButton(onClose), titleWithMatchInfo(ctx, title('대결 결과', 1), rewards.official),
       badge(rewards.official ? '공식 대결' : '연습 대결')),
     el('section', { className: 'rg-result-hero' },
-      el('p', { className: 'rn-sub' }, course.name + ' · ' + places.length + '명'),
-      el('strong', { className: 'rn-num rg-result-rank' }, String(me.rank), el('small', {}, '위')),
+      el('p', { className: 'rn-sub' }, course.name),
+      el('p', { className: 'rn-cap' }, copy.thisMatch),
+      el('strong', { className: 'rn-num rg-result-rank' }, String(me.rank), el('small', {}, copy.ofPlayers(places.length))),
       el('p', { className: 'rn-row rg-result-time' }, icon('flag'),
         el('strong', { className: 'rn-num' }, formatTime(me.timeSec, true)), el('span', { className: 'rn-cap' }, gap)),
+      draft.standing ? el('p', { className: 'rn-cap' }, copy.leagueCompare) : null,
       hint(copy.aheadCount(draft.standing)),
       rival ? hint(copy.rivalResult({ name: runnerName(rival.name), gapSec: me.timeSec - rival.timeSec })) : null,
       comparison ? hint(comparison) : null),

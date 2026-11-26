@@ -7,7 +7,7 @@ import { cardLayout } from './card-layout.js';
 import { sceneIsVisible } from './scenes.js';
 import { timeOfDay } from './share-details.js';
 import { shortenRunnerType } from './runner-type.js';
-import { drawFrameSkin } from './skins.js';
+import { drawFrameSkin, frameSafe } from './skins.js';
 
 export function shareRoute(run, prepared, options) {
   return visibleRoute(prepared, { ...options, seed: run.id });
@@ -447,6 +447,15 @@ export function renderCard(ctx, spec, t) {
   ctx.scale(scale, scale);
   ctx.fillStyle = night.bg;
   ctx.fillRect(0, 0, width, height);
+  // 그림 틀은 가운데 창이 있다: 카드 내용을 그 창 안에 줄여 넣고 틀을 맨 위에 덮는다(로고·거리·시간·날짜가 틀에 가리지 않게)
+  const safe = spec.frame && spec.frame !== "none" ? frameSafe(spec.frame, width, height) : null;
+  if (safe) {
+    ctx.save();
+    const k = Math.min(safe.w / width, safe.h / height);
+    ctx.translate(safe.x + (safe.w - width * k) / 2, safe.y + (safe.h - height * k) / 2);
+    ctx.scale(k, k);
+    ctx.beginPath(); ctx.rect(0, 0, width, height); ctx.clip();
+  }
   if (points.length || hidden) {
     const animated = !spec.still && !reducedMotion && !hidden;
     const zoom = animated ? Math.min(clamp((time - INTRO_END) / 0.1), clamp((RUN_END - time) / 0.08)) : 0;
@@ -489,6 +498,7 @@ export function renderCard(ctx, spec, t) {
     text(ctx, CREDIT, creditX, creditY, 18, night.text, { align: "right", maxWidth: 282, weight: 500 });
   }
   brandMark(ctx, layout);
+  if (safe) ctx.restore();
   if (spec.frame && spec.frame !== "none") drawFrameSkin(ctx, spec.frame, width, height);
   ctx.restore();
 }

@@ -196,10 +196,10 @@
 .rn-tab[aria-current="page"] .rn-icon { color: var(--c-primary); }
 /* 가운데 '달리기' 같은 강조 탭 */
 .rn-tab--center .rn-tab__bubble {
-  width: 52px; height: 52px; margin-top: -22px;
+  width: 40px; height: 40px; margin-top: 0;   /* 탭 줄 안에 들어오게(2026-11-24): 위로 튀어나오지 않는다 */
   display: grid; place-items: center;
   border-radius: 50%; background: var(--grad-sun); color: var(--c-on-primary);
-  box-shadow: var(--sh-primary), 0 0 0 4px var(--c-surface);
+  box-shadow: var(--sh-primary);
 }
 .rn-tab.rn-tab--center .rn-tab__bubble .rn-icon { color: var(--c-on-primary); }
 
@@ -586,6 +586,14 @@ body[data-large="1"] .rn-curvefig__cells { grid-template-columns: 1fr; }
 }
 .rn-input[aria-invalid="true"] { border-color: var(--c-danger); }
 .rn-input:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 1px; }
+/* 고르는 칸(연·월·일 목록): 글 입력칸과 같은 모양, 화살표만 직접 그린다 */
+.rn-select {
+  display: block; width: 100%; min-height: var(--tap-min); padding: var(--sp-2) var(--sp-6) var(--sp-2) var(--sp-3);
+  border: 1px solid var(--c-line-strong); border-radius: var(--r-md);
+  background: var(--c-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23888' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right var(--sp-3) center;
+  color: var(--c-text); font: inherit; appearance: none; -webkit-appearance: none;
+}
+.rn-select:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 1px; }
 
 /* 움직임 줄이기(4차): 창·알림·진행 막대도 움직이지 않게 */
 @media (prefers-reduced-motion: reduce) {
@@ -606,6 +614,6 @@ dialog > .rn-toast { position: fixed; }
 [data-style="sport"] :is(.rn-h1, .rn-section-title, .rn-topbar--left .rn-topbar__title) { font-weight: 900; letter-spacing: -0.04em; }
 [data-style="sport"] :is(.rn-stat__val, .rn-gain) { font-style: var(--num-style); font-weight: var(--num-weight); }
 [data-style="sport"] .rn-tab:not(.rn-tab--center)[aria-current="page"] .rn-icon { color: var(--c-primary); }
-[data-style="sport"] .rn-tab--center .rn-tab__bubble { box-shadow: 0 0 0 4px var(--c-bg); }
+[data-style="sport"] .rn-tab--center .rn-tab__bubble { box-shadow: none; }
 [data-style="sport"] .rn-tabbar { background: color-mix(in srgb, var(--sport-1) 92%, transparent); }
 [data-style="sport"] .rn-coin { box-shadow: 0 0 0 1px var(--c-line-strong); }

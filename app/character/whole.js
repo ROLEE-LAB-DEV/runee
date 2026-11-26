@@ -9,7 +9,7 @@
 import { PEOPLE as DATA_PEOPLE, STATS, GLASSES } from './whole-data.js';
 import { CLOTH_STATS, BIB } from './whole-cloth.js';
 import { wholeAsset } from './asset-url.js';
-import { KITS, kitOfId } from './jacket.js';
+import { KITS, kitOfId, kitNoSmall, KIT_SUFFIX_RE } from './jacket.js';
 
 export const PEOPLE = DATA_PEOPLE;
 export const WHOLE_POSES = ['stand', 'run'];
@@ -49,11 +49,12 @@ export const wholeId = (person, stage, pose) => `${person}-${Math.min(5, Math.ma
 // kit: 한 벌 옷 이름('jacket'|'race'|'halfzip'), true면 재킷. 그 옷의 그림이 없는 id면 호출하는 쪽이 먼저 걸러야 한다(index.js resolve)
 export function wholeSrc(person, stage, pose, small = false, kit = false) {
   const suffix = kit ? KITS[kit === true ? 'jacket' : kit].suffix : '';
+  if (kitNoSmall(kit)) small = false;   // 작은 그림을 싣지 않은 옷은 본그림을 준다(그리는 쪽이 줄인다)
   return wholeAsset(person, `${wholeId(person, stage, pose)}${suffix}${small ? '-s' : ''}.webp`);
 }
 export const maskSrc = id => wholeAsset(personOfId(id), `${id}-mask.webp`);
 // 한 벌 옷 그림 id(<id>-jacket·-race·-halfzip)는 같은 규칙으로 파일이 붙는다. 안경은 따로 만든 안경(<이름>_GLASSES)이 있으면 그것, 없으면 기본 그림의 안경 덧그림을 쓴다
-const baseOf = id => String(id).replace(/-(jacket|race|halfzip)$/, '');
+const baseOf = id => String(id).replace(KIT_SUFFIX_RE, '');
 const dataOf = id => { const kit = kitOfId(id); return kit ? KITS[kit].data : null; };
 export const glassesSrc = id => {
   if (dataOf(id)?.glasses[baseOf(id)]) return wholeAsset(personOfId(id), `${id}-glasses.webp`);

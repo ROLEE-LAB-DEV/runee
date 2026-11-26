@@ -64,6 +64,19 @@ const CHAR_SUBNAV = [['growth', '성장'], ['wardrobe', '꾸미기'], ['goals', 
 let shared = null;       // { character, engine, status }
 let current = null;      // { unmount }
 let renderToken = 0;
+// 화면 자리 기억(사용자 편의 묶음, 2026-11-24): 뒤로 가기·같은 화면 다시 그리기 때 스크롤 위치를 돌려주고, 고른 탭·필터는 memo에 기억한다(앱을 닫으면 사라진다).
+const scrollMemo = new Map();
+const uiMemo = new Map();
+let lastKey = null;
+let viaBack = false;
+if (typeof window !== 'undefined') window.addEventListener('popstate', () => { viaBack = true; setTimeout(() => { viaBack = false; }, 400); });
+function restoreScroll(el, y) {
+  if (!(y > 0)) return;
+  const apply = () => { el.scrollTop = y; };
+  apply();
+  requestAnimationFrame(() => { apply(); requestAnimationFrame(apply); });   // 그림·목록이 늦게 채워져도 같은 자리로
+  setTimeout(apply, 250);
+}
 let ctx = null;
 let restoringBackup = false;
 
@@ -86,7 +99,7 @@ function migrateJacketGift() {
 }
 
 function ensureInitialState() {
-  try { features.applyUrlFlags(store); } catch (e) { console.warn('[features]', e); }   // ?phase=2 로 2차 펫 스위치(개발 확인용)
+  try { features.applyUrlFlags(store); features.applyFriendsFlag(store); } catch (e) { console.warn('[features]', e); }   // ?phase=2 로 2차 펫 스위치(개발 확인용)
   migrateIds();
   try { migrateJacketGift(); } catch (e) { console.warn('[migrate]', e); }
   try { appearance.migrate(store); petLib.persist(store); } catch (e) { console.warn('[migrate]', e); }
@@ -115,6 +128,8 @@ function navigate(route, params = {}, opts = {}) {
 function buildCtx(route, params) {
   return {
     store, navigate, route, params,
+    /** 고른 탭·필터를 이 화면에 기억한다: memo.get('tab', 기본값), memo.set('tab', 값) */
+    memo: { get: (name, fallback) => uiMemo.get(route + ':' + name) ?? fallback, set: (name, value) => uiMemo.set(route + ':' + name, value) },
     character: shared.character,
     engine: shared.engine,
     // 앱이 더해 주는 것(약속 밖의 편의 기능)
@@ -247,7 +262,7 @@ export function applyRunToStore(store, engine, runId) {
 function applyRunDraft(store, engine, runId) {
   const runs = store.get('runs', []);
   const run = runs.find(r => r.id === runId);
-  if (!run || run.applied || run.past) return null; // 가입 전 기록은 성장에 반영하지 않는다(기준으로만)
+  if (!run || run.applied || run.past || run.source === 'sample') return null; // 가입 전 기록(기준으로만)과 견본 기록은 성장에 반영하지 않는다
   const saved = store.get('body');
   const body = isBodyV2(saved) ? saved : null; // 옛 모양의 몸은 비교 기준으로 쓰지 않는다
   const recent = engineRuns(runs).filter(r => r.id !== runId); // 이번 기록은 빼고 넘긴다(이번 몫의 변화를 알려고)
@@ -364,6 +379,7 @@ async function render() {
   const token = ++renderToken;
   const { route: asked, params } = parseHash();
   let route = ROUTES[asked] ? asked : 'home';
+  if (route === 'friends' && !features.friendsCode(store)) route = 'contests';   // 친구 러너 친선전은 기능 스위치가 꺼져 있으면 열리지 않는다
   const onboarded = store.get('app')?.onboarded && store.get('character');
   if (!onboarded && route !== 'onboarding' && route !== 'settings') route = 'onboarding';
   if (onboarded && route === 'onboarding' && params.redo !== '1') route = 'home';
@@ -372,6 +388,11 @@ async function render() {
   current = null;
   document.querySelectorAll('#device .rn-sheet, #device .rn-scrim').forEach(n => n.remove()); // 열려 있던 시트 닫기
   const el = $screen();
+  const key = location.hash || '#/home';
+  if (lastKey) scrollMemo.set(lastKey, el.scrollTop);
+  const wantScroll = key === lastKey ? scrollMemo.get(key) : viaBack ? scrollMemo.get(key) : 0;   // 같은 화면 다시 그리기·뒤로 가기만 자리를 돌려준다
+  viaBack = false;
+  lastKey = key;
   el.innerHTML = '';
   el.scrollTop = 0;
   ctx = buildCtx(route, params);
@@ -404,6 +425,7 @@ async function render() {
       current = mod.mount(holder, ctx) || null;
     }
     afterMount(holder, route);
+    restoreScroll(el, wantScroll);
     // 기존 이용자: 나이(생년월일)를 다음 실행 때 한 번만 묻는다. 답하기 전까지는 러너 코드·친선전만 닫힌다.
     if (route === 'home') { try { askBirthOnce(ctx); } catch (e) { console.warn('[나이 확인]', e); } }
   } catch (e) {

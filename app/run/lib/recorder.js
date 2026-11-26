@@ -1,4 +1,5 @@
-﻿import { haversineM, localIsoTime, makeRunId } from './geo.js';
+﻿import { localIsoTime, makeRunId, prepareRoute } from './geo.js';
+import { processTrack } from './track.js';
 import { checkRunQuietly, selectNotices } from './notices.js';
 
 const HIDDEN_WARNING = '화면을 끄거나 다른 앱으로 가면 위치 기록이 멈출 수 있어요.';
@@ -20,9 +21,9 @@ export function createRecorder({
   let watchGeneration = 0;
   let lock;
   let pendingLock;
-  let lastStamp = null;
-  let firstStamp = null;
-  let firstElapsed = 0;
+  const raw = [];             // 위치 원본 점(규칙을 거치기 전)
+  const pauses = [];          // 일시 정지 구간 { from, to } (ms)
+  let startMs = 0;
   let breakPending = false;
   let checkTimer;
   let nextCheckAt = CHECK_EVERY_MS;
@@ -88,7 +89,7 @@ export function createRecorder({
   function visibilityChanged() {
     if (state.status !== 'recording') return;
     if (visibility.hidden) {
-      state.warning = HIDDEN_WARNING;
+      if (!geo?.background) state.warning = HIDDEN_WARNING;
       releaseLock();
       publish();
     } else {
@@ -96,43 +97,30 @@ export function createRecorder({
     }
   }
 
+  // 위치 원본 점 → 규칙(run/lib/track.js)을 지난 점. 화면 거리·저장 거리·인증 지도가 모두 이 점들과 prepareRoute 거리를 쓴다.
+  function recompute() {
+    const out = processTrack(raw, { pauses, startTs: startMs });
+    state.points = out.points;
+    state.estimatedM = out.estimatedM;
+    state.rejected = out.rejected;
+    const route = out.points.length >= 2 ? prepareRoute(out.points) : null;
+    state.distanceM = route?.ok ? route.totalM : 0;
+    state.signal = out.points.length ? 'tracking' : 'waiting';
+  }
+
   function addPosition({ coords, timestamp }) {
-    const { latitude: lat, longitude: lon, accuracy } = coords ?? {};
+    const { latitude: lat, longitude: lon, accuracy, altitude } = coords ?? {};
     if (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 50 ||
         !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
-    const stamp = Number.isFinite(timestamp) ? timestamp : now();
-    if (lastStamp !== null) {
-      const gap = stamp - lastStamp;
-      if (gap < 500) return;
-      if (gap > 30000) {
-        lastStamp = stamp;
-        firstStamp = null;
-        breakPending = true;
-        state.warning = '위치 신호가 잠시 잡히지 않았어요.';
-        publish();
-        return;
-      }
+    const ts = Number.isFinite(timestamp) ? timestamp : now();
+    const previous = raw.at(-1);
+    if (previous && ts - previous.ts < 500) return;
+    if (previous && ts - previous.ts > 30000 && !breakPending) {
+      state.warning = '위치 신호가 잠시 잡히지 않았어요.';
     }
-    lastStamp = stamp;
-    const previous = state.points.at(-1);
-    if (firstStamp === null) {
-      firstStamp = stamp;
-      firstElapsed = Math.max(elapsed(), previous?.t ?? 0);
-    }
-    const point = { lat, lon, t: firstElapsed + (stamp - firstStamp) / 1000 };
-    if (previous && breakPending) {
-      point.segBreak = true;
-    } else if (previous) {
-      const move = haversineM(previous, point);
-      if (move < 3) {
-        point.lat = previous.lat;
-        point.lon = previous.lon;
-      } else {
-        state.distanceM += move;
-      }
-    }
+    raw.push({ lat, lon, acc: accuracy, ts, ...(Number.isFinite(altitude) && { ele: altitude }), ...(breakPending && { gapBreak: true }) });
     breakPending = false;
-    state.points.push(point);
+    recompute();
     publish();
   }
 
@@ -162,13 +150,13 @@ export function createRecorder({
     publish();
   }
 
-  function watch() {
+  function watch(continueRun = false) {
     const generation = ++watchGeneration;
     try {
       const id = geo.watchPosition(
         (position) => { if (generation === watchGeneration) addPosition(position); },
         (error) => { if (generation === watchGeneration) positionFailed(error); },
-        { enableHighAccuracy: true, maximumAge: 0 },
+        { enableHighAccuracy: true, maximumAge: 0, runId: state.id, startedAt: state.startedAt, continueRun },
       );
       if (generation === watchGeneration) watchId = id;
       else geo.clearWatch?.(id);
@@ -177,7 +165,7 @@ export function createRecorder({
     }
     if (generation !== watchGeneration) return;
     visibility?.addEventListener?.('visibilitychange', visibilityChanged);
-    if (visibility?.hidden) state.warning = HIDDEN_WARNING;
+    if (visibility?.hidden) { if (!geo?.background) state.warning = HIDDEN_WARNING; }   // 폰 앱은 화면이 꺼져도 기록되므로 경고하지 않는다
     else void requestLock();
   }
 
@@ -188,11 +176,12 @@ export function createRecorder({
       elapsedMs = 0;
       nextCheckAt = CHECK_EVERY_MS;
       seen.clear();
-      lastStamp = firstStamp = null;
+      raw.length = 0; pauses.length = 0;
+      startMs = now();
       breakPending = false;
 
       const startedAt = localIsoTime(now());
-      Object.assign(state, { points: [], distanceM: 0, warning: null, error: null, notices: [],
+      Object.assign(state, { points: [], distanceM: 0, estimatedM: 0, rejected: 0, signal: 'waiting', warning: null, error: null, notices: [],
         startedAt, id: makeRunId('gps', startedAt) });
       if (!geo?.watchPosition) {
         state.status = 'error';
@@ -207,6 +196,7 @@ export function createRecorder({
     },
     pause() {
       if (state.status !== 'recording') return;
+      pauses.push({ from: now(), to: null });
       stopClock();
       stopWatching();
       state.status = 'paused';
@@ -214,11 +204,57 @@ export function createRecorder({
     },
     resume() {
       if (state.status !== 'paused') return;
-      lastStamp = firstStamp = null;
+      if (pauses.at(-1)) pauses.at(-1).to = now();
       breakPending = true;
       activeSince = now();
       state.status = 'recording';
-      watch();
+      watch(true);
+      scheduleCheck();
+      publish();
+    },
+    /** 정지·종료 직전에 서비스에 남은 마지막 점까지 가져온다(위치 읽기가 끝난 뒤에 멈춘다) */
+    async flush() {
+      try { await geo?.flush?.(watchId); } catch { /* 못 가져와도 멈추는 데는 영향 없다 */ }
+    },
+    /**
+     * 남은 달리기를 불러와 일시 정지 상태로 둔다(이어 달리기 = resume()). pointsRaw: [{ lat, lon, acc, t(ms), ele? }], events: [{ type, ts }]
+     */
+    restore({ id, startedAt, startTs, pointsRaw = [], events = [] }) {
+      raw.length = 0; pauses.length = 0;
+      for (const p of pointsRaw) raw.push({ lat: p.lat, lon: p.lon, acc: p.acc, ts: p.t, ...(Number.isFinite(p.ele) && { ele: p.ele }) });
+      startMs = Number.isFinite(startTs) && startTs > 0 ? startTs : (raw[0]?.ts ?? now());
+      // 서비스가 적은 정지·재개 시각(end/pause → resume 짝)이 정지 구간이다. 마지막이 짝 없는 정지면 거기서 활동이 멈춘 것으로 본다.
+      const closed = [];
+      let open = null;
+      for (const e of events) {
+        if (e.type === 'pause' || e.type === 'end') { if (open === null) open = e.ts; }
+        else if (e.type === 'resume' && open !== null) { closed.push({ from: open, to: e.ts }); open = null; }
+      }
+      const lastTs = Math.max(raw.at(-1)?.ts ?? startMs, ...events.map(e => e.ts));
+      const endTs = open !== null ? Math.min(open, lastTs) : lastTs;
+      pauses.push(...closed);
+      elapsedMs = Math.max(0, endTs - startMs - closed.reduce((sum, p) => sum + Math.max(0, Math.min(p.to, endTs) - Math.min(p.from, endTs)), 0));
+      pauses.push({ from: open ?? lastTs, to: now() });   // 앱이 다시 열려 이어 달리기를 누를 때까지가 정지 구간
+      breakPending = true;
+      Object.assign(state, { id, startedAt, status: 'paused', warning: null, error: null, notices: [] });
+      recompute();
+      publish();
+    },
+    /**
+     * 서비스가 살아 있는 채로 화면만 다시 만들어졌을 때: 복구 대신 "기록 중" 상태로 다시 붙는다(2026-11-25 코드 검수 3).
+     * 서비스가 계속 기록한 시간은 모두 활동 시간이다. 서비스가 일시 정지 중이면 정지 상태로 붙는다(이어서 기록은 resume()).
+     */
+    attach(args) {
+      this.restore(args);
+      const paused = args.events?.length && ['pause', 'end'].includes(args.events.at(-1).type);
+      if (paused) return;
+      pauses.pop();   // restore 가 덧붙인 "앱이 닫혀 있던" 정지 구간을 뺀다: 서비스는 쉬지 않고 기록했다
+      breakPending = false;
+      const closed = pauses.reduce((sum, p) => sum + Math.max(0, (p.to ?? now()) - p.from), 0);
+      elapsedMs = Math.max(0, now() - startMs - closed);
+      activeSince = now();
+      state.status = 'recording';
+      watch(true);
       scheduleCheck();
       publish();
     },

@@ -104,28 +104,49 @@ function paintRegion(L, A, B, w, t, s) {
   return [L * (1 - w) + nL * w, A * (1 - w) + nA * w, B * (1 - w) + nB * w];
 }
 
-export function tintCloth(canvas, cloth, zone, { palette, shoe, stats }) {
+// 코디(2026-11-26, 코디꼴.md 3장): sole = 밑창 색(Lab, zone B 지도), socks = 양말 색(Lab, mask B 지도, mask 그림을 함께 넘긴다).
+//   신발 갑피는 cloth B × (1 − zone B)로 칠해 밑창 띠를 남긴다(밑창 지도가 없는 옛 옷은 zone B가 0이라 예전과 같다).
+//   밑창·양말의 기준(그 구역 가운데 값)은 자료에 없어서 그림마다 한 번 재어 쓴다.
+export function tintCloth(canvas, cloth, zone, { palette, shoe, sole = null, socks = null, mask = null, stats }) {
   const P = palette ? [...palette] : [null, null, null, null, null];
   if (shoe) P[4] = shoe;
-  if (!P.some(Boolean) || !stats) return canvas;
+  if (!mask) socks = null;
+  if ((!P.some(Boolean) && !sole && !socks) || !stats) return canvas;
   const w = canvas.width, h = canvas.height;
   const g = canvas.getContext('2d', { willReadFrequently: true });
   const img = g.getImageData(0, 0, w, h), px = img.data;
   const read = im => { const c = document.createElement('canvas'); c.width = w; c.height = h; const cg = c.getContext('2d', { willReadFrequently: true }); cg.imageSmoothingQuality = 'high'; cg.drawImage(im, 0, 0, w, h); return cg.getImageData(0, 0, w, h).data; };
-  const cm = read(cloth), zm = read(zone);
+  const cm = read(cloth), zm = read(zone), mm = socks ? read(mask) : null;
   const lab = [0, 0, 0], rgb = [0, 0, 0];
+  // 밑창·양말 기준값: 그 구역이 진한(0.5 넘는) 픽셀의 Lab 평균
+  const extra = [];
+  if (sole || socks) {
+    const sum = [[0, 0, 0, 0], [0, 0, 0, 0]];
+    for (let i = 0; i < px.length; i += 4) {
+      if (!px[i + 3]) continue;
+      const ws = sole ? (cm[i + 2] / 255) * (zm[i + 2] / 255) : 0, wk = socks ? mm[i + 2] / 255 : 0;
+      if (ws < 0.5 && wk < 0.5) continue;
+      rgb2lab(px[i] / 255, px[i + 1] / 255, px[i + 2] / 255, lab);
+      const t = ws >= 0.5 ? sum[0] : sum[1];
+      t[0] += lab[0]; t[1] += lab[1]; t[2] += lab[2]; t[3]++;
+    }
+    extra[0] = sole && sum[0][3] ? [sum[0][0] / sum[0][3], sum[0][1] / sum[0][3], sum[0][2] / sum[0][3]] : null;
+    extra[1] = socks && sum[1][3] ? [sum[1][0] / sum[1][3], sum[1][1] / sum[1][3], sum[1][2] / sum[1][3]] : null;
+  }
   for (let i = 0; i < px.length; i += 4) {
     if (!px[i + 3]) continue;
-    const top = cm[i] / 255, bot = cm[i + 1] / 255, sh = cm[i + 2] / 255;
-    if (top < 0.004 && bot < 0.004 && sh < 0.004) continue;
-    const zt = zm[i] / 255, zb = zm[i + 1] / 255;
-    const ws = [top * (1 - zt), top * zt, bot * (1 - zb), bot * zb, sh];
+    const top = cm[i] / 255, bot = cm[i + 1] / 255, sh = cm[i + 2] / 255, sk = mm ? mm[i + 2] / 255 : 0;
+    if (top < 0.004 && bot < 0.004 && sh < 0.004 && sk < 0.004) continue;
+    const zt = zm[i] / 255, zb = zm[i + 1] / 255, zs = zm[i + 2] / 255;
+    const ws = [top * (1 - zt), top * zt, bot * (1 - zb), bot * zb, sh * (1 - zs)];
     rgb2lab(px[i] / 255, px[i + 1] / 255, px[i + 2] / 255, lab);
     let [L, A, B] = lab, changed = false;
     for (let r = 0; r < 5; r++) {
       if (!P[r] || !stats[r] || ws[r] < 0.004) continue;
       [L, A, B] = paintRegion(L, A, B, ws[r], P[r], stats[r]); changed = true;
     }
+    if (sole && extra[0] && sh * zs >= 0.004) { [L, A, B] = paintRegion(L, A, B, sh * zs, sole, extra[0]); changed = true; }
+    if (socks && extra[1] && sk >= 0.004) { [L, A, B] = paintRegion(L, A, B, sk, socks, extra[1]); changed = true; }
     if (!changed) continue;
     lab2rgb(Math.min(100, Math.max(0, L)), A, B, rgb);
     px[i] = Math.round(Math.min(1, Math.max(0, rgb[0])) * 255);

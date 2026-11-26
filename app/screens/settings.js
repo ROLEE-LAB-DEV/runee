@@ -8,14 +8,19 @@ import { loadSample } from '../core/sample.js';
 import { PERMISSIONS as ASKABLE, browserState, recorded } from '../core/permissions.js';
 import { APP_VERSION, makeBackup } from '../core/backup.js';
 import * as native from '../core/native.js';
+import * as trialStats from '../core/trial-stats.js';
 import { saveJson } from '../core/save-json.js';
 import { buildDiagnostics } from '../core/diagnostics.js';
 import { readBuildInfo, buildLabel } from '../core/build-info.js';
 import * as health from '../core/health.js';
 import { BACKUP_WARNING, backupImporter } from './backup-transfer.js';
 import { release as REL } from '../copy/release.js';
+import { track as TRACK } from '../copy/track.js';
+import { nativeGeo } from '../core/native-track.js';
+import { RELEASE } from '../core/release-flag.js';
 import { LEGAL, openLink, whereLabel } from '../core/release.js';
 import { addSampleFriend } from '../core/review-sample.js';
+import { friendsCode } from '../core/features.js';
 
 // 지금 앱에서 쓰는 선택 권한(경로·사진)과 폰 앱에서 열릴 것(심박·알림). 쓰는 곳이 없는 권한은 묻지 않는다.
 const COMING = [
@@ -250,7 +255,9 @@ export function mount(container, ctx) {
   const backupButton = button('백업 파일 만들기', downloadBackup, 'block');
 
   const erase = button('자료 지우기', event => {
-    confirm('자료를 지울까요?', native.isNative() ? REL.erasePhoneConfirm : REL.eraseWebConfirm, '모두 지우기', () => {
+    confirm('자료를 지울까요?', native.isNative() ? REL.erasePhoneConfirm : REL.eraseWebConfirm, '모두 지우기', async () => {
+      // 폰 앱: 위치 기록 서비스를 멈추고 기기 안 위치 원본(files/track)을 먼저 지운다(2026-11-25 코드 검수 4)
+      try { await nativeGeo()?.discard(); } catch { /* 지우지 못해도 아래 삭제는 계속한다 */ }
       store.clearAll();
       // 다른 방이 저장한 것(지도 조각, 인증 그림 등)도 함께 지운다: 이 주소(origin)의 IndexedDB 전체
       const done = (async () => {
@@ -342,9 +349,9 @@ export function mount(container, ctx) {
   // 심사자용 견본: 빌드 번호 줄을 7번 누르면 맨 아래에 열린다(보통 이용자에게는 보이지 않는다)
   const reviewHolder = h('div');
   function openReview() {
-    reviewHolder.replaceChildren(section(REL.reviewTitle, sub(REL.reviewHint),
+    reviewHolder.replaceChildren(section(REL.reviewTitle, sub(friendsCode(store) ? REL.reviewHint : REL.reviewHintBasic),
       button(REL.reviewRuns, event => confirm(REL.reviewRuns, REL.reviewRunsConfirm, '바꾸기', () => { loadSample(store, 'active', ctx.engine); navigate('home'); }, event.currentTarget), 'block'),
-      button(REL.reviewFriend, () => { addSampleFriend(store); toast(REL.reviewFriendDone); }, 'block')));
+      friendsCode(store) ? button(REL.reviewFriend, () => { addSampleFriend(store); toast(REL.reviewFriendDone); }, 'block') : null));
     toast(REL.reviewOpened);
   }
   let buildTaps = 0;
@@ -358,6 +365,7 @@ export function mount(container, ctx) {
       const diag = await buildDiagnostics({ runs: store.get('runs', []) });
       const usage = store.usage?.();
       if (usage) diag.storage = { chars: usage.chars, limit: usage.limit };
+      diag.trial = trialStats.summary(store);   // 비공개 시험 숫자(옷 바꾸기·입어 보기·세트 값표 누름 등, 개인 자료 없음)
       const json = JSON.stringify(diag, null, 2);
       closeSheet?.();
       closeSheet = ui.sheet({
@@ -440,10 +448,19 @@ export function mount(container, ctx) {
       button('문제 보내기', openReport, 'block'), reportStatus),
     legalSection(),
     reviewHolder,
+    // 위치 방식 시험 스위치: 시험판(RELEASE 아님)에서만 보인다. 서비스가 다음 달리기부터 읽는다.
+    RELEASE ? null : locationModeSection(),
     // 개발용 칸: 기본으로는 보이지 않는다(주소에 ?dev=1 이 있거나 2차 펫이 이미 켜져 있을 때만). 2차 펫 스위치는 core/features.js.
     ctx.features?.showDevPanel(store) ? section('개발용', sub('2차(러닝 조끼, 한정 스킨, 숨은 배지)는 지인 시험 1차 뒤에 열려요. 확인용 스위치예요.'),
       button(ctx.features.petsPhase2(store) ? '2차 끄기' : '2차 켜기', () => { ctx.features.setPetsPhase2(store, !ctx.features.petsPhase2(store)); toast(ctx.features.petsPhase2(store) ? '2차를 켰어요' : '2차를 껐어요'); ctx.reload(); }, 'block'),
       h('p', { class: 'rn-cap' }, ctx.features.petsPhase2(store) ? '지금: 켜짐' : '지금: 꺼짐')) : null);
+
+  function locationModeSection() {
+    const mode = () => (store.get('settings')?.locationMode === 'gps' ? 'gps' : 'auto');
+    const now = h('p', { class: 'rn-cap', role: 'status' }, TRACK.modeNow(mode()));
+    const pick = value => () => { store.set('settings', { ...(store.get('settings') ?? {}), locationMode: value }); now.textContent = TRACK.modeNow(mode()); toast(TRACK.modeSaved); };
+    return section(TRACK.modeTitle, sub(TRACK.modeBody), button(TRACK.modeAuto, pick('auto'), 'block'), button(TRACK.modeGps, pick('gps'), 'block'), now);
+  }
 
   container.replaceChildren(page);
   showSample(store.get('app'));

@@ -167,20 +167,32 @@ export function sheet({ title, body, actions = [] }) {
   const opener = document.activeElement;
   const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
   let host = null;
-  const close = () => { document.removeEventListener('keydown', onKey); scrim.remove(); box.remove(); host?.remove(); if (opener && opener.isConnected) opener.focus?.(); };
-  const scrim = h('div', { class: 'rn-scrim', onclick: close });
+  // 폰의 뒤로 가기가 창만 닫게: 창을 열 때 기록 한 칸을 쌓고, 뒤로 가기(popstate)가 오면 창을 닫는다(사용자 편의 묶음, 2026-11-24)
+  const token = { rnSheet: Math.random() };
+  let closed = false;
+  try { history.pushState(token, ''); } catch { /* 기록을 못 쌓아도 창은 열린다 */ }
+  const onPop = () => close(true);
+  window.addEventListener('popstate', onPop);
+  const close = (fromPop = false) => {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener('keydown', onKey); window.removeEventListener('popstate', onPop);
+    scrim.remove(); box.remove(); host?.remove(); if (opener && opener.isConnected) opener.focus?.();
+    if (fromPop !== true && history.state === token) { try { history.back(); } catch { /* 무시 */ } }   // 단추로 닫았으면 쌓았던 기록 한 칸을 되돌린다
+  };
+  const scrim = h('div', { class: 'rn-scrim', onclick: () => close() });
   const box = h('div', { class: 'rn-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title || '안내', tabindex: '-1' },
     title ? h('h2', { class: 'rn-h2', style: { marginBottom: '12px' } }, title) : null,
     h('div', { class: 'rn-stack' }, body),
     h('div', { class: 'rn-stack', style: { marginTop: '16px' } },
       ...actions.map(a => h('button', { type: 'button', class: 'rn-btn rn-btn--block ' + (a.cls ? a.cls.split(/\s+/).map(m => 'rn-btn--' + m).join(' ') : ''), onclick: () => { if (a.onclick?.() !== false) close(); } }, a.label)),
-      actions.length ? null : h('button', { type: 'button', class: 'rn-btn rn-btn--block', onclick: close }, '닫기')));
+      actions.length ? null : h('button', { type: 'button', class: 'rn-btn rn-btn--block', onclick: () => close() }, '닫기')));
   // 달리기 결과 같은 전체 화면 창(<dialog> 모달)이 열려 있으면 그 안에 띄워야 보이고 눌린다(바깥은 눌리지 않고 창 아래에 깔린다).
   const modal = [...document.querySelectorAll('dialog[open]')].find(d => { try { return d.matches(':modal'); } catch { return false; } });
   if (modal) { host = h('div', { class: 'rn-sheet-host' }, scrim, box); modal.append(host); } else device.append(scrim, box);
   document.addEventListener('keydown', onKey);
   box.focus();
-  return close;
+  return () => close();
 }
 
 /** 화면 제목줄: 제목, 보조 글, 오른쪽 자리 */
@@ -228,7 +240,7 @@ export function countUp(el, from, to, { digits = 1, ms = 600, delay = 0 } = {}) 
   setTimeout(() => {
     const t0 = performance.now();
     const step = now => {
-      const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+      const k = Math.max(0, Math.min(1, (now - t0) / ms)), e = 1 - Math.pow(1 - k, 3);   // 진행률은 0~1로 묶는다(rAF 시각이 시작보다 앞서면 음수로 깜박였다)
       el.textContent = fmt(from + (to - from) * e);
       if (k < 1) requestAnimationFrame(step);
     };

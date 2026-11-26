@@ -9,7 +9,7 @@ import { clearCalls, readCalls } from './fake-phone.mjs';
 import { driveRoute, makeRoute } from './route.mjs';
 
 export async function flowNative(page, url, step, options = {}) {
-  const { fakePhone = true, routeKm = 0.5, routeStepM = 8, routeIntervalMs = 700, notes = [] } = options;   // 길 점 간격(m)·보내는 간격(ms)
+  const { fakePhone = true, routeKm = 0.5, routeStepM = 3.5, routeIntervalMs = 700, notes = [] } = options;   // 길 점 간격(m)·보내는 간격(ms). 3.5m/0.7초 = 5m/s(달리기 범위, run/lib/track.js MAX_SPEED_MS 8 아래)
   const note = (text) => notes.push(text);
   const wait = (expression, description, timeout) => until(async () => {
     try { return await page.eval(expression); }
@@ -100,10 +100,14 @@ export async function flowNative(page, url, step, options = {}) {
       const name = page.querySelector('#rn-onboarding-name');
       const answer = page.querySelector('[role="group"] button.rn-choice:not(.rn-onboarding__picture-choice)');
       if (name) { name.value = '점검러너'; name.dispatchEvent(new Event('input', { bubbles: true })); }
+      // 생년월일(필수, 친선전 2차): 만 14세 이상인 날짜를 고른다
+      const birth = [...page.querySelectorAll('.rn-friends__birth-row select')];
+      if (birth.length === 3) { const year = String(new Date().getFullYear() - 30); [[birth[0], year], [birth[1], '5'], [birth[2], '5']].forEach(([select, value]) => { select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })); }); }
+
       answer?.click();
       return page.querySelector('footer button')?.textContent.trim() ?? [...page.querySelectorAll('button')].at(-1)?.textContent.trim();
     })()`)).then(next => {
-      if (!['다음', '캐릭터 만들기', '나중에', '연결하지 않고 넘어가기', '시작하기'].includes(next)) throw new Error(`처음 설정 진행 버튼을 찾지 못했어요. (${next})`);
+      if (!['다음', '캐릭터 만들기', '나중에', '연결하지 않고 넘어가기', '연결하지 않고 시작하기', '시작하기'].includes(next)) throw new Error(`처음 설정 진행 버튼을 찾지 못했어요. (${next})`);
       return control(next, '.rn-onboarding');
     });
     for (let index = 2; index <= count; index++) {
@@ -120,6 +124,12 @@ export async function flowNative(page, url, step, options = {}) {
       });
     }
     await step('폰 흉내 첫 선물', true, async () => {
+      // 마지막 단계(헬스 커넥트 연결)는 위 반복이 넘어온 뒤에 보인다: 처음 설정이 짧아져(2026-11-24 설문 3문항) 마지막 화면에서도 단추를 찾는다
+      const lastHealth = await page.eval(`Boolean([...document.querySelectorAll('.rn-onboarding button')].find(${isHealthButton}))`);
+      if (lastHealth && !healthText) {
+        healthText = await importHealth('.rn-onboarding');
+        note(`처음 설정 헬스 커넥트(평소 달리기) 결과 글: ${healthText}`);
+      }
       await advance();
       await heading('첫 선물');
       await wait("window.runee?.store.get('app')?.onboarded", '처음 설정 저장');
@@ -215,16 +225,22 @@ export async function flowNative(page, url, step, options = {}) {
       await openImport();
       await control('시작', '#screen');
       await continueNotice();
-      await wait("/위치를 기록하고 있어요/.test(document.querySelector('#screen')?.textContent ?? '')", '위치 기록 시작 글', 15_000);
+      // 첫 위치가 오기 전에는 "위치 신호를 잡는 중이에요"가 보인다(copy/track.js waiting). 가짜 경로는 다음 단계에서 넣으므로 둘 다 시작으로 본다
+      await wait("/위치를 기록하고 있어요|위치 신호를 잡는 중이에요/.test(document.querySelector('#screen')?.textContent ?? '')", '위치 기록 시작 글', 15_000);
     });
     await step('위치 기록 중(가짜 경로)', true, async () => {
       const points = makeRoute({ km: routeKm, stepM: routeStepM });
       await driveRoute((method, params) => page.send(method, params), points, { intervalMs: routeIntervalMs });
       const text = await page.eval("document.querySelector('.j4-recording')?.textContent.trim()");
       note(`위치 기록 화면 값(${(routeKm * 1000)}m 길): ${text}`);
+      const drains = await calls('RuneeTrack', 'drain');
+      note(`가짜 위치 서비스가 넘긴 점: ${drains.at(-1)?.info?.total ?? 0}개 (넘긴 횟수 ${drains.length})${drains.length ? ' · 마지막 ' + JSON.stringify(drains.at(-1).info.last) : ''}`);
     });
     await step('위치 기록 끝 → 저장', true, async () => {
+      // 종료는 두 번 누른다(첫 누름은 확인 글로 바뀐다, 2026-11-25 기록 방 copy/track.js stopAsk)
       await control('종료', '#screen');
+      const { track } = await import('../../app/copy/track.js').catch(() => ({ track: null }));
+      await control(track?.stopAsk ?? '한 번 더 누르면 끝내요', '#screen');
       await wait(`(window.runee.store.get('runs') ?? []).some(r => r.source === 'gps')`, '달린 길 저장', 15_000);
       recorded = true;
     });

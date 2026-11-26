@@ -172,7 +172,39 @@ test('나이 확인이 헬스 커넥트 권한 앞에 있다: 14세 미만은 �
   assert.ok(onboarding.includes('!entry.health && !entry.importStep') && onboarding.includes('endStep'));
   assert.ok(onboarding.includes("state === 'empty'"));    // 생년월일은 필수
   assert.ok(!onboarding.includes("type: 'date'"));         // 연·월·일 목록으로 고른다
-  assert.ok(T.birthHint.includes('나이 확인에만 써요') && T.birthHint.includes('친구에게 보이지 않아요'));
+  assert.ok(T.birthHint.includes('앱 이용 나이') && !/친구|러너 코드/.test(T.birthHint + T.askBody + T.underEnd));   // 친구 기능이 숨겨져 있어 나이 문구에 친구 말이 없다
   assert.match(read('core/app.js'), /askBirthOnce\(ctx\)/);
   assert.ok(!read('screens/friends.js').includes('ageChange'));   // 14세 미만 화면에서 되돌리는 단추 없음
+});
+
+test('점검에서 나온 고침: 처음 설정에서 고른 생년월일은 바로 저장돼 헬스 권한 확인에 읽힌다, 나이 고르는 칸은 앱 공용 모양(rn-select)을 쓴다', () => {
+  const read = f => readFileSync(join(APP, f), 'utf8');
+  assert.match(read('screens/onboarding.js'), /store\.set\('profile', \{ \.\.\.\(store\.get\('profile'\) \?\? \{\}\), birthDate \}\);\s*applyAge\(\);/);
+  assert.equal((read('core/birth-picker.js').match(/class: 'rn-select'/g) ?? []).length, 3);
+  assert.ok(read('design/components.css').includes('.rn-select {'));
+  assert.ok(read('../tools/smoke/flow-native.mjs').includes('rn-friends__birth-row select'));   // 점검 도구도 생년월일을 고른다
+});
+
+// ───── 친구 코드 기능 숨기기 (2026-11-24 사용자 결정): 기능 스위치 하나, 기본 꺼짐 ─────
+test('친구 코드 기능 스위치: 기본 꺼짐, ?friends=1로 켜고 ?friends=0으로 끈다, 저장은 store dev', async () => {
+  const features = await import('../features.js');
+  const store = memory();
+  assert.equal(features.friendsCode(store), false);
+  assert.equal(features.applyFriendsFlag(store, '', '#/home'), false);
+  assert.equal(features.applyFriendsFlag(store, '?friends=1', ''), true);
+  assert.equal(features.friendsCode(store), true);
+  assert.equal(features.applyFriendsFlag(store, '?friends=1', ''), false);   // 이미 켜짐
+  assert.equal(features.applyFriendsFlag(store, '', '#/home?friends=0'), true);
+  assert.equal(features.friendsCode(store), false);
+  assert.equal(store.get('dev').petsPhase2, undefined);                      // 다른 스위치를 건드리지 않는다
+});
+
+test('스위치가 꺼져 있으면 친선전으로 가는 길이 모두 닫힌다: 대회 목록 줄, 길(friends), 심사자용 견본 친구, 친구 말이 든 안내', () => {
+  const read = f => readFileSync(join(APP, f), 'utf8');
+  assert.ok(read('screens/contests.js').includes("(contest.id !== 'friend' || friendsCode(store))"));
+  assert.ok(read('core/app.js').includes("route === 'friends' && !features.friendsCode(store)"));
+  assert.ok(read('screens/settings.js').includes('friendsCode(store) ? button(REL.reviewFriend'));
+  for (const text of [T.birthHint, T.askBody, T.ageBody, T.underEnd]) assert.doesNotMatch(text, /친구|러너 코드|친선전/);
+  // 기능 코드는 지우지 않았다
+  for (const f of ['screens/friends.js', 'core/runner-code.js', 'core/friends.js', 'screens/challenge-card.js']) assert.ok(read(f).length > 500, f);
 });

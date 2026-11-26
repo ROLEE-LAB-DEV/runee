@@ -5,7 +5,7 @@ export const APP_VERSION = 'v0';
 const FORMAT = 'runee-backup';
 const LIST_KEYS = ['runs', 'inventory', 'battles', 'certs', 'cards', 'history', 'entries', 'contestLog'];
 const OBJECT_KEYS = ['character', 'body', 'profile', 'wallet', 'goals', 'pets', 'settings', 'appearance',
-  'onboardingDraft', 'badges', 'ladder', 'dev', 'scenes', 'skins'];
+  'onboardingDraft', 'badges', 'ladder', 'dev', 'scenes', 'skins', 'trialStats'];
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isDate = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
 const isList = value => Array.isArray(value) && value.every(isObject);

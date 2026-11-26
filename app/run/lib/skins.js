@@ -164,6 +164,40 @@ export function preloadFrameSkin(id) {
   if (!FRAME_ART[id] || typeof Image === 'undefined') return Promise.resolve(null);
   return Promise.all(Object.keys(RATIOS).map(kind => loadFrame(id, kind))).then(list => list.find(Boolean) || null);
 }
+/**
+ * 그림 틀의 안전 구역(카드 좌표): 틀 그림의 투명한 가운데 창. 카드 내용(로고·거리·시간·날짜)을 이 안에 줄여 넣고 틀을 맨 위에 덮어 글자가 가려지지 않게 한다(2026-11-24).
+ * 그림을 아직 못 받았거나 틀이 코드 도형·선이면 null(내용은 카드 전체에 그대로).
+ */
+const safeCache = new Map();
+export function frameSafe(id, w, h) {
+  if (!FRAME_ART[id] || typeof document === 'undefined') return null;
+  const kind = frameKind(w, h), key = id + '|' + kind;
+  const img = frameImages[key];
+  if (!(img && img.complete && img.naturalWidth > 0)) return null;
+  const cacheKey = key + '|' + w + 'x' + h;
+  if (safeCache.has(cacheKey)) return safeCache.get(cacheKey);
+  let safe = null;
+  try {
+    const scale = 1 / 6, cw = Math.round(img.naturalWidth * scale), ch = Math.round(img.naturalHeight * scale);
+    const canvas = document.createElement('canvas'); canvas.width = cw; canvas.height = ch;
+    const g = canvas.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0, cw, ch);
+    const clear = (x, y) => g.getImageData(x, y, 1, 1).data[3] < 24;
+    const mx = Math.floor(cw / 2), my = Math.floor(ch / 2);
+    let left = 0, right = cw - 1, top = 0, bottom = ch - 1;
+    while (left < mx && !clear(left, my)) left++;
+    while (right > mx && !clear(right, my)) right--;
+    while (top < my && !clear(mx, top)) top++;
+    while (bottom > my && !clear(mx, bottom)) bottom--;
+    const kx = w / cw, ky = h / ch, pad = 10;   // 창 가장자리에 붙지 않게 조금 안쪽으로
+    const x = left * kx + pad, y = top * ky + pad;
+    const sw = (right - left) * kx - pad * 2, sh = (bottom - top) * ky - pad * 2;
+    if (sw > w * 0.4 && sh > h * 0.4) safe = { x, y, w: sw, h: sh };
+  } catch { safe = null; }
+  safeCache.set(cacheKey, safe);
+  return safe;
+}
+
 // 담백한 선 틀: 가장자리 안쪽에 얇은 선 하나 + 더 안쪽에 가는 선 하나(글이 있는 안쪽 56px 밖에만 그린다)
 function thinLine(ctx, w, h, color) {
   ctx.save();

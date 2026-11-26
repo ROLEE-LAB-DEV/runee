@@ -16,11 +16,17 @@ const emptyData = () => ({ ids: new Set(), stats: {}, cloth: {}, bib: {}, glasse
 // 한 벌 옷(kit) 세 가지(2026-11-24 5차): 재킷(첫날 선물) · 레이스 킷(4단계 첫 달성) · 하프집(첫 주간 목표). 모두 같은 방식(그림 <id>-<접미사>*.webp + 자료 파일)으로 쓴다.
 //  자료 파일(whole-jacket.js · whole-race.js · whole-halfzip.js)이 내보내는 이름은 <대문자 이름>_IDS · _STATS · _CLOTH_STATS · _BIB · _GLASSES.
 export const KITS = {
-  jacket: { outfit: JACKET_OUTFIT, suffix: JACKET_SUFFIX, prefix: 'JACKET', data: emptyData() },
-  race: { outfit: 'race', suffix: '-race', prefix: 'RACE', data: emptyData() },
-  halfzip: { outfit: 'halfzip', suffix: '-halfzip', prefix: 'HALFZIP', data: emptyData() },
+  // 2026-11-26: 세 벌 모두 작은 그림(-s)을 앱에서 뺐다(noSmall, A9 5장. 원본은 git·art/에 있다)
+  jacket: { outfit: JACKET_OUTFIT, suffix: JACKET_SUFFIX, prefix: 'JACKET', data: emptyData(), noSmall: true },
+  race: { outfit: 'race', suffix: '-race', prefix: 'RACE', data: emptyData(), noSmall: true },
+  halfzip: { outfit: 'halfzip', suffix: '-halfzip', prefix: 'HALFZIP', data: emptyData(), noSmall: true },
+  // 출시 새 옷 3벌(2026-11-26 사용자 결정, design/A11): 겨울 아이보리·올블랙(돈으로만 사는 완성 코디 세트)·차콜 세이지(땀방울 400).
+  //   noSmall: 작은 그림(-s)을 싣지 않는다(A9 5장 "작은 그림 빼기", 앱이 본그림을 줄여 쓴다). 그림 복사는 mobile/scripts/copy-coordi-art.py
+  'winter-ivory': { outfit: 'winter-ivory', suffix: '-winter-ivory', prefix: 'WINTER_IVORY', data: emptyData(), noSmall: true },
+  'charcoal-sage': { outfit: 'charcoal-sage', suffix: '-charcoal-sage', prefix: 'CHARCOAL_SAGE', data: emptyData(), noSmall: true },
+  'all-black': { outfit: 'all-black', suffix: '-all-black', prefix: 'ALL_BLACK', data: emptyData(), noSmall: true },
 };
-const KIT_SUFFIX_RE = /-(jacket|race|halfzip)$/;
+export const KIT_SUFFIX_RE = new RegExp(`-(${Object.keys(KITS).join('|')})$`);
 // 지금 연결된 재킷 자료 (키는 모두 기본 그림 id: <인물>-<단계>-<stand|run>)
 export const JK = KITS.jacket.data;
 
@@ -41,6 +47,19 @@ try { loaded = await import('./whole-jacket.js'); } catch { loaded = {}; }   // 
 setJacketData(loaded);
 try { setRaceData(await import('./whole-race.js')); } catch { setRaceData({}); }
 try { setHalfzipData(await import('./whole-halfzip.js')); } catch { setHalfzipData({}); }
+try { setKitData('winter-ivory', await import('./whole-winter-ivory.js')); } catch { setKitData('winter-ivory', {}); }
+try { setKitData('charcoal-sage', await import('./whole-charcoal-sage.js')); } catch { setKitData('charcoal-sage', {}); }
+try { setKitData('all-black', await import('./whole-all-black.js')); } catch { setKitData('all-black', {}); }
+export { setKitData };
+// 작은 그림을 싣지 않은 한 벌 옷인가(그 옷은 작은 크기에서도 본그림을 줄여 쓴다)
+export const kitNoSmall = kit => !!(kit && KITS[kit === true ? 'jacket' : kit]?.noSmall);
+// 이 한 벌 옷이 모든 인물·단계·자세에 그림이 있는가(돈으로 파는 세트는 한 장이라도 빠지면 팔지 않는다, A11 2장 규칙 6)
+export function kitReady(kit) {
+  for (const person of Object.keys(PEOPLE)) for (let stage = 1; stage <= 5; stage++) for (const pose of ['stand', 'run']) {
+    if (!hasKit(kit, `${person}-${stage}-${pose}`)) return false;
+  }
+  return true;
+}
 
 // 이 옷 이름(ch.outfit)이 어느 한 벌 옷인가: 'race' · 'race-<배색>' → 'race'. 한 벌 옷이 아니면 null
 export function kitOfOutfit(outfit) {

@@ -2,7 +2,7 @@ import { stageBg } from '../core/stage-bg.js';
 import { moneyFree } from '../core/release.js';
 import { josa } from '../copy/josa.js';
 import { petPicture } from './pet-meet.js';
-const SECTIONS = [['gear', '장비'], ['history', '배지·메달'], ['pet', '펫'], ['look', '모습']];
+const SECTIONS = [['bag', LOOK.bag.tab], ['gear', '장비'], ['history', '배지·메달'], ['pet', '펫'], ['look', '모습']];
 // 꾸미기의 모습 고르기도 처음 설정과 같은 "러너 고르기"다(2026-11-23). 얼굴·수염·체격 칸은 내렸다(러너 그림에 정해져 있다).
 const LOOK_OPTIONS = [['runner', LOOK.pickRunner], ['hairColor', '머리색'], ['eyewear', '안경']];
 const PICTURE_SIZES = { runner: 110 };
@@ -16,6 +16,8 @@ export function equippedBonuses(ownedItems, character) {
 
 import { isWearable, previewLook } from './look-preview.js';
 import { look as LOOK } from '../copy/look.js';
+import { outfitCards } from './outfit-cards.js';
+import { noteOutfitChange, noteSetTap } from '../core/trial-stats.js';
 export function mount(container, ctx0) {
   let ctx = ctx0;
   const { store, ui, labels, engine, character: characterModule } = ctx0;
@@ -25,7 +27,9 @@ export function mount(container, ctx0) {
   ui.loadCss(import.meta.url, 'pet-meet.css');
   ctx = { ...ctx, petPicture: (id, opts) => petPicture(ctx0, id, opts) };
 
-  let section = 'gear';
+  // 꾸미기의 첫 화면은 "내 가방": 받은 것이 어디 들어갔는지 한눈에(2026-11-24). 주소의 section 값이나 마지막으로 본 칸을 따른다.
+  const wanted = ctx.params?.section ?? ctx.memo?.get('section');
+  let section = SECTIONS.some(([id]) => id === wanted) ? wanted : 'bag';
   let pose = 'stand';
   let previewController;
   let previewRevision = 0;
@@ -101,10 +105,12 @@ export function mount(container, ctx0) {
 
   for (const [id, name] of SECTIONS) {
     tabs.append(h('button', { type: 'button', class: 'rn-seg__item', 'data-choice': id, onclick: () => {
+      if (section === 'bag' && id !== 'bag') markBagSeen();
       section = id;
+      ctx.memo?.set('section', id);
       updatePressed(tabs, section);
       renderPanel();
-    } }, name));
+    } }, name, id === 'bag' ? h('i', { class: 'rn-wardrobe__new', 'aria-hidden': 'true', hidden: true }) : null));
   }
   updatePressed(poses, pose);
   updatePressed(tabs, section);
@@ -119,6 +125,7 @@ export function mount(container, ctx0) {
     return [gradeBadge(item), item.quality && ctx.giftCopy ? badge(ctx.giftCopy.QUALITY[item.quality], item.quality === 'select' ? 'solid' : item.quality === 'fine' ? 'primary' : '') : null, item.paid ? badge('구매품') : null, item.keepsake || item.medal ? badge(item.contestMedal ? '메달' : '기록 기념') : null];
   }
 
+  const wornLabel = item => (item.badge || item.medal || ['medal', 'tattoo', 'charm'].includes(item.slot) ? LOOK.pinOn : LOOK.wearOn);
   const statAmount = (key, value) => (STATS[key]?.name ?? key) + ' +' + Number(value.toFixed(2));
 
   function bonusSummary(item) {
@@ -142,7 +149,7 @@ export function mount(container, ctx0) {
     const rounded = Number(delta.toFixed(1));
     const sign = rounded < 0 ? '−' : rounded > 0 ? '+' : '';
     const time = sign + Math.abs(rounded).toFixed(1) + '초';
-    return (selected ? '이 장비 덕분에 강변 5km 예상 ' : '장착하면 ') + time;
+    return (selected ? (item.badge ? LOOK.badgeEffect : LOOK.gearEffect) : LOOK.ifWorn) + time;
   }
 
   function cutNote(gear) {
@@ -323,7 +330,7 @@ export function mount(container, ctx0) {
       description: bonusSummary(item),
       extra: estimate ? h('span', { class: 'rn-item__sub' }, estimate) : null,
       end: h('span', { class: 'rn-wardrobe__item-badges' }, itemBadges(item),
-        selected ? badge('장착 중', 'accent') : null),
+        selected ? badge(wornLabel(item), 'accent') : null),
       onclick: () => openDetail(item, fromSlot),
     });
   }
@@ -387,10 +394,25 @@ export function mount(container, ctx0) {
     });
   }
 
+  // 한 벌(코디) 단위로 입기(2026-11-26): 옷에 맞춘 신발·양말 색으로 돌리고, 세트 머리 소품을 가졌으면 함께 쓴다. 옷을 바꾼 횟수·날은 기기에 센다
+  function wearOutfit(item) {
+    const before = store.get('character')?.outfit ?? 'basic';
+    const key = ctx.appearance.wearOutfit(store, item, item ? ctx.character?.COORDI?.[item.key] : null);
+    saveCharacter(() => ({ outfit: key }));
+    noteOutfitChange(store, before, key);
+  }
+  // 세트 값표: 결제가 아직 없어 "곧 열려요"만 보이고 누른 횟수를 기기에 센다
+  function openSetSoon(set) {
+    noteSetTap(store, set.id);
+    closeSheet?.();
+    closeSheet = ui.sheet({ title: LOOK.shape.setSoonTitle, body: h('p', {}, LOOK.shape.setSoonBody), actions: [{ label: LOOK.close }] });
+  }
+  const pieceTitle = slot => (slot === 'head' ? LOOK.shape.head : slot === 'socks' ? LOOK.shape.socks : `${SLOTS[slot]} 스킨`);
+
   function openLooks(slot) {
     const current = lookItem(slot);
     const choose = item => {
-      if (slot === 'top') saveCharacter(() => ({ outfit: item ? item.key : 'basic' }));
+      if (slot === 'top') wearOutfit(item);
       else ctx.appearance.setSkin(store, slot, item ? item.id : null);
       renderPanel();
       renderPreview();
@@ -409,12 +431,31 @@ export function mount(container, ctx0) {
           : inShop ? () => ctx.navigate('shop') : null,
       });
     });
+    if (slot === 'top') {
+      const cards = outfitCards(ctx, {
+        mode: 'wardrobe',
+        onWear: item => { choose(item); },
+        onPreview: item => { closeSheet?.(); closeSheet = previewLook(ctx, item, { actions: [{ label: LOOK.close }] }); },
+        onSetTap: set => openSetSoon(set),
+      });
+      const pieceBtn = piece => h('button', { type: 'button', class: 'rn-btn rn-btn--sm rn-btn--ghost', 'aria-haspopup': 'dialog', 'data-control': 'look-' + piece,
+        onclick: () => { closeSheet?.(); openLooks(piece); } }, `${pieceTitle(piece)} · ${lookItem(piece)?.name ?? (piece === 'head' ? LOOK.shape.none : LOOK.shape.socksNone)}`);
+      openSheet({
+        title: `${SLOTS[slot]} 스킨`,
+        body: h('div', { class: 'rn-stack' }, h('p', { class: 'rn-sub' }, '스킨은 능력치가 없어요. 어떤 장비에든 입힐 수 있어요.'), cards.el,
+          h('div', { class: 'rn-row', style: { flexWrap: 'wrap', gap: '8px' } }, pieceBtn('head'), lookChoices('socks').length ? pieceBtn('socks') : null),   // 양말 색은 상점에서 감춰 두었다(2026-11-26), 가진 것이 있을 때만
+          h('ul', { class: 'rn-list' }, [bibRow(), ...patchRows()])),
+        actions: [{ label: '닫기' }],
+      });
+      return;
+    }
     const defaultRow = slot === 'top' ? null : h('li', {}, h('button', {
       type: 'button', class: 'rn-item rn-wardrobe__item', 'aria-pressed': String(!current),
       onclick: () => { choose(null); closeSheet?.(); },
-    }, h('span', { class: 'rn-item__body' }, h('span', { class: 'rn-item__title' }, '기본 스킨'), h('span', { class: 'rn-item__sub' }, '장비 원래 모습 그대로')), !current ? icon('check') : null));
+    }, h('span', { class: 'rn-item__body' }, h('span', { class: 'rn-item__title' }, slot === 'head' ? LOOK.shape.headNone : slot === 'socks' ? LOOK.shape.socksNone : '기본 스킨'),
+      slot === 'head' || slot === 'socks' ? null : h('span', { class: 'rn-item__sub' }, '장비 원래 모습 그대로')), !current ? icon('check') : null));
     openSheet({
-      title: `${SLOTS[slot]} 스킨`,
+      title: pieceTitle(slot),
       body: h('div', { class: 'rn-stack' }, h('p', { class: 'rn-sub' }, '스킨은 능력치가 없어요. 어떤 장비에든 입힐 수 있어요.'),
         h('ul', { class: 'rn-list' }, [defaultRow, ...rows, slot === 'top' ? bibRow() : null, ...(slot === 'top' ? patchRows() : [])].filter(Boolean))),
       actions: [{ label: '닫기' }],
@@ -618,6 +659,46 @@ export function mount(container, ctx0) {
     ].filter(Boolean);
   }
 
+  // ── 내 가방: 가진 것을 최근 받은 순으로. 새로 받은 것은 NEW 점, 받은 날·받은 곳, 바로 입기. ──
+  const bagItems = items => items.filter(item => item.got && Number.isFinite(Date.parse(item.got)) && item.slot !== 'pet' && !item.pet && item.slot !== 'petWear')
+    .sort((a, b) => Date.parse(b.got) - Date.parse(a.got));
+  const bagSeenAt = () => Date.parse(store.get('bag')?.seenAt ?? '') || 0;
+  const isNewInBag = item => Date.parse(item.got) > bagSeenAt() && item.source !== 'start';
+  function markBagSeen() { store.set('bag', { seenAt: new Date().toISOString() }); }
+  function isWorn(item) {
+    const character = store.get('character');
+    if (item.slot === 'outfit') return (character?.outfit ?? 'basic') === item.key;
+    if (item.lookSlot) return ctx.appearance.skinOf(store, item.lookSlot)?.id === item.id;
+    if (item.patch) return ctx.appearance.read(store).patch === item.id;
+    return equipped(item.slot) === item.id;
+  }
+  function wearNow(item) {
+    if (item.slot === 'outfit') wearOutfit(item);
+    else if (item.lookSlot) ctx.appearance.setSkin(store, item.lookSlot, item.id);
+    else if (item.patch) ctx.appearance.setPatch(store, item.id);
+    else if (!isWorn(item) && ['shoes', 'top', 'accessory', 'medal', 'tattoo', 'charm'].includes(item.slot)) changeEquipment(item);
+    renderPreview();
+    renderPanel();
+  }
+  const bagWhere = item => LOOK.bag.where[item.source === 'gift' || item.from ? 'gift' : item.source === 'weekly-goal' ? 'weekly' : (LOOK.bag.where[item.source] ? item.source : 'other')];
+  function renderBag(items) {
+    const list = bagItems(items);
+    if (!list.length) return [empty(LOOK.bag.emptyTitle, LOOK.bag.emptyBody, null, 'ui/empty-wardrobe.webp')];
+    const rows = list.slice(0, 40).map(item => {
+      const worn = isWorn(item);
+      const fresh = isNewInBag(item);
+      const wearable = item.slot === 'outfit' || item.lookSlot || item.patch || ['shoes', 'top', 'accessory', 'medal', 'tattoo', 'charm'].includes(item.slot);
+      const effect = item.bonus && Object.keys(item.bonus).length && !item.keepsake ? bonusSummary(item) : LOOK.bag.noEffect;
+      return itemRow(item, {
+        description: labels.dateKo(item.got) + ' · ' + bagWhere(item),
+        extra: h('span', { class: 'rn-item__sub rn-wardrobe__effect' }, effect),
+        end: h('span', { class: 'rn-wardrobe__item-badges' }, fresh ? badge(LOOK.bag.fresh, 'accent') : null, worn ? badge(wornLabel(item), 'accent') : null),
+        onclick: wearable ? () => (item.slot === 'outfit' || item.lookSlot || item.patch ? wearNow(item) : openDetail(item)) : null,
+      });
+    });
+    return [h('p', { class: 'rn-sub' }, LOOK.bag.hint), h('ul', { class: 'rn-list rn-wardrobe__bag' }, rows)];
+  }
+
   function renderPanel() {
     const focused = panel.contains(document.activeElement) ? document.activeElement.dataset.control : null;
     const character = store.get('character');
@@ -627,7 +708,8 @@ export function mount(container, ctx0) {
     }
 
     const items = ctx.ownedItems();
-    if (section === 'look') panel.replaceChildren(...renderLook(character, items));
+    if (section === 'bag') panel.replaceChildren(...renderBag(items));
+    else if (section === 'look') panel.replaceChildren(...renderLook(character, items));
     else if (section === 'gear') panel.replaceChildren(
       note('장비는 능력치를, 스킨은 모습을 바꿔요. 스킨은 어떤 장비에든 입힐 수 있어요.'),
       h('p', { class: 'rn-sub' }, LOOK.gearShow),
@@ -659,7 +741,16 @@ export function mount(container, ctx0) {
     store.subscribe('wallet', () => { if (section === 'history') renderPanel(); }),
   ];
 
+  // 탭의 NEW 점: 가방에 아직 못 본 것이 있으면
+  function refreshNewDot() {
+    const dot = tabs.querySelector('[data-choice="bag"] .rn-wardrobe__new');
+    if (dot) dot.hidden = section === 'bag' || !bagItems(ctx.ownedItems()).some(isNewInBag);
+  }
+  refreshNewDot();
+  unsubscribe.push(store.subscribe('inventory', refreshNewDot), store.subscribe('bag', refreshNewDot));
+
   return { unmount() {
+    if (section === 'bag') markBagSeen();   // 가방을 봤으니 NEW는 지운다
     unsubscribe.forEach(stop => stop());
     closeSheet?.();
     ++previewRevision;

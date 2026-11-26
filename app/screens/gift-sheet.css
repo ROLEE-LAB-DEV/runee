@@ -34,3 +34,8 @@
 .gift-card { padding: 12px; border-radius: 14px; background: var(--c-primary-soft, #ffe8dc); }
 .gift-card__title { font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .gift-open.is-anim { animation: none; } }
+
+/* 선물 결과: 효과(능력치) 글자는 배경이 어두워도 읽히게(2026-11-24) */
+.gift-item__num { font-size: 15px; font-weight: 800; color: var(--c-text, #fff); text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+.gift-item[data-quality="select"] .gift-item__name, .gift-item[data-quality="select"] .rn-sub { color: var(--c-text, #fff); }
+.gift-sheet__acts { gap: var(--sp-2, 8px); flex-wrap: wrap; }

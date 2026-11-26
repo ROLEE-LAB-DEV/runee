@@ -7,11 +7,13 @@
 import { ITEMS } from './catalog.js';
 import { petsPhase2 } from './features.js';
 
-export const SKIN_SLOTS = [['shoes', '신발', 'skinShoes'], ['accessory', '액세서리', 'skinAccessory']];
+export const SKIN_SLOTS = [['shoes', '신발', 'skinShoes'], ['accessory', '액세서리', 'skinAccessory'], ['socks', '양말', 'skinSocks']];
+// 머리 소품(2026-11-26 코디): skin.head = skinHead 아이템 id. 그림에는 아이템의 look(소품 덧그림 이름)으로 넘긴다
+export const HEAD_SLOT = 'skinHead';
 
 export function read(store) {
   const a = store.get('appearance') || {};
-  return { lockStage: Number.isInteger(a.lockStage) && a.lockStage >= 1 && a.lockStage <= 5 ? a.lockStage : null, skin: { shoes: null, accessory: null, ...(a.skin || {}) }, petWear: a.petWear ?? null, bib: a.bib === true, patch: typeof a.patch === 'string' ? a.patch : null };
+  return { lockStage: Number.isInteger(a.lockStage) && a.lockStage >= 1 && a.lockStage <= 5 ? a.lockStage : null, skin: { shoes: null, accessory: null, socks: null, head: null, ...(a.skin || {}) }, petWear: a.petWear ?? null, bib: a.bib === true, patch: typeof a.patch === 'string' ? a.patch : null };
 }
 export function write(store, next) { store.set('appearance', next); return next; }
 
@@ -30,7 +32,8 @@ export function shownCharacter(store, character) {
   const chest = read(store);
   const patch = chest.patch && owned.has(chest.patch) ? chest.patch : null;   // 가슴 패치(2026-11-24): 가진 것만, 번호표와 한 자리에 하나만
   const bib = !patch && chest.bib ? bibNumber(character) : null;   // 가슴 번호표(2026-11-23 시범): 켜면 러너마다 정해진 네 자리 번호
-  return { ...character, equipped, ...(lockStage ? { stage: lockStage } : {}), bodyChangeVisible: true, skinColors, ...(bib ? { bib } : {}), ...(patch ? { patch } : {}), ...(accessoryItem ? { accessoryLook: accessoryItem.look } : {}) };
+  const headItem = owned.has(skin.head) ? ITEMS.find(item => item.id === skin.head && item.slot === HEAD_SLOT) : null;
+  return { ...character, equipped, ...(lockStage ? { stage: lockStage } : {}), bodyChangeVisible: true, skinColors, ...(headItem ? { head: headItem.look } : {}), ...(bib ? { bib } : {}), ...(patch ? { patch } : {}), ...(accessoryItem ? { accessoryLook: accessoryItem.look } : {}) };
 }
 
 export function setLock(store, stage) {
@@ -58,6 +61,21 @@ export function skinOf(store, slot) {
 export function setSkin(store, slot, id) {
   const a = read(store);
   write(store, { ...a, skin: { ...a.skin, [slot]: id || null } });
+}
+
+/**
+ * 한 벌(코디) 단위로 입기(2026-11-26): 옷을 고르면 신발·양말 색은 그 옷에 맞춘 코디로 돌아가고(고른 신발·양말 겉모습을 비운다),
+ * 그 옷의 세트 머리 소품을 가지고 있으면 함께 쓴다. 코디가 없는 옷(기본 반팔·배색 등)은 신발·양말·소품을 그대로 둔다.
+ * item: 카탈로그 outfit 아이템. coordi: character/coordi.js의 그 옷 코디(없으면 null). 돌려주는 값: 새 character.outfit 값
+ */
+export function wearOutfit(store, item, coordi = null) {
+  if (coordi) {
+    const a = read(store);
+    const owned = new Set((store.get('inventory', []) || []).map(entry => entry.id));
+    const headId = coordi.head ? ITEMS.find(entry => entry.slot === HEAD_SLOT && entry.look === coordi.head)?.id : null;
+    write(store, { ...a, skin: { ...a.skin, shoes: null, socks: null, ...(headId && owned.has(headId) ? { head: headId } : {}) } });
+  }
+  return item ? item.key : 'basic';
 }
 
 /** 펫 꾸미기(반다나). 고른 것이 가진 것일 때만 그림에 쓴다. 그림 이름은 캐릭터 방의 wear 값(bandana-red·bandana-yellow)과 같다. */

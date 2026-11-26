@@ -90,13 +90,13 @@ export function mount(container, ctx) {
     { title: '이름', name: true, id: 'name', last: true },
   ] : [
     ...intro.map((slide, index) => ({ slide, index, id: 'intro-' + index })),
-    { title: UI_STYLE.stepTitle, styleStep: true, id: 'style' },   // 화면 스타일(2026-11-22): 고르는 즉시 화면 전체에 입힌다
+    // 화면 스타일 고르기 단계는 처음 설정에서 뺐다(2026-11-24 화면 방 필수 12): 기본(스포츠)으로 시작하고 설정에서 언제든 바꾼다. 단계 코드(styleStep)는 남겨 둔다.
     { title: '이름을 정해요', name: true, id: 'name' },
     ...OB.QUESTIONS.map((q, i) => ({ title: q.title, survey: i, id: 'q-' + i })),
     ...(bodyGroup ? [{ ...bodyGroup, title: '어떤 체형으로 시작할까요?', id: 'body' }] : []),
     ...groups.map((group, i) => ({ ...group, id: 'look-' + i, first: i === 0 })),
-    { title: '헬스 커넥트 연결', health: true, id: 'health' },
-    { title: '평소 달리기 수준 알아보기', importStep: true, id: 'import', last: true },
+    // 헬스 커넥트 연결과 "평소 달리기 수준 알아보기"를 한 화면으로 합쳤다(2026-11-24 화면 방 필수 12)
+    { title: '헬스 커넥트 연결', health: true, id: 'health', last: true },
   ];
   // 만 14세 미만이면 헬스 커넥트 연결·기록 가져오기 단계를 건너뛰고 짧은 마무리로 끝낸다(친선전 2차, A8 10장 지적 7)
   let steps = allSteps;
@@ -368,6 +368,8 @@ export function mount(container, ctx) {
           return;
         }
         birthDate = picker.value();
+        // 헬스 커넥트 권한은 나이 확인 뒤에 묻는다(core/permissions.js): 처음 설정 도중에도 바로 읽히게 지금 저장해 둔다
+        store.set('profile', { ...(store.get('profile') ?? {}), birthDate });
         applyAge();
         runnerName = name;
         if (redo) save(name);
@@ -399,6 +401,8 @@ export function mount(container, ctx) {
       ...(native.isNative()
         ? [h('div', { class: 'rn-stack' }, ...healthImportBody(ctx))]
         : [note('웹 시험판은 연결이 준비 중이에요. 견본 기록·파일·위치 기록은 쓸 수 있어요.')]),
+      h('p', { class: 'rn-sub' }, '성장은 오늘부터 달린 기록으로 쌓여요. 지난 기록은 평소 달리기(속도·시간·거리)를 아는 데만 써요.'),
+      baselineLine(),
       h('p', { class: 'rn-sub' }, '위치·심박은 그 기능을 처음 쓸 때 물어요.'),
     ];
   }
@@ -530,7 +534,7 @@ export function mount(container, ctx) {
         const healthLabel = () => {
           const read = (ctx.store.get('runs') ?? []).some(r => r?.source === 'health');
           const granted = ctx.store.get('settings')?.permissionsAsked?.health === 'granted';
-          nextBtn.textContent = read || granted ? '다음' : '연결하지 않고 넘어가기';
+          nextBtn.textContent = read || granted ? '시작하기' : '연결하지 않고 시작하기';
         };
         healthLabel();
         const offs = ['runs', 'settings'].map(key => ctx.store.subscribe?.(key, () => { if (!nextBtn.isConnected) { offs.forEach(off => off?.()); return; } healthLabel(); }));

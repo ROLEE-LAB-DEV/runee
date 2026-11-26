@@ -353,10 +353,11 @@
 /* 쉬는 날(오늘 달린 기록 없음): 펫이 낮잠 자는 그림 */
 .home-nap {
   position: absolute;
-  right: var(--sp-3);
+  left: var(--sp-2);   /* 함께 달리는 펫은 캐릭터 오른쪽에 서므로 낮잠 자는 친구는 왼쪽 구석에 둔다(겹침 방지, 2026-11-24) */
+  right: auto;
   bottom: 118px;
-  z-index: 1;
-  width: 104px;
+  z-index: 0;
+  width: 84px;
   height: auto;
   pointer-events: none;
 }

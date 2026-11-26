@@ -52,21 +52,23 @@ export function prepareRoute(points) {
     }
     const previous = pts.at(-1);
     const next = points[i + 1];
-    let segBreak = Boolean(previous && (points[i].segBreak || breaks.has(i)));
-    const step = previous && !segBreak ? haversineM(previous, { lat, lon }) : 0;
+    // est: 위치가 30초 넘게 끊겼다 달리기 속도로 이어진 곳(직선 추정). 길은 이어 긋지 않고(점선으로만 보임) 거리에는 센다.
+    const est = Boolean(previous && points[i].est);
+    let segBreak = Boolean(previous && (points[i].segBreak || breaks.has(i) || est));
+    const step = previous && (!segBreak || est) ? haversineM(previous, { lat, lon }) : 0;
     if (step > 300 && next && !next.segBreak && !breaks.has(i + 1)) {
       const onward = haversineM({ lat, lon }, next);
       if (onward > 300 && haversineM(previous, next) < 0.3 * Math.min(step, onward)) continue;
     }
     // Keep an isolated spike out as above, and break any remaining implausibly long leg.
     if (step > 50_000) segBreak = true;
-    if (!segBreak) totalM += step;
+    if (!segBreak || est) totalM += step;
     if (!segBreak && Number.isFinite(ele) && Number.isFinite(lastElevation)) {
       elevationGain += Math.max(0, ele - lastElevation);
       hasElevation = true;
     }
     lastElevation = ele;
-    pts.push({ lat, lon, t, d: totalM, ...(Number.isFinite(ele) && { ele }), ...(segBreak && { segBreak: true }) });
+    pts.push({ lat, lon, t, d: totalM, ...(Number.isFinite(ele) && { ele }), ...(segBreak && { segBreak: true }), ...(est && { est: true }) });
   }
 
   const timed = pts.filter((point) => point.t !== null).map(({ t, d }) => ({ t, d }));
@@ -414,8 +416,8 @@ export function buildRun({ source, title, place, startedAt, points, durationSec,
   const prepared = points?.length ? prepareRoute(points) : null;
   if (prepared && !prepared.ok) throw new Error(prepared.message);
   const gpsOffset = source === 'gps' && Number.isFinite(points?.[0]?.t) ? points[0].t : 0;
-  const route = prepared?.pts.map(({ lat, lon, t, ele, segBreak }) =>
-    ({ lat, lon, t: t === null ? null : t + gpsOffset, ...(Number.isFinite(ele) && { ele }), ...(segBreak && { segBreak: true }) })) ?? null;
+  const route = prepared?.pts.map(({ lat, lon, t, ele, segBreak, est }) =>
+    ({ lat, lon, t: t === null ? null : t + gpsOffset, ...(Number.isFinite(ele) && { ele }), ...(segBreak && { segBreak: true }), ...(est && { est: true }) })) ?? null;
   const distance = distanceM ?? prepared?.totalM ?? 0;
   const sampleSlug = title?.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
   const untimedFile = source === 'gpx' && route?.length && !points.some(point => Number.isFinite(point.t));
@@ -423,7 +425,8 @@ export function buildRun({ source, title, place, startedAt, points, durationSec,
     (untimedFile ? untimedRouteKey(route, distance) : {
       startedAt, distanceM: distance, route: route?.map(({ ele, ...point }) => point) ?? null,
     }));
-  const recordedDuration = source === 'gps' ? durationSec : undefined;
+  // 폰 GPS와 헬스 커넥트 기록은 기록한 쪽의 공식 시간을 쓴다(헬스 기록의 경로는 지도 재생에만 쓰고 시간·거리를 바꾸지 않는다, 2026-11-25 코드 검수 8)
+  const recordedDuration = source === 'gps' || source === 'health' ? durationSec : undefined;
   const duration = recordedDuration ?? prepared?.durationSec ?? durationSec ?? null;
   // 아는 값만 싣는다. 시간대는 시작 시각에 적힌 것(앱이 지역 시각으로 만든 기록)을 쓴다.
   const zone = utcOffsetMinutes ?? offsetOfIso(startedAt);

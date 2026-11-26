@@ -34,6 +34,12 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <!-- 달리는 동안 화면이 꺼져도 위치를 받는 앞 단계 서비스(위치 종류) -->
+        <service
+            android:name=".RuneeTrackService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
     </application>
 
     <!-- Permissions -->
@@ -43,9 +49,14 @@
     <!-- 위치: 달리는 동안 달린 길을 기록할 때만(처음 쓸 때 묻는다). 백그라운드 위치는 1차에서 쓰지 않는다. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- 달리기 기록 중 화면을 꺼도 계속 받는 앞 단계 서비스(알림이 보인다). 앱이 앞에 있을 때 시작하므로 백그라운드 위치 권한은 쓰지 않는다. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- 헬스 커넥트: 읽기만, 필요한 것만. 달리기(운동 기록)·거리·심박, 그리고 30일 넘게 지난 기록(지난 8주 가져오기). -->
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
+    <uses-permission android:name="android.permission.health.READ_EXERCISE_ROUTES" />
 
     <!-- 헬스 커넥트 플러그인이 기본으로 선언하는 나머지(쓰기·수면·체중·혈압 등)는 쓰지 않으므로 합칠 때 뺀다. -->
     <uses-permission android:name="android.permission.health.READ_STEPS" tools:node="remove" />

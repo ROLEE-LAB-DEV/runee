@@ -20,7 +20,7 @@ async function main() {
     native: { type: 'boolean' },          // 폰 앱(Capacitor) 흉내 모드
     phone: { type: 'boolean' },           // 실제 폰의 웹뷰에 연결(tools/phone)
     km: { type: 'string', default: '0.5' },
-    'step-m': { type: 'string', default: '8' },
+    'step-m': { type: 'string', default: '3.5' },   // 3.5m/0.7초 = 5m/s: 앱의 위치 규칙(run/lib/track.js MAX_SPEED_MS 8)보다 느린 달리기 속도
     'interval-ms': { type: 'string', default: '700' },
     out: { type: 'string' },              // 결과를 둘 폴더(기본 tools/smoke/결과)
     style: { type: 'string' },

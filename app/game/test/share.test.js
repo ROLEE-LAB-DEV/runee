@@ -24,8 +24,9 @@ test('결과 그림에 시상대 세 명과 내 착장·메달을 그리고 상�
   for (const me of [places[3], places[0]]) {
     images.length = labels.length = 0;
     assert.equal(drawBattleCard({ ...data, me }, { runners, medal }), canvas);
-    assert.deepEqual(new Set(images), new Set([runners.get('first'), runners.get('second'), runners.get('third'), runners.get(me.id), medal]));
-    assert.equal(images.filter(image => image === medal).length, 1);
+    const onPodium = me.rank <= 3;   // 입상 없는 순위(4위)에는 시상대 메달을 그리지 않는다(2026-11-24)
+    assert.deepEqual(new Set(images), new Set([runners.get('first'), runners.get('second'), runners.get('third'), runners.get(me.id), ...(onPodium ? [medal] : [])]));
+    assert.equal(images.filter(image => image === medal).length, onPodium ? 1 : 0);
     assert.ok(labels.some(label => label.includes(me.name)));
     assert.ok(places.every(place => place.id === me.id || !labels.includes(place.name)));
   }

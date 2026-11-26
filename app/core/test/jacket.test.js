@@ -47,7 +47,7 @@ test('재킷 그림이 있는 id는 <id>-jacket 그림·작은 그림·지도를
   assert.equal(r.outfit, 'jacket');
   assert.equal(r.id, idOf(person, 1, 'stand') + '-jacket');
   assert.ok(r.src.endsWith(`${r.id}.webp`));
-  assert.ok(r.srcSmall.endsWith(`${r.id}-s.webp`));
+  assert.equal(r.srcSmall, r.src);   // 2026-11-26 작은 그림 빼기: 작은 크기도 본그림을 줄여 쓴다
   assert.equal(r.baseSrc, character.resolve(baseCh(), 'stand').src);   // 재킷 그림이 안 불러와질 때 돌아갈 그림
   const r2 = character.resolve(baseCh({ outfit: 'jacket' }, 2), 'stand');   // 단계 2는 재킷 그림이 없다
   assert.equal(r2.jacket, false);

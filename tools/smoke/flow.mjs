@@ -80,6 +80,9 @@ export async function flow(page, url, only, step) {
         const page = document.querySelector('.rn-onboarding');
         const name = page.querySelector('#rn-onboarding-name');
         const answer = page.querySelector('[role="group"] button.rn-choice:not(.rn-onboarding__picture-choice)');
+        // 생년월일(필수, 친선전 2차): 만 14세 이상인 날짜를 고른다
+        const birth = [...page.querySelectorAll('.rn-friends__birth-row select')];
+        if (birth.length === 3) { const year = String(new Date().getFullYear() - 30); [[birth[0], year], [birth[1], '5'], [birth[2], '5']].forEach(([select, value]) => { select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })); }); }
         for (const [input, text] of [[name, '점검러너']]) {   // 7차: 처음 설정에 펫 단계가 없다
           if (input) {
             input.value = text;
@@ -90,7 +93,7 @@ export async function flow(page, url, only, step) {
         return page.querySelector('footer button')?.textContent.trim()
           ?? [...page.querySelectorAll('button')].at(-1)?.textContent.trim();
       })()`);
-      if (!['다음', '캐릭터 만들기', '나중에', '연결하지 않고 넘어가기', '시작하기'].includes(next)) {
+      if (!['다음', '캐릭터 만들기', '나중에', '연결하지 않고 넘어가기', '연결하지 않고 시작하기', '시작하기'].includes(next)) {
         throw new Error(`처음 설정 진행 버튼을 찾지 못했어요. (${next})`);
       }
       await control(next, '.rn-onboarding');
@@ -116,7 +119,8 @@ export async function flow(page, url, only, step) {
     if (!only) {
       await check('run', '오늘의 훈련 (기록 없음)', async () => {
         await to('run', '달리기');
-        await control('견본으로 해 보기', '#screen', false);
+        // 견본·파일 가져오기는 "더 보기" 안으로 내려갔다(2026-11-25 달리기 탭 정리, copy/track.js moreTitle)
+        await wait("[...document.querySelectorAll('#screen summary')].some(el => el.textContent.trim().startsWith('더 보기'))", '‘더 보기’(견본·파일 가져오기)');
       });
     }
   });

@@ -24,7 +24,7 @@ test('웹·디버그 빌드는 출시 표시가 꺼져 있고, 출시 빌드만 
   assert.equal(moneyFree('한 번에 5km 이상 달림', true), '한 번에 5km 이상 달림');
   assert.equal(moneyFree(undefined, true), '');
   const shop = read('app/screens/shop.js');
-  assert.ok(shop.includes('RELEASE ? [] : shown(money)') && shop.includes("section('러닝복·꾸미기', moneyGrid)]"));
+  assert.ok(shop.includes('!RELEASE && product.moneyPrice !== undefined'));   // 원화는 출시 빌드에서 숨기고 카드는 하나
   assert.ok(read('app/screens/wardrobe.js').includes('moneyFree(item.how)'));
 });
 

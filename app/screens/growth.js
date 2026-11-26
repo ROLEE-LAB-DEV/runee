@@ -2,6 +2,7 @@ import { stageBg } from '../core/stage-bg.js';
 import { equippedBonuses } from './wardrobe.js';
 import { moneyFree } from '../core/release.js';
 import { josa } from '../copy/josa.js';
+import { look as LOOK } from '../copy/look.js';
 import { reasonText } from '../copy/engine-text.js';
 import { competition as copy } from '../copy/competition.js';
 import { comparisonRuns } from '../game/lib/data.js';
@@ -359,7 +360,7 @@ export function mount(container, ctx) {
         ctx.medalImg(item),
         h('span', { class: 'rn-item__body' }, h('span', { class: 'rn-item__title' }, item.name),
           h('span', { class: 'rn-item__sub' }, got ? `${labels.dateKo(got.earnedAt)} · ${item.how}` : `${item.how}${progress}`),
-          h('span', { class: 'rn-cap rn-num' }, ctx.medals.lib.bonusText(item, STATS) + (wearing === item.id ? ' · 장착 중' : ''))));
+          h('span', { class: 'rn-cap rn-num' }, ctx.medals.lib.bonusText(item, STATS) + (wearing === item.id ? ' · ' + LOOK.pinOn : ''))));
     });
     const recent = [...log].sort((a, b) => Date.parse(b.endedAt) - Date.parse(a.endedAt)).slice(0, 8);
     const logSection = h('section', { class: 'rn-card rn-stack' },

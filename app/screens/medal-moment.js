@@ -2,6 +2,7 @@
 // 같은 판에 둘 이상 따면 큰 것 하나만 연출하고 나머지는 한 줄. 문구는 D1 말투 기준(메달은 "따다").
 import { h, loadCss, sheet } from '../core/ui.js';
 import { josa } from '../copy/josa.js';
+import { look as LOOK } from '../copy/look.js';
 import { stageBg } from '../core/stage-bg.js';
 
 const artOf = item => String(item.art || '').replace(/^badges\//, '').replace(/-s\.webp$/, '');
@@ -36,7 +37,7 @@ export function openMedalMoment(ctx, list) {
   const equippedNow = ctx.store.get('character')?.equipped?.charm === big.id;
   const cut = isCut(ctx, big);
   const statLine = [ctx.medals.lib.bonusText(big, STATS),
-    cut ? '장비 효과 최대치라 더해지지 않아요' : equippedNow ? '장착했어요' : '다른 메달을 장착 중이에요'].filter(Boolean).join(' · ');
+    cut ? '장비 효과 최대치라 더해지지 않아요' : equippedNow ? LOOK.pinnedNow : LOOK.pinnedOther].filter(Boolean).join(' · ');
   const body = h('div', { class: 'mm' },
     h('div', { class: 'mm__stage rn-anim-pop', style: stageBg('medal') ? { '--rn-moment-bg': `url('${stageBg('medal')}')` } : null, 'data-bg': stageBg('medal') ? '1' : null }, medalImg(ctx, big, { cls: 'mm__img--big' })),
     h('h3', { class: 'mm__name' }, `${josa(big.name, '을/를')} 땄어요`),

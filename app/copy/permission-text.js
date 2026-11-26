@@ -9,7 +9,7 @@ export const LOCATION = {
   title: '위치', ask: '위치를 써도 될까요?',
   // 한 줄 요약: iOS NSLocationWhenInUseUsageDescription
   short: '달리는 동안 달린 길을 이 기기에 기록해요. 공유할 때는 출발·도착 근처가 가려져요.',
-  notice: ['달리는 동안 위치를 이 기기에서 받아 달린 길을 기록해요.', '달린 길은 이 기기에만 저장돼요. 공유할 때는 출발·도착 근처가 자동으로 가려져요.', '허용하지 않아도 견본 기록과 파일 가져오기는 쓸 수 있어요.'],
+  notice: ['달리는 동안 위치를 이 기기에서 받아 달린 길을 기록해요.', '달린 길은 이 기기에만 저장돼요. 공유할 때는 출발·도착 근처가 자동으로 가려져요.', '허용하지 않아도 견본 기록과 파일 가져오기는 쓸 수 있어요.', '폰 앱에서는 화면이 꺼져도 기록돼요. 기록하는 동안 알림에 시간과 거리가 보이고, 끝나면 사라져요.'],
   how: '브라우저 주소창 왼쪽의 자물쇠(또는 설정 아이콘)를 누르고 "위치"를 "허용"으로 바꿔 주세요.',
   howApp: '폰 설정 → 앱 → runee → 권한 → 위치에서 허용해 주세요.',
 };
@@ -27,13 +27,13 @@ export const health = store => ({
   title: '달린 기록 읽기', ask: `${store}에서 달린 기록을 읽어도 될까요?`,
   // iOS NSHealthShareUsageDescription
   short: `달린 시간과 거리를 ${store}에서 읽어 캐릭터 성장에 반영해요. 가입하기 전의 기록은 내 평소 달리기를 아는 데만 써요. 읽기만 하고, 건강 기록은 광고나 구매 권유에 쓰지 않아요.`,
-  notice: [`달린 시간과 거리를 ${store}에서 읽어요. 읽기만 하고, ${store}에 쓰지는 않아요.`, '가입하기 전의 기록은 성장에 넣지 않아요. 내 평소 달리기(속도·시간·거리)를 아는 데만 써요.', '심박은 선택이에요. 허용하지 않아도 앱은 그대로 쓸 수 있어요.', '건강 기록은 광고, 구매 권유, 협찬사 제공에 쓰지 않아요.'],
+  notice: [`달린 시간과 거리를 ${store}에서 읽어요. 읽기만 하고, ${store}에 쓰지는 않아요.`, '가입하기 전의 기록은 성장에 넣지 않아요. 내 평소 달리기(속도·시간·거리)를 아는 데만 써요.', '심박과 달린 길(경로)은 선택이에요. 허용하지 않아도 앱은 그대로 쓸 수 있어요.', '건강 기록은 광고, 구매 권유, 협찬사 제공에 쓰지 않아요.'],
   how: `${store}의 "앱 권한"(또는 앱별 접근 설정)에서 runee를 골라 허용해 주세요.`,
 });
 
 /** 권한 목록 — 어느 플랫폼 항목이 어느 문구를 쓰는지(결과 문서의 표와 같다) */
 export const MANIFEST_MAP = [
-  { need: '위치(필수 아님·선택)', android: 'ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION', ios: 'NSLocationWhenInUseUsageDescription', text: 'LOCATION.short' },
-  { need: '건강 기록 읽기', android: 'health.READ_EXERCISE, READ_DISTANCE, READ_HEART_RATE, READ_HEALTH_DATA_HISTORY', ios: 'NSHealthShareUsageDescription', text: 'health(store).short' },
+  { need: '위치(필수 아님·선택)', android: 'ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION, FOREGROUND_SERVICE, FOREGROUND_SERVICE_LOCATION, POST_NOTIFICATIONS', ios: 'NSLocationWhenInUseUsageDescription', text: 'LOCATION.short' },
+  { need: '건강 기록 읽기', android: 'health.READ_EXERCISE, READ_DISTANCE, READ_HEART_RATE, READ_EXERCISE_ROUTES(선택, 안드로이드 14+), READ_HEALTH_DATA_HISTORY', ios: 'NSHealthShareUsageDescription', text: 'health(store).short' },
   { need: '사진 저장', android: '(필요 없음 — 공유 창 사용)', ios: 'NSPhotoLibraryAddUsageDescription', text: 'PHOTO.short' },
 ];

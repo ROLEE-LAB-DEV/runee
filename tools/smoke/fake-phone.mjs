@@ -57,6 +57,25 @@ function install(platform) {
     Filesystem: {
       async writeFile(o) { log('Filesystem', 'writeFile', { path: o.path, base64Chars: String(o.data ?? '').length, directory: o.directory }); return { uri: `file:///fake-cache/${o.path}` }; },
     },
+    // 백그라운드 위치 기록 서비스 흉내(2026-11-24 app/core/native-track.js가 쓰는 RuneeTrack): 브라우저 위치 읽기(점검 도구가 덮어쓰는 위치)로 점을 모아 두고 drain으로 넘긴다
+    RuneeTrack: (() => {
+      let points = [], watch = null, running = false;
+      const begin = () => {
+        if (watch !== null) return;
+        watch = navigator.geolocation.watchPosition(pos => { if (running) points.push({ lat: pos.coords.latitude, lon: pos.coords.longitude, acc: pos.coords.accuracy, t: Date.now() }); }, () => {}, { enableHighAccuracy: true, maximumAge: 0 });
+      };
+      const end = () => { if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; };
+      return {
+        async start(o) { log('RuneeTrack', 'start', { provider: o?.provider }); points = []; running = true; begin(); return {}; },
+        async continueRun(o) { log('RuneeTrack', 'continueRun', { provider: o?.provider }); running = true; begin(); return {}; },
+        async drain(o) { const from = o?.from ?? 0; if (points.length > from) log('RuneeTrack', 'drain', { from, total: points.length, last: points.at(-1) }); return { points: points.slice(from), next: points.length, provider: 'fused' }; },
+        async stop() { log('RuneeTrack', 'stop'); running = false; end(); return {}; },
+        async recover() { return { exists: false }; },
+        async discard() { log('RuneeTrack', 'discard'); points = []; return {}; },
+        async batteryStatus() { return { ignoring: true, manufacturer: 'fake' }; },
+        async openBatterySettings() { log('RuneeTrack', 'openBatterySettings'); },
+      };
+    })(),
     Geolocation: {
       async checkPermissions() { log('Geolocation', 'checkPermissions'); return { location: 'granted', coarseLocation: 'granted' }; },
       async requestPermissions() { log('Geolocation', 'requestPermissions'); return { location: 'granted', coarseLocation: 'granted' }; },

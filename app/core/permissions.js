@@ -65,6 +65,8 @@ export async function ensure(ctx, key, { signal } = {}) {
   if (!PERMISSIONS[key] && !(NATIVE_PERMISSIONS[key] && native.isNative())) return true;
   const before = recorded(ctx, key);
   // 헬스 커넥트는 나이 확인 뒤에 묻는다: 만 14세 미만이면 연결하지 않고, 아직 안 적었으면 먼저 적게 한다. 이미 허용한 기존 이용자는 그대로 쓴다.
+  // 위치로 달린 길 기록도 만 14세 이상만(2026-11-25 코드 검수 7): 생년월일을 적은 만 14세 미만이면 예전에 허용했어도 막는다.
+  if (key === 'route' && ageGate(ctx.store.get('profile')) === 'under') { ctx.toast?.(AGE.underRoute); return false; }
   if (key === 'health') {
     const age = ageGate(ctx.store.get('profile'));
     if (age === 'under') { ctx.toast?.(AGE.underHealth); return false; }

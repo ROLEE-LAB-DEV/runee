@@ -21,6 +21,7 @@ export const competition = {
   days: count => `${count}일`,
   collectionSkin: name => `한정 스킨 「${name}」`,
   podium: '시상대',
+  thisMatch: '이번 경기', ofPlayers: n => '위 / ' + n + '명', leagueCompare: '리그 기준 비교',
   personalFinish: '내 기록',
   rivalTag: '라이벌',
   medal: '메달',

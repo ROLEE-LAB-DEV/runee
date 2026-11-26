@@ -1,13 +1,13 @@
 /* 7차: 펫을 만나는 장면과 도감의 그림 */
 .pm { display: grid; gap: var(--sp-3); justify-items: stretch; }
 .pm__title { margin: 0; font-size: var(--fs-18, 18px); font-weight: var(--fw-heavy); text-align: center; }
-.pm__stage { display: grid; place-items: center; min-height: 150px; border-radius: var(--r-xl, 24px); background: radial-gradient(circle, #fff3dc 0%, rgba(255, 214, 160, .3) 70%, transparent 100%); }
+.pm__stage { display: grid; place-items: center; min-height: 150px; padding: var(--sp-3) 0; overflow: hidden; border-radius: var(--r-xl, 24px); background: radial-gradient(circle, #fff3dc 0%, rgba(255, 214, 160, .3) 70%, transparent 100%); }
 .pm__trait { margin: 0; text-align: center; font-size: var(--fs-13); color: var(--c-ink-3, #6b6e82); }
 .pm__error { min-height: 1.2em; margin: 0; color: var(--c-danger, #c0392b); font-size: var(--fs-12); }
 .pm__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
 .pm__choice { display: grid; justify-items: center; gap: var(--sp-1); padding: var(--sp-2) var(--sp-1); text-align: center; font-size: var(--fs-12); }
 .pm-pic { display: inline-grid; place-items: end center; width: 100%; height: var(--pm-size, 96px); }
-.pm-pic img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.pm-pic img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; object-position: bottom center; }
 .pm-pic.is-silhouette img { filter: brightness(0) opacity(.3); }
 .pm-fallback { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--c-surface-2); font-weight: var(--fw-heavy); }
 .pm__stage[data-bg] { background: var(--rn-moment-bg) center / cover no-repeat; }   /* 순간 배경(core/stage-bg.js) */

@@ -2,7 +2,8 @@
 // 읽기는 core/native.js의 health.readRuns가 하고, 이 모듈은 모양 바꾸기·중복 거르기·저장만 한다(순수에 가깝게 만들어 node에서 시험).
 // 2026-11-22 사용자 결정: 성장은 가입한 뒤에 달린 기록으로만 쌓는다. 가입 전 기록은 `past: true`로 넣어 두고
 // "내 평소 달리기"(강도와 알림의 기준)로만 쓴다(core/past-runs.js). 가입 뒤 기록은 전처럼 성장에 반영한다(ctx.applyRun).
-import { buildRun, localIsoTime } from '../run/lib/geo.js';
+import { buildRun, localIsoTime, prepareRoute } from '../run/lib/geo.js';
+import { processTrack } from '../run/lib/track.js';
 import * as health from './health.js';
 import { recordingMethod } from './health.js';
 import { consolidateInto, mergedIds, transact } from './run-merge.js';
@@ -21,8 +22,16 @@ export function toRun(item) {
   const startedAt = localIsoTime(startMs);
   // 같은 기록을 다시 가져와도 한 번만 들어가게, 기록 앱이 붙인 고유 번호를 쓴다(없으면 시작 분·거리)
   const key = item.platformId ? String(item.platformId).replace(/[^\w-]+/g, '') : { startedAt, distanceM, route: null };
+  // 기록한 앱이 헬스 커넥트에 경로를 같이 썼고 경로 읽기 권한이 있으면 달린 길을 넣는다(미니맵 인증이 열린다). 못 쓰는 경로면 길 없이 넣는다.
+  let points = null;
+  if (item.routePoints?.length >= 3) {
+    try {
+      const processed = processTrack(item.routePoints).points;
+      if (processed.length >= 3 && prepareRoute(processed).ok) points = processed;
+    } catch { points = null; }
+  }
   const run = buildRun({
-    source: 'health', title: '헬스 커넥트 달리기', startedAt, points: null, durationSec, distanceM, key,
+    source: 'health', title: '헬스 커넥트 달리기', startedAt, points, durationSec, distanceM, key,
     activity: ACTIVITY[item.workoutType] ?? 'run',
     // 기록 방식(직접 시작·자동 감지·손 입력): 고친 플러그인(안드로이드)·HKWasUserEntered(아이폰)에서 읽는다. 모르면 'unknown'. 손 입력(manual)은 엔진이 성장에서 뺀다.
     recordingMethod: recordingMethod(item),
@@ -55,6 +64,7 @@ export function mergeRuns(store, items, { now = new Date() } = {}) {
     if (run && ids.has(run.id)) {
       const old = byId.get(run.id);
       if (old && (!old.recordingMethod || old.recordingMethod === 'unknown') && run.recordingMethod !== 'unknown') { old.recordingMethod = run.recordingMethod; updated++; }
+      if (old && !old.route?.length && run.route?.length) { old.route = run.route; updated++; }   // 전에 길 없이 가져온 기록에 이번에 읽은 길을 채운다
     }
     if (!run || ids.has(run.id) || gone.has(run.id)) { skipped++; continue; }
     ids.add(run.id);

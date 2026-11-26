@@ -24,8 +24,27 @@ export function overlapShare(a, b) {
   return overlap > 0 ? overlap / Math.min(da, db) : 0;
 }
 
-/** 둘 다 달린 길(route)이 있는 기록은 따로 기록한 것(앱 GPS·GPX 파일 가져오기)이라 합치지 않는다. 한쪽이라도 길이 없는 기록(헬스 커넥트)일 때만 합친다. */
-export const isSameRun = (a, b) => !(hasRoute(a) && hasRoute(b)) && overlapShare(a, b) >= OVERLAP_SHARE;
+const isSample = run => run?.source === 'sample';
+const isHealth = run => run?.source === 'health';
+/** 두 기록의 거리가 비슷한가(짧은 쪽 ÷ 긴 쪽). 거리를 모르면 비슷하다고 본다 */
+const similarDistance = (a, b) => {
+  const da = Number(a?.distanceM), db = Number(b?.distanceM);
+  if (!(da > 0) || !(db > 0)) return true;
+  return Math.min(da, db) / Math.max(da, db) >= 0.7;
+};
+
+/**
+ * 같은 달리기인가. 견본 기록은 실제 기록과 합치지 않는다(2026-11-25 코드 검수 6).
+ * 둘 다 달린 길(route)이 있어도, 한쪽이 헬스 커넥트 기록(워치·다른 앱이 경로까지 쓴 것)이면 같은 달리기일 수 있다:
+ * 시간이 50% 넘게 겹치고 거리가 비슷하면 합친다(폰 GPS와 워치가 같은 5km를 둘 다 남긴 경우, 코드 검수 5).
+ * 앱 GPS끼리·GPX 파일끼리처럼 둘 다 헬스 기록이 아닌데 길이 둘 다 있으면 따로 기록한 것이라 합치지 않는다.
+ */
+export const isSameRun = (a, b) => {
+  if (isSample(a) || isSample(b)) return false;
+  if (hasRoute(a) && hasRoute(b) && !(isHealth(a) || isHealth(b))) return false;
+  if (!similarDistance(a, b) && (hasRoute(a) && hasRoute(b))) return false;
+  return overlapShare(a, b) >= OVERLAP_SHARE;
+};
 
 /** 남길 기록이 앞에 오게 하는 비교 */
 export function compareKeep(a, b) {

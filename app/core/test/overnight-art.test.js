@@ -152,7 +152,7 @@ test('밤샘 2차: 배색 러닝복 6종·신발 4종·인증 틀 3종·도장 3
     assert.equal(OUTFIT_PALETTES[k].length, 5, k);
     const item = ITEMS.find(i => i.id === 'outfit-' + k);
     assert.ok(item && item.slot === 'outfit' && item.key === k && !Object.keys(item.bonus).length, k);
-    assert.equal(SHOP.sweat.find(p => p.id === 'outfit-' + k).price, 400);
+    assert.equal(SHOP.sweat.find(p => p.id === 'outfit-' + k).price, 250);   // 2026-11-26 배색은 땀방울 250만
     assert.ok(manifest.items['outfit-' + k] && has('assets/items/' + manifest.items['outfit-' + k]), k);
     const r = character.resolve({ look: { person: 'm' }, bodyType: 'round', stage: 1, outfit: k }, 'stand');
     assert.equal(r.outfit, k);

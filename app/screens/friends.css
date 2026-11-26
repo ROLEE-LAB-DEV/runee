@@ -10,4 +10,3 @@
 .rn-friends__manage { align-items: center; justify-content: space-between; }
 .rn-friends__result[data-outcome="win"] h2 { color: var(--c-accent, inherit); }
 .rn-friends__birth-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: var(--sp-2, 8px); }
-.rn-friends__birth { width: 100%; min-height: 44px; border-radius: var(--r-md, 12px); border: 1px solid var(--c-line, rgba(128, 128, 128, .35)); background: var(--c-surface, transparent); color: inherit; padding: 0 8px; }

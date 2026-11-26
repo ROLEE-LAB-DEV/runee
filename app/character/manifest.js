@@ -22,7 +22,11 @@ export const manifest = {
   'outfit-basic': 'outfit-basic.webp',   // 2026-11-24 화면 그림 방이 넣은 기본 러닝복 아이콘
   'outfit-race': 'item-race-kit.webp',   // 5차: 그림 방이 만든 아이콘
   'outfit-halfzip': 'item-halfzip.webp',
-  'outfit-jacket': 'item-jacket-hi.webp',   // 그림 방이 만드는 상점 아이콘(없으면 이름 첫 글자 자리표시)
+  'outfit-jacket': 'item-jacket-hi.webp',
+  // 출시 새 옷 3벌·머리 소품(2026-11-26, mobile/scripts/copy-coordi-art.py --icons가 그림 방 그림에서 만든다)
+  'outfit-winter-ivory': 'item-winter-ivory.webp', 'outfit-charcoal-sage': 'item-charcoal-sage.webp', 'outfit-all-black': 'item-all-black.webp',
+  'head-beanie-ivory': 'head-beanie-ivory.webp', 'head-cap-black': 'head-cap-black.webp', 'head-cap-cream': 'head-cap-cream.webp',
+  'socks-navy': 'socks-navy.webp', 'socks-charcoal': 'socks-charcoal.webp', 'socks-sage': 'socks-sage.webp',   // 양말 색은 색 견본 원(그림 방 아이콘이 오면 바꾼다)   // 그림 방이 만드는 상점 아이콘(없으면 이름 첫 글자 자리표시)
   ...Object.fromEntries(['outfit-dawn', 'outfit-sunset', 'outfit-winter', 'skin-shoes-white', 'skin-shoes-neon', 'skin-shoes-black', 'skin-acc-red', 'skin-acc-blue',
     'pet-bandana-red', 'pet-bandana-yellow', 'pet-vest', 'frame-cloud', 'frame-cherry-s', 'frame-night-s'].map(id => [id, id + '.webp'])),
   'frame-map-dawn': 'theme-dawn.webp', 'frame-map-sunset': 'theme-sunset.webp', 'frame-map-snow': 'theme-snow.webp',   // 지도 테마 아이콘(밤샘 그림)
