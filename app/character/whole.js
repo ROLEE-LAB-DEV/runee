@@ -8,6 +8,7 @@
 
 import { PEOPLE as DATA_PEOPLE, STATS, GLASSES } from './whole-data.js';
 import { CLOTH_STATS, BIB } from './whole-cloth.js';
+import { STATS as CUT_STATS, CLOTH_STATS as CUT_CLOTH } from './whole-runcuts.js';   // 달리기 가운데·둘째 컷 자료(run-cuts-import.mjs)
 import { wholeAsset } from './asset-url.js';
 import { KITS, kitOfId, kitNoSmall, KIT_SUFFIX_RE } from './jacket.js';
 
@@ -45,7 +46,8 @@ export function lookForPerson(id) {
   return p ? { person: id, hair: p.hair, build: p.build, face: p.face, beard: p.beard ? 'stubble' : null } : null;
 }
 
-export const wholeId = (person, stage, pose) => `${person}-${Math.min(5, Math.max(1, Math.round(stage || 1)))}-${pose === 'run' ? 'run' : 'stand'}`;   // 상반신·쉬기는 서기 그림에서
+const RUN_CUT_POSES = ['run', 'run1b', 'run-mid', 'run2', 'run-mid2'];
+export const wholeId = (person, stage, pose) => `${person}-${Math.min(5, Math.max(1, Math.round(stage || 1)))}-${RUN_CUT_POSES.includes(pose) ? pose : 'stand'}`;   // 상반신·쉬기는 서기 그림에서. run1b·run-mid·run2·run-mid2 = 달리기 컷(run-cuts.js)
 // kit: 한 벌 옷 이름('jacket'|'race'|'halfzip'), true면 재킷. 그 옷의 그림이 없는 id면 호출하는 쪽이 먼저 걸러야 한다(index.js resolve)
 export function wholeSrc(person, stage, pose, small = false, kit = false) {
   const suffix = kit ? KITS[kit === true ? 'jacket' : kit].suffix : '';
@@ -61,11 +63,11 @@ export const glassesSrc = id => {
   return GLASSES[baseOf(id)] ? wholeAsset(personOfId(id), `${baseOf(id)}-glasses.webp`) : null;
 };
 // 그림 id(<인물>-<단계>-<자세>)에서 인물 id를 뽑는다(인물 id 안에도 '-'가 있어 뒤의 두 토막을 뗀다)
-const personOfId = id => baseOf(id).split('-').slice(0, -2).join('-');
+const personOfId = id => baseOf(id).replace(/-(run-mid2?|run1b|run2)$/, '-run').split('-').slice(0, -2).join('-');   // run-mid는 토막이 하나 더
 export const clothSrc = id => wholeAsset(personOfId(id), `${id}-cloth.webp`);
 export const zoneSrc = id => wholeAsset(personOfId(id), `${id}-zone.webp`);
 export const bibSrc = pose => wholeAsset('', `bib-${pose === 'run' ? 'run' : 'stand'}.webp`);
 export const glassesBox = id => dataOf(id)?.glasses[baseOf(id)] || GLASSES[baseOf(id)] || null;
-export const statsOf = id => (dataOf(id) ? dataOf(id).stats[baseOf(id)] : STATS[id]) || null;
-export const clothStatsOf = id => (dataOf(id) ? dataOf(id).cloth[baseOf(id)] : CLOTH_STATS[id]) || null;
+export const statsOf = id => (dataOf(id) ? dataOf(id).stats[baseOf(id)] : STATS[id] || CUT_STATS[id]) || null;
+export const clothStatsOf = id => (dataOf(id) ? dataOf(id).cloth[baseOf(id)] : CLOTH_STATS[id] || CUT_CLOTH[id]) || null;
 export const bibOf = id => (dataOf(id) ? dataOf(id).bib[baseOf(id)] : BIB[id]) || null;

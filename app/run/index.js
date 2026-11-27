@@ -162,7 +162,7 @@ export function runnerSprite(ctx) {   // 내보냄: tools/check-runners.html 점
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const frames = await ctx.character?.runFrames?.(who.look, {
-          size: 240, count: 8, outline: false, withPet: true, petStage: who.petStage, petWear: who.petWear,
+          size: 240, count: 12, outline: false, withPet: true, petStage: who.petStage, petWear: who.petWear,
         });
         const sprite = frames?.length > 1 && prepareFrames(frames);
         if (sprite) return sprite;

@@ -2,6 +2,7 @@ import { css, themes } from './theme.js';
 import { bboxForRoute } from './osmcompact.js';
 import { routeSegments, segmentAt } from './geo.js';
 import { frameAt } from './sprite.js';
+import { runPose, AMP as RUN_AMP } from '../../character/run-motion.js';
 
 const METERS_PER_DEGREE = 111320;
 const RAD = Math.PI / 180;
@@ -702,10 +703,14 @@ function drawRunner(ctx, route, screen, view, progress, character, theme, ui) {
   stroke(ctx, theme.player_ring, Math.max(1.4, 3 * ui), 0.95);
 
   if (width > 0 && img.complete !== false) {
-    const lift = cut ? 0 : (1 - Math.cos(bob * 2 * Math.PI)) * 4.5 * ui;
+    // 컷이 없는 한 장 그림: 캐릭터 방 runFrames와 같은 곡선(run-motion.js, 디딤에 살짝 내려앉고 차고 떠오름 + 작은 앞뒤 기울기)으로 움직인다(2026-11-26)
+    const beat = character.phase ?? bob;   // phase = 두 걸음 주기(컷 고르기와 같은 박자). 0이면 멈춤(재생 전·움직임 줄이기)
+    const pose = cut || !beat ? null : runPose(beat);
+    const lift = pose ? pose.lift * RUN_AMP * height : 0;
     ctx.save();
     ctx.translate(x, y - lift);
     if (flip) ctx.scale(-1, 1);
+    if (pose) ctx.rotate(pose.tilt * RAD);
     ctx.drawImage(img, -width / 2, -height, width, height);
     ctx.restore();
   }

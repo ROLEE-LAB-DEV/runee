@@ -16,6 +16,9 @@ import { personOf, wholeSrc, wholeId, maskSrc, glassesSrc, glassesBox, clothSrc,
 import { tintCanvas, tintCloth, drawBib, drawPatch, OUTFIT_PALETTES, hexToLab } from './tint.js';
 import { hasKit, kitOfOutfit, isKitBase, KITS, jacketReady, setJacketData, kitReady } from './jacket.js';
 import { coordiOf, isHead, headSrc, COORDI, HEADS } from './coordi.js';
+import { runPose, shadowOf, cssKeyframes, cutAt, cutKey, cutKeyframes, AMP, TILT, STRIDE_MS } from './run-motion.js';
+import { hasCutId, cutDy, setCutIds } from './run-cuts.js';
+export { runPose, cutAt, setCutIds };
 export { kitReady, COORDI, HEADS };
 export { jacketReady, setJacketData };
 export { setWholeMode, wholeModeOf, WHOLE_PEOPLE, personOf, runnersOf, lookForPerson, assetUrl };
@@ -37,7 +40,8 @@ export const version = 'v4-whole';
 const patchSrc = (id, pose) => new URL(`../assets/items/${id}-${pose === 'run' ? 'run' : 'stand'}.webp`, import.meta.url).href;
 const SMALL_LIMIT = 200; // 이 높이(픽셀) 이하로 그릴 때는 작은 그림을 쓴다
 
-const POSES = ['stand', 'run', 'portrait', 'rest'];
+const POSES = ['stand', 'run', 'run1b', 'run-mid', 'run2', 'run-mid2', 'portrait', 'rest'];   // run1b(움직일 때 쓰는 첫 컷)·run-mid·run2·run-mid2: 달리기 컷. 그림이 있는 id만(run-cuts.js, runCutsOf)
+const RUN_COUNT = 12;   // runFrames 기본 컷 수(한 주기 = 두 걸음, 걸음마다 6컷). 예전 8
 
 function normalize(ch) {
   const d = opts.defaultCharacter;
@@ -169,7 +173,7 @@ async function wholeImage(r, px, k, size, pose, heightScale, o) {
   g.imageSmoothingQuality = 'high';
   const shadow = o.shadow ?? size > 200;
   if (shadow && pose !== 'portrait') {
-    const cx = c.width / 2, cy = c.height * 0.982, rx = c.width * (pose === 'run' ? 0.36 : 0.4), ry = c.height * 0.016;
+    const cx = c.width / 2, cy = c.height * 0.982, rx = c.width * (String(pose).startsWith('run') ? 0.36 : 0.4), ry = c.height * 0.016;
     const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rx);
     gr.addColorStop(0, 'rgba(30,30,50,0.22)'); gr.addColorStop(1, 'rgba(30,30,50,0)');
     g.save(); g.translate(cx, cy); g.scale(1, ry / rx); g.translate(-cx, -cy);
@@ -209,24 +213,40 @@ export async function image(ch, pose = 'stand', o = {}) {
 //  - 없으면 예전처럼 달리기 그림 한 장을 위아래로 튀게 한다(임시. 체형마다 컷을 그리면 저절로 바뀐다).
 //  o.withPet: true면 장착한 펫(컷 그림이 있는 것)이 캐릭터 뒤에서 함께 달리는 그림으로 만든다. o.petStage·o.petWear로 펫 모습·꾸미기(petFrames와 같은 값)
 export async function runFrames(ch, o = {}) {
-  const size = o.size || 160, count = o.count || 8;
+  const size = o.size || 160, count = o.count || RUN_COUNT;
   const k = Math.min(4, Math.max(1, o.scale || 1));
   const n = normalize(ch);
   let out;
-  {   // 전신 인물은 대표 동작 한 장을 위아래로 튕긴다
-    const base = await image(n, 'run', { size, scale: k, outline: o.outline, outlineColor: o.outlineColor });
-    const px = base.height;
-    const pad = Math.round(px * 0.08);
+  {   // 전신 인물: 달리기 그림(가운데·둘째 컷이 있으면 3컷 4박)을 run-motion.js 곡선으로 움직인다. 몸 그림은 늘이거나 줄이지 않는다(2026-11-26·27)
+    const io = { size, scale: k, outline: o.outline, outlineColor: o.outlineColor, shadow: false };
+    const cuts = await runCutImages(n, io);
+    const base = cuts.run, has = hasOfImages(cuts);
+    const px = base.height, W = Math.max(...Object.values(cuts).map(c => c.width));
+    const top = Math.ceil(px * AMP) + 1;                               // 가장 높이 뜰 자리
+    const side = Math.ceil(px * Math.sin(TILT * Math.PI / 180)) + 1;  // 기울 때 머리가 나갈 자리
+    const shadow = o.shadow ?? size > 200;
     out = [];
     for (let i = 0; i < count; i++) {
-      const t = i / count;
-      const bounce = Math.abs(Math.sin(t * Math.PI * 2)) * pad;      // 한 바퀴에 두 번 튄다
-      const squash = 1 - 0.03 * Math.cos(t * Math.PI * 4);   // 전신 그림·키 배율과 상관없이 같은 흔들림
+      const phase = i / count, q = runPose(phase), cut = cutAt(phase, has), im = cuts[cut];
       const c = document.createElement('canvas');
-      c.width = base.width; c.height = px + pad;
+      c.width = W + side * 2; c.height = px + top;
       const g = c.getContext('2d');
-      const h = px * squash;
-      g.drawImage(base, 0, pad - bounce + (px - h), base.width, h);
+      g.imageSmoothingQuality = 'high';
+      const cx = c.width / 2, foot = c.height;
+      if (shadow) {   // 땅 그림자: 땅에 붙으면 크고 진하게, 뜨면 작고 옅게
+        const sh = shadowOf(phase), rx = W * 0.36 * sh.scale, ry = px * 0.016 * sh.scale, cy = foot - px * 0.018;
+        const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rx);
+        gr.addColorStop(0, `rgba(30,30,50,${(0.22 * sh.alpha).toFixed(3)})`); gr.addColorStop(1, 'rgba(30,30,50,0)');
+        g.save(); g.translate(cx, cy); g.scale(1, ry / rx); g.translate(-cx, -cy);
+        g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, rx, 0, Math.PI * 2); g.fill(); g.restore();
+      }
+      g.save();
+      g.translate(cx, foot - q.lift * AMP * px);    // 발 자리를 축으로
+      g.rotate(q.tilt * Math.PI / 180);
+      g.drawImage(im, -im.width / 2, -px + (im.dy || 0));
+      g.restore();
+      c.dataset.step = String(q.step);
+      c.dataset.cut = cut;
       out.push(c);
     }
   }
@@ -245,7 +265,49 @@ export function figureSrc(ch, pose = 'stand', small = false) {
   const kit = kitOfOutfit(n.outfit);
   return wholeSrc(person, n.stage, pose, small, kit && hasKit(kit, wholeId(person, n.stage, pose)) ? kit : false);
 }
-export function hasRunCycle(_ch) { return false; }
+export function hasRunCycle(_ch) { return false; }   // 대결 화면(game/lib/watch.js)이 쓴다. 컷마다 다른 동작 그림이 생기면 true로(그때 대결 화면의 CSS 튕김이 꺼진다)
+
+// 이 캐릭터의 지금 차림으로 쓸 수 있는 달리기 컷 (2026-11-26·27). → { first: 움직일 때 첫 컷(run1b), mid: 가운데(run-mid), run2: 둘째(run2), mid2: 반대 가운데(run-mid2) }
+//   그림이 있는 id(run-cuts.js)이고 첫 컷과 똑같은 차림을 그릴 수 있을 때만 그 컷을 쓴다. 아니면 빼고, 둘 다 빠지면 한 장(두 컷이 서로 달라 깜빡이지 않게).
+//   한 벌 옷·머리 소품·번호표·패치는 컷용 덧그림이 아직 없어 뺀다. 안경·옷 배색·신발 색은 그 컷의 자료가 있을 때만.
+export function runCutsOf(ch) {
+  const r = resolve(ch, 'run');
+  const none = { first: false, mid: false, run2: false, mid2: false };
+  if (r.kit || r.head || r.bib || r.patch) return none;
+  const ok = id => {
+    if (!hasCutId(id)) return false;
+    if (r.glasses && !glassesBox(id)) return false;
+    const dressed = r.outfit !== 'basic' || r.shoeHex || r.soleHex || r.socksHex;
+    return !dressed || !!clothStatsOf(id);
+  };
+  const has = { mid: ok(r.baseId + '-mid'), run2: ok(r.baseId + '2'), mid2: ok(r.baseId + '-mid2') };
+  // 첫 컷 바꿔 끼우기(run1b)는 다른 컷이 있어 컷으로 움직일 때만(cutAt과 같은 규칙)
+  return { first: (has.mid || has.run2 || has.mid2) && ok(r.baseId + '1b'), ...has };
+}
+export const run2Of = ch => runCutsOf(ch).run2;   // (11-26 이름, 남겨 둠)
+
+// 달리기 컷 그림들 → { run, run1b?, 'run-mid'?, run2?, 'run-mid2'? } (캔버스). 못 불러오거나 첫 컷과 높이가 다른 컷은 뺀다. 컷마다 세로 보정(.dy, 캔버스 px)
+const CUT_POSES = [['run1b', 'first'], ['run-mid', 'mid'], ['run2', 'run2'], ['run-mid2', 'mid2']];
+const hasOfImages = cuts => {
+  const has = Object.fromEntries(CUT_POSES.map(([cut, key]) => [key, !!cuts[cut]]));
+  if (!has.mid && !has.run2 && !has.mid2) has.first = false;   // 다른 컷이 다 빠지면 바꿔 끼운 첫 컷도 쓰지 않는다(멈춘 그림과 같은 한 장)
+  return has;
+};
+async function runCutImages(n, io) {
+  const out = { run: await image(n, 'run', io) };
+  const has = runCutsOf(n), base = resolve(n, 'run').baseId;
+  for (const [cut, key] of CUT_POSES) {
+    const on = has[key];
+    if (!on) continue;
+    try {
+      const c = await image(n, cut, io);
+      if (c.height !== out.run.height) continue;
+      c.dy = cutDy(base.replace(/-run$/, '-' + cut)) * c.height / 1080;   // 그림 틀 높이 1080 기준 값을 이 캔버스 크기로
+      out[cut] = c;
+    } catch { /* 이 컷만 빼고 간다 */ }
+  }
+  return out;
+}
 
 // 펫 그림 (B3 1차, 2026-11-19). 지금은 믹스견('pet-dog')만. 그림 속 강아지는 늘 하네스를 한다(B3 5-1).
 //   모습 stage: 'baby' 아기 | 'young' 어린 | 'adult' 다 큰(기본). 숫자 1·2·3도 된다
@@ -391,9 +453,11 @@ function ensureStyle() {
   s.textContent = `
 .rn-char{position:relative;display:inline-block;line-height:0;}
 .rn-char>canvas{display:block;}
-.rn-char.rn-run>canvas{animation:rn-bounce .42s ease-in-out infinite;transform-origin:50% 100%;}
-@keyframes rn-bounce{0%,100%{transform:translateY(0) scaleY(1)}25%{transform:translateY(-7%) scaleY(1.02)}50%{transform:translateY(0) scaleY(.97)}75%{transform:translateY(-7%) scaleY(1.02)}}
-@media (prefers-reduced-motion: reduce){.rn-char.rn-run>canvas{animation:none}}
+.rn-char.rn-run>canvas{animation:rn-stride ${STRIDE_MS}ms linear infinite;transform-origin:50% 100%;}
+.rn-char.rn-run>canvas.rn-cut-extra{position:absolute;left:0;right:0;bottom:0;margin:0 auto;}
+.rn-char.rn-run>.rn-shadow{position:absolute;left:50%;bottom:.2%;width:72%;height:3.2%;border-radius:50%;background:radial-gradient(closest-side,rgba(30,30,50,.22),rgba(30,30,50,0));animation:rn-stride-shadow ${STRIDE_MS}ms linear infinite;pointer-events:none;}
+${cssKeyframes()}
+@media (prefers-reduced-motion: reduce){.rn-char.rn-run>canvas,.rn-char.rn-run>.rn-shadow{animation:none!important}.rn-char.rn-run>canvas.rn-cut-extra{display:none}}
 .rn-char .rn-pet{position:absolute;bottom:0;right:-40%;height:24%;}
 .rn-char .rn-pet--cat{height:36%;right:-36%;}
 .rn-char .rn-pet--run{right:auto;left:-22%;width:auto;z-index:-1;}
@@ -404,10 +468,19 @@ function ensureStyle() {
   document.head.appendChild(s);
 }
 
+// 컷 묶음마다 opacity 박자 @keyframes를 한 번씩 넣는다(run-motion.js cutKeyframes)
+const cutStyled = new Set();
+function cutStyle(has) {
+  const key = cutKey(has);
+  if (cutStyled.has(key)) return; cutStyled.add(key);
+  const s = document.createElement('style'); s.textContent = cutKeyframes(has); document.head.appendChild(s);
+}
+
 // el 안에 캐릭터를 그린다. 돌려받은 객체로 바꾸거나 지운다.
-// 달리기 자세: 움직임 컷 그림이 있는 몸·펫은 컷을 넘기며 달리고(약 0.68초에 한 걸음 주기), 없으면 예전처럼 위아래로 튄다.
-// 움직임 줄이기 설정(prefers-reduced-motion)에서는 첫 컷에 멈춘다.
-const STEP_MS = 85;
+// 달리기 자세(2026-11-26): 달리기 그림을 run-motion.js 곡선(인증 영상과 같은 움직임)으로 CSS가 움직인다(0.7초에 두 걸음).
+//   땅 그림자는 따로 두어 뜨면 작아지고, 가운데·둘째·반대 가운데 컷 그림(runCutsOf)이 있으면 3·4컷으로 번갈아 보인다. 펫 컷은 같은 주기로 넘긴다.
+// 움직임 줄이기 설정(prefers-reduced-motion)에서는 그림자를 그린 멈춘 그림 한 장.
+const STEP_MS = STRIDE_MS / 8;
 export function render(el, chData, o = {}) {
   ensureStyle();
   let state = { pose: o.pose || 'stand', size: o.size || 240 };
@@ -426,7 +499,13 @@ export function render(el, chData, o = {}) {
     // 폰 화면은 픽셀이 2~3배라 캔버스를 그만큼 크게 그리고 CSS 크기는 그대로 둔다(2026-11-20 품질 올리기: 예전에는 1배로 그려 흐렸다)
     const k = o.scale || pixelScale();
     const frames = cycle ? await runFrames(data, { size: state.size, scale: k, count: 8 }) : null;
-    const c = frames ? frames[0] : await image(data, state.pose, { size: state.size, scale: k });
+    const stride = !frames && state.pose === 'run' && !reduced;   // CSS로 움직이는 달리기(그림자는 따로 그린다)
+    const c = frames ? frames[0] : await image(data, state.pose, { size: state.size, scale: k, ...(stride ? { shadow: false } : {}) });
+    // 가운데·둘째 컷(3컷 4박, run-motion.js cutAt). 못 불러온 컷은 빠진다
+    const extra = stride ? await runCutImages(n, { size: state.size, scale: k, shadow: false }) : null;
+    const has = extra ? hasOfImages(extra) : null;
+    const combo = has && (has.mid || has.run2 || has.mid2) ? cutKey(has) : '';
+    if (combo) cutStyle(has);
     const petId = n.equipped.pet;
     const petCuts = state.pose === 'run' && petId && hasPetFrames(petId)
       ? await petFrames(petId, { size: Math.round(state.size * 0.3), scale: k, count: 8, outline: false, stage: o.petStage, wear: o.petWear }) : null;
@@ -434,8 +513,23 @@ export function render(el, chData, o = {}) {
     stop();
     const hs = state.pose === 'portrait' ? 1 : opts.heightScale(n);
     const show = (cv) => { cv.style.height = (cv.height === c.height ? state.size * hs : cv.height / c.height * state.size * hs) + 'px'; cv.style.width = 'auto'; return cv; };
-    box.className = 'rn-char' + (state.pose === 'run' && !frames ? ' rn-run' : '') + (c.dataset.whole ? ' rn-whole' : '');   // 전신 그림은 발 폭이 넓어 펫을 조금 더 떨어뜨린다
+    box.className = 'rn-char' + (stride ? ' rn-run' : '') + (combo ? ' rn-cuts' : '') + (c.dataset.whole ? ' rn-whole' : '');   // 전신 그림은 발 폭이 넓어 펫을 조금 더 떨어뜨린다
     box.replaceChildren(show(c));
+    if (stride) {
+      if (state.size > 200) { const sh = document.createElement('span'); sh.className = 'rn-shadow'; box.prepend(sh); }   // 큰 그림만 그림자(image()와 같은 기준)
+      if (combo) {   // 첫 컷은 제자리, 다른 컷은 겹쳐 두고 opacity 박자로 번갈아 보인다(몸 움직임은 모두 같은 rn-stride)
+        const cutAnim = cut => `rn-stride ${STRIDE_MS}ms linear infinite, rn-c-${combo}-${cut} ${STRIDE_MS}ms step-end infinite`;
+        c.style.animation = cutAnim('run');   // 첫 컷(run1b가 있으면 늘 감춰지고 run1b가 그 박자에 보인다)
+        for (const [cut] of CUT_POSES) {
+          const cv = extra[cut]; if (!cv) continue;
+          cv.classList.add('rn-cut-extra'); cv.dataset.cut = cut;
+          cv.style.height = state.size * hs + 'px'; cv.style.width = 'auto';
+          if (cv.dy) cv.style.bottom = -(cv.dy / cv.height * state.size * hs) + 'px';
+          cv.style.animation = cutAnim(cut);
+          box.appendChild(cv);
+        }
+      }
+    }
     box.setAttribute('aria-label', `${n.name || '내 캐릭터'} 캐릭터`);
     let petEl = null;
     if (petCuts && petCuts.length) {

@@ -21,6 +21,7 @@ import { RELEASE } from '../core/release-flag.js';
 import { LEGAL, openLink, whereLabel } from '../core/release.js';
 import { addSampleFriend } from '../core/review-sample.js';
 import { friendsCode } from '../core/features.js';
+import { openRunStages } from './run-stages.js';
 
 // 지금 앱에서 쓰는 선택 권한(경로·사진)과 폰 앱에서 열릴 것(심박·알림). 쓰는 곳이 없는 권한은 묻지 않는다.
 const COMING = [
@@ -450,11 +451,14 @@ export function mount(container, ctx) {
     reviewHolder,
     // 위치 방식 시험 스위치: 시험판(RELEASE 아님)에서만 보인다. 서비스가 다음 달리기부터 읽는다.
     RELEASE ? null : locationModeSection(),
+    // 단계별 달리기 비교(2026-11-27, 개발·시험용): 시험판에서만. 내 러너의 1·3·5단계 달리기를 나란히 본다(자료는 안 바뀜)
+    RELEASE || !ctx.character?.render ? null : section('단계별 달리기 비교', sub('개발·시험용이에요. 내 러너 모습 그대로 1·3·5단계 달리기를 나란히 봐요.'), button('나란히 보기', () => { closeStages?.(); closeStages = openRunStages(ctx); }, 'block')),
     // 개발용 칸: 기본으로는 보이지 않는다(주소에 ?dev=1 이 있거나 2차 펫이 이미 켜져 있을 때만). 2차 펫 스위치는 core/features.js.
     ctx.features?.showDevPanel(store) ? section('개발용', sub('2차(러닝 조끼, 한정 스킨, 숨은 배지)는 지인 시험 1차 뒤에 열려요. 확인용 스위치예요.'),
       button(ctx.features.petsPhase2(store) ? '2차 끄기' : '2차 켜기', () => { ctx.features.setPetsPhase2(store, !ctx.features.petsPhase2(store)); toast(ctx.features.petsPhase2(store) ? '2차를 켰어요' : '2차를 껐어요'); ctx.reload(); }, 'block'),
       h('p', { class: 'rn-cap' }, ctx.features.petsPhase2(store) ? '지금: 켜짐' : '지금: 꺼짐')) : null);
 
+  let closeStages = null;
   function locationModeSection() {
     const mode = () => (store.get('settings')?.locationMode === 'gps' ? 'gps' : 'auto');
     const now = h('p', { class: 'rn-cap', role: 'status' }, TRACK.modeNow(mode()));
@@ -488,6 +492,7 @@ export function mount(container, ctx) {
       mounted = false;
       importer.dispose();
       closeSheet?.();
+      closeStages?.();
       for (const unsubscribe of unsubscribers) unsubscribe();
     },
   };

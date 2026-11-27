@@ -35,9 +35,11 @@ export function previewLook(ctx, item, { actions = [{ label: T.close }] } = {}) 
   const data = dressed(ctx, item);
   const trying = !owns(ctx, item);
   if (trying) noteTryOn(ctx.store, item.id);
+  // 입어 보기는 옷을 보는 창이라 펫은 그리지 않는다(서기·달리기 두 칸에서 펫이 러너 발과 겹쳤다, 2026-11-26 폰 확인). 인증 카드 미리 보기에는 그대로 나온다.
+  const noPet = { ...data, equipped: { ...(data.equipped ?? {}), pet: null } };
   const figs = ['stand', 'run'].map(pose => {
     const box = h('div', { class: 'rn-look-preview__fig' });
-    const view = ctx.character.render(box, data, { pose, size: 210, ...ctx.petLook() });
+    const view = ctx.character.render(box, noPet, { pose, size: 210 });
     return { box, view, pose };
   });
   // 인증 카드 미리 보기: 인증을 만드는 그림 코드(renderStill)에 견본 길과 입혀 본 러너를 넣는다

@@ -56,8 +56,14 @@ export function tintCanvas(canvas, mask, { hair = 'black', skin, base, stats = [
     if (wh < 0.004 && ws < 0.004) continue;
     rgb2lab(px[i] / 255, px[i + 1] / 255, px[i + 2] / 255, lab);
     let [L, A, B] = lab;
-    if (wh > 0) {
-      L = L * (1 - wh) + (t.L + (L - Lm) * t.g) * wh;
+    // 머리 지도 가장자리에는 살갗·바탕이 섞인 밝은 점이 있다. 그대로 밝기를 늘리면(회색 g 2.1) 하얗게 타서 이마선·머리 둘레에 흰 테가 생긴다.
+    //   머리카락 밝기(L 45 아래)는 그대로, 그보다 밝을수록 덜 칠하고 L 70부터는 칠하지 않는다(2026-11-26 폰 확인).
+    const whEdge = L <= 45 ? wh : L >= 70 ? 0 : wh * (70 - L) / 25;
+    if (whEdge > 0) {
+      const wh = whEdge;
+      let Lt = t.L + (L - Lm) * t.g;
+      if (Lt > 74) Lt = 74 + (Lt - 74) * 0.3;   // 머리 윤기도 하얗게 타지 않게 위쪽을 눌러 준다(회색은 최대 L 82쯤)
+      L = L * (1 - wh) + Lt * wh;
       A = A * (1 - wh) + (t.a + (A - Am) * 0.4) * wh;
       B = B * (1 - wh) + (t.b + (B - Bm) * 0.4) * wh;
     }
