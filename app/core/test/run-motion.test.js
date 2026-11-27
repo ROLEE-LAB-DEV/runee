@@ -100,8 +100,9 @@ const cutFiles = () => readdirSync(new URL('../../assets/character/whole/', impo
 
 test('진짜 컷 그림: 자료 목록이 앱에 넣은 그림 묶음과 같고, 컷마다 다섯 파일과 칠하기 값이 있다', () => {
   assert.deepEqual([...IDS].sort(), cutFiles());
-  // 2026-11-27 사용자 결정: 폰에서 3컷·4컷을 보고 "맨 처음 한 장 움직임이 가장 낫다" → 앱에는 컷을 넣지 않는다(코드는 남김)
-  assert.equal(IDS.length, 0, '달리기 컷은 앱에 넣지 않는다(tools/smoke/run-cuts-import.mjs SKIP)');
+  // 2026-11-27 사용자 확정: 처음판(원래 첫 컷 + 처음 그린 가운데·둘째 = 3컷 4박)이 가장 낫다. 새 폼 첫 컷(run1b)·반대 가운데(run-mid2)는 넣지 않는다
+  assert.ok(IDS.length > 0);
+  assert.ok(IDS.every(id => /-(run-mid|run2)$/.test(id)), '처음판은 가운데·둘째 컷만 있다');
   for (const id of IDS) {
     for (const part of ['', '-s', '-mask', '-cloth', '-zone']) assert.ok(existsSync(new URL(`../../assets/character/whole/${id}${part}.webp`, import.meta.url)), id + part);
     assert.ok(statsOf(id), id + ' 머리 칠하기 값');
@@ -118,7 +119,7 @@ test('사용자 차림(검정 머리·수염·신발 색)은 있는 컷을 모�
   const has = character.runCutsOf(userChar);
   const base = character.resolve(userChar, 'run').baseId;
   assert.deepEqual(has, { first: IDS.includes(base + '1b'), mid: IDS.includes(base + '-mid'), run2: IDS.includes(base + '2'), mid2: IDS.includes(base + '-mid2') });
-  assert.deepEqual(has, { first: false, mid: false, run2: false, mid2: false }, '컷을 넣지 않았으니 사용자 인물도 한 장으로 달린다');
+  assert.deepEqual(has, { first: false, mid: true, run2: true, mid2: false }, '사용자 인물 1단계는 원래 첫 컷 + 가운데 + 둘째(처음판 3컷 4박)');
   const a = character.resolve(userChar, 'run');
   for (const pose of ['run1b', 'run-mid', 'run2', 'run-mid2'].filter(p => IDS.includes(base.replace(/-run$/, '-' + p)))) {
     const r = character.resolve(userChar, pose);
@@ -139,7 +140,7 @@ test('컷 그림이 없거나 차림을 똑같이 못 그리면 한 장으로', 
   if (character.resolve(glasses, 'run').glasses) assert.deepEqual(character.runCutsOf(glasses), none, '안경 자료 없음');
   // 목록에서 가운데 컷만 남기면 첫·가운데만
   const undo = setCutIds(['round-side-part-1-run-mid']);
-  try { assert.deepEqual(character.runCutsOf(userChar), none, '목록에만 있고 칠하기 자료가 없으면 한 장'); assert.deepEqual(character.runCutsOf({ ...userChar, head: 'cap-black' }), none, '머리 소품이면 그래도 한 장'); } finally { undo(); }
+  try { assert.deepEqual(character.runCutsOf(userChar), { ...none, mid: true }, '목록에서 가운데만 남기면 첫·가운데만'); assert.deepEqual(character.runCutsOf({ ...userChar, head: 'cap-black' }), none, '머리 소품이면 그래도 한 장'); } finally { undo(); }
 });
 
 test('단계 비교 보기: 단계만 바꾸고 원래 자료는 그대로, 컷 설명', async () => {

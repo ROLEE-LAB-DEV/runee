@@ -9,17 +9,18 @@ import { readdir, readFile, writeFile, copyFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 const repo = resolve(import.meta.dirname, '..', '..');
-const src = resolve(process.argv[2] || join(repo, 'art', '전신', '달리기2컷', '앱용'));
+const src = resolve(process.argv[2] || join(repo, 'art', '전신', '달리기2컷', '앱용-처음판'));
 const dest = join(repo, 'app', 'assets', 'character', 'whole');
 const dataFile = join(repo, 'app', 'character', 'whole-runcuts.js');
 const PARTS = ['', '-s', '-mask', '-cloth', '-zone'];
 // 컷별 세로 보정(1080 틀 px, +면 아래로). 눈으로 보고 필요할 때만 여기에 적는다(자료 파일은 이 스크립트가 다시 쓴다)
 const DY = {};
-// 앱에 넣지 않을 컷. **지금은 모든 컷을 뺀다**(2026-11-27 사용자 결정):
-//   폰에서 3컷·4컷을 차례로 보고 "맨 처음 달리기 업그레이드(한 장 움직임)가 가장 낫다. 디벨롭하려니 더 이상하고 부자연스럽다"고 했다.
-//   그래서 달리기는 한 장 그림 + run-motion.js의 디딤·뜸 곡선으로만 간다. 컷을 받는 코드와 그림 방 묶음(art/전신/달리기2컷/)은 남겨 둔다.
-//   다시 시험하려면 아래를 { has: () => false }(전부 넣기)나 { has: id => /-run-mid2$/.test(id) }(3컷)로 바꾸고 다시 돌린다.
-const SKIP = { has: () => true };
+// 넣는 묶음은 **처음판**이다(2026-11-27 사용자 확정): 원래의 역동적인 첫 컷(앱의 -run 그대로) + 처음 그린 가운데(run-mid)·둘째(run2) = 3컷 4박.
+//   사용자가 폰에서 여러 판을 보고 "처음 이 포즈로 역동적으로 만들었을 때가 가장 나았다"고 했다. 그 뒤에 시험한
+//   단계별 폼(1단계 보폭 줄인 run1b), 반대 가운데(run-mid2), 다시 그린 가운데(4차)는 "더 이상하고 부자연스럽다"는 평이라 넣지 않는다.
+//   (본기지가 이 말을 "한 장 움직임"으로 잘못 알아듣고 컷을 모두 뺐다가 되돌렸다.)
+//   처음판 그림: art/전신/달리기2컷/앱용-처음판/ (restore_first.py 로 다시 만든 것). 뒤 시험 판은 art/전신/달리기2컷/앱용/ 에 남아 있다.
+const SKIP = { has: id => /-(run[1-5]b|run-mid2)$/.test(id) };
 const CUT_RE = /^(.+-[1-5]-(?:run[1-5]b|run-mid2?|run2))\.webp$/;   // run1b: 움직일 때 쓰는 첫 컷(단계별 폼), run-mid2: 반대 가운데
 
 const files = await readdir(src);
