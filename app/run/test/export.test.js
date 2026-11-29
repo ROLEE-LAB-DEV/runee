@@ -332,3 +332,18 @@ test("sticker export makes a 900x1200 transparent PNG without a map and keeps th
   await exportSticker(spec, { scale: 0.5, env: half.env });
   assert.deepEqual(half.dimensions, [[450, 600, false]]);
 });
+
+test("PNG는 바로 압축하는 길(toDataURL)이 있으면 그쪽으로 만든다: 한가한 틈을 기다리는 toBlob을 부르지 않는다 (2026-11-29 실기기 13초)", async () => {
+  const fake = fakeCanvas();
+  const make = fake.env.createCanvas;
+  let slow = 0;
+  const bytes = "x".repeat(90);
+  fake.env.createCanvas = (...args) => Object.assign(make(...args), {
+    toDataURL: () => "data:image/png;base64," + btoa(bytes),
+    toBlob() { slow++; },
+  });
+  const result = await exportPng(spec, { env: fake.env });
+  assert.equal(slow, 0);
+  assert.equal(result.blob.type, "image/png");
+  assert.equal(result.bytes, bytes.length);
+});
