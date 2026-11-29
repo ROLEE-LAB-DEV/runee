@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "app.runee.dev"
+    namespace = "app.runee.game"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "app.runee.dev"
+        applicationId "app.runee.game"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // npm run build:debug 가 빌드마다 올라가는 값을 -PruneeVersionCode·-PruneeVersionName 으로 넘긴다(mobile/scripts/build-debug.mjs). 직접 빌드하면 아래 기본값.

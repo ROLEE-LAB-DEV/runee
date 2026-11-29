@@ -10,7 +10,7 @@ import { toRun, mergeRuns } from '../health-import.js';
 
 const ROOT = join(fileURLToPath(new URL('../../', import.meta.url)), '..');
 const read = f => readFileSync(join(ROOT, f), 'utf8');
-const SERVICE = 'mobile/android/app/src/main/java/app/runee/dev/RuneeTrackService.java';
+const SERVICE = 'mobile/android/app/src/main/java/app/runee/game/RuneeTrackService.java';
 
 test('서비스: 안드로이드 12+는 퓨즈드(높은 정확도·1초), 없으면 GPS. 새 패키지 없이 플랫폼 API만 쓴다', () => {
   const s = read(SERVICE);
@@ -23,7 +23,7 @@ test('서비스: 화면이 꺼지면 10초까지 묶어 받고, 켜질 때·정�
   for (const part of ['ACTION_SCREEN_OFF', 'ACTION_SCREEN_ON', 'setMaxUpdateDelayMillis(screenOff ? SCREEN_OFF_BATCH_MS : 0L)', 'SCREEN_OFF_BATCH_MS = 10000L', 'requestFlush', 'onLocationChanged(List<Location> locations)', 'unregisterReceiver']) assert.ok(s.includes(part), part);
   assert.ok(/stopUpdates\(\) \{\s*if \(manager != null\) \{\s*flushNow\(\);/.test(s));
   assert.ok(s.includes('current.jsonl') && s.includes('START_STICKY'));   // 파일 이어 쓰기·알림 갱신은 그대로
-  const plugin = read('mobile/android/app/src/main/java/app/runee/dev/RuneeTrackPlugin.java');
+  const plugin = read('mobile/android/app/src/main/java/app/runee/game/RuneeTrackPlugin.java');
   assert.ok(plugin.includes('RuneeTrackService.flush()') && plugin.includes('"provider"'));
 });
 

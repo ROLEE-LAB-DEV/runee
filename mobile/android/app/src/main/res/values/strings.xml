@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">runee</string>
     <string name="title_activity_main">runee</string>
-    <string name="package_name">app.runee.dev</string>
-    <string name="custom_url_scheme">app.runee.dev</string>
+    <string name="package_name">app.runee.game</string>
+    <string name="custom_url_scheme">app.runee.game</string>
 </resources>

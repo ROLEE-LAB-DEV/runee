@@ -13,7 +13,7 @@ import { ensure } from '../permissions.js';
 
 const ROOT = join(fileURLToPath(new URL('../../', import.meta.url)), '..');
 const read = f => readFileSync(join(ROOT, f), 'utf8');
-const J = 'mobile/android/app/src/main/java/app/runee/dev/';
+const J = 'mobile/android/app/src/main/java/app/runee/game/';
 
 test('2. 남은 기록 확인이 끝나기 전에는 시작을 막고, 읽기 실패는 다시 시도, 네이티브는 미해결 기록이 있으면 새 시작을 거절한다', () => {
   const run = read('app/run/index.js');

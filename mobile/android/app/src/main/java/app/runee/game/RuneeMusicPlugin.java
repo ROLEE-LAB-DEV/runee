@@ -1,4 +1,4 @@
-package app.runee.dev;
+package app.runee.game;
 
 import android.content.res.AssetFileDescriptor;
 import android.media.AudioAttributes;

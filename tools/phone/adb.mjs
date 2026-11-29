@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 
 export const ADB = process.env.RUNEE_ADB ?? 'C:\\Users\\user\\android-dev\\sdk\\platform-tools\\adb.exe';
-export const PKG = 'app.runee.dev';
+export const PKG = 'app.runee.game';
 
 export function exec(args, { timeout = 30_000, binary = false } = {}) {
   return new Promise(resolve => {

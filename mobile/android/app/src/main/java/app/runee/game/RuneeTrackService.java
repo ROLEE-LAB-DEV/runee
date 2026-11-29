@@ -1,4 +1,4 @@
-package app.runee.dev;
+package app.runee.game;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -41,11 +41,11 @@ import org.json.JSONObject;
  * 파일 줄 모양: {"type":"start","id","startedAt","ts"} · {"n":0,"lat","lon","acc","t","ele"} · {"type":"pause","ts"} · {"type":"resume","ts"} · {"type":"end","ts"}
  */
 public class RuneeTrackService extends Service implements LocationListener {
-    static final String ACTION_START = "app.runee.dev.TRACK_START";
-    static final String ACTION_CONTINUE = "app.runee.dev.TRACK_CONTINUE";   // 같은 파일에 이어서(이어 달리기)
-    static final String ACTION_PAUSE = "app.runee.dev.TRACK_PAUSE";
-    static final String ACTION_RESUME = "app.runee.dev.TRACK_RESUME";
-    static final String ACTION_STOP = "app.runee.dev.TRACK_STOP";
+    static final String ACTION_START = "app.runee.game.TRACK_START";
+    static final String ACTION_CONTINUE = "app.runee.game.TRACK_CONTINUE";   // 같은 파일에 이어서(이어 달리기)
+    static final String ACTION_PAUSE = "app.runee.game.TRACK_PAUSE";
+    static final String ACTION_RESUME = "app.runee.game.TRACK_RESUME";
+    static final String ACTION_STOP = "app.runee.game.TRACK_STOP";
     private static final String CHANNEL = "runee_track";
     private static final int NOTIFICATION_ID = 7001;
     private static final long NOTIFY_EVERY_MS = 5000L;

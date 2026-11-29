@@ -1,5 +1,5 @@
 {
-  "appId": "app.runee.dev",
+  "appId": "app.runee.game",
   "appName": "runee",
   "webDir": "www",
   "android": { "allowMixedContent": false },

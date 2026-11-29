@@ -92,8 +92,8 @@ test('안드로이드 쪽: 앞 단계 서비스(위치 종류)·권한·플러�
   const manifest = read('mobile/android/app/src/main/AndroidManifest.xml');
   for (const part of ['FOREGROUND_SERVICE"', 'FOREGROUND_SERVICE_LOCATION', 'POST_NOTIFICATIONS', 'android:name=".RuneeTrackService"', 'android:foregroundServiceType="location"']) assert.ok(manifest.includes(part), part);
   assert.ok(!manifest.includes('ACCESS_BACKGROUND_LOCATION'));
-  assert.ok(read('mobile/android/app/src/main/java/app/runee/dev/MainActivity.java').includes('registerPlugin(RuneeTrackPlugin.class)'));
-  const service = read('mobile/android/app/src/main/java/app/runee/dev/RuneeTrackService.java');
+  assert.ok(read('mobile/android/app/src/main/java/app/runee/game/MainActivity.java').includes('registerPlugin(RuneeTrackPlugin.class)'));
+  const service = read('mobile/android/app/src/main/java/app/runee/game/RuneeTrackService.java');
   assert.ok(service.includes('FOREGROUND_SERVICE_TYPE_LOCATION') && service.includes('GPS_PROVIDER'));
   assert.ok(read('app/run/index.js').includes('nativeGeo() ?? null'));
   assert.ok(read('app/run/lib/recorder.js').includes('geo?.background'));
@@ -129,9 +129,9 @@ test('새 달리기는 달리기 번호와 시작 시각을 서비스에 넘기�
 });
 
 test('서비스는 점을 파일에 이어 쓰고 START_STICKY로 되살아나며, 남은 달리기·배터리 확인이 있다', () => {
-  const service = read('mobile/android/app/src/main/java/app/runee/dev/RuneeTrackService.java');
+  const service = read('mobile/android/app/src/main/java/app/runee/game/RuneeTrackService.java');
   for (const part of ['START_STICKY', 'current.jsonl', 'restoreFromFile', 'ACTION_CONTINUE', '"type\":\"pause\"', 'VISIBILITY_PUBLIC', 'distanceM']) assert.ok(service.includes(part), part);
-  const plugin = read('mobile/android/app/src/main/java/app/runee/dev/RuneeTrackPlugin.java');
+  const plugin = read('mobile/android/app/src/main/java/app/runee/game/RuneeTrackPlugin.java');
   for (const part of ['recover', 'discard', 'continueRun', 'batteryStatus', 'openBatterySettings', 'isIgnoringBatteryOptimizations']) assert.ok(plugin.includes(part), part);
   assert.ok(!plugin.includes('REQUEST_IGNORE_BATTERY_OPTIMIZATIONS'));   // 배터리 예외를 강제로 요청하지 않는다
 });

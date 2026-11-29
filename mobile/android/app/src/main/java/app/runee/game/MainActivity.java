@@ -1,4 +1,4 @@
-package app.runee.dev;
+package app.runee.game;
 
 import android.os.Bundle;
 import android.view.WindowManager;

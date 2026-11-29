@@ -1,5 +1,7 @@
 # 앱 ID 바꾸는 순서 (2026-11-24, 출시 준비 묶음 2번)
 
+> **2026-11-29 본기지: `app.runee.dev` → `app.runee.game`으로 바꿨다**(사용자 결정 `briefs/결정-2026-11-29.md`). 아래 순서에 없던 곳도 함께 바꿨다: 자바 파일은 4개(`RuneeTrackPlugin`·`RuneeTrackService` 포함)이고, 서비스 안의 동작 이름 5개(`…TRACK_START` 등), 그 경로를 읽는 시험 3개(`app/core/test/gps2`·`native-track`·`review56`), 폰 점검 도구 `tools/phone/adb.mjs`의 `PKG`. 다음에 또 바꿀 일이 있으면 `git grep "app.runee"`로 찾는다. 아래는 바꾸기 전의 안내 그대로다.
+
 지금 앱 ID는 시험용 `app.runee.dev`다. **스토어 이름이 정해지면 비공개 시험 전에** 한 번만 바꾼다. 올린 뒤에는 못 바꾼다(바꾸면 다른 앱이 된다). 이번에는 바꾸지 않고, 바꿀 때의 순서만 적는다. `새ID`는 예를 들어 `app.runee` 같은 값이다.
 
 ## 먼저 알아 둘 것
