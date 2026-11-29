@@ -630,5 +630,5 @@ export async function headImage(ch, o = {}) {
 // 그림 파일로 내려받기·공유용 (PNG Blob). 캐릭터는 부품 번호·색 번호(store 'character')로 저장되므로 언제든 다시 만들 수 있다.
 export async function toPngBlob(ch, pose = 'stand', o = {}) {
   const c = await image(ch, pose, { size: o.size || 1024 });
-  return new Promise(res => c.toBlob(res, 'image/png'));
+  return (await import('../core/png.js')).pngBlob(c);   // 바로 압축(core/png.js)
 }

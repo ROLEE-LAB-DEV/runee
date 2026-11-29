@@ -333,7 +333,7 @@ test("sticker export makes a 900x1200 transparent PNG without a map and keeps th
   assert.deepEqual(half.dimensions, [[450, 600, false]]);
 });
 
-test("PNG는 바로 압축하는 길(toDataURL)이 있으면 그쪽으로 만든다: 한가한 틈을 기다리는 toBlob을 부르지 않는다 (2026-11-29 실기기 13초)", async () => {
+test("PNG는 바로 압축하는 길(toDataURL)이 있으면 그쪽으로 만든다: 화면이 가만히 있으면 한참 기다리는 toBlob을 부르지 않는다 (2026-11-29 실기기 13초)", async () => {
   const fake = fakeCanvas();
   const make = fake.env.createCanvas;
   let slow = 0;

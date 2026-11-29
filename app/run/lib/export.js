@@ -1,4 +1,5 @@
 import {videoFormats as nativeVideoFormats, shareFiles as nativeShareFiles} from '../../core/native.js';
+import {pngNow} from '../../core/png.js';
 import {CERT_EXPORT} from '../../copy/run-8.js';
 import {frameKey, renderCard, renderStill, renderSticker, STICKER_SIZE, useCpuLayers} from './card.js';
 import {cardSize} from './card-layout.js';
@@ -68,36 +69,9 @@ function checkAbort(signal) {
   if (signal?.aborted) throw abortError();
 }
 
-function dataUrlToBlob(url) {
-  const bin = atob(url.slice(url.indexOf(',') + 1));
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new Blob([bytes], {type: 'image/png'});
-}
-
-// 2026-11-29 실기기(안드로이드 16 웹뷰): convertToBlob·toBlob은 화면이 한가한 틈에만 조금씩 압축한다.
-// 인증 화면을 막 열어 움직임이 도는 동안에는 1080×1920 한 장(0.46MB)에 13초가 걸렸다(한가할 때는 0.2초).
-// toDataURL은 부르는 자리에서 바로 압축하므로, 쓸 수 있으면 그쪽으로 만든다. 안 되면 전처럼.
-function toPngNow(canvas) {
-  try {
-    let el = canvas;
-    const doc = globalThis.document;
-    if (typeof el.toDataURL !== 'function' && typeof el.convertToBlob === 'function' && typeof doc?.createElement === 'function') {
-      el = doc.createElement('canvas');
-      el.width = canvas.width;
-      el.height = canvas.height;
-      el.getContext('2d').drawImage(canvas, 0, 0);
-    }
-    if (typeof el.toDataURL !== 'function') return null;
-    const url = el.toDataURL('image/png');
-    return typeof url === 'string' && url.startsWith('data:image/png;base64,') && url.length > 64 ? dataUrlToBlob(url) : null;
-  } catch {
-    return null;
-  }
-}
-
+// 바로 압축하는 길을 먼저 쓴다(까닭은 core/png.js). 안 되면 전처럼.
 function toPng(canvas) {
-  const now = toPngNow(canvas);
+  const now = pngNow(canvas);
   if (now) return Promise.resolve(now);
   if (typeof canvas.convertToBlob === 'function') return canvas.convertToBlob({type: 'image/png'});
   return new Promise((resolve, reject) => {

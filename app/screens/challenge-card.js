@@ -3,6 +3,7 @@
 //   인스타 판(variant 'insta')은 코드도 QR도 없다(공개 게시물로 번지지 않게).
 //   내가 붙인 친구 이름으로 나오고, 내가 실제로 달린 기록(거리·시간·페이스·경로)은 어디에도 넣지 않는다.
 import { cardCopy } from '../copy/card.js';
+import { pngBlob } from '../core/png.js';
 
 const K = cardCopy.challenge;
 export const CHALLENGE_SIZE = [1080, 1350];
@@ -71,6 +72,5 @@ export async function challengeBlob(spec, { document = globalThis.document } = {
   else if (typeof OffscreenCanvas === 'function') canvas = new OffscreenCanvas(W, H);
   else return null;
   renderChallenge(canvas.getContext('2d'), spec);
-  if (typeof canvas.convertToBlob === 'function') return canvas.convertToBlob({ type: 'image/png' });
-  return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+  return pngBlob(canvas, { document });   // 바로 압축(core/png.js)
 }

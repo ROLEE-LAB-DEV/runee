@@ -1,4 +1,5 @@
 import { shareFiles as nativeShareFiles } from '../../core/native.js';
+import { pngBlob } from '../../core/png.js';
 import { dayOf } from './data.js';
 import { button, el, fallbackPicture, formatTime, icon, runnerName } from './ui.js';
 import { competition as copy } from '../../copy/competition.js';
@@ -149,7 +150,7 @@ async function standingImage(character, look, sample) {
 }
 
 function pngOf(canvas) {
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  return pngBlob(canvas);   // 바로 압축(core/png.js): toBlob은 가만히 있는 화면에서 4초를 기다렸다(실기기)
 }
 
 async function savePicture(blob, filename) {
