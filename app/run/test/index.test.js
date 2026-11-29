@@ -118,10 +118,14 @@ test('훈련 지도는 전체 길을 그리며 지도 요청은 같은 기록의
   const open = runMapRoutes(run, prepared, false);
   assert.deepEqual(hidden.route.pts, prepared.pts);
   assert.equal(hidden.route.startHidden, false);
-  assert.deepEqual(hidden.requestPoints, shareRoute(run, prepared).pts);
-  assert.ok(hidden.requestPoints[0].lat > prepared.pts[0].lat);
-  assert.ok(hidden.requestPoints.at(-1).lat < prepared.pts.at(-1).lat);
-  assert.equal(open.requestPoints, open.route.pts);
+  // 2026-11-29 2차: 서버에 보낼 범위는 늘 길 전체를 1km로 뭉갠 사각형(공유 가리기 설정과 상관없음)
+  assert.deepEqual(hidden.requestPoints, []);
+  assert.equal(hidden.coarsePoints, hidden.route.pts);
+  assert.deepEqual(open.requestPoints, []);
+  assert.deepEqual(open.coarsePoints, prepared.pts);
+  assert.ok(hidden.shared.pts[0].lat > prepared.pts[0].lat);
+  assert.deepEqual(hidden.shared.pts, shareRoute(run, prepared).pts);
+  assert.deepEqual(open.shared.pts, open.route.pts);
 });
 
 test('성장 순간은 가장 큰 양의 증가량과 단계 설정에 맞춰 제목을 고른다', () => {

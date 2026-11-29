@@ -62,8 +62,8 @@ test('처리방침·약관·문의는 자리만 있고 주소는 빈 값이다. 
 test('지도 문구는 실제 받는 곳(공개 지도 자료 서버, 해외)으로 말하고, 지도 받기를 끄는 스위치가 있다', () => {
   assert.ok(REL.mapConsent.includes('공개 지도 자료 서버') && REL.mapConsent.includes('해외'));
   assert.ok(!/오픈스트리트맵에 보내요/.test(REL.mapConsent + REL.mapData));
-  assert.ok(read('app/run/index.js').includes('mapRequests !== false'));
-  assert.ok(read('app/screens/settings.js').includes("settingSwitch('mapRequests'"));
+  assert.ok(read('app/run/index.js').includes("mapPolicy(ctx.store.get('settings')"));   // 2026-11-29: 받기 정책(자동·누를 때만·끄기)
+  assert.ok(read('app/screens/settings.js').includes('mapSetting()') && REL.mapChoices.off === '끄기');
   assert.ok(read('app/run/index.js').includes('© OpenStreetMap contributors'));   // 출처 표시는 그대로
 });
 

@@ -37,8 +37,16 @@ export function personOf(ch) {
 }
 
 // 처음 설정·꾸미기에서 보여 줄 러너 목록: 시작 체형(bodyType)이 같은 인물. [{ id, hair, build, ... }]
-export function runnersOf(bodyType) {
-  return Object.entries(PEOPLE).filter(([, p]) => !bodyType || p.bodyType === bodyType).map(([id, p]) => ({ id, ...p }));
+// build(체격 'a' 남성형·'b' 여성형)를 주면 그 체격의 인물만(시작 체형마다 8명). 체격은 겉모습이고 성별 정보가 아니다.
+export function runnersOf(bodyType, build) {
+  return Object.entries(PEOPLE).filter(([, p]) => (!bodyType || p.bodyType === bodyType) && (!build || p.build === build)).map(([id, p]) => ({ id, ...p }));
+}
+// 시작 체형·체격 안에서 헤어가 같은 인물, 그 헤어가 없으면 그 체격의 첫 인물. 체격·체형을 바꿀 때 고른 헤어를 될 수 있는 대로 지킨다.
+export function nearestPerson(bodyType, hair, build) {
+  const list = runnersOf(bodyType);
+  const pool = list.filter(p => p.build === build);
+  const use = pool.length ? pool : list;
+  return use.find(p => p.hair === hair) ?? use[0] ?? null;
 }
 // 인물을 골랐을 때 look에 함께 적는 속성(옛 코드·옛 저장 자료와 맞추려고 hair·build·face·beard도 같이 둔다). 머리색·피부·안경은 건드리지 않는다.
 export function lookForPerson(id) {

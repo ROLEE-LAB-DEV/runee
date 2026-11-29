@@ -34,12 +34,15 @@ export function mount(container, ctx) {
   // 러너 고르기는 시작 체형(bodyType)에 따라 보이는 16명이 달라서, 체형 고르기가 러너 고르기보다 앞에 온다(다시 만들기도 같다).
   const canPickRunner = typeof character.runnersOf === 'function';
   const bodyGroup = options.bodyType?.length > 1 ? { title: '어떤 체형으로 시작할까요?', keys: ['bodyType'] } : null;
+  // 체격 고르기(2026-11-29): 체형 앞 단계. 남성형·여성형 전신 두 장 중 하나를 고르면, 그 뒤 체형·러너 고르기는 그 체격의 인물(러너 8명)만 보인다. 성별 정보는 받지 않는다.
+  const buildGroup = canPickRunner && options.build?.length > 1 ? { title: LOOK.pickBuild, keys: ['build'], buildStep: true } : null;
   const lookGroups = [
     canPickRunner ? { title: LOOK.pickRunner, keys: ['runner'] } : { title: '헤어스타일', keys: ['hair'] },
     { title: '머리색·피부·안경', keys: ['hairColor', 'skin', 'eyewear'] },
     { title: '키를 골라요', keys: ['height'] },
   ].map(group => ({ ...group, keys: group.keys.filter(key => key === 'runner' || options[key]?.length > 1) })).filter(group => group.keys.length);
   const groups = redo ? [...(bodyGroup ? [bodyGroup] : []), ...lookGroups] : lookGroups;
+  const earlyGroups = redo ? [...(buildGroup ? [{ ...buildGroup, id: 'build' }] : [])] : [];
 
   const OB = ctx.onboardingLib;           // 설문 문항·성향·추천 (core/onboarding-data.js)
   const DRAFT_KEY = 'onboardingDraft';    // 새로 고쳐도 처음 설정이 이어지게 단계를 넘길 때마다 저장한다
@@ -66,19 +69,22 @@ export function mount(container, ctx) {
     name: '내 캐릭터',
   };
   let runnerName = existing?.name ?? savedDraft?.name ?? '';
+  // 체격을 이용자가 골랐는지. 처음 설정에서는 미리 골라 두지 않는다(어느 쪽에도 치우치지 않게). 다시 만들기는 지금 체격이 이미 고른 것이다.
+  let buildChosen = redo || savedDraft?.buildChosen === true;
 
   // 고른 러너(look.person)가 시작 체형과 맞게 한다. 옛 저장 자료(person 없음)는 헤어·몸 모양·체형으로 찾아 채운다.
+  // 체격(build)이 먼저 맞고, 그 안에서 헤어가 같은 인물(없으면 그 체격의 첫 인물)
   function personFor(bodyType, hair, build) {
-    const list = character.runnersOf?.(bodyType) ?? [];
-    return list.find(p => p.hair === hair && p.build === build) ?? list.find(p => p.hair === hair) ?? list[0] ?? null;
+    return character.nearestPerson?.(bodyType, hair, build) ?? null;
   }
   function syncPerson() {
     if (!canPickRunner) return;
     const people = character.WHOLE_PEOPLE ?? {};
     const cur = draft.look.person ? people[draft.look.person] : null;
-    if (cur && cur.bodyType === draft.bodyType) return;
+    const wantBuild = draft.look.build ?? 'a';
+    if (cur && cur.bodyType === draft.bodyType && cur.build === wantBuild) return;
     const from = cur ?? people[character.personOf?.(draft)] ?? draft.look;
-    const next = personFor(draft.bodyType, from.hair, from.build ?? 'a');
+    const next = personFor(draft.bodyType, from.hair, wantBuild);
     if (next) draft.look = { ...draft.look, ...character.lookForPerson(next.id) };
   }
   syncPerson();
@@ -86,6 +92,7 @@ export function mount(container, ctx) {
   const intro = redo ? [] : catalog.INTRO;
   let birthDate = savedDraft?.birthDate ?? store.get('profile')?.birthDate ?? '';   // 만 14세 확인용. 필수이고 이 폰에만 저장한다
   const allSteps = redo ? [
+    ...earlyGroups,
     ...groups.map((group, i) => ({ ...group, id: 'look-' + i })),
     { title: '이름', name: true, id: 'name', last: true },
   ] : [
@@ -93,6 +100,7 @@ export function mount(container, ctx) {
     // 화면 스타일 고르기 단계는 처음 설정에서 뺐다(2026-11-24 화면 방 필수 12): 기본(스포츠)으로 시작하고 설정에서 언제든 바꾼다. 단계 코드(styleStep)는 남겨 둔다.
     { title: '이름을 정해요', name: true, id: 'name' },
     ...OB.QUESTIONS.map((q, i) => ({ title: q.title, survey: i, id: 'q-' + i })),
+    ...(buildGroup ? [{ ...buildGroup, id: 'build' }] : []),
     ...(bodyGroup ? [{ ...bodyGroup, title: '어떤 체형으로 시작할까요?', id: 'body' }] : []),
     ...groups.map((group, i) => ({ ...group, id: 'look-' + i, first: i === 0 })),
     // 헬스 커넥트 연결과 "평소 달리기 수준 알아보기"를 한 화면으로 합쳤다(2026-11-24 화면 방 필수 12)
@@ -106,6 +114,8 @@ export function mount(container, ctx) {
   }
   applyAge();
   let step = Math.max(0, steps.findIndex(entry => entry.id === savedDraft?.stepId));
+  // 체격 단계를 이미 지난 이어하기(옛 임시 저장 포함)면 고른 것으로 본다
+  if (step > steps.findIndex(entry => entry.id === 'build') && steps.some(entry => entry.id === 'build')) buildChosen = true;
   let preview;
   let previewRevision = 0;
   let done = false;
@@ -158,7 +168,7 @@ export function mount(container, ctx) {
 
   function saveDraft() {
     if (redo || done) return;
-    store.set(DRAFT_KEY, { stepId: steps[step]?.id, name: runnerName, birthDate, answers, bodyType: draft.bodyType, height: draft.height, look: draft.look, at: new Date().toISOString() });
+    store.set(DRAFT_KEY, { stepId: steps[step]?.id, name: runnerName, birthDate, answers, bodyType: draft.bodyType, height: draft.height, look: draft.look, buildChosen, at: new Date().toISOString() });
   }
 
   // 같은 자리를 연달아 두 번 눌러도(더블 탭) 한 단계만 가게 한다. 안 그러면 설문 문항을 건너뛴다.
@@ -230,7 +240,7 @@ export function mount(container, ctx) {
 
   // 러너 고르기: 완성 전신 그림을 보고 고른다(글자 이름 없음, 화면 읽어 주기용 번호만)
   function runnerChoices(onSelect) {
-    const list = character.runnersOf(draft.bodyType);
+    const list = character.runnersOf(draft.bodyType, draft.look.build);   // 고른 체격의 8명
     const grid = h('div', { class: 'rn-grid-4 rn-onboarding__picture-grid rn-onboarding__runner-grid', role: 'group', 'aria-label': LOOK.pickRunner });
     const choices = list.map((person, index) => h('button', {
       type: 'button', class: 'rn-choice rn-onboarding__picture-choice', 'aria-label': `러너 ${index + 1}`,
@@ -275,7 +285,7 @@ export function mount(container, ctx) {
         if (key === 'bodyType') {   // 이 체형으로 시작할 때의 러너(같은 헤어·몸 모양)
           const people = character.WHOLE_PEOPLE ?? {};
           const from = people[draft.look.person] ?? draft.look;
-          const next = personFor(option.id, from.hair, from.build ?? 'a');
+          const next = personFor(option.id, from.hair, draft.look.build ?? from.build ?? 'a');
           if (next) data.look = { ...draft.look, ...character.lookForPerson(next.id) };
         }
         // 키는 세 그림을 바닥에 맞춰 나란히 놓아야 차이가 보인다(캔버스 크기를 그대로 CSS 높이로)
@@ -291,6 +301,36 @@ export function mount(container, ctx) {
     grid.append(...choices);
     refresh();
     return { grid, refresh };
+  }
+
+  // 체격 고르기: 같은 헤어의 남성형·여성형 전신 두 장을 같은 크기·같은 무게로 나란히(미리 고른 쪽·추천 표시 없음)
+  function buildContent(onPick) {
+    const size = 220;
+    // 처음에는 두 체격이 한눈에 갈리게 대표 헤어(남성형 짧은 올림머리·여성형 높은 포니테일)를 보여 준다. 이미 고른 뒤 돌아오면 고른 헤어 그대로 둘을 견준다.
+    const keepHair = buildChosen ? ((character.WHOLE_PEOPLE ?? {})[draft.look.person]?.hair ?? draft.look.hair) : null;
+    const hairOf = id => keepHair ?? { a: 'short-up', b: 'ponytail' }[id] ?? draft.look.hair;
+    const grid = h('div', { class: 'rn-grid-2 rn-onboarding__picture-grid rn-onboarding__build-grid', role: 'group', 'aria-label': LOOK.pickBuild });
+    const buttons = options.build.map(option => {
+      const person = personFor(draft.bodyType, hairOf(option.id), option.id);
+      const data = { ...draft, look: { ...draft.look, ...(person ? character.lookForPerson(person.id) : { build: option.id }) }, stage: 1, equipped: {} };
+      const choice = h('button', {
+        type: 'button', class: 'rn-choice rn-onboarding__picture-choice', 'data-build': option.id,
+        'aria-label': LOOK.buildName[option.id] ?? option.name,
+        'aria-pressed': String(buildChosen && draft.look.build === option.id),
+        onclick: () => {
+          draft.look = { ...draft.look, build: option.id, ...(person ? character.lookForPerson(person.id) : {}) };   // 보여 준 그림 그대로의 인물
+          buildChosen = true;
+          syncPerson();
+          for (const other of buttons) other.setAttribute('aria-pressed', String(other.dataset.build === option.id));
+          saveDraft();
+          onPick();
+        },
+      }, picture(size, () => character.image(data, 'stand', { size, scale: character.pixelScale?.() ?? 1 }), LOOK.buildName[option.id] ?? option.name),
+      h('span', { class: 'rn-onboarding__height-name' }, LOOK.buildName[option.id] ?? option.name));
+      return choice;
+    });
+    grid.append(...buttons);
+    return [grid, h('p', { class: 'rn-sub' }, LOOK.pickBuildHint)];
   }
 
   function bodyContent() {
@@ -520,6 +560,15 @@ export function mount(container, ctx) {
         footer(button(index === intro.length - 1 ? '캐릭터 만들기' : '다음', () => go(step + 1), 'primary lg block'),
           index === 0 ? importer?.element : null));
       startPreview(introRunner, introCharacter, { pose: index === 1 ? 'run' : 'stand', size: 280 });
+      return;
+    }
+    if (current.buildStep) {
+      releasePreview();
+      heading = h('h1', { class: 'rn-h1', tabindex: '-1' }, current.title);
+      const nextBtn = button(LOOK.buildNext, () => { if (buildChosen) go(step + 1); }, 'primary lg block');
+      nextBtn.disabled = !buildChosen;
+      page.replaceChildren(top, h('div', { class: 'rn-onboarding__scroll rn-onboarding__options' }, heading,
+        ...buildContent(() => { nextBtn.disabled = false; })), footer(nextBtn));
       return;
     }
     if (!redo && (current.styleStep || current.survey != null || current.health || current.importStep || current.endStep || (current.name && !redo))) {

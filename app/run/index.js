@@ -8,6 +8,7 @@ import { parseRouteFile, readRouteFile } from './lib/gpx.js';
 import { createRecorder } from './lib/recorder.js';
 import * as lite from './lib/engine-lite.js';
 import { createMapStore } from './lib/mapstore.js';
+import { canFetchByButton, mapPolicy, mapRequestPlan, setMapPolicy, shouldAutoFetch } from './lib/map-consent.js';
 import { drawScene, fitView, panView, pointAt, zoomView } from './lib/mapdraw.js';
 import { loadSprite, prepareFrames, prepareSprite } from './lib/sprite.js';
 import { renderCard, renderStill, renderSticker, STICKER_SIZE, DEFAULT_NUMBERS, shareRoute, defaultMapTheme } from './lib/card.js';
@@ -666,10 +667,17 @@ function routePrivacyMessage(route) {
 export function runMapRoutes(run, prepared, hideEnds) {
   const route = visibleRoute(prepared, { hideEndsM: 0 });
   const shared = hideEnds ? shareRoute(run, prepared) : route;
-  return { route, shared, requestPoints: shared.pts };
+  // 서버에 보낼 범위는 공유 설정과 상관없이 늘 길 전체를 약 1km 격자로 뭉갠 사각형이다(2026-11-29 2차, map-consent.js).
+  return { route, shared, ...mapRequestPlan(route.pts) };
 }
 
-function todayMap({ route, requestPoints }, ctx, signal, controls, canRequestMap, hideEnds, scene, sampleRoute, timedRoute) {
+// 지도 받기 정책(설정 > 인증·달린 길 "지도 자료 받기"). 견본 기록은 내 위치가 아니라 받지 않는다.
+function runMapPolicy(ctx, run) {
+  if (run.source === 'sample') return 'off';
+  return mapPolicy(ctx.store.get('settings'), { underFourteen: ageGate(ctx.store.get('profile')) === 'under' });
+}
+
+function todayMap({ route, requestPoints, coarsePoints }, ctx, signal, controls, readPolicy, hideEnds, scene, sampleRoute, timedRoute) {
   const canvas = h('canvas', { 'aria-label': sampleRoute ? '견본 길 지도' : '오늘 달린 길 지도', role: 'img' });
   const sceneBubble = h('div', { class: 'j4-scene-bubble', role: 'status' });
   const context = canvas.getContext('2d');
@@ -677,8 +685,29 @@ function todayMap({ route, requestPoints }, ctx, signal, controls, canRequestMap
   const message = h('p', { class: 'j4-caption', role: 'status' });
   const credit = h('small', { class: 'j4-caption', hidden: true }, attribution);
   const mapButton = button('이 근처 지도 받기', toggleMapRequest, 'sm');
-  const consent = h('div', { class: 'j4-map-consent', hidden: true }, mapButton,
-    h('p', { class: 'j4-caption' }, mapConsent));
+  const consentHint = h('p', { class: 'j4-caption' }, mapConsent);
+  const consent = h('div', { class: 'j4-map-consent', hidden: true }, mapButton, consentHint);
+  // 처음 한 번 묻는 칸(2026-11-29). 받기 → 다음부터 자동, 나중에 → 단추만 남기고 다시 묻지 않는다.
+  const ask = h('div', { class: 'j4-map-ask', hidden: true, role: 'group', 'aria-label': RELEASE_COPY.mapAskTitle },
+    h('h3', { class: 'rn-item__title' }, RELEASE_COPY.mapAskTitle),
+    ...RELEASE_COPY.mapAskLines.map(line => h('p', { class: 'j4-caption' }, line)),
+    h('div', { class: 'j4-actions' },
+      button(RELEASE_COPY.mapAskYes, () => answerAsk('auto'), 'sm primary'),
+      button(RELEASE_COPY.mapAskLater, () => answerAsk('manual'), 'sm')));
+  // 정책은 쓸 때마다 저장값에서 다시 읽는다(다른 화면·창에서 끄면 바로 따른다, Codex 검토 11-29).
+  let policy = readPolicy();
+  let lastResult = null;
+  const unwatchPolicy = ctx.store.subscribe?.('settings', () => {
+    policy = readPolicy();
+    if (!canFetchByButton(policy) && download) {
+      download.abort();
+      download = null;
+      source.textContent = mapLabels.none;
+      message.textContent = localMessage;
+    }
+    if (lastResult) showControls(lastResult);
+  });
+  signal.addEventListener('abort', () => unwatchPolicy?.(), { once: true });
   const pointers = new Map();
   let w = 0;
   let height = 0;
@@ -909,8 +938,33 @@ function todayMap({ route, requestPoints }, ctx, signal, controls, canRequestMap
     playback.redraw();
   }
 
+  function answerAsk(choice) {
+    if (signal.aborted) return;
+    setMapPolicy(ctx.store, choice);
+    policy = readPolicy();
+    ask.hidden = true;
+    if (choice === 'auto') startMapRequest();
+    else showControls(lastResult);
+  }
+
+  // 단추·안내를 정책과 마지막 결과에 맞춘다. 지도가 있거나 받을 범위가 없으면(no-route·too-wide) 아무것도 띄우지 않는다.
+  function showControls(result) {
+    const missing = !result?.map && (result?.reason === 'needs-consent' || result?.reason === 'failed');
+    ask.hidden = !(missing && policy === 'ask' && result.reason === 'needs-consent');
+    consent.hidden = !missing || policy === 'off' || !ask.hidden;
+    consentHint.textContent = policy === 'auto' ? RELEASE_COPY.mapAutoHint : mapConsent;
+    mapButton.textContent = result?.reason === 'failed' ? RELEASE_COPY.mapRetry : '이 근처 지도 받기';
+  }
+
+  function startMapRequest() {
+    policy = readPolicy();
+    if (!download && policy === 'auto') toggleMapRequest();
+  }
+
   async function toggleMapRequest() {
-    if (signal.aborted || !canRequestMap || consent.hidden) return;
+    // 'ask'에서는 받기 단추가 숨어 있다. 묻는 칸에서 "지도 받기"를 고르기 전에는 요청을 보내지 않는다.
+    policy = readPolicy();
+    if (signal.aborted || !canFetchByButton(policy)) return;
     if (download) {
       download.abort();
       download = null;
@@ -924,19 +978,24 @@ function todayMap({ route, requestPoints }, ctx, signal, controls, canRequestMap
     source.textContent = '지도 자료 받는 중';
     message.textContent = '지도 자료를 받고 있어요.';
     mapButton.textContent = '지도 받기 취소';
-    const result = await maps.getMapFor(requestPoints, { allowNetwork: true, signal: request.signal });
+    consent.hidden = false;
+    ask.hidden = true;
+    const result = await maps.getMapFor(requestPoints, { allowNetwork: true, coarsePoints, signal: request.signal });
     if (download !== request || request.signal.aborted || signal.aborted) return;
     download = null;
-    mapButton.textContent = '이 근처 지도 받기';
-    consent.hidden = Boolean(result.map);
+    lastResult = result;
+    showControls(result);
     showMap(result);
   }
 
-  maps.getMapFor(requestPoints, { signal }).then(result => {
+  maps.getMapFor(requestPoints, { coarsePoints, signal }).then(result => {
     if (signal.aborted) return;
     localMessage = result.message;
-    consent.hidden = !canRequestMap || !result.needsConsent;
+    lastResult = result;
+    showControls(result);
     showMap(result);
+    // 받기를 고른 사람은 지도가 없을 때 알아서 받는다
+    if (shouldAutoFetch(policy, result)) startMapRequest();
   });
 
   return {
@@ -944,7 +1003,7 @@ function todayMap({ route, requestPoints }, ctx, signal, controls, canRequestMap
     tools: h('div', { class: 'j4-stack' },
       h('div', { class: 'j4-playback j4-map-slider' }, playback.slider, playback.time),
       card(h('div', { class: 'j4-map-meta' }, source, credit),
-        hideEnds && h('p', { class: 'j4-caption' }, sharePrivacyNotice), message, consent)),
+        hideEnds && h('p', { class: 'j4-caption' }, sharePrivacyNotice), message, ask, consent)),
     pause: playback.pause,
   };
 }
@@ -1141,7 +1200,7 @@ function runScreen(ctx, signal, runs, run, prepared, isSampleRoute) {
   const mapRoutes = hasRoute ? runMapRoutes(run, prepared, hideEnds) : null;
   const moment = stats ? savedScene(run, prepared, stats, ctx.store, mapRoutes.shared).scene : null;
   const scene = mapRoutes
-    ? todayMap(mapRoutes, ctx, signal, top, run.source !== 'sample' && ctx.store.get('settings')?.mapRequests !== false, hideEnds, moment, isSampleRoute ? prepared : null,
+    ? todayMap(mapRoutes, ctx, signal, top, () => runMapPolicy(ctx, run), hideEnds, moment, isSampleRoute ? prepared : null,
       !isSampleRoute && Number.isFinite(prepared.durationSec) && prepared.durationSec > 0 ? prepared : null) : null;
   const notice = importNotices.get(ctx.store);
   importNotices.delete(ctx.store);
@@ -1221,6 +1280,10 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   const hasRoute = prepared.ok && prepared.totalM > 0;
   const defaultHideEnds = ctx.store.get('settings')?.hideRouteEnds !== false;
   const stats = isSampleRoute ? computeStats(prepared) : hasRoute ? runStats(run, prepared) : null;
+  const mapPlan = hasRoute ? runMapRoutes(run, prepared, defaultHideEnds) : null;
+  let autoFetch = null;
+  const autoFetchOnce = () => autoFetch ??= maps.getMapFor(mapPlan.requestPoints,
+    { allowNetwork: true, coarsePoints: mapPlan.coarsePoints, signal });
   const defaultScene = stats ? savedScene(run, prepared, stats, ctx.store,
     shareRoute(run, prepared, { hideEndsM: defaultHideEnds ? 200 : 0 })) : null;
   const canvas = h('canvas', { width: 540, height: 960, role: 'img', 'aria-label': '공유할 미니맵 인증 미리보기' });
@@ -1350,7 +1413,16 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     if (!canPlay) return;
     mapRequest = new AbortController();
     const requestSignal = mapRequest.signal;
-    maps.getMapFor(route.pts, { signal: requestSignal }).catch(() => ({ map: null, message: '' })).then(({ map, message: text }) => {
+    // 받기를 고른 사람(정책 'auto')은 받아 둔 지도가 없으면 여기서도 알아서 받는다. 서버에 보낼 범위는 오늘의 훈련과 같은
+    // 규칙(늘 가린 길, 남는 길이 없으면 1km로 뭉갠 범위)으로 만든다. 여기서 고른 가리기 거리와는 상관없다.
+    // 받은 지도가 지금 보이는 길을 다 덮지 못하면(여기서 가리기를 끈 때) 받을 때 쓴 범위의 지도라도 쓴다.
+    // 자동 받기는 이 화면에서 한 번만 보낸다(장소 이름 가리기 등 표시를 바꿔도 다시 보내지 않음, Codex 검토 11-29).
+    const lookup = () => maps.getMapFor(route.pts, { signal: requestSignal }).then(result => result.map || !mapPlan ? result
+      : maps.getMapFor(mapPlan.requestPoints, { coarsePoints: mapPlan.coarsePoints, signal: requestSignal })
+        .then(planned => planned.map ? planned : result));
+    lookup().then(result => !mapPlan || !shouldAutoFetch(runMapPolicy(ctx, run), result) ? result
+      : autoFetchOnce().then(fetched => fetched.map ? lookup() : fetched))
+      .catch(() => ({ map: null, message: '' })).then(({ map, message: text }) => {
       if (requestSignal.aborted) return;
       mapState.map = map;
       previewMapMessage.textContent = text;

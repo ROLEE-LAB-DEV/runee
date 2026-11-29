@@ -81,6 +81,20 @@
   flex-shrink: 0;
 }
 
+/* 지도 받기를 처음 한 번 묻는 칸(2026-11-29) */
+.j4-map-ask:not([hidden]) {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border-radius: 12px;
+  background: rgba(127, 127, 127, .08);
+}
+
+.j4-map-ask .j4-actions {
+  display: flex;
+  gap: var(--sp-2);
+}
+
 .j4-caption:empty {
   display: none;
 }

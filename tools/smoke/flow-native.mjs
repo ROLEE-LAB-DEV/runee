@@ -105,6 +105,7 @@ export async function flowNative(page, url, step, options = {}) {
       if (birth.length === 3) { const year = String(new Date().getFullYear() - 30); [[birth[0], year], [birth[1], '5'], [birth[2], '5']].forEach(([select, value]) => { select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })); }); }
 
       answer?.click();
+      page.querySelector('button[data-build="a"]')?.click();   // 체격 고르기 단계(2026-11-29): 미리 고른 것이 없어서 점검 도구가 한쪽을 누른다
       return page.querySelector('footer button')?.textContent.trim() ?? [...page.querySelectorAll('button')].at(-1)?.textContent.trim();
     })()`)).then(next => {
       if (!['다음', '캐릭터 만들기', '나중에', '연결하지 않고 넘어가기', '연결하지 않고 시작하기', '시작하기'].includes(next)) throw new Error(`처음 설정 진행 버튼을 찾지 못했어요. (${next})`);

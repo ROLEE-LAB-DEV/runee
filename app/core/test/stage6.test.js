@@ -87,8 +87,8 @@ test('3. 배지 수집 보상: 3개째에 칭호·선물이 한 번만 들어가
 test('4. 키: 겉모습 전용 배율(큰 편 +5%, 작은 편 −5%), 기본은 보통, 백업에 따라간다', () => {
   assert.equal(defaultCharacter.height, 'mid');
   assert.deepEqual(heightOptions.map(o => o.id), ['tall', 'mid', 'short']);
-  assert.equal(heightScale({ height: 'tall' }), 1.05);
-  assert.equal(heightScale({ height: 'short' }), 0.95);
+  assert.equal(heightScale({ height: 'tall' }), 1.08);
+  assert.equal(heightScale({ height: 'short' }), 0.92);
   assert.equal(heightScale({}), 1);
   const s = fakeStore({ app: { onboarded: true, storeVersion: 2 }, character: { id: 'me', name: 'a', height: 'tall' }, runs: [] });
   const backup = makeBackup(s, { now: new Date('2026-11-20T00:00:00Z') });

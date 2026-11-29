@@ -105,17 +105,17 @@ test('세 견본에 내장 지도가 있고 대체 길에 출발·도착 가리�
     const bboxes = await maps.getBundledBboxes();
     const prepared = await loadSampleRoute(record, { bboxes, fetchFn: fetchLocal });
     assert.equal(record.route, temporaryRoute);
-    const { route, shared, requestPoints } = runMapRoutes(record, prepared, true);
+    const { route, shared, requestPoints, coarsePoints } = runMapRoutes(record, prepared, true);
     const [start, end] = [prepared.pts[0], prepared.pts.at(-1)];
     assert.equal(route.pts[0], start);
-    assert.ok(shared.hiddenM > 0 && requestPoints.length > 0);
+    assert.ok(shared.hiddenM > 0 && requestPoints.length === 0 && coarsePoints === route.pts);
     assert.equal(shared.adjusted, false);
-    for (const point of requestPoints) {
+    for (const point of shared.pts) {
       assert.ok(haversineM(point, start) >= 200);
       assert.ok(haversineM(point, end) >= 200);
     }
-    for (const points of [route.pts, requestPoints]) {
-      const result = await maps.getMapFor(points);
+    for (const points of [route.pts, shared.pts]) {
+      const result = await maps.getMapFor(points, { coarsePoints });
       assert.equal(result.source, 'bundled');
       assert.equal(result.needsConsent, undefined);
     }

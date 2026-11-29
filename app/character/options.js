@@ -112,7 +112,8 @@ export const height = [
   { id: 'mid', name: '보통' },
   { id: 'short', name: '작은 편' },
 ];
-export const HEIGHT_SCALE = { tall: 1.05, mid: 1, short: 0.95 };
+// 2026-11-29 사용자 결정: 105·95는 나란히 놓아도 차이가 약해 108·92로 벌렸다(110·90은 작은 편이 아이처럼 보여 쓰지 않는다. 시안 briefs/개발-체격먼저-결과-그림/키-*.png).
+export const HEIGHT_SCALE = { tall: 1.08, mid: 1, short: 0.92 };
 export const heightScale = ch => HEIGHT_SCALE[ch?.height] ?? 1;
 
 export const defaultCharacter = {

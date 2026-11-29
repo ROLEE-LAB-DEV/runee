@@ -192,6 +192,45 @@ export function bboxForRoute(points, { padRatio = 0.45, minPadLat = 0.004, minPa
   return height * width <= 0.25 ? bbox : null;
 }
 
+// 지도 자료를 요청하는 범위(2026-11-29 2차: 모든 달리기에 같은 규칙). 서버에 가는 것은 이 사각형뿐이다.
+// 약 1km 격자(위도 0.01°≈1.11km, 경도 0.0125°≈1.1km@37.5°)에서 길 한가운데가 든 칸을 고르고, 그 칸을 위·아래(왼·오른)로
+// "길이 퍼진 반 폭 + 여백"이 들어갈 만큼 반 칸 단위로 넓힌다. 여백은 길의 퍼진 정도로만 정한다(긴 쪽의 40%, 적어도 약 450m):
+// 인증 그림(스토리·피드·정사각)과 오늘의 훈련 지도에서 길 둘레에 남기는 테두리(지도 칸의 22%, 최대 160px)보다 넓게.
+// 넓히는 폭이 위치와 상관없으므로 사각형을 보고 알 수 있는 것은 "길 한가운데가 가운데 칸(약 1.1km × 1.1km) 안 어딘가"와
+// 길이 대략 얼마나 퍼졌는지뿐이다. 출발·도착 지점은 1km 칸보다 좁게 짐작할 수 없다.
+// 경도↔위도 환산은 위치에 따라 달라지지 않게 한국 가운데 위도(37.5°)의 값으로 고정한다.
+// (길 끝을 격자 바깥 선에 맞추는 방식은 길이 격자 선에 걸칠 때 칸 수가 하나 늘어 선 근처라는 것이 드러나서 쓰지 않았다.)
+const LON_TO_LAT = Math.cos(37.5 * Math.PI / 180);
+export function coarseBboxForRoute(points, { cellLat = 0.01, cellLon = 0.0125, marginRatio = 0.4, minMarginLat = 0.004 } = {}) {
+  if (!points?.length) return null;
+  let s = Infinity;
+  let w = Infinity;
+  let n = -Infinity;
+  let e = -Infinity;
+  for (const { lat, lon } of points) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+    s = Math.min(s, lat);
+    w = Math.min(w, lon);
+    n = Math.max(n, lat);
+    e = Math.max(e, lon);
+  }
+  if (e - w > 180) return null;
+  // 여백(위도 도 단위): 길의 긴 쪽 폭의 marginRatio, 적어도 minMarginLat(약 450m)
+  const marginLat = Math.max(minMarginLat, marginRatio * Math.max(n - s, (e - w) * LON_TO_LAT));
+  const axis = (low, high, cell, margin) => {
+    const k = Math.floor(Number((((low + high) / 2) / cell).toFixed(9)));
+    const need = (high - low) / 2 + margin;
+    const grow = Math.max(0.5, Math.ceil(Number((need / (cell / 2)).toFixed(9))) / 2);
+    return [Number(((k - grow) * cell).toFixed(12)), Number(((k + 1 + grow) * cell).toFixed(12))];
+  };
+  const [south, north] = axis(s, n, cellLat, marginLat);
+  const [west, east] = axis(w, e, cellLon, marginLat / LON_TO_LAT);
+  const bbox = [Math.max(-90, south), Math.max(-180, west), Math.min(90, north), Math.min(180, east)];
+  const height = Number((bbox[2] - bbox[0]).toFixed(12));
+  const width = Number((bbox[3] - bbox[1]).toFixed(12));
+  return height * width <= 0.25 ? bbox : null;
+}
+
 export function overpassQuery(bbox) {
   if (bbox?.length !== 4 || !bbox.every(Number.isFinite)) throw new TypeError('지도 범위를 확인해 주세요.');
   const box = `(${bbox.join(',')})`;

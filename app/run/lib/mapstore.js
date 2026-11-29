@@ -1,9 +1,17 @@
-import { bboxForRoute, fetchOsm, toCompact } from './osmcompact.js';
+import { coarseBboxForRoute, fetchOsm, toCompact } from './osmcompact.js';
+import { release as COPY } from '../../copy/release.js';
 
 const CACHE_LIMIT = 8;
-const MAP_UNAVAILABLE = '지도 자료를 받지 못해 격자와 길만 보여 드려요.';
-const MAP_NEEDS_CONSENT = '이 근처 지도 자료가 없어요. 격자와 길로 보여 드려요.';
-const defaultOsm = { bboxForRoute, fetchOsm, toCompact };
+// 지도가 없는 까닭(reason)마다 문구를 따로 쓴다(2026-11-29). "받지 못했어요"는 실제로 요청했다가 못 받은 때만.
+export const MAP_MESSAGES = {
+  failed: COPY.mapFailed,
+  'needs-consent': COPY.mapNeedsConsent,
+  'no-route': COPY.mapNoRoute,
+  'too-wide': COPY.mapTooWide,
+};
+const defaultOsm = { coarseBboxForRoute, fetchOsm, toCompact };
+const none = reason => ({ map: null, source: 'none', reason, ...(reason === 'needs-consent' && { needsConsent: true }),
+  message: MAP_MESSAGES[reason] ?? '' });
 
 function isBbox(bbox) {
   return Array.isArray(bbox) && bbox.length === 4 && bbox.every(Number.isFinite)
@@ -213,8 +221,7 @@ export function createMapStore({ baseUrl = './mapdata/', fetchFn = globalThis.fe
     signal?.throwIfAborted();
     const cached = cachedMap(bounds);
     if (cached) return { map: cached, source: 'cache', message: '' };
-    // Derive the request rectangle only from the visible route. Hidden coordinates never enter
-    // this store, and the network request receives only the rectangle, never the route points.
+    // The rectangle comes from requestArea(): the whole route snapped to a ~1km grid. The network request receives only the rectangle, never the route points.
     const key = bbox.join(',');
     const map = await sharedRequest(`osm:${key}`, signal, async requestSignal => {
       requestSignal.throwIfAborted();
@@ -237,31 +244,48 @@ export function createMapStore({ baseUrl = './mapdata/', fetchFn = globalThis.fe
     return null;
   }
 
-  async function getMapFor(visiblePoints, { allowNetwork = false, signal } = {}) {
-    const allowedBbox = signal?.aborted ? null : bboxForRoute(visiblePoints ?? []);
-    if (allowedBbox) {
-      const bounds = routeBounds(visiblePoints);
-      try {
-        cacheReady ??= loadCache();
-        await cacheReady;
-        signal?.throwIfAborted();
-        const bundled = await getBundled(bounds, signal);
-        signal?.throwIfAborted();
-        if (bundled) return { map: bundled, source: 'bundled', message: '' };
-        const cached = cachedMap(bounds);
-        if (cached) return { map: cached, source: 'cache', message: '' };
-        if (allowNetwork !== true) {
-          return { map: null, source: 'none', needsConsent: true, message: MAP_NEEDS_CONSENT };
-        }
-        const bbox = osm === defaultOsm ? allowedBbox : osm.bboxForRoute(visiblePoints);
-        const result = contains(bbox, bounds) && await getNetwork(bounds, bbox, signal);
-        signal?.throwIfAborted();
-        if (result) return result;
-      } catch {
-        // An unavailable provider or a failed conversion leaves the grid and route usable.
-      }
+  // 무엇을 서버에 보낼지 정한다(2026-11-29 2차). 서버로 가는 것은 사각 범위뿐이고 길의 점은 가지 않는다.
+  // 요청 범위는 늘 길 전체(coarsePoints, 없으면 visiblePoints)를 약 1km 격자로 뭉갠 사각형(coarseBboxForRoute)이다.
+  // 받아 둔 지도를 찾을 때는 화면에 그릴 길(visiblePoints, 없으면 coarsePoints)의 범위가 지도 안에 드는지 본다.
+  // 시험에서 osm을 바꿔 끼우면 실제 요청 범위만 그 함수로 만든다(받을 수 있는지 판단은 늘 실제 규칙).
+  function requestArea(visiblePoints, coarsePoints) {
+    const visible = visiblePoints ?? [];
+    const whole = coarsePoints?.length ? coarsePoints : visible;
+    if (!whole.length) return { reason: 'no-route' };
+    const bbox = coarseBboxForRoute(whole);
+    const bounds = routeBounds(visible.length ? visible : whole);
+    if (!bbox || !bounds) return { reason: 'too-wide' };
+    return { bbox, bounds, request: () => (osm.coarseBboxForRoute ?? coarseBboxForRoute)(whole) };
+  }
+
+  // 돌려주는 값: { map, source: 'bundled'|'cache'|'network'|'none', message, reason? }
+  // reason(지도가 없을 때만): 'needs-consent'(받아 둔 지도가 없고 받기를 아직 안 함) · 'failed'(요청했는데 못 받음)
+  //   · 'no-route'(요청할 위치가 없음) · 'too-wide'(범위가 너무 넓어 요청하지 않음) · 'aborted'
+  async function getMapFor(visiblePoints, { allowNetwork = false, signal, coarsePoints } = {}) {
+    if (signal?.aborted) return none('aborted');
+    const area = requestArea(visiblePoints, coarsePoints);
+    if (!area.bbox || !area.bounds) return none(area.reason ?? 'no-route');
+    const { bounds } = area;
+    try {
+      cacheReady ??= loadCache();
+      await cacheReady;
+      signal?.throwIfAborted();
+      const bundled = await getBundled(bounds, signal);
+      signal?.throwIfAborted();
+      if (bundled) return { map: bundled, source: 'bundled', message: '' };
+      const cached = cachedMap(bounds);
+      if (cached) return { map: cached, source: 'cache', message: '' };
+      if (allowNetwork !== true) return none('needs-consent');
+      const bbox = area.request();
+      if (!contains(bbox, bounds)) return none('too-wide');
+      const result = await getNetwork(bounds, bbox, signal);
+      signal?.throwIfAborted();
+      if (result) return result;
+    } catch {
+      // An unavailable provider or a failed conversion leaves the grid and route usable.
+      if (signal?.aborted) return none('aborted');
     }
-    return { map: null, source: 'none', message: MAP_UNAVAILABLE };
+    return none(allowNetwork === true ? 'failed' : 'needs-consent');
   }
 
   return { getMapFor, getBundledBboxes };

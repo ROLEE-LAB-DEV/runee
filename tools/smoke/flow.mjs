@@ -90,6 +90,7 @@ export async function flow(page, url, only, step) {
           }
         }
         answer?.click();
+        page.querySelector('button[data-build="a"]')?.click();   // 체격 고르기 단계(2026-11-29): 미리 고른 것이 없어서 점검 도구가 한쪽을 누른다
         return page.querySelector('footer button')?.textContent.trim()
           ?? [...page.querySelectorAll('button')].at(-1)?.textContent.trim();
       })()`);

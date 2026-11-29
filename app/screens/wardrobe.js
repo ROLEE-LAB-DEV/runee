@@ -4,7 +4,7 @@ import { josa } from '../copy/josa.js';
 import { petPicture } from './pet-meet.js';
 const SECTIONS = [['bag', LOOK.bag.tab], ['gear', '장비'], ['history', '배지·메달'], ['pet', '펫'], ['look', '모습']];
 // 꾸미기의 모습 고르기도 처음 설정과 같은 "러너 고르기"다(2026-11-23). 얼굴·수염·체격 칸은 내렸다(러너 그림에 정해져 있다).
-const LOOK_OPTIONS = [['runner', LOOK.pickRunner], ['hairColor', '머리색'], ['eyewear', '안경']];
+const LOOK_OPTIONS = [['build', LOOK.pickBuild], ['runner', LOOK.pickRunner], ['hairColor', '머리색'], ['eyewear', '안경']];
 const PICTURE_SIZES = { runner: 110 };
 
 export function equippedBonuses(ownedItems, character) {
@@ -239,7 +239,8 @@ export function mount(container, ctx0) {
 
   // 지금 캐릭터의 시작 체형과 같은 러너 16명 (전신 그림이 있는 인물). 고르면 look.person·헤어·몸 모양을 함께 저장한다.
   function renderRunnerPicker(character) {
-    const people = characterModule.runnersOf?.(character.bodyType) ?? [];
+    const build = (characterModule.WHOLE_PEOPLE ?? {})[characterModule.personOf?.(character)]?.build ?? character.look?.build;
+    const people = characterModule.runnersOf?.(character.bodyType, build) ?? [];   // 고른 체격의 8명(체격은 위 "체격" 칸에서 바꾼다)
     const selectedId = characterModule.personOf?.(character) ?? null;
     return [h('div', { class: 'rn-stack' }, h('h3', { class: 'rn-body' }, LOOK.pickRunner),
       h('div', { class: 'rn-grid-4 rn-wardrobe__picture-grid', role: 'group', 'aria-label': LOOK.pickRunner },
@@ -261,9 +262,39 @@ export function mount(container, ctx0) {
         })))];
   }
 
+  // 체격 바꾸기(처음 설정과 같은 순서: 체격 → 러너). 같은 헤어의 다른 체격 인물로 옮기고, 시작 체형은 그대로다. 체격은 겉모습이고 성별 정보가 아니다.
+  function renderBuildPicker(character) {
+    const people = characterModule.WHOLE_PEOPLE ?? {};
+    const currentPerson = people[characterModule.personOf?.(character)];
+    const hair = currentPerson?.hair ?? character.look?.hair;
+    const selectedBuild = currentPerson?.build ?? character.look?.build ?? 'a';
+    const choices = characterModule.options?.build ?? [];
+    if (!characterModule.nearestPerson || choices.length < 2) return [];
+    return [h('div', { class: 'rn-stack' }, h('h3', { class: 'rn-body' }, LOOK.pickBuild),
+      h('div', { class: 'rn-grid-2 rn-wardrobe__picture-grid', role: 'group', 'aria-label': LOOK.pickBuild },
+        choices.map(option => {
+          const person = characterModule.nearestPerson(character.bodyType, hair, option.id);
+          const selected = option.id === selectedBuild;
+          return h('button', {
+            type: 'button', class: 'rn-choice rn-wardrobe__picture-choice', 'aria-pressed': String(selected),
+            'aria-label': LOOK.buildName[option.id] ?? option.name, 'data-control': 'build-' + option.id,
+            onclick: async () => {
+              if (selected || !person) return;
+              if (!(await runnerPackGate(person.id))) return;
+              saveCharacter(current => {
+                const look = { ...current.look, ...characterModule.lookForPerson(person.id) };
+                delete look.preset;
+                return { look };
+              });
+            },
+          }, lookPicture(character, person ?? { id: '' }, 0), h('span', { class: 'rn-sub' }, LOOK.buildName[option.id] ?? option.name));
+        })))];
+  }
+
   function renderLook(character, items) {
     const lookOptions = characterModule.options ?? {};
     const options = LOOK_OPTIONS.flatMap(([key, title]) => {
+      if (key === 'build') return renderBuildPicker(character);
       if (key === 'runner') return characterModule.runnersOf ? renderRunnerPicker(character) : [];
       const choices = lookOptions[key] ?? [];
       if (!choices.length) return [];

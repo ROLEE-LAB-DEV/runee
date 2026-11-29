@@ -22,6 +22,8 @@ import { LEGAL, openLink, whereLabel } from '../core/release.js';
 import { addSampleFriend } from '../core/review-sample.js';
 import { friendsCode } from '../core/features.js';
 import { openRunStages } from './run-stages.js';
+import { setMapPolicy, shownMapPolicy } from '../run/lib/map-consent.js';
+import { gate as ageGate } from '../core/friends.js';
 
 // 지금 앱에서 쓰는 선택 권한(경로·사진)과 폰 앱에서 열릴 것(심박·알림). 쓰는 곳이 없는 권한은 묻지 않는다.
 const COMING = [
@@ -168,6 +170,47 @@ export function mount(container, ctx) {
       h('div', { class: 'rn-settings__style' }, h('span', {}, UI_STYLE.settingTitle),
         h('div', { class: 'rn-seg', role: 'group', 'aria-label': UI_STYLE.settingTitle }, buttons)),
       ui.info(UI_STYLE.settingTitle, UI_STYLE.settingInfo));
+  }
+
+  // 지도 자료 받기(2026-11-29): 자동 / 누를 때만 / 끄기. 결과 화면에서 처음 묻는 것과 같은 값을 바꾸는 한곳이다.
+  function mapSetting() {
+    const under = () => ageGate(store.get('profile')) === 'under';
+    const choices = ['auto', 'manual', 'off'];
+    const buttons = choices.map(id => h('button', {
+      type: 'button', class: 'rn-seg__item', 'aria-pressed': 'false', 'data-map-policy': id,
+      onclick: () => {
+        const prefs = store.get('settings');
+        if (shownMapPolicy(prefs, { underFourteen: under() }) === id && prefs?.mapConsent) return;
+        // 자동으로 바꿀 때는 결과 화면에서 묻는 것과 같은 안내를 먼저 보인다(해외로 범위가 간다는 것, Codex 검토 11-29)
+        if (id === 'auto' && prefs?.mapConsent !== 'granted') {
+          closeSheet?.();
+          closeSheet = ui.sheet({
+            title: REL.mapAskTitle,
+            body: REL.mapAskLines.map(line => h('p', { class: 'rn-info__line' }, line)),
+            actions: [
+              { label: REL.mapAskLater },
+              { label: REL.mapAskYes, cls: 'primary', onclick: () => { setMapPolicy(store, 'auto'); toast('저장했어요'); } },
+            ],
+          });
+          return;
+        }
+        setMapPolicy(store, id);
+        toast('저장했어요');
+      },
+    }, REL.mapChoices[id]));
+    function sync(prefs) {
+      const shown = shownMapPolicy(prefs, { underFourteen: under() });
+      for (const b of buttons) {
+        b.setAttribute('aria-pressed', String(b.dataset.mapPolicy === shown));
+        if (b.dataset.mapPolicy !== 'off') b.hidden = under();   // 만 14세 미만은 끄기로만
+      }
+    }
+    sync(store.get('settings'));
+    unsubscribers.push(store.subscribe('settings', sync));
+    return h('div', { class: 'rn-settings__preference rn-settings__preference--info' },
+      h('div', { class: 'rn-settings__style' }, h('span', {}, REL.mapSwitch),
+        h('div', { class: 'rn-seg', role: 'group', 'aria-label': REL.mapSwitch }, buttons)),
+      ui.info(REL.mapSwitch, REL.mapSwitchHint));
   }
 
   function musicVolumeSetting() {
@@ -415,7 +458,7 @@ export function mount(container, ctx) {
     section('인증·달린 길',
       settingSwitch('hideRouteEnds', '공유할 때 출발·도착 구간 가리기', true, warning),
       settingSwitch('showPlaceName', '인증에 장소 이름 넣기', false),
-      settingSwitch('mapRequests', REL.mapSwitch, true, null, REL.mapSwitchHint)),
+      mapSetting()),
     section('화면', styleSetting(), settingSwitch('largeText', '글자 크게', false, largeTextExplanation),
       settingSwitch('showMedalMark', '메달·칭호·테두리 표시', true, null, ['이름 옆 메달 표지·칭호·캐릭터 테두리를 보여요.', '끄면 화면에서만 숨겨요.'])),
     lookLockSection(),

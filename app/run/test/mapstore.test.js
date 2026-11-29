@@ -2,15 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createMapStore } from '../lib/mapstore.js';
 import { prepareRoute, visibleRoute } from '../lib/geo.js';
-import { bboxForRoute } from '../lib/osmcompact.js';
+import { bboxForRoute, coarseBboxForRoute } from '../lib/osmcompact.js';
 
 const area = [37.51, 126.9, 37.55, 126.96];
 const points = [
   { lat: 37.52, lon: 126.92, d: 200 },
   { lat: 37.54, lon: 126.94, d: 1800 },
 ];
-const fallback = { map: null, source: 'none', message: '지도 자료를 받지 못해 격자와 길만 보여 드려요.' };
-const consent = { map: null, source: 'none', needsConsent: true, message: '이 근처 지도 자료가 없어요. 격자와 길로 보여 드려요.' };
+const fallback = { map: null, source: 'none', reason: 'failed', message: '지도 자료를 받지 못해 격자와 길만 보여 드려요. 잠시 뒤 다시 받아 볼 수 있어요.' };
+const consent = { map: null, source: 'none', reason: 'needs-consent', needsConsent: true, message: '이 근처 지도 자료가 없어요. 격자와 길로 보여 드려요.' };
+const noRoute = { map: null, source: 'none', reason: 'no-route', message: '이 기록에는 위치가 없어 지도 없이 보여 드려요.' };
+const aborted = { map: null, source: 'none', reason: 'aborted', message: '' };
 
 function compact(bbox = area, name = '견본') {
   return { v: 1, bbox, name, source: 'osm', fetchedAt: '2026-11-18T00:00:00Z',
@@ -38,7 +40,7 @@ function fakeStorage(entries = []) {
 }
 
 function fakeOsm(bboxForRoute = () => area, read = async () => ({ ok: true, data: { elements: [] } })) {
-  return { bboxForRoute, fetchOsm: read, toCompact: (_, { bbox }) => compact(bbox, '새 지도') };
+  return { coarseBboxForRoute: bboxForRoute, fetchOsm: read, toCompact: (_, { bbox }) => compact(bbox, '새 지도') };
 }
 
 test('bundled map takes precedence and must contain every visible point', async () => {
@@ -66,10 +68,10 @@ test('stored map is found by coverage without an OSM request', async () => {
   assert.deepEqual(await store.getMapFor(points), { map, source: 'cache', message: '' });
 });
 
-test('a miss without consent never fetches from Overpass; consent sends only the visible bbox', async () => {
+test('a miss without consent never fetches from Overpass; consent sends only the coarse 1km bbox', async () => {
   const prepared = prepareRoute([{ lat: 37.51, lon: 126.92 }, { lat: 37.53, lon: 126.92 }]);
   const visible = visibleRoute(prepared).pts;
-  const bounds = bboxForRoute(visible);
+  const bounds = coarseBboxForRoute(prepared.pts);
   assert.notDeepEqual(bounds, bboxForRoute(prepared.pts));
 
   const external = [];
@@ -82,11 +84,11 @@ test('a miss without consent never fetches from Overpass; consent sends only the
     external.push({ url, options });
     return { ok: true, json: async () => ({ elements: [] }) };
   } });
-  assert.deepEqual(await store.getMapFor(visible), consent);
+  assert.deepEqual(await store.getMapFor(visible, { coarsePoints: prepared.pts }), consent);
   assert.deepEqual(local, ['./mapdata/index.json']);
   assert.deepEqual(external, []);
 
-  assert.equal((await store.getMapFor(visible, { allowNetwork: true })).source, 'network');
+  assert.equal((await store.getMapFor(visible, { allowNetwork: true, coarsePoints: prepared.pts })).source, 'network');
   assert.equal(external.length, 1);
   const { url, options } = external[0];
   assert.match(url, /\/api\/interpreter$/);
@@ -108,7 +110,7 @@ test('network receives only the chosen bbox and saves the compact result', async
   const raw = { elements: [] };
   let requests = 0;
   const osm = {
-    bboxForRoute(visiblePoints) {
+    coarseBboxForRoute(visiblePoints) {
       assert.deepEqual(visiblePoints, points);
       return area;
     },
@@ -138,7 +140,7 @@ test('unavailable maps fall back to the grid and an empty route makes no request
   const { fetchFn, calls } = fakeFetch({});
   const osm = fakeOsm(undefined, async () => ({ ok: false, message: 'offline' }));
   const store = createMapStore({ fetchFn, osm, storage: null });
-  assert.deepEqual(await store.getMapFor([]), fallback);
+  assert.deepEqual(await store.getMapFor([]), noRoute);
   assert.deepEqual(calls, []);
   assert.deepEqual(await store.getMapFor(points), consent);
   assert.deepEqual(await store.getMapFor(points, { allowNetwork: true }), fallback);
@@ -176,7 +178,7 @@ test('cancellation during cache or bundled lookup blocks new requests, and the l
   const cached = cacheStore.getMapFor(points, { signal: duringCache.signal });
   duringCache.abort();
   delayed.resolve([]);
-  assert.deepEqual(await cached, fallback);
+  assert.deepEqual(await cached, aborted);
   assert.equal(cacheFetches, 0);
 
   const duringIndex = new AbortController();
@@ -188,7 +190,7 @@ test('cancellation during cache or bundled lookup blocks new requests, and the l
       return [{ file: 'sample.json', bbox: area }];
     } };
   } });
-  assert.deepEqual(await bundledStore.getMapFor(points, { signal: duringIndex.signal }), fallback);
+  assert.deepEqual(await bundledStore.getMapFor(points, { signal: duringIndex.signal }), aborted);
   assert.deepEqual(calls, ['./mapdata/index.json']);
 
   const first = new AbortController();
@@ -206,10 +208,10 @@ test('cancellation during cache or bundled lookup blocks new requests, and the l
   const two = store.getMapFor(points, { allowNetwork: true, signal: second.signal });
   const requestSignal = await started.promise;
   first.abort();
-  assert.deepEqual(await one, fallback);
+  assert.deepEqual(await one, aborted);
   assert.equal(requestSignal.aborted, false);
   second.abort();
-  assert.deepEqual(await two, fallback);
+  assert.deepEqual(await two, aborted);
   assert.equal(requestSignal.aborted, true);
   done.resolve({ ok: false });
   await new Promise(resolve => setImmediate(resolve));
