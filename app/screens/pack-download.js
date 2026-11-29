@@ -26,7 +26,7 @@ export function ensurePacks(ctx, ids, opts = {}) {
   const { h, sheet, toast } = ctx.ui;
 
   return new Promise(resolve => {
-    let settled = false, busy = false, closeSheet = null, installed = [], failed = [];
+    let settled = false, busy = false, closeSheet = null, installed = [], failed = [], agreed = null;
     const body = h('div', { class: 'rn-stack rn-packs', 'data-packs': 'ask' });
     const finish = () => {
       if (settled) return;
@@ -56,6 +56,7 @@ export function ensurePacks(ctx, ids, opts = {}) {
 
     async function download(size) {
       busy = true;
+      agreed = size;   // 이 크기를 받기로 이미 골랐다 → 실패 뒤 "다시 시도"는 다시 묻지 않고 바로 받는다(2026-11-29 실기기)
       const label = h('p', { role: 'status', 'aria-live': 'polite' }, T.progress(0, size.bytes));
       const bar = h('span', { class: 'rn-progress', role: 'progressbar', 'aria-label': T.title, 'aria-valuemin': 0, 'aria-valuemax': size.bytes, 'aria-valuenow': 0 }, h('i', { style: { '--val': 0 } }));
       show('progress', label, bar);
@@ -83,7 +84,7 @@ export function ensurePacks(ctx, ids, opts = {}) {
         h('p', { class: 'rn-body', role: 'alert' }, T.fail[reason]),
         h('p', { class: 'rn-sub' }, opts.failKept || T.failKept),
         h('p', { class: 'rn-sub' }, T.failDo[reason]),
-        reason === 'missing' ? null : btn(T.retry, () => askSize(), 'rn-btn--primary'));
+        reason === 'missing' ? null : btn(T.retry, () => (agreed ? download(agreed) : askSize()), 'rn-btn--primary'));
     }
 
     closeSheet = sheet({ title: opts.title || T.title, body, actions: [{ label: T.later, onclick: () => { if (busy) { closeSheet = null; return true; } finish(); return true; } }] });

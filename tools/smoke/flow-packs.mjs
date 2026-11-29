@@ -106,9 +106,7 @@ export async function flowPacks(page, url, step, { packBase, fsBase, notes = [],
       if (kit !== 'race') throw new Error(`끊긴 동안 그림이 레이스 킷이 아니에요(${kit}).`);
       if (i < cuts) await page.eval("sessionStorage.setItem('__packFailAfter', '5')");
       else await page.eval("sessionStorage.removeItem('__packFailAfter')");
-      await packsButton('다시 시도');
-      await packsSheet('ask');
-      await packsButton('받기');
+      await packsButton('다시 시도');   // 이미 받기로 고른 크기라 다시 묻지 않고 바로 받는다
     }
     await wait(`${outfit} === 'jacket'`, '다시 시도 뒤 재킷 입기', 40_000);
     const got = (await calls('Filesystem', 'downloadFile')).filter(c => c.info.url.endsWith('.webp'));

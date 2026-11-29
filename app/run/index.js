@@ -1494,7 +1494,9 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
       // 폰 앱: 웹뷰는 파일 내려받기가 안 되므로 공유 창으로 보낸다(안내 문구는 플랫폼마다 native.saveFile이 준다)
       const saving = await native.saveFile(ready.file, shareCopy(run.distanceM));
       if (signal.aborted || saved.get(key) !== ready || format !== key) return;
-      if (saving?.ok) { message.textContent = saving.hint; recordExport(key, 'save'); } else message.textContent = '파일을 저장하지 못했어요.';
+      // saving: { ok: true } 공유 창으로 보냄 / { ok: false } 이용자가 공유 창을 닫음(실패가 아니다) / null 못 보냄
+      if (saving?.ok) { message.textContent = saving.hint; recordExport(key, 'save'); }
+      else message.textContent = saving ? '저장하지 않았어요. 저장하려면 다시 눌러 주세요.' : '파일을 저장하지 못했어요.';
       return;
     }
     if (action === 'save') {
