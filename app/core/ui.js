@@ -171,7 +171,8 @@ export function sheet({ title, body, actions = [] }) {
   const token = { rnSheet: Math.random() };
   let closed = false;
   try { history.pushState(token, ''); } catch { /* 기록을 못 쌓아도 창은 열린다 */ }
-  const onPop = () => close(true);
+  // 창 위에 창(옷 그림 받기 창 등, 2026-11-28)이 떠 있다가 위의 창만 닫혀 내 기록 칸으로 돌아온 것이면 나는 닫지 않는다
+  const onPop = () => { if (history.state?.rnSheet === token.rnSheet) return; close(true); };
   window.addEventListener('popstate', onPop);
   const close = (fromPop = false) => {
     if (closed) return;

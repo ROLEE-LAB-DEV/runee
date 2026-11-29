@@ -90,6 +90,9 @@ function wearGift(ctx, item) {
   const owned = ctx.ownedItems?.().find(entry => entry.id === id);
   if (!owned) return;
   const character = store.get('character');
+  // 머리 소품은 그 인물 몫 그림(내 인물 꾸러미, 2026-11-28)이 있어야 쓴다. 없으면 받기 창을 띄우고, 받은 뒤에만 쓴다
+  const missing = owned.lookSlot === 'head' && character ? ctx.character?.missingPacks?.({ ...(ctx.shownCharacter?.(character) ?? character), head: owned.look }) ?? [] : [];
+  if (missing.length) { import('./pack-download.js').then(m => m.ensurePacks(ctx, missing)).then(r => { if (r?.ok) ctx.appearance?.setSkin(store, 'head', owned.id); }).catch(() => {}); return; }
   if (owned.lookSlot) ctx.appearance?.setSkin(store, owned.lookSlot, owned.id);
   else if (character && ['shoes', 'top', 'accessory'].includes(owned.slot)) store.set('character', { ...character, equipped: { ...(character.equipped ?? {}), [owned.slot]: owned.id } });
 }

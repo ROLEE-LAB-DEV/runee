@@ -18,6 +18,8 @@ import { isWearable, previewLook } from './look-preview.js';
 import { look as LOOK } from '../copy/look.js';
 import { outfitCards } from './outfit-cards.js';
 import { noteOutfitChange, noteSetTap } from '../core/trial-stats.js';
+import { ensurePacks } from './pack-download.js';
+import { packs as PACK_TEXT } from '../copy/packs.js';
 export function mount(container, ctx0) {
   let ctx = ctx0;
   const { store, ui, labels, engine, character: characterModule } = ctx0;
@@ -219,6 +221,22 @@ export function mount(container, ctx0) {
     return slot;
   }
 
+  // 내 인물 꾸러미(2026-11-28): 러너(헤어·몸)를 바꾸면 그 러너 몫의 옷 그림이 따로 있다. 입은 옷·소품은 꼭, 가진 옷들은 함께 받는다.
+  async function runnerPackGate(nextPerson) {
+    if (!characterModule.missingPacks) return true;
+    const shown = ctx.shownCharacter(store.get('character'));
+    const owned = ctx.ownedItems();
+    const outfits = owned.filter(item => item.slot === 'outfit').map(item => item.key);
+    const heads = owned.filter(item => item.lookSlot === 'head').map(item => item.look);
+    const required = characterModule.missingPacks(shown, { person: nextPerson });
+    const all = characterModule.missingPacks(shown, { person: nextPerson, outfits, heads });
+    if (!all.length) return true;
+    const before = characterModule.personOf?.(store.get('character'));
+    const { ok } = await ensurePacks(ctx, all, { required, title: PACK_TEXT.hairTitle, ask: PACK_TEXT.hairAsk, failKept: PACK_TEXT.hairKept });
+    if (ok) characterModule.packs?.prune?.([nextPerson, before].filter(Boolean)).catch?.(() => {});   // 지금·바로 전 러너 몫만 남긴다
+    return ok;
+  }
+
   // 지금 캐릭터의 시작 체형과 같은 러너 16명 (전신 그림이 있는 인물). 고르면 look.person·헤어·몸 모양을 함께 저장한다.
   function renderRunnerPicker(character) {
     const people = characterModule.runnersOf?.(character.bodyType) ?? [];
@@ -230,8 +248,9 @@ export function mount(container, ctx0) {
           return h('button', {
             type: 'button', class: 'rn-choice rn-wardrobe__picture-choice', 'aria-pressed': String(selected),
             'aria-label': `러너 ${index + 1}`, 'data-control': 'runner-' + person.id,
-            onclick: () => {
+            onclick: async () => {
               if (selected) return;
+              if (!(await runnerPackGate(person.id))) return;   // 입은 옷을 새 러너로 못 받으면 러너를 바꾸지 않는다
               saveCharacter(current => {
                 const look = { ...current.look, ...characterModule.lookForPerson(person.id) };
                 delete look.preset;
@@ -395,11 +414,32 @@ export function mount(container, ctx0) {
   }
 
   // 한 벌(코디) 단위로 입기(2026-11-26): 옷에 맞춘 신발·양말 색으로 돌리고, 세트 머리 소품을 가졌으면 함께 쓴다. 옷을 바꾼 횟수·날은 기기에 센다
-  function wearOutfit(item) {
+  // 내 인물 꾸러미(2026-11-28): 입으려는 옷·소품의 그림이 이 폰에 없으면 먼저 받는다. 받지 못하면 지금 옷 그대로(false).
+  const ownsHead = look => ctx.ownedItems().some(entry => entry.lookSlot === 'head' && entry.look === look);
+  function packsForOutfit(item) {
+    const base = ctx.shownCharacter(store.get('character'));
+    if (!base || !characterModule.missingPacks) return [];
+    const head = item ? ctx.character?.COORDI?.[item.key]?.head : null;
+    return characterModule.missingPacks({ ...base, outfit: item ? item.key : 'basic', head: head && ownsHead(head) ? head : base.head ?? null });
+  }
+  async function packGate(ids) {
+    if (!ids.length) return true;
+    return (await ensurePacks(ctx, ids)).ok;
+  }
+  const missingFor = item => item && (item.slot === 'outfit' ? packsForOutfit(item)
+    : item.lookSlot === 'head' && characterModule.missingPacks ? characterModule.missingPacks({ ...ctx.shownCharacter(store.get('character')), outfit: 'basic', head: item.look }) : []);
+  async function wearOutfit(item) {
+    if (!(await packGate(packsForOutfit(item)))) return false;
     const before = store.get('character')?.outfit ?? 'basic';
     const key = ctx.appearance.wearOutfit(store, item, item ? ctx.character?.COORDI?.[item.key] : null);
     saveCharacter(() => ({ outfit: key }));
     noteOutfitChange(store, before, key);
+    return true;
+  }
+  async function wearHead(item) {
+    if (item && !(await packGate(missingFor(item)))) return false;
+    ctx.appearance.setSkin(store, 'head', item ? item.id : null);
+    return true;
   }
   // 세트 값표: 결제가 아직 없어 "곧 열려요"만 보이고 누른 횟수를 기기에 센다
   function openSetSoon(set) {
@@ -411,8 +451,9 @@ export function mount(container, ctx0) {
 
   function openLooks(slot) {
     const current = lookItem(slot);
-    const choose = item => {
-      if (slot === 'top') wearOutfit(item);
+    const choose = async item => {
+      if (slot === 'top') await wearOutfit(item);
+      else if (slot === 'head') await wearHead(item);
       else ctx.appearance.setSkin(store, slot, item ? item.id : null);
       renderPanel();
       renderPreview();
@@ -422,7 +463,7 @@ export function mount(container, ctx0) {
       const way = ctx.catalog.acquireOf(item), inShop = way.kind === 'shop';
       return itemRow(item, {
         pressed: has ? selected : null,
-        description: has ? (selected ? '입고 있어요' : '능력치 없음')
+        description: has ? (missingFor(item)?.length ? PACK_TEXT.needTag : selected ? '입고 있어요' : '능력치 없음')
           : inShop ? '아직 없어요 · 상점에서 살 수 있어요' : way.kind === 'soon' ? '아직 없어요 · 곧 열려요' : LOOK.patchHow(item.how || '준비 중이에요'),
         end: selected ? icon('check') : null,
         // 아직 없는 입는 상품은 바로 상점으로 가지 않고 내 러너로 미리 보여 준다(2026-11-23). 상점에서 안 파는 것은 상점 단추를 두지 않는다.
@@ -434,7 +475,9 @@ export function mount(container, ctx0) {
     if (slot === 'top') {
       const cards = outfitCards(ctx, {
         mode: 'wardrobe',
-        onWear: item => { choose(item); },
+        onWear: async item => { await choose(item); cards.refresh(); },
+        onFetch: async item => { await packGate(missingFor(item)); cards.refresh(); renderPreview(); },
+        needsPack: item => (missingFor(item)?.length ?? 0) > 0,
         onPreview: item => { closeSheet?.(); closeSheet = previewLook(ctx, item, { actions: [{ label: LOOK.close }] }); },
         onSetTap: set => openSetSoon(set),
       });
@@ -672,8 +715,9 @@ export function mount(container, ctx0) {
     if (item.patch) return ctx.appearance.read(store).patch === item.id;
     return equipped(item.slot) === item.id;
   }
-  function wearNow(item) {
-    if (item.slot === 'outfit') wearOutfit(item);
+  async function wearNow(item) {
+    if (item.slot === 'outfit') await wearOutfit(item);
+    else if (item.lookSlot === 'head') await wearHead(item);
     else if (item.lookSlot) ctx.appearance.setSkin(store, item.lookSlot, item.id);
     else if (item.patch) ctx.appearance.setPatch(store, item.id);
     else if (!isWorn(item) && ['shoes', 'top', 'accessory', 'medal', 'tattoo', 'charm'].includes(item.slot)) changeEquipment(item);

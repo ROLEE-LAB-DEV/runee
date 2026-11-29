@@ -1,6 +1,7 @@
 // 한 벌 한 카드 (2026-11-24 화면 방 필수 8): 같은 모양의 옷은 카드 하나에서 색을 고른다.
 // 상점과 내 옷장의 "러닝복" 고르기가 같은 카드를 쓴다. 가졌음·입는 중·없음은 글자만이 아니라 모양(그림 밝기·테두리·자물쇠)으로도 다르다.
 import { look as LOOK } from '../copy/look.js';
+import { packs as PACK_TEXT } from '../copy/packs.js';
 
 /** 모양별 묶음: 기본 반팔(색만 다른 배색들)은 하나, 재킷·레이스 킷·하프집은 각각 하나 */
 export function shapeGroups(catalog, visible = () => true) {
@@ -13,7 +14,8 @@ export function shapeGroups(catalog, visible = () => true) {
 }
 
 /**
- * opts: { mode: 'shop'|'wardrobe', priceNode(item), onBuy(item), onWear(item), onPreview(item), onSetTap(set, item) }
+ * opts: { mode: 'shop'|'wardrobe', priceNode(item), onBuy(item), onWear(item), onPreview(item), onSetTap(set, item), needsPack(item), onFetch(item) }
+ * 2026-11-28 내 인물 꾸러미: 가졌지만 이 폰에 그림이 없는 옷(needsPack)은 "받아야 보여요"로 보이고, 입는 중이면 "그림 받기"(onFetch) 단추를 둔다.
  * 2026-11-26 코디: 한 벌에 맞춘 신발·밑창·양말 색과 세트 머리 소품을 카드에 "함께 입는 것"으로 보인다.
  *   완성 코디 세트(돈으로만)는 값표 단추를 두고, 누르면 onSetTap(결제가 아직 없어 "곧 열려요" + 기기에 셈).
  * 돌려주는 값: { el, refresh }
@@ -65,7 +67,9 @@ export function outfitCards(ctx, opts) {
     if (opts.onPreview && state !== 'worn') acts.push(button(LOOK.previewButton, () => opts.onPreview(current), 'ghost block'));
     if (state === 'owned' && opts.onWear) acts.push(button(LOOK.shape.wear, () => { opts.onWear(current); refresh(); }, 'soft block'));
     if (state === 'locked' && opts.mode === 'shop' && way.kind === 'shop' && opts.onBuy) acts.push(button(LOOK.shape.buy, () => opts.onBuy(current), 'soft block'));
-    const status = state === 'worn' ? LOOK.shape.state.worn : state === 'owned' ? LOOK.shape.state.owned : null;
+    const needPack = state !== 'locked' && !!opts.needsPack?.(current);
+    if (needPack && state === 'worn' && opts.onFetch) acts.push(button(PACK_TEXT.fetch, () => opts.onFetch(current), 'soft block'));
+    const status = needPack ? `${state === 'worn' ? LOOK.shape.state.worn + ' · ' : ''}${PACK_TEXT.needTag}` : state === 'worn' ? LOOK.shape.state.worn : state === 'owned' ? LOOK.shape.state.owned : null;
     const coordi = ctx.character?.COORDI?.[current.key];
     const headItem = coordi?.head ? catalog.ITEMS.find(item => item.lookSlot === 'head' && item.look === coordi.head) : null;
     const dot = (hex, label) => h('span', { class: 'rn-outfits__dot', style: { '--sw': hex }, title: label, 'aria-label': label });
@@ -75,7 +79,7 @@ export function outfitCards(ctx, opts) {
     const setBox = way.kind === 'set' && way.set && state === 'locked' ? h('div', { class: 'rn-outfits__set' },
       h('p', { class: 'rn-outfits__mark' }, LOOK.shape.setTag),
       button(LOOK.shape.won(way.set.price), () => opts.onSetTap?.(way.set, current), 'soft block')) : null;
-    return h('article', { class: `rn-card rn-card--flat rn-outfits__card rn-outfits__card--${state}`, 'data-shape': group.id, 'data-state': state },
+    return h('article', { class: `rn-card rn-card--flat rn-outfits__card rn-outfits__card--${state}`, 'data-shape': group.id, 'data-state': state, 'data-pack': needPack ? 'need' : null },
       art,
       h('h3', { class: 'rn-h3' }, group.name),
       group.items.length > 1 ? h('p', { class: 'rn-sub' }, current.name) : null,

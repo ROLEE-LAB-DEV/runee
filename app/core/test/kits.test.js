@@ -22,6 +22,9 @@ const memory = (seed = {}) => {
   return { get: (k, f = null) => (data.has(k) ? structuredClone(data.get(k)) : f), has: k => data.has(k), set: (k, v) => data.set(k, structuredClone(v)) };
 };
 
+// 이 시험은 옷 그림이 앱 안에 실린 꼴(꾸러미 끔)을 본다. 저장소 주소 설정(pack-config.js)에 따라 흔들리지 않게 끈다.
+globalThis.RUNEE_PACK_BASE = '';
+
 test('한 벌 옷 이름·그림 id 읽기: race·halfzip·jacket과 그 배색 이름, 다른 옷은 아니다', () => {
   assert.equal(kitOfOutfit('race'), 'race');
   assert.equal(kitOfOutfit('halfzip'), 'halfzip');

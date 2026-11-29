@@ -8,6 +8,7 @@ import { firstLine, measure, monitor, report } from './lib.mjs';
 import { flow } from './flow.mjs';
 import { flowNative } from './flow-native.mjs';
 import { installFakePhone } from './fake-phone.mjs';
+import { flowPacks, withPackServer } from './flow-packs.mjs';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 const output = fileURLToPath(new URL('./결과/', import.meta.url));
@@ -18,6 +19,7 @@ async function main() {
     width: { type: 'string', default: '360' },
     only: { type: 'string' },
     native: { type: 'boolean' },          // 폰 앱(Capacitor) 흉내 모드
+    'no-packs': { type: 'boolean' },      // 폰 흉내에서 내 인물 꾸러미 흐름을 건너뛴다
     phone: { type: 'boolean' },           // 실제 폰의 웹뷰에 연결(tools/phone)
     km: { type: 'string', default: '0.5' },
     'step-m': { type: 'string', default: '3.5' },   // 3.5m/0.7초 = 5m/s: 앱의 위치 규칙(run/lib/track.js MAX_SPEED_MS 8)보다 느린 달리기 속도
@@ -61,7 +63,9 @@ node tools/smoke/run.mjs --phone   (USB로 꽂은 폰의 runee 웹뷰, tools/pho
     const withTarget = mode === 'phone'
       ? (await import('../phone/webview.mjs')).withPhoneWebview.bind(null, abort.signal)
       : run => withBrowser(repo, width, height, abort.signal, run);
-    await withTarget(async (page, browser, url) => {
+    // 폰 흉내는 "내 인물 꾸러미" 흐름을 끝에 더 돈다(2026-11-28). 저장소는 이 PC의 pack-server.py(mobile/out/packs)뿐이다
+    const withPacks = mode === 'native' && !values['no-packs'] ? run => withPackServer(repo, run) : run => run(null);
+    await withPacks(packServer => withTarget(async (page, browser, url) => {
       const events = monitor(page);
       const startup = newRow('브라우저 초기화');
       events.begin(startup);
@@ -82,7 +86,7 @@ node tools/smoke/run.mjs --phone   (USB로 꽂은 폰의 runee 웹뷰, tools/pho
         height = await page.eval('window.innerHeight');
       }
       if (mode === 'native') {
-        await installFakePhone(page, 'android');
+        await installFakePhone(page, 'android', { fsBase: packServer?.fsBase });
         // 위치 읽기(navigator.geolocation)는 크롬이 허락한 것으로 둔다(폰에서는 안드로이드 권한이 같은 일을 한다)
         await browser.send('Browser.grantPermissions', { origin: new URL(url).origin, permissions: ['geolocation'] });
       }
@@ -109,11 +113,14 @@ node tools/smoke/run.mjs --phone   (USB로 꽂은 폰의 runee 웹뷰, tools/pho
       };
       if (mode === 'native') {
         await flowNative(page, url, step, { fakePhone: true, routeKm: Number(values.km), routeStepM: Number(values['step-m']), routeIntervalMs: Number(values['interval-ms']), notes });
+        if (packServer) {
+          try { await flowPacks(page, url, step, { ...packServer, notes }); } catch (error) { if (error.name !== 'SmokeStepError') throw error; }
+        } else notes.push('꾸러미 흐름은 건너뜀: mobile/out/packs/packs.json 이 없어요(node mobile/scripts/make-packs.mjs).');
       } else if (mode === 'phone') {
         await flowNative(page, url, step, { fakePhone: false, routeKm: Number(values.km), routeStepM: Number(values['step-m']), routeIntervalMs: Number(values['interval-ms']), notes });
       } else await flow(page, url, only, step);
       await events.settle();
-    });
+    }));
   } catch (error) {
     newRow('실행·정리').failure = error.message;
   } finally {

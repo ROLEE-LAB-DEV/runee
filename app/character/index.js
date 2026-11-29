@@ -18,6 +18,9 @@ import { hasKit, kitOfOutfit, isKitBase, KITS, jacketReady, setJacketData, kitRe
 import { coordiOf, isHead, headSrc, COORDI, HEADS } from './coordi.js';
 import { runPose, shadowOf, cssKeyframes, cutAt, cutKey, cutKeyframes, AMP, TILT, STRIDE_MS } from './run-motion.js';
 import { hasCutId, cutDy, setCutIds } from './run-cuts.js';
+import * as packs from './packs.js';
+import { kitPackId, headPackId } from './pack-files.js';
+export { packs };
 export { runPose, cutAt, setCutIds };
 export { kitReady, COORDI, HEADS };
 export { jacketReady, setJacketData };
@@ -63,7 +66,12 @@ export function resolve(ch, pose = 'stand', size = 400) {
   // 안경은 선글라스를 껴도 그대로 둔다(2026-11-23). 선글라스 겉모습이 생기면 안경 덧그림의 렌즈 색만 바꿔 쓸 자리: r.lens
   // 높은 깃 재킷(ch.outfit = 'jacket'): 재킷 그림이 있는 id면 그 그림·지도·자료를 쓰고, 없으면 기본 옷으로 그린다(깨지지 않는다)
   //   레이스 킷('race')·하프집('halfzip')도 같다. 한 벌 옷 이름이면 그 옷의 그림이 있는 id에서만 쓴다.
-  const kitName = kitOfOutfit(ch.outfit), kit = kitName && hasKit(kitName, id) ? kitName : null;
+  // 내 인물 꾸러미(2026-11-28, packs.js): 저장소 주소가 있고 그 인물 몫을 아직 안 받았으면 그 옷·소품은 빼고 그린다(missing에 적는다).
+  //   입은 옷을 바꾸는 쪽(꾸미기)은 받기에 성공한 뒤에만 옷을 바꾸므로, 여기서 빠지는 것은 백업을 되살린 폰·대결 상대·받은 꾸러미가 사라진 때뿐이다.
+  const missing = [];
+  const kitWant = kitOfOutfit(ch.outfit) && hasKit(kitOfOutfit(ch.outfit), id) ? kitOfOutfit(ch.outfit) : null;
+  if (kitWant && !packs.kitReadyFor(person, kitWant)) missing.push(kitPackId(person, kitWant));
+  const kitName = kitOfOutfit(ch.outfit), kit = kitWant && !missing.length ? kitName : null;
   const jacket = !!kit;   // (옛 이름: 한 벌 옷을 입고 있는가. 재킷만이 아니다)
   const rid = kit ? id + KITS[kit].suffix : id;
   const glasses = ch.look.eyewear === 'glasses' && !!glassesSrc(rid);
@@ -77,11 +85,12 @@ export function resolve(ch, pose = 'stand', size = 400) {
   const soleHex = clothStatsOf(rid) && !pickedShoes ? coordi?.sole ?? null : null;
   const socksHex = (clothStatsOf(rid) && (ch.skinColors?.socks ?? coordi?.socks)) || null;
   // 머리 소품(ch.head = 'beanie-ivory'|'cap-black'|'cap-cream'): 모든 옷에서 같은 덧그림을 얹는다
-  const head = isHead(ch.head) ? ch.head : null;
+  let head = isHead(ch.head) ? ch.head : null;
+  if (head && !packs.headReadyFor(person, head)) { missing.push(headPackId(person, head)); head = null; }
   // 가슴 패치(ch.patch = 카탈로그 patch-* id)는 번호표와 같은 자리라 하나만 그린다(패치가 먼저). 번호표 자리가 없는 그림이면 달지 않는다.
   const patch = ch.patch && /^patch-[a-z0-9-]+$/.test(ch.patch) && bibOf(rid) ? ch.patch : null;
   const bib = !patch && ch.bib && bibOf(rid) ? String(ch.bib).slice(0, 5) : null;
-  return { whole: true, person, id: rid, baseId: id, jacket, kit, patch, soleHex, socksHex, head, src: wholeSrc(person, ch.stage, pose, false, kit), srcSmall: wholeSrc(person, ch.stage, pose, true, kit), baseSrc: wholeSrc(person, ch.stage, pose), baseSrcSmall: wholeSrc(person, ch.stage, pose, true), pose, character: ch,
+  return { whole: true, person, id: rid, baseId: id, jacket, kit, patch, missing, soleHex, socksHex, head, src: wholeSrc(person, ch.stage, pose, false, kit), srcSmall: wholeSrc(person, ch.stage, pose, true, kit), baseSrc: wholeSrc(person, ch.stage, pose), baseSrcSmall: wholeSrc(person, ch.stage, pose, true), pose, character: ch,
     hairColor, skin, baseSkin: P.skin, glasses, lens: null, outfit, shoeHex, bib, exactLook: (ch.look.eyewear !== 'glasses' || glasses) };
 }
 
@@ -92,6 +101,9 @@ function loadImg(src) {
       const im = new Image();
       im.onload = () => res(im);
       im.onerror = () => { cache.delete(src); rej(new Error('캐릭터 그림을 못 불러옴: ' + src)); };   // 실패는 기억하지 않는다(다음에 다시 받기)
+      // 다른 출처 그림(개발 브라우저의 꾸러미 저장소·폰 흉내 점검의 가짜 자료 폴더)은 CORS로 읽어야 칠하기·인증 저장 때 캔버스가 더럽혀지지 않는다.
+      //   폰의 받은 꾸러미는 convertFileSrc 주소라 앱과 같은 출처다(이 줄이 필요 없다).
+      try { if (typeof location !== 'undefined' && new URL(src, location.href).origin !== location.origin) im.crossOrigin = 'anonymous'; } catch { /* 그대로 */ }
       im.src = src;
     }));
   }
@@ -263,8 +275,23 @@ export function figureSrc(ch, pose = 'stand', small = false) {
   const n = normalize(ch);
   const person = personOf(n);
   const kit = kitOfOutfit(n.outfit);
-  return wholeSrc(person, n.stage, pose, small, kit && hasKit(kit, wholeId(person, n.stage, pose)) ? kit : false);
+  return wholeSrc(person, n.stage, pose, small, kit && hasKit(kit, wholeId(person, n.stage, pose)) && packs.kitReadyFor(person, kit) ? kit : false);
 }
+
+// 내 인물 꾸러미(2026-11-28): 이 차림을 그리는 데 필요한 꾸러미 id(받았든 안 받았든). o.person으로 다른 인물(헤어를 바꾸려 할 때)을 물을 수 있다.
+//   o.outfits·o.heads: 더 받아 둘 옷 이름(ch.outfit 값)·머리 소품 이름(가진 옷들). 저장소 주소가 비어 있으면 늘 [].
+export function packsForLook(ch, o = {}) {
+  if (!packs.enabled()) return [];
+  const n = normalize(ch);
+  const person = o.person || personOf(n);
+  const kitOf = outfit => { const k = kitOfOutfit(outfit); return k && hasKit(k, wholeId(person, 1, 'stand')) ? k : null; };
+  return packs.packsFor(person, {
+    kits: [kitOf(n.outfit), ...(o.outfits || []).map(kitOf)],
+    heads: [isHead(n.head) ? n.head : null, ...(o.heads || []).filter(isHead)],
+  });
+}
+// 이 차림에서 아직 안 받아 빠지는 꾸러미 id
+export const missingPacks = (ch, o = {}) => packsForLook(ch, o).filter(id => !packs.ready(id));
 export function hasRunCycle(_ch) { return false; }   // 대결 화면(game/lib/watch.js)이 쓴다. 컷마다 다른 동작 그림이 생기면 true로(그때 대결 화면의 CSS 튕김이 꺼진다)
 
 // 이 캐릭터의 지금 차림으로 쓸 수 있는 달리기 컷 (2026-11-26·27). → { first: 움직일 때 첫 컷(run1b), mid: 가운데(run-mid), run2: 둘째(run2), mid2: 반대 가운데(run-mid2) }

@@ -30,3 +30,6 @@ mobile/keystore-release/
 *.keystore
 keystore.properties
 mobile/android/app/src/main/assets/adi-registration.properties
+
+# Cloudflare 올리는 도구의 캐시
+.wrangler/

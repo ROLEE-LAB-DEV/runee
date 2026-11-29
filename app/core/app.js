@@ -209,6 +209,7 @@ function buildCtx(route, params) {
       } finally {
         restoringBackup = false;
       }
+      setTimeout(packNotice, 600);   // 다른 폰의 백업이면 입은 옷 그림이 이 폰에 없을 수 있다
     },
     reload: () => render(),
   };
@@ -489,6 +490,8 @@ export async function start() {
   window.addEventListener('runee:storage-full', () => toast('저장 공간이 가득 차서 저장하지 못했어요. 저장된 기록은 그대로 있어요. 설정에서 백업한 뒤 다시 시도해 주세요.'));
   ensureInitialState();
   shared = await modules.loadShared();
+  // 내 인물 꾸러미(2026-11-28): 받아 둔 옷 그림 목록을 기기에서 읽는다(통신 없음). 저장소 주소가 비어 있으면 아무것도 안 한다
+  try { await shared.character.packs?.init?.(); } catch (e) { console.warn('[packs] init failed', e); }
   if (shared.status.engine === 'real') {
     try { migrateStore(store, shared.engine); } catch (e) { console.warn('[migrate] 저장 형식을 옮기지 못했어요', e); }
   }
@@ -518,6 +521,19 @@ export async function start() {
   window.addEventListener('resize', fitPhone);
   window.runee = { store, navigate, get ctx() { return ctx; } }; // 점검용
   await render();
+  setTimeout(packNotice, 1500);
+}
+
+/** 입은 옷·머리 소품의 그림이 이 폰에 없으면 받을지 한 번 묻는다(앱을 열 때·백업을 되살린 뒤). 받으면 화면을 다시 그린다 */
+let packNoticeOpen = false;
+async function packNotice() {
+  if (packNoticeOpen || !shared?.character?.packs?.enabled?.() || !ctx || !store.get('character') || !store.get('app')?.onboarded || document.body.dataset.route === 'onboarding') return;
+  packNoticeOpen = true;
+  try {
+    const { openRestoreNotice } = await import('../screens/pack-download.js');
+    const result = await openRestoreNotice(ctx);
+    if (result?.installed?.length) await render();
+  } catch (e) { console.warn('[packs]', e); } finally { packNoticeOpen = false; }
 }
 
 /** 앱을 열 때 몸을 기록에서 다시 계산한다(쉰 날만큼 폼·기본기가 줄어든 값을 보여 주려고). 반영한 기록과 처음 설정의 시작 몫을 쓴다. */

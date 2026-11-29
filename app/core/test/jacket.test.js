@@ -27,6 +27,9 @@ const allIds = () => Object.keys(PEOPLE).flatMap(p => [1, 2, 3, 4, 5].flatMap(s 
 
 test.afterEach(() => setJacketData({}));
 
+// 이 시험은 옷 그림이 앱 안에 실린 꼴(꾸러미 끔)을 본다. 저장소 주소 설정(pack-config.js)에 따라 흔들리지 않게 끈다.
+globalThis.RUNEE_PACK_BASE = '';
+
 test('재킷 그림 자료가 없으면 재킷 옷도 기본 옷 그림으로 그려지고 깨지지 않는다', () => {
   setJacketData({});
   for (const pose of ['stand', 'run']) {

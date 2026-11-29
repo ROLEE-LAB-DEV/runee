@@ -10,6 +10,9 @@ import { wholeId, statsOf, clothStatsOf } from '../../character/whole.js';
 
 const samples = n => Array.from({ length: n }, (_, i) => i / n);
 
+// 이 시험은 옷 그림이 앱 안에 실린 꼴(꾸러미 끔)을 본다. 저장소 주소 설정(pack-config.js)에 따라 흔들리지 않게 끈다.
+globalThis.RUNEE_PACK_BASE = '';
+
 test('한 주기는 두 걸음이고 두 걸음의 움직임이 같다', () => {
   for (const p of samples(48).filter(p => p < 0.5)) {
     const a = runPose(p), b = runPose(p + 0.5);

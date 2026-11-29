@@ -26,6 +26,8 @@ node tools/smoke/run.mjs --native --width 412 [--km 0.5]
 
 크롬에 가짜 `window.Capacitor`(안드로이드, Share·Filesystem·Geolocation·Health 플러그인 흉내, `fake-phone.mjs`)를 넣고 폰에서 쓰는 길을 밟습니다: 처음 설정 → 헬스 커넥트 허락·지난 8주 가져오기(손 입력·겹치는 기록·짧은 기록·자전거를 섞은 가짜 자료) → 성장 연출 → 다시 가져오기(중복 없음) → 가짜 강변 길(`route.mjs`, `--km`)로 위치 기록 → 인증 공유·저장(공유 호출이 들어왔는지) → 백업·요약 내보내기(`<a download>`로만 가면 실패). 결과는 `결과/최근-폰흉내.md`와 `결과/폰흉내-NN.png`(기본 `최근.md`와 따로)이고, 실패가 아닌 관찰(가져온 개수·성장 연출 글 등)은 보고서 끝 "관찰"에 적습니다. 실제 폰 웹뷰에는 `--phone`(`tools/phone/README.md`).
 
+**내 인물 꾸러미(2026-11-28)**: 폰 흉내는 끝에 꾸러미 단계 6개를 더 돕니다. `tools/smoke/pack-server.py`(파이썬 `http.server`)가 `mobile/out/packs/`(먼저 `node mobile/scripts/make-packs.mjs`)를 저장소처럼 주고, 가짜 폰 자료 폴더(임시 폴더, 끝나면 지움)를 둡니다. 받기 → 입기 → 인증 저장, 받다 끊김 4번 → 다시 시도(겹침 없이 이어 받기), 비행기 모드(저장소 주소를 막음)에서 받은 옷으로 인증 저장, 받은 꾸러미를 지우고 다시 열기(다른 폰에 백업을 되살린 때)를 봅니다. 외부 주소로는 요청하지 않습니다. 꾸러미가 없으면 건너뛰고 관찰에 적으며, `--no-packs`로 끌 수 있습니다.
+
 ## 느린 폰 흉내 성능 (`perf.mjs`)
 
 ```powershell

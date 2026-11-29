@@ -3,23 +3,45 @@
 // 웹 앱 원본은 고치지 않고, 복사본(www)은 늘 지우고 다시 만든다(손으로 고치지 않는다).
 import { cpSync, rmSync, mkdirSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { applyPlist, privacyHtml } from './apply-permission-copy.mjs';
 import { applyPatches } from './apply-patches.mjs';
 
-// 플러그인 고침(손 입력 기록 구분 등)을 먼저 덮어쓴다. 맞지 않으면 여기서 멈춘다.
-try { applyPatches(); } catch (e) { console.error('플러그인 고침 실패:', e.message); process.exit(1); }
-
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const www = join(root, 'mobile', 'www');
+
+// 내 인물 꾸러미(2026-11-28): 저장소 주소(app/character/pack-config.js PACK_BASE_URL)가 있을 때만 기본 반팔 밖의 옷 6벌·머리 소품 그림을 APK에서 뺀다.
+//   주소가 비어 있으면 지금처럼 모두 싣는다(되돌리기 = 주소를 비우고 다시 빌드). 시험으로 주소 없이 계산만: node scripts/sync-web.mjs --packs-dry
+const { PACK_BASE_URL } = await import(pathToFileURL(join(root, 'app', 'character', 'pack-config.js')).href);
+const { packOfFile } = await import(pathToFileURL(join(root, 'app', 'character', 'pack-files.js')).href);
+const dryPacks = process.argv.includes('--packs-dry');
+const packsOn = !!String(process.env.RUNEE_PACK_BASE ?? PACK_BASE_URL ?? '').trim();
+const PACK_PREFIX = 'app/assets/character/';
+const isPackFile = rel => rel.startsWith(PACK_PREFIX) && !!packOfFile(rel.slice(PACK_PREFIX.length));
+if (dryPacks) {
+  let n = 0, b = 0;
+  for (const dir of ['whole', 'headwear']) for (const name of readdirSync(join(root, PACK_PREFIX, dir))) {
+    if (!isPackFile(`${PACK_PREFIX}${dir}/${name}`)) continue;
+    n++; b += statSync(join(root, PACK_PREFIX, dir, name)).size;
+  }
+  console.log(`저장소 주소가 있으면 APK에서 빠질 그림: ${n}개, ${(b / 1048576).toFixed(1)}MB (지금 주소: ${packsOn ? '있음' : '비어 있음 = 모두 실음'})`);
+  process.exit(0);
+}
+
+// 플러그인 고침(손 입력 기록 구분 등)을 먼저 덮어쓴다. 맞지 않으면 여기서 멈춘다.
+// 시험용 RUNEE_WWW_OUT(다른 폴더에 만들기): 플러그인 고침·iOS 권한 문구는 건드리지 않는다(빌드 중인 폴더와 겹치지 않게)
+const testOut = process.env.RUNEE_WWW_OUT || null;
+if (!testOut) { try { applyPatches(); } catch (e) { console.error("플러그인 고침 실패:", e.message); process.exit(1); } }
+const www = testOut || join(root, 'mobile', 'www');
 
 // 복사하지 않는 것(상대 경로, 슬래시 기준)
 const skipDir = new Set(['test', 'tools', 'legacy-ts', 's4', 's25']);       // 시험·도구·옛 TS·그림체 미리보기 묶음(s4·s25)
 const skipFile = /(\.md|\.bat|\.py)$|(^|\/)dev\.html$|(^|\/)check-.*\.html$/;
 const skipPath = [/^app\/assets\/character\/s(4|25)\//, /^app\/character\/packs\/s(4|25)\./];
 
+let packSkipped = 0, packBytes = 0;
 function keep(rel, isDir) {
   if (skipPath.some(re => re.test(rel + (isDir ? '/' : '')))) return false;
+  if (packsOn && !isDir && isPackFile(rel)) { packSkipped++; packBytes += statSync(join(root, rel)).size; return false; }
   const name = rel.split('/').pop();
   if (isDir) return !skipDir.has(name);
   return !skipFile.test(rel);
@@ -48,9 +70,10 @@ writeFileSync(join(www, 'index.html'), `<!doctype html>
 `);
 
 // 권한 문구(app/copy/permission-text.js)를 iOS Info.plist 와 헬스 커넥트 개인정보 안내 페이지에 반영한다.
-applyPlist();
+if (!testOut) applyPlist();
 writeFileSync(join(www, 'privacypolicy.html'), privacyHtml());
 
 let bytes = 0, files = 0;
 (function walk(d) { for (const n of readdirSync(d)) { const p = join(d, n), s = statSync(p); if (s.isDirectory()) walk(p); else { bytes += s.size; files++; } } })(www);
 console.log(`www 만들기 끝: 파일 ${files}개, ${(bytes / 1048576).toFixed(1)}MB`);
+if (packsOn) console.log(`내 인물 꾸러미: 옷 그림 ${packSkipped}개(${(packBytes / 1048576).toFixed(1)}MB)는 APK에 싣지 않았어요. 저장소에 같은 판(node scripts/make-packs.mjs)이 올라가 있어야 해요.`);

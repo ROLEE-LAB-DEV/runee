@@ -3,8 +3,16 @@
 // 플러그인 호출은 sessionStorage 의 __phoneCalls 에 쌓아서(새로 고침해도 남는다) readCalls 로 읽는다.
 // 가짜 건강 기록은 "지금" 기준으로 만든다(지난 8주 안에 들어오도록).
 
-function install(platform) {
+function install(platform, opts = {}) {
   if (window.Capacitor) return;
+  // 내 인물 꾸러미(2026-11-28): sessionStorage __packBase 가 있으면 그 주소를 저장소로 쓴다(tools/smoke/flow-packs.mjs가 켠다).
+  //   가짜 폰 자료 폴더(Directory.Data)는 opts.fsBase 의 pack-server.py /__fakefs/ 에 둔다(새로 고침해도 남는다).
+  try { const b = sessionStorage.getItem('__packBase'); if (b) window.RUNEE_PACK_BASE = b; } catch { /* 없음 */ }
+  const fsBase = opts.fsBase || null;
+  const fsUrl = (path, kind = '__fakefs') => `${fsBase}/${kind}/DATA/${String(path).replace(/^\/+/, '')}`;
+  const b64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
+  const unb64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+  const must = async res => { if (!res.ok || res.status === 204) throw new Error(`File does not exist (${res.status})`); return res; };
   const KEY = '__phoneCalls';
   const log = (plugin, method, info = {}) => {
     try {
@@ -55,7 +63,38 @@ function install(platform) {
     },
     Share: { async share(o) { log('Share', 'share', { title: o.title, files: (o.files ?? []).length, first: o.files?.[0] }); return { activityType: 'fake' }; } },
     Filesystem: {
-      async writeFile(o) { log('Filesystem', 'writeFile', { path: o.path, base64Chars: String(o.data ?? '').length, directory: o.directory }); return { uri: `file:///fake-cache/${o.path}` }; },
+      async writeFile(o) {
+        if (o.directory === 'DATA' && fsBase) {
+          const body = o.encoding ? String(o.data ?? '') : unb64(String(o.data ?? ''));
+          await must(await fetch(fsUrl(o.path), { method: 'PUT', body }));
+          return { uri: `file:///fake/DATA/${o.path}` };
+        }
+        log('Filesystem', 'writeFile', { path: o.path, base64Chars: String(o.data ?? '').length, directory: o.directory }); return { uri: `file:///fake-cache/${o.path}` };
+      },
+      async getUri(o) { return { uri: `file:///fake/${o.directory || 'DATA'}${o.path ? '/' + o.path : ''}` }; },
+      async mkdir() { return {}; },
+      async readFile(o) {
+        const res = await must(await fetch(fsUrl(o.path), { cache: 'no-store' }));
+        return { data: o.encoding ? await res.text() : b64(new Uint8Array(await res.arrayBuffer())) };
+      },
+      async stat(o) { const res = await must(await fetch(fsUrl(o.path, '__fakefs-stat'), { cache: 'no-store' })); return res.json(); },
+      async rmdir(o) { await must(await fetch(fsUrl(o.path), { method: 'DELETE' })); return {}; },
+      async deleteFile(o) { await must(await fetch(fsUrl(o.path), { method: 'DELETE' })); return {}; },
+      async rename(o) { await must(await fetch(`${fsBase}/__fakefs-rename?from=${encodeURIComponent('DATA/' + o.from)}&to=${encodeURIComponent('DATA/' + o.to)}`, { method: 'POST' })); return {}; },
+      // 폰이 직접 받는 것 흉내: 저장소에서 받아 가짜 자료 폴더에 쓴다. __packFailAfter(남은 그림 수)가 0이 되면 연결이 끊긴 것처럼 실패한다
+      async downloadFile(o) {
+        const left = Number(sessionStorage.getItem('__packFailAfter') ?? 'NaN');
+        if (/\.webp$/.test(o.url) && Number.isFinite(left)) {
+          if (left <= 0) { log('Filesystem', 'downloadFile-cut', { url: o.url }); throw new Error('Error downloading file: Unable to resolve host'); }
+          sessionStorage.setItem('__packFailAfter', String(left - 1));
+        }
+        let res;
+        try { res = await fetch(o.url, { cache: 'no-store' }); } catch (e) { log('Filesystem', 'downloadFile-fail', { url: o.url }); throw new Error('Error downloading file: ' + e.message); }
+        if (!res.ok) throw new Error(`Error downloading file: HTTP ${res.status}`);
+        await must(await fetch(fsUrl(o.path), { method: 'PUT', body: await res.arrayBuffer() }));
+        log('Filesystem', 'downloadFile', { url: o.url.replace(/^.*\/packs\//, ''), directory: o.directory });
+        return { path: `/fake/DATA/${o.path}` };
+      },
     },
     // 백그라운드 위치 기록 서비스 흉내(2026-11-24 app/core/native-track.js가 쓰는 RuneeTrack): 브라우저 위치 읽기(점검 도구가 덮어쓰는 위치)로 점을 모아 두고 drain으로 넘긴다
     RuneeTrack: (() => {
@@ -81,7 +120,8 @@ function install(platform) {
       async requestPermissions() { log('Geolocation', 'requestPermissions'); return { location: 'granted', coarseLocation: 'granted' }; },
     },
   };
-  window.Capacitor = { isNativePlatform: () => true, getPlatform: () => platform, registerPlugin: name => plugins[name] ?? null };
+  window.Capacitor = { isNativePlatform: () => true, getPlatform: () => platform, registerPlugin: name => plugins[name] ?? null,
+    convertFileSrc: uri => (fsBase ? String(uri).replace(/^file:\/\/\/fake\//, `${fsBase}/__fakefs/`) : uri) };
   // 폰 웹뷰는 <a download> 로 파일을 내려받지 못한다 → 앱이 그 길을 쓰면 기록해 둔다(공유 창을 쓰지 않았다는 뜻)
   const click = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function (...args) {
@@ -90,10 +130,10 @@ function install(platform) {
   };
 }
 
-export const fakePhoneSource = (platform = 'android') => `(${install})(${JSON.stringify(platform)})`;
+export const fakePhoneSource = (platform = 'android', opts = {}) => `(${install})(${JSON.stringify(platform)}, ${JSON.stringify(opts)})`;
 
-export async function installFakePhone(page, platform = 'android') {
-  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: fakePhoneSource(platform) });
+export async function installFakePhone(page, platform = 'android', opts = {}) {
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: fakePhoneSource(platform, opts) });
 }
 
 export const readCalls = page => page.eval("JSON.parse(sessionStorage.getItem('__phoneCalls') || '[]')");

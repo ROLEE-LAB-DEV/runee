@@ -29,6 +29,9 @@ const memory = (seed = {}) => {
 };
 const item = id => ITEMS.find(i => i.id === id);
 
+// 이 시험은 옷 그림이 앱 안에 실린 꼴(꾸러미 끔)을 본다. 저장소 주소 설정(pack-config.js)에 따라 흔들리지 않게 끈다.
+globalThis.RUNEE_PACK_BASE = '';
+
 test('새 옷 3벌: 32명 × 5단계 × 서기·달리기 320개 자료와 본그림·지도 3장이 다 있고, 작은 그림(-s)은 싣지 않는다', () => {
   for (const kit of NEW) {
     assert.ok(KITS[kit]?.noSmall, kit);
