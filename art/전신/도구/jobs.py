@@ -164,6 +164,10 @@ def prompt32(i):
     who = (f'an ordinary Korean adult (late twenties to early thirties) with {build}, {HAIR_DESC[P["hair"]]}, {FACE_DESC[P["face"]]}'
            + (', short neatly trimmed stubble on the jaw' if P['beard'] else (', clean-shaven' if P['pre'] == '' else '')) + '.')
     style_ref = 'art/전신/시범-2026-11-22/원본-B/' + ('m' if kind == 'round' else 'w') + f'-{st}-{pose}.png'
+    # 2026-11-29: 마른 남성형 1단계가 여성 시범(w)을 "그대로 맞춰라" 참고로 받아 여성형 몸이 됐다(briefs/그림-마른남성-점검-결과.md).
+    #   마른 남성형 1단계는 다시 그린 남성 몸(slim-short-up 1단계)을 참고로 쓴다.
+    if P['pre'] == '' and kind == 'slim' and st == 1:
+        style_ref = f'art/전신/원본-32/slim-short-up-1-{pose}.png'
     anchor = f'{OUT32}{pid}-1-stand.png'
     # 몸 부피 기준: 시범과 같은 몸(몸 모양1·둥근 = m, 몸 모양2·마른 = w)이면 B안 시범 그림, 아니면 옛 몸 그림(같은 몸 모양·체형·단계)
     same = (P['pre'] == '' and kind == 'round') or (P['pre'] == 'f-' and kind == 'slim')
