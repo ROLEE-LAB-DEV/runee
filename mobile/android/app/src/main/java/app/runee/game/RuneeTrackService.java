@@ -20,21 +20,27 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.ResultReceiver;
+import android.util.SparseArray;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
  * 달리는 동안 화면이 꺼지거나 다른 앱으로 가도 위치를 계속 받는 앞 단계 서비스(foreground service, 위치 종류).
- * 받은 점은 메모리와 기기 안 파일(files/track/current.jsonl)에 이어 쓴다. 앱·서비스 프로세스가 죽었다 다시 살아나면(START_STICKY)
+ * 받은 점은 메모리와 기기 안 파일(no_backup/track/current.jsonl)에 이어 쓴다. 앱·서비스 프로세스가 죽었다 다시 살아나면(START_STICKY)
  * 같은 파일에 이어 쓴다. 화면(웹뷰)은 drain 으로 점을 가져가고, 다시 열리면 recover 로 남은 달리기를 찾는다.
  * 잠금 화면 알림에는 시간·거리를 보인다(거리는 이 서비스가 스스로 센다). 서버로 보내는 것은 없다.
  *
@@ -46,6 +52,8 @@ public class RuneeTrackService extends Service implements LocationListener {
     static final String ACTION_PAUSE = "app.runee.game.TRACK_PAUSE";
     static final String ACTION_RESUME = "app.runee.game.TRACK_RESUME";
     static final String ACTION_STOP = "app.runee.game.TRACK_STOP";
+    static final String EXTRA_START_RESULT = "startResult";
+    static final long WAIT_MS = 3000L;
     private static final String CHANNEL = "runee_track";
     private static final int NOTIFICATION_ID = 7001;
     private static final long NOTIFY_EVERY_MS = 5000L;
@@ -60,9 +68,9 @@ public class RuneeTrackService extends Service implements LocationListener {
     private static volatile long startMs = 0;
     private static long pausedAccumMs = 0;
     private static long pausedSince = 0;
+    private static long lastResumeTs = 0;   // 파일에서 읽은 마지막 재개 시각(정지 표시 없이 꺼진 기록을 이을 때 쓴다)
     private static double distanceM = 0;
     private static double[] lastAccepted = null;
-    private static File file;
 
     // 위치 방식(2026-11-24 GPS 2차): auto = 안드로이드 12+ 퓨즈드(GPS·와이파이·기지국·센서 합침, 첫 신호가 빠르고 도심에서 덜 튐), 없으면 GPS. gps = GPS만(같은 코스 비교용 시험 스위치)
     static final String PREFS = "runee_track";
@@ -71,6 +79,7 @@ public class RuneeTrackService extends Service implements LocationListener {
     private static volatile String providerName = "gps";
     private static RuneeTrackService instance;
     private boolean screenOff = false;
+    private boolean batching = false;
     private String activeProvider = LocationManager.GPS_PROVIDER;
     private boolean receiverOn = false;
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
@@ -78,13 +87,22 @@ public class RuneeTrackService extends Service implements LocationListener {
         public void onReceive(Context context, Intent intent) {
             String action = intent == null ? null : intent.getAction();
             if (Intent.ACTION_SCREEN_OFF.equals(action)) { screenOff = true; reapplyBatching(); }
-            else if (Intent.ACTION_SCREEN_ON.equals(action)) { flushNow(); screenOff = false; reapplyBatching(); }
+            else if (Intent.ACTION_SCREEN_ON.equals(action)) {
+                screenOff = false;
+                flushNow(RuneeTrackService.this::reapplyBatching);
+            }
         }
     };
 
     private LocationManager manager;
+    private File file;
     private BufferedWriter writer;
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final SparseArray<Runnable> pendingFlushes = new SparseArray<>();
+    private int nextFlushCode;
+    private boolean pauseFlushing;
+    private long stoppedAt;
+    private final List<Runnable> afterBoundaryFlush = new ArrayList<>();
     private final Runnable ticker = new Runnable() {
         @Override
         public void run() {
@@ -101,14 +119,30 @@ public class RuneeTrackService extends Service implements LocationListener {
 
     static String currentProvider() { return providerName; }
 
-    static void setMode(Context context, String mode) {
+    private static void setMode(Context context, String mode) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(PREF_MODE, "gps".equals(mode) ? "gps" : "auto").apply();
     }
 
-    /** 밀린 점을 지금 받는다(화면이 켜질 때·정지·종료 때). 묶음 전달이 없는 방식이면 할 일이 없다 */
-    static boolean flush() {
-        RuneeTrackService s = instance;
-        return s != null && s.flushNow();
+    /** 점을 다 받은 뒤 플러그인 스레드를 깨운다. 메인 스레드에서는 기다리지 않는다. */
+    static boolean flushAndWait(long timeoutMs) {
+        if (Looper.myLooper() == Looper.getMainLooper()) return false;
+        CountDownLatch done = new CountDownLatch(1);
+        new Handler(Looper.getMainLooper()).post(() -> {
+            RuneeTrackService service = instance;
+            if (service == null) done.countDown();
+            else service.flushNow(done::countDown);
+        });
+        return await(done, timeoutMs);
+    }
+
+    static boolean await(CountDownLatch done, long timeoutMs) {
+        if (Looper.myLooper() == Looper.getMainLooper()) return false;
+        try {
+            return done.await(timeoutMs, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
     }
 
     static boolean isRunning() { return running; }
@@ -116,12 +150,31 @@ public class RuneeTrackService extends Service implements LocationListener {
     static String lastError() { return error; }
     static String currentId() { return runId; }
     static String currentStartedAt() { return startedAt; }
-    static double currentDistanceM() { return distanceM; }
+    static synchronized double currentDistanceM() { return distanceM; }
 
-    static File trackFile(Context context) {
-        File dir = new File(context.getFilesDir(), "track");
+    private static File legacyTrackFile(Context context) {
+        return new File(context.getFilesDir(), "track/current.jsonl");
+    }
+
+    /** 옛 위치 원본을 백업과 기기 옮기기에서 빠지는 자리로 한 번 옮긴다. */
+    private static synchronized File trackFile(Context context) throws IOException {
+        File dir = new File(context.getNoBackupFilesDir(), "track");
         if (!dir.exists()) dir.mkdirs();
-        return new File(dir, "current.jsonl");
+        File target = new File(dir, "current.jsonl");
+        File old = legacyTrackFile(context);
+        if (!old.exists() || (!target.exists() && old.renameTo(target))) return target;
+        if (!target.exists()) {
+            // 복사가 중간에 끊겨도 옛 원본이 남고, 덜 복사된 파일은 읽히지 않는다.
+            File copy = new File(dir, "current.jsonl.moving");
+            try {
+                Files.copy(old.toPath(), copy.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                if (!copy.renameTo(target)) throw new IOException();
+            } finally {
+                copy.delete();
+            }
+        }
+        old.delete();
+        return target;
     }
 
     /** 점이 든 남은 기록 파일이 있는가(복구·저장·버리기를 기다리는 기록) */
@@ -137,8 +190,8 @@ public class RuneeTrackService extends Service implements LocationListener {
         return saved == null || id.equals(saved.optString("id"));
     }
 
-    /** 새 달리기 상태를 비운다. 이전 파일은 서비스가 실제로 시작된 뒤(ACTION_START)에 지운다(시작에 실패해도 남은 기록을 잃지 않게) */
-    static synchronized void reset(Context context, String id, String iso, long nowMs) {
+    /** 새 달리기 상태를 비운다. no_backup/track/current.jsonl은 서비스가 시작된 뒤에 지운다. */
+    private static synchronized void reset(String id, String iso, long nowMs) {
         POINTS.clear();
         error = null;
         runId = id;
@@ -151,10 +204,10 @@ public class RuneeTrackService extends Service implements LocationListener {
         lastAccepted = null;
     }
 
-    static void discard(Context context) {
-        File f = trackFile(context);
-        if (f.exists()) f.delete();
+    static void discard(Context context) throws IOException {
         synchronized (RuneeTrackService.class) {
+            Files.deleteIfExists(legacyTrackFile(context).toPath());
+            Files.deleteIfExists(trackFile(context).toPath());
             POINTS.clear();
             runId = null;
             startedAt = null;
@@ -165,7 +218,12 @@ public class RuneeTrackService extends Service implements LocationListener {
 
     /** 파일에서 읽은 지난 달리기: { id, startedAt, state: running|paused|ended, points[], pauses[] } */
     static JSONObject readFile(Context context) {
-        File f = trackFile(context);
+        File f;
+        try {
+            f = trackFile(context);
+        } catch (IOException e) {
+            f = legacyTrackFile(context);   // 옮기기를 다시 할 수 있을 때까지 옛 파일에서 복구한다.
+        }
         if (!f.exists() || f.length() == 0) return null;
         JSONObject result = new JSONObject();
         try (BufferedReader reader = new BufferedReader(new FileReader(f))) {
@@ -199,8 +257,13 @@ public class RuneeTrackService extends Service implements LocationListener {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent != null ? intent.getAction() : null;
-        file = trackFile(this);
-        showForeground();
+        long now = System.currentTimeMillis();
+        try {
+            showForeground();
+            file = trackFile(this);
+        } catch (RuntimeException | IOException e) {
+            return failStart(intent, "start-failed");
+        }
         if (action == null) {
             // 시스템이 서비스를 다시 살렸다(START_STICKY): 같은 파일에 이어 쓴다. 이미 끝낸 달리기면 되살리지 않는다.
             JSONObject saved = readFile(this);
@@ -210,34 +273,106 @@ public class RuneeTrackService extends Service implements LocationListener {
             }
             restoreFromFile();
             openWriter();
-            if (!paused) startUpdates();
-        } else if (ACTION_CONTINUE.equals(action)) {
-            restoreFromFile();
-            long now = System.currentTimeMillis();
-            if (paused || pausedSince > 0) { pausedAccumMs += pausedSince > 0 ? now - pausedSince : 0; }
-            pausedSince = 0;
-            paused = false;
-            openWriter();
-            writeLine("{\"type\":\"resume\",\"ts\":" + now + "}");
-            startUpdates();
-        } else if (ACTION_START.equals(action)) {
-            File old = trackFile(this);
-            if (old.exists()) old.delete();   // 서비스가 시작된 지금에야 이전(점 없는) 파일을 정리한다
-            openWriter();
-            long now = startMs > 0 ? startMs : System.currentTimeMillis();
-            writeLine("{\"type\":\"start\",\"id\":" + JSONObject.quote(runId == null ? "" : runId) + ",\"startedAt\":" + JSONObject.quote(startedAt == null ? "" : startedAt) + ",\"ts\":" + now + "}");
-            startUpdates();
+            if (!paused) {
+                startUpdates();
+                if ("denied".equals(error) || "start-failed".equals(error)) return failStart(intent, error);
+            }
+        } else if (ACTION_START.equals(action) || ACTION_CONTINUE.equals(action)) {
+            if (pauseFlushing || stoppedAt > 0) {
+                afterBoundaryFlush.add(() -> beginRun(intent, now));
+            } else if (!beginRun(intent, now)) {
+                return START_NOT_STICKY;
+            }
         } else if (ACTION_PAUSE.equals(action)) {
-            pause();
-        } else if (ACTION_RESUME.equals(action)) {
-            resumeTracking();
+            pause(now);
+        } else if (ACTION_RESUME.equals(action) && paused) {
+            if (pauseFlushing || stoppedAt > 0) afterBoundaryFlush.add(() -> resumeTracking(now));
+            else resumeTracking(now);
         } else if (ACTION_STOP.equals(action)) {
-            writeLine("{\"type\":\"end\",\"ts\":" + System.currentTimeMillis() + "}");
-            stopSelf();
+            stop(now);
         }
         handler.removeCallbacks(ticker);
         handler.post(ticker);
         return START_STICKY;
+    }
+
+    private boolean beginRun(Intent intent, long now) {
+        boolean fresh = ACTION_START.equals(intent.getAction());
+        // 마지막 묶음을 기다리는 동안 이전 파일에 점이 더 들어왔을 수 있다.
+        if (fresh && hasUnresolved(this)) {
+            sendStartResult(intent, "unresolved");
+            if (!running) stopSelf();
+            return false;
+        }
+        setMode(this, intent.getStringExtra("provider"));
+        if (!fresh && running && !paused) {
+            // 이미 기록 중이면 화면만 다시 붙인다. 달리던 구간을 끊지 않는다.
+            sendStartResult(intent, "started");
+            return true;
+        }
+        error = null;
+        if (fresh) reset(intent.getStringExtra("id"), intent.getStringExtra("startedAt"), intent.getLongExtra("requestedAt", now));
+        else restoreFromFile();
+        startUpdates();
+        if ("denied".equals(error) || "start-failed".equals(error)) {
+            failStart(intent, error);
+            return false;
+        }
+        if (fresh) {
+            closeWriter();
+            try {
+                Files.deleteIfExists(legacyTrackFile(this).toPath());
+                Files.deleteIfExists(file.toPath());
+            } catch (IOException e) {
+                failStart(intent, "start-failed");
+                return false;
+            }
+            writeLine("{\"type\":\"start\",\"id\":" + JSONObject.quote(runId == null ? "" : runId) + ",\"startedAt\":" + JSONObject.quote(startedAt == null ? "" : startedAt) + ",\"ts\":" + startMs + "}");
+            if (writer == null || "failed".equals(error)) {
+                failStart(intent, "start-failed");
+                return false;
+            }
+        } else {
+            openWriter();
+            if (pausedSince == 0) {
+                // 정지 표시 없이 앱이 꺼졌다면 마지막 점(재개 뒤 점이 없으면 마지막 재개 시각)부터 쉰 시간으로 남긴다.
+                synchronized (RuneeTrackService.class) {
+                    long lastPoint = POINTS.isEmpty() ? startMs : (long) POINTS.get(POINTS.size() - 1)[3];
+                    pausedSince = Math.max(lastPoint, lastResumeTs);
+                }
+                writeLine("{\"type\":\"pause\",\"ts\":" + pausedSince + "}");
+            }
+            recordResume(now);
+            if (writer == null || "failed".equals(error)) {   // 이어쓰기 줄을 못 썼다: 성공으로 보내지 않는다(모은 점은 파일에 그대로)
+                failStart(intent, "start-failed");
+                return false;
+            }
+            reapplyBatching();
+        }
+        sendStartResult(intent, "started");
+        return true;
+    }
+
+    private int failStart(Intent intent, String reason) {
+        stopUpdates();
+        pauseFlushing = false;
+        stoppedAt = 0;
+        paused = false;
+        afterBoundaryFlush.clear();
+        error = reason;
+        sendStartResult(intent, reason);
+        stopSelf();
+        return START_NOT_STICKY;
+    }
+
+    @SuppressWarnings("deprecation")   // API 26~32에서도 같은 방식으로 결과를 보낸다.
+    private static void sendStartResult(Intent intent, String result) {
+        if (intent == null) return;
+        ResultReceiver receiver = intent.getParcelableExtra(EXTRA_START_RESULT);
+        if (receiver == null) return;
+        Bundle data = new Bundle();
+        data.putString(EXTRA_START_RESULT, result);
+        receiver.send(0, data);
     }
 
     private void showForeground() {
@@ -259,7 +394,7 @@ public class RuneeTrackService extends Service implements LocationListener {
         Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pending = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
-        String text = (paused ? "일시 정지 · " : "") + clock(activeMs()) + " · " + String.format(Locale.US, "%.2f km", distanceM / 1000.0);
+        String text = (paused ? "일시 정지 · " : "") + clock(activeMs()) + " · " + String.format(Locale.US, "%.2f km", currentDistanceM() / 1000.0);
         return builder.setContentTitle("runee 달리기 기록").setContentText(text)
             .setSmallIcon(getApplicationInfo().icon).setContentIntent(pending).setOngoing(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).build();
@@ -276,9 +411,9 @@ public class RuneeTrackService extends Service implements LocationListener {
         return h > 0 ? String.format(Locale.US, "%d:%02d:%02d", h, m, s) : String.format(Locale.US, "%02d:%02d", m, s);
     }
 
-    private static long activeMs() {
+    private long activeMs() {
         if (startMs == 0) return 0;
-        long now = System.currentTimeMillis();
+        long now = stoppedAt > 0 ? stoppedAt : System.currentTimeMillis();
         long paused = pausedAccumMs + (pausedSince > 0 ? now - pausedSince : 0);
         return Math.max(0, now - startMs - paused);
     }
@@ -291,6 +426,7 @@ public class RuneeTrackService extends Service implements LocationListener {
             lastAccepted = null;
             pausedAccumMs = 0;
             pausedSince = 0;
+            lastResumeTs = 0;
             paused = false;
             if (saved == null) return;
             runId = saved.optString("id");
@@ -298,32 +434,51 @@ public class RuneeTrackService extends Service implements LocationListener {
             startMs = saved.optLong("startTs");
             try {
                 org.json.JSONArray events = saved.getJSONArray("events");
+                List<Long> pauseStarts = new ArrayList<>();
                 long from = 0;
                 for (int i = 0; i < events.length(); i++) {
                     JSONObject e = events.getJSONObject(i);
                     String type = e.optString("type");
-                    if (type.equals("pause")) from = e.optLong("ts");
-                    else if (type.equals("resume") && from > 0) { pausedAccumMs += e.optLong("ts") - from; from = 0; }
+                    if (type.equals("pause") || type.equals("end")) {
+                        if (from == 0) from = e.optLong("ts");
+                    } else if (type.equals("resume")) {
+                        lastResumeTs = Math.max(lastResumeTs, e.optLong("ts"));
+                        if (from == 0) continue;
+                        pauseStarts.add(from);
+                        pausedAccumMs += e.optLong("ts") - from;
+                        from = 0;
+                    }
                 }
                 if (from > 0) { paused = true; pausedSince = from; }
                 org.json.JSONArray points = saved.getJSONArray("points");
+                int pauseIndex = 0;
                 for (int i = 0; i < points.length(); i++) {
                     JSONObject p = points.getJSONObject(i);
                     double[] row = { p.getDouble("lat"), p.getDouble("lon"), p.optDouble("acc", 999), p.optLong("t"), p.has("ele") ? p.getDouble("ele") : Double.NaN };
                     POINTS.add(row);
+                    while (pauseIndex < pauseStarts.size() && row[3] > pauseStarts.get(pauseIndex)) {
+                        lastAccepted = null;
+                        pauseIndex++;
+                    }
                     countDistance(row);
                 }
+                if (pauseIndex < pauseStarts.size()) lastAccepted = null;
             } catch (JSONException ignored) { }
         }
     }
 
     private void openWriter() {
+        closeWriter();
         try {
-            if (writer != null) writer.close();
-            writer = new BufferedWriter(new FileWriter(trackFile(this), true));
+            writer = new BufferedWriter(new FileWriter(file, true));
         } catch (IOException e) {
             error = "failed";
         }
+    }
+
+    private void closeWriter() {
+        try { if (writer != null) writer.close(); } catch (IOException ignored) { }
+        writer = null;
     }
 
     private void writeLine(String line) {
@@ -337,15 +492,16 @@ public class RuneeTrackService extends Service implements LocationListener {
 
     private boolean fusedWanted() {
         String mode = getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(PREF_MODE, "auto");
-        if ("gps".equals(mode) || Build.VERSION.SDK_INT < 31 || manager == null) return false;
+        if ("gps".equals(mode) || manager == null) return false;
         try { return manager.getAllProviders().contains(LocationManager.FUSED_PROVIDER) && manager.isProviderEnabled(LocationManager.FUSED_PROVIDER); }
+        catch (SecurityException e) { throw e; }
         catch (RuntimeException e) { return false; }
     }
 
     /** 위치 요청을 (다시) 건다. 퓨즈드가 되면 퓨즈드(화면이 꺼졌으면 묶음 전달), 아니면 GPS */
     private void requestUpdates() {
         try { manager.removeUpdates(this); } catch (RuntimeException ignored) { }
-        if (fusedWanted()) {
+        if (Build.VERSION.SDK_INT >= 31 && fusedWanted()) {
             try {
                 LocationRequest request = new LocationRequest.Builder(1000L)
                     .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
@@ -355,6 +511,7 @@ public class RuneeTrackService extends Service implements LocationListener {
                 manager.requestLocationUpdates(LocationManager.FUSED_PROVIDER, request, getMainExecutor(), this);
                 activeProvider = LocationManager.FUSED_PROVIDER;
                 providerName = "fused";
+                batching = screenOff;
                 return;
             } catch (SecurityException e) {
                 throw e;
@@ -365,16 +522,46 @@ public class RuneeTrackService extends Service implements LocationListener {
         manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, this, Looper.getMainLooper());
         activeProvider = LocationManager.GPS_PROVIDER;
         providerName = "gps";
+        batching = false;
     }
 
     private void reapplyBatching() {
-        if (!running || paused || manager == null || !LocationManager.FUSED_PROVIDER.equals(activeProvider)) return;
+        if (instance != this || !running || paused || stoppedAt > 0 || manager == null || !LocationManager.FUSED_PROVIDER.equals(activeProvider)
+            || batching == screenOff || pendingFlushes.size() > 0) return;
         try { requestUpdates(); } catch (RuntimeException ignored) { }
     }
 
-    boolean flushNow() {
-        if (!running || manager == null || Build.VERSION.SDK_INT < 31 || !LocationManager.FUSED_PROVIDER.equals(activeProvider)) return false;
-        try { manager.requestFlush(LocationManager.FUSED_PROVIDER, this, 0); return true; } catch (RuntimeException e) { return false; }
+    /** 요청, 묶음 수신, 완료 처리는 모두 메인 스레드에서 한다. */
+    private boolean flushNow(Runnable done) {
+        if (!running || manager == null || Build.VERSION.SDK_INT < 31 || !LocationManager.FUSED_PROVIDER.equals(activeProvider)) {
+            handler.post(done);
+            return false;
+        }
+        int code = ++nextFlushCode;
+        pendingFlushes.put(code, done);
+        try {
+            manager.requestFlush(LocationManager.FUSED_PROVIDER, this, code);
+        } catch (RuntimeException e) {
+            pendingFlushes.remove(code);
+            handler.post(done);
+            return false;
+        }
+        handler.postDelayed(() -> finishFlush(code), WAIT_MS);
+        return true;
+    }
+
+    @Override
+    public void onFlushComplete(int requestCode) {
+        finishFlush(requestCode);
+    }
+
+    private void finishFlush(int requestCode) {
+        Runnable done = pendingFlushes.get(requestCode);
+        if (done == null) return;
+        pendingFlushes.remove(requestCode);
+        done.run();
+        // 같이 요청한 묶음도 다 받은 뒤에만 화면 상태에 맞춰 등록을 바꾼다.
+        reapplyBatching();
     }
 
     private void registerScreen() {
@@ -387,12 +574,14 @@ public class RuneeTrackService extends Service implements LocationListener {
 
     private void startUpdates() {
         if (running) return;
-        manager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
-        instance = this;
-        registerScreen();
         try {
+            manager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+            instance = this;
+            registerScreen();
             if (manager == null || !manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
                 error = "gps-off";
+            } else if ("gps-off".equals(error) || "denied".equals(error) || "start-failed".equals(error)) {
+                error = null;
             }
             if (manager != null) {
                 requestUpdates();
@@ -401,37 +590,75 @@ public class RuneeTrackService extends Service implements LocationListener {
         } catch (SecurityException e) {
             error = "denied";
         } catch (RuntimeException e) {
-            error = "failed";
+            error = "start-failed";
         }
     }
 
     private void stopUpdates() {
         if (manager != null) {
-            flushNow();
             try { manager.removeUpdates(this); } catch (RuntimeException ignored) { }
         }
         running = false;
     }
 
-    private void pause() {
-        if (paused) return;
+    private void pause(long now) {
+        if (paused || stoppedAt > 0) return;
         paused = true;
-        pausedSince = System.currentTimeMillis();
+        pausedSince = now;
         writeLine("{\"type\":\"pause\",\"ts\":" + pausedSince + "}");
-        stopUpdates();
+        pauseFlushing = true;
+        flushNow(() -> {
+            if (!pauseFlushing || pausedSince != now) return;
+            pauseFlushing = false;
+            if (stoppedAt == 0) finishBoundary(false);
+        });
         updateNotification();
     }
 
-    private void resumeTracking() {
+    private void stop(long now) {
+        // 웹에서 이미 멈춘 요청이다. 대기 중인 이어서·재개는 실패 응답 없이 버린다.
+        afterBoundaryFlush.clear();
+        if (stoppedAt > 0) return;
+        stoppedAt = now;
+        // 종료를 먼저 남긴다. 이후에는 종료 시각까지의 점만 받는다.
+        // readFile은 종료 줄 뒤에서도 점을 모으고, 웹 복구는 줄 순서 대신 사건 시각을 쓴다.
+        writeLine("{\"type\":\"end\",\"ts\":" + now + "}");
+        flushNow(() -> {
+            if (stoppedAt != now) return;
+            pauseFlushing = false;
+            stoppedAt = 0;
+            finishBoundary(true);
+        });
+    }
+
+    private void finishBoundary(boolean stopping) {
+        // 이어서 요청이 먼저 왔다면 마지막 묶음을 다 쓴 뒤 이어간다.
+        if (stopping || afterBoundaryFlush.isEmpty()) stopUpdates();
+        if (stopping && afterBoundaryFlush.isEmpty()) {
+            paused = false;
+            stopSelf();
+        }
+        List<Runnable> next = new ArrayList<>(afterBoundaryFlush);
+        afterBoundaryFlush.clear();
+        for (Runnable action : next) action.run();
+    }
+
+    private void resumeTracking(long now) {
         if (!paused) return;
-        long now = System.currentTimeMillis();
-        pausedAccumMs += now - pausedSince;
+        recordResume(now);
+        startUpdates();
+        reapplyBatching();
+        updateNotification();
+    }
+
+    private void recordResume(long now) {
+        if (pausedSince > 0) pausedAccumMs += now - pausedSince;
         pausedSince = 0;
         paused = false;
-        lastAccepted = null;   // 정지 동안 움직인 거리는 세지 않는다
+        synchronized (RuneeTrackService.class) {
+            lastAccepted = null;   // 정지 동안 움직인 거리는 세지 않는다.
+        }
         writeLine("{\"type\":\"resume\",\"ts\":" + now + "}");
-        startUpdates();
-        updateNotification();
     }
 
     private static void countDistance(double[] p) {
@@ -461,9 +688,10 @@ public class RuneeTrackService extends Service implements LocationListener {
 
     @Override
     public void onLocationChanged(Location location) {
-        if (paused) return;
+        long time = location.getTime();
+        if (instance != this || !running || (paused && time > pausedSince) || (stoppedAt > 0 && time > stoppedAt)) return;
         double ele = location.hasAltitude() ? location.getAltitude() : Double.NaN;
-        double[] row = { location.getLatitude(), location.getLongitude(), location.hasAccuracy() ? location.getAccuracy() : 999, location.getTime(), ele };
+        double[] row = { location.getLatitude(), location.getLongitude(), location.hasAccuracy() ? location.getAccuracy() : 999, time, ele };
         int index;
         synchronized (RuneeTrackService.class) {
             index = POINTS.size();
@@ -488,17 +716,19 @@ public class RuneeTrackService extends Service implements LocationListener {
 
     @Override
     public void onProviderDisabled(String provider) {
-        if (provider != null && provider.equals(activeProvider)) error = "gps-off";
+        if (running && provider != null && provider.equals(activeProvider)) error = "gps-off";
     }
 
     @Override
     public void onDestroy() {
         handler.removeCallbacks(ticker);
+        pauseFlushing = false;
+        stoppedAt = 0;
+        afterBoundaryFlush.clear();
         stopUpdates();
         if (receiverOn) { try { unregisterReceiver(screenReceiver); } catch (RuntimeException ignored) { } receiverOn = false; }
         if (instance == this) instance = null;
-        try { if (writer != null) writer.close(); } catch (IOException ignored) { }
-        writer = null;
+        closeWriter();
         super.onDestroy();
     }
 

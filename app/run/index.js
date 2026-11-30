@@ -9,21 +9,25 @@ import { createRecorder } from './lib/recorder.js';
 import * as lite from './lib/engine-lite.js';
 import { createMapStore } from './lib/mapstore.js';
 import { canFetchByButton, mapPolicy, mapRequestPlan, setMapPolicy, shouldAutoFetch } from './lib/map-consent.js';
-import { drawScene, fitView, panView, pointAt, zoomView } from './lib/mapdraw.js';
+import { creditOf, drawScene, fitView, panView, pointAt, zoomView } from './lib/mapdraw.js';
 import { loadSprite, prepareFrames, prepareSprite } from './lib/sprite.js';
-import { renderCard, renderStill, renderSticker, STICKER_SIZE, DEFAULT_NUMBERS, shareRoute, defaultMapTheme } from './lib/card.js';
+import { DEFAULT_NUMBERS, shareRoute } from './lib/card.js';
 import { cardCopy as CARD } from '../copy/card.js';
+import { SHARE } from '../copy/share.js';
 import { release as RELEASE_COPY } from '../copy/release.js';
-import { UI_STYLES, styleOf } from '../core/ui-style.js';
-import { UI_STYLE } from '../copy/ui-style.js';
 import { cardSize } from './lib/card-layout.js';
-import { biggestGain, enterImmersive, growthBatteryLine, noticeText, showGrowthMoment } from './lib/growth-moment.js';
+import { enterImmersive, growthBatteryLine, noticeText, showGrowthMoment } from './lib/growth-moment.js';
 import { recentLevelThree, checkRunQuietly, growthFeedback } from './lib/notices.js';
 import { canShareFiles, describeSupport, exportGif, exportPng, exportSticker, exportVideo, shareFiles, suggestFileName } from './lib/export.js';
 import { exportReady, privacySummary, shareCopy, stepForProgress, weekNth } from './lib/share-details.js';
-import { pickScene, sceneIsVisible, sceneLines } from './lib/scenes.js';
+import { buildShareData, createShareFrameRenderer, loadShareFonts, pickTemplate, renderShareSticker, renderShareStill, shareDesign, sharePreviewArea, SHARE_SECONDS } from './lib/share-card.js';
+import { runnerBox, runnerPlacement, usableImage } from './lib/share-design.js';
+import { canvasPoint, editFor, hitBox, limitRunnerHeight, lockupMove, moveBox, reduceShareEdit, rememberShareStyle, snapRunner, stickerEdit } from './lib/share-edit.js';
+import { automaticTitle, PHOTO_PLACES, safeArea } from './lib/share-templates.js';
+import { runOrdinal, SAFE, shareRunLook, stickerTone } from './lib/share-rules.js';
+import { transact } from '../core/run-merge.js';
+import { pickScene, sceneLines } from './lib/scenes.js';
 import { describeDistance, runExclusionLine } from './lib/run-descriptions.js';
-import { resolveRunnerType } from './lib/runner-type.js';
 import { CERT_EXPORT } from '../copy/run-8.js';
 import { shareDays, sync as syncBadges } from '../core/badges.js';
 import { recordDay } from '../core/kst.js';
@@ -45,7 +49,7 @@ import { fixFutureSampleRun, isSampleRouteCandidate, loadSampleRoute, sampleStar
 const samplesUrl = new URL('samples/', import.meta.url);
 const presetUrl = { href: assetUrl('whole/w-1-run.webp') };   // 캐릭터 그림을 못 받을 때 대신 쓰는 전신 그림(2026-11-23: 옛 preset/p01 대체)
 const maps = createMapStore({ baseUrl: new URL('mapdata/', import.meta.url).href });
-const attribution = '© OpenStreetMap contributors';
+// 지도 출처는 지도마다 다르다(2026-11-29): 화면에 보이는 지도에 적힌 출처를 쓴다(mapdraw.js creditOf).
 // replaceChildren/append는 null·false를 글자로 찍어 버린다. 비어 있는 자리는 걸러서 넘긴다.
 const cleanKids = (...items) => items.flat().filter(item => item !== null && item !== undefined && item !== false && item !== '');
 const noRoute = TRACK.noRoute;
@@ -54,7 +58,8 @@ const restArt = new URL('../assets/ui/empty-rest-day.png', import.meta.url);
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mapConsent = RELEASE_COPY.mapConsent;
 const sharePrivacyNotice = '여기서는 전체 길이 보여요. 공유할 때만 출발·도착이 가려져요.';
-const mapLabels = { bundled: '미리 넣어 둔 지도', cache: '저장해 둔 지도', network: '새로 받은 지도', none: '지도 없음' };
+const mapLabels = { bundled: '앱에 넣어 둔 지도', cache: '저장해 둔 지도', network: '새로 받은 지도', none: '지도 없음' };
+const mapDetailLabels = RELEASE_COPY.mapDetail;   // 지도 있음의 두 단계(자리만, 2026-11-29)
 const sourceLabels = { sample: '견본 기록', gpx: '파일로 가져온 기록', gps: '위치 기록', health: '헬스 커넥트 기록' };
 const walkingMessage = '걷기 기록이에요. 성장에는 달리기만 반영돼요.';
 
@@ -153,31 +158,46 @@ function runnerLook(ctx) {
   return { look, petStage: pet.petStage, petWear: pet.petWear ?? null };
 }
 
+export function saveWithLook(run, ctx) {
+  try {
+    return transact(ctx.store, draft => {
+      const result = addRunOnce(draft, run);
+      if (result.error) throw new Error(result.error);
+      if (result.added) {
+        const who = runnerLook(ctx);
+        if (who) draft.set('runLooks', { ...draft.get('runLooks'), [result.run.id]: who });
+      }
+      return result;
+    });
+  } catch {
+    return { added: false, error: '저장 공간이 부족해서 저장하지 못했어요. 공간을 비운 뒤 다시 저장해 주세요.' };
+  }
+}
+
 // 달리기 움직임 컷 8장(캐릭터 방 runFrames, 펫과 함께) → 같은 틀로 다듬은 그림. 첫 컷에 .frames가 붙는다.
 // 컷을 못 받으면 예전처럼 달리기 그림 한 장(그리는 쪽이 위아래로 튕긴다).
-export function runnerSprite(ctx) {   // 내보냄: tools/check-runners.html 점검이 같은 길로 그린다
-  const who = runnerLook(ctx);
+export function runnerSprite(ctx, { forShare = false, withPet = true, who = runnerLook(ctx) } = {}) {
   return Promise.resolve().then(async () => {
-    if (!who) return loadSprite(presetUrl.href);
+    if (!who) return forShare ? null : loadSprite(presetUrl.href);
     // 컷 받기가 한 번 실패해도(일시적 오류) 한 번 더 해 본다
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const frames = await ctx.character?.runFrames?.(who.look, {
-          size: 240, count: 12, outline: false, withPet: true, petStage: who.petStage, petWear: who.petWear,
+          size: forShare ? 400 : 240, count: 12, outline: false, withPet, petStage: who.petStage, petWear: who.petWear,
         });
-        const sprite = frames?.length > 1 && prepareFrames(frames);
+        const sprite = frames?.length > 1 && prepareFrames(frames, forShare ? { maxH: 416, outlinePx: 0 } : undefined);
         if (sprite) return sprite;
       } catch { /* 다시 또는 한 장 그림으로 */ }
     }
-    for (const pose of ['run', 'stand']) {
+    for (const pose of forShare ? ['run'] : ['run', 'stand']) {
       try {
         const image = await ctx.character?.image?.(who.look, pose);
-        if ((image?.naturalWidth ?? image?.width) > 0) return prepareSprite(image);
+        if ((image?.naturalWidth ?? image?.width) > 0) return forShare ? image : prepareSprite(image);
       } catch { /* 다음 */ }
     }
     // 내 캐릭터를 끝내 못 그리면 남의 얼굴(견본 캐릭터)이 아니라 위치 표시만 둔다(2026-11-19: 견본 그림으로 물러서 다른 사람처럼 보이던 문제)
-    return loadSprite(null);
-  }).catch(() => loadSprite(null));
+    return forShare ? null : loadSprite(null);
+  }).catch(() => forShare ? null : loadSprite(null));
 }
 
 function preloadImage(src) {
@@ -190,42 +210,24 @@ function preloadImage(src) {
   });
 }
 
-export async function catEndImages(ctx, id = ctx.pet?.active(ctx.store)?.id) {
+export async function catEndImages(ctx, id = ctx.pet?.active(ctx.store)?.id, who = ctx.petLook?.()) {
   if (!id || (ctx.character?.petPoses ? !ctx.character.petPoses(id).includes('greet-2') : id !== 'pet-cat')) return null;
-  const [sit, rise, greet] = await Promise.all(['sit', 'greet-1', 'greet-2'].map(pose => petEndImage(ctx, id, pose)));
+  const [sit, rise, greet] = await Promise.all(['sit', 'greet-1', 'greet-2'].map(pose => petEndImage(ctx, id, pose, who)));
   return sit && greet ? { sit, rise, greet } : null;
 }
 
-function petEndImage(ctx, id, pose) {
-  const { petStage, petWear } = ctx.petLook?.() ?? {};
+function petEndImage(ctx, id, pose, { petStage, petWear } = {}) {
   return preloadImage(ctx.character?.petImageSrc?.(id, { stage: petStage, wear: petWear, pose }));
 }
 
-async function petFinale(ctx) {
-  const id = runnerLook(ctx)?.look.equipped?.pet;
+async function petFinale(ctx, who) {
+  const id = who?.look.equipped?.pet;
   if (!id) return null;
-  const cat = await catEndImages(ctx, id);
+  const cat = await catEndImages(ctx, id, who);
   if (cat) return cat;
-  const stand = await petEndImage(ctx, id, 'stand');
-  const stage = ctx.petLook?.()?.petStage || 3;
+  const stand = await petEndImage(ctx, id, 'stand', who);
+  const stage = who.petStage || 3;
   return stand ? { stand, scale: ctx.character?.petRuns?.(id) ? [0.34, 0.41, 0.48][stage - 1] : 0.52 } : null;
-}
-
-// 영상 마지막 장면의 서 있는 러너 (없으면 null → 달리기 컷을 쓴다)
-function standingSprite(ctx) {
-  const who = runnerLook(ctx);
-  if (!who) return Promise.resolve(null);
-  return Promise.resolve().then(async () => {
-    const image = await ctx.character?.image?.(who.look, 'stand', { size: 400, outline: false });
-    return image ? prepareSprite(image, { maxH: 400, outlinePx: 8 }) : null;
-  }).catch(() => null);
-}
-
-// 외형 단계 이름(B3 3-3 안 A, core/labels.js). 몸 변화를 숨겼거나 고정했으면 보이는 단계의 이름
-function stageName(ctx) {
-  const who = runnerLook(ctx);
-  const n = who?.look?.bodyChangeVisible === false ? 1 : Math.round(who?.look?.stage || 1);
-  return ctx.labels?.STAGES?.[n - 1]?.name ?? null;
 }
 
 async function waitingRunner(ctx) {
@@ -450,7 +452,8 @@ function importPanel(ctx, signal, openRun, empty = false) {
   function updateButtons() {
     const recording = recorder.state.status === 'recording';
     const paused = recorder.state.status === 'paused';
-    begin.disabled = busy || askingLocation || recoveryHold || Boolean(unsavedGps) || recording || paused;
+    const hasRunToSave = recorder.state.status === 'error' && recorder.hasPoints;
+    begin.disabled = busy || askingLocation || recoveryHold || Boolean(unsavedGps) || recording || paused || hasRunToSave;
     pause.disabled = !recording && !paused;
     pause.textContent = paused ? '이어서 기록' : '일시 정지';
     stop.disabled = !recording && !paused && !recorder.state.points.length;
@@ -483,7 +486,9 @@ function importPanel(ctx, signal, openRun, empty = false) {
     unsubscribe();
     clearInterval(timer);
     // 기록 중이거나 일시 정지 중이면 화면을 옮겨도 이어진다(기록기는 하나뿐이다). 아니면 멈춘다.
-    if (!['recording', 'paused'].includes(recorder.state.status)) { recorder.stop({ check: false }); ctx.ui?.soundHold?.(false); }
+    // 이어서 기록에 실패해 저장할 점이 남은 오류 상태도 그대로 둔다(돌아와서 종료로 저장한다, 2026-11-30 달리기 안정화).
+    const savable = recorder.state.status === 'error' && recorder.hasPoints;
+    if (!['recording', 'paused'].includes(recorder.state.status) && !savable) { recorder.stop({ check: false }); ctx.ui?.soundHold?.(false); }
   }, { once: true });
   document.addEventListener('visibilitychange', () => {
     if (geo?.background) return;   // 폰 앱은 화면이 꺼져도 서비스가 계속 기록하므로 멈추지 않는다
@@ -557,7 +562,7 @@ function importPanel(ctx, signal, openRun, empty = false) {
 
   function save(run, notices = [], opts = {}) {
     if (signal.aborted) return;
-    const result = addRunOnce(ctx.store, run);
+    const result = saveWithLook(run, ctx);
     if (result.error) {
       noticeStrip.show(notices);
       if (run.source === 'gps') {
@@ -683,7 +688,7 @@ function todayMap({ route, requestPoints, coarsePoints }, ctx, signal, controls,
   const context = canvas.getContext('2d');
   const source = badge('지도 자료 확인 중');
   const message = h('p', { class: 'j4-caption', role: 'status' });
-  const credit = h('small', { class: 'j4-caption', hidden: true }, attribution);
+  const credit = h('small', { class: 'j4-caption', hidden: true }, creditOf(null));
   const mapButton = button('이 근처 지도 받기', toggleMapRequest, 'sm');
   const consentHint = h('p', { class: 'j4-caption' }, mapConsent);
   const consent = h('div', { class: 'j4-map-consent', hidden: true }, mapButton, consentHint);
@@ -933,6 +938,9 @@ function todayMap({ route, requestPoints, coarsePoints }, ctx, signal, controls,
     }
     map = data;
     source.textContent = mapLabels[mapSource];
+    source.dataset.detail = map?.detail ?? '';
+    if (map?.detail && mapDetailLabels[map.detail]) source.title = `${mapLabels[mapSource]} · ${mapDetailLabels[map.detail]}`;
+    credit.textContent = creditOf(map);
     credit.hidden = !map;
     message.textContent = text;
     playback.redraw();
@@ -1252,7 +1260,7 @@ const formats = {
   png: { kind: '이미지', encode: exportPng },
   video: { kind: '영상', encode: exportVideo },
   gif: { kind: 'GIF', encode: exportGif },
-  sticker: { kind: CARD.stickerKind, encode: exportSticker },   // 투명 PNG: 내 사진 위에 얹는 러너 스티커
+  sticker: { kind: CARD.stickerKind, encode: exportSticker },
 };
 
 function fileSize(bytes) {
@@ -1275,22 +1283,52 @@ export function logCard(store, run, kind, now = new Date()) {
 
 const destinations = { story: '스토리 9:16', feed: '피드 4:5', square: '정사각 1:1' };
 
+async function readSharePhoto(file) {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const k = 2160 / Math.max(bitmap.width, bitmap.height);
+  if (k >= 1) return bitmap;
+  try {
+    const canvas = h('canvas', {
+      width: Math.max(1, Math.round(bitmap.width * k)), height: Math.max(1, Math.round(bitmap.height * k)),
+    });
+    const context = canvas.getContext('2d');
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  } finally {
+    bitmap.close();
+  }
+}
+
 function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) {
   const back = actionIcon('back', '오늘의 훈련으로', () => ctx.navigate('run', { runId: run.id }));
   const hasRoute = prepared.ok && prepared.totalM > 0;
   const defaultHideEnds = ctx.store.get('settings')?.hideRouteEnds !== false;
-  const stats = isSampleRoute ? computeStats(prepared) : hasRoute ? runStats(run, prepared) : null;
   const mapPlan = hasRoute ? runMapRoutes(run, prepared, defaultHideEnds) : null;
   let autoFetch = null;
   const autoFetchOnce = () => autoFetch ??= maps.getMapFor(mapPlan.requestPoints,
     { allowNetwork: true, coarsePoints: mapPlan.coarsePoints, signal });
-  const defaultScene = stats ? savedScene(run, prepared, stats, ctx.store,
-    shareRoute(run, prepared, { hideEndsM: defaultHideEnds ? 200 : 0 })) : null;
-  const canvas = h('canvas', { width: 540, height: 960, role: 'img', 'aria-label': '공유할 미니맵 인증 미리보기' });
+  const previewSize = kind => kind === 'feed' ? [272, 340] : cardSize(kind).map(length => length / 4);
+  const [previewWidth, previewHeight] = previewSize('story');
+  const canvas = h('canvas', { width: previewWidth, height: previewHeight, role: 'img', 'aria-label': SHARE.preview });
   const context = canvas.getContext('2d');
-  const nickname = h('input', {
+  const frames = createShareFrameRenderer();
+  const runnerNotice = h('p', { class: 'j4-caption', role: 'status', hidden: true }, SHARE.runnerLoading);
+  const stickerOptions = Object.entries(SHARE.stickers).map(([tone, label]) => {
+    const sample = h('span', {});
+    const control = h('button', { type: 'button', class: 'j4-sticker', 'data-tone': tone,
+      onclick: () => chooseStickerTone(tone) }, sample, h('span', {}, label));
+    return { tone, control, sample };
+  });
+  const stickerPreviews = h('div', { class: 'j4-stickers', role: 'group', 'aria-label': SHARE.lettering, hidden: true },
+    stickerOptions.map(({ control }) => control));
+  const title = h('input', {
     type: 'text', class: 'j4-input', maxlength: 24, value: '', autocomplete: 'off', oninput: changed,
   });
+  const hideTitle = switchRow(SHARE.hideTitle, false, changed);
+  const photoInput = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: choosePhoto });
+  const photoMessage = h('p', { class: 'j4-caption', role: 'status' });
+  const photoButton = h('button', { type: 'button', class: 'rn-chip', onclick: togglePhoto }, SHARE.addPhoto);
   const ends = switchRow('출발·도착 가리기 · 약 200m', defaultHideEnds, routeChanged);
   const sheetEnds = switchRow('출발·도착 가리기', defaultHideEnds, () => {
     ends.input.checked = sheetEnds.input.checked;
@@ -1309,6 +1347,8 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   const privacyLink = h('button', { type: 'button', class: 'j4-privacy-link',
     'aria-haspopup': 'dialog', onclick: () => sheet.showModal() });
   const privacyMessage = h('p', { class: 'j4-caption', role: 'status' });
+  const hiddenRouteNotice = h('button', { type: 'button', class: 'j4-privacy-link', hidden: true,
+    'aria-haspopup': 'dialog', onclick: () => sheet.showModal() }, SHARE.hiddenRoute);
   const previewMapMessage = h('p', { class: 'j4-caption', role: 'status' });
   const support = h('p', { class: 'j4-caption', hidden: true }, describeSupport());
   const progress = h('progress', { max: 1, value: 0, 'aria-label': '인증 만드는 중' });
@@ -1320,21 +1360,20 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   const result = h('div', { class: 'j4-result' });
   const save = button([icon('download'), '저장'], () => useFile('save'), 'lg');
   const share = button([icon('share'), '공유하기'], () => useFile('share'), 'primary lg');
-  const history = (ctx.store.get('history') ?? []).findLast(entry => entry.runId === run.id);
-  const biggest = biggestGain(history?.gains, ctx.labels?.STATS ?? STATS);
-  // 공유 그림에는 결과가 있을 때만("러너가 한 뼘 자랐어요"). "성장 반영 전" 같은 앱 안 상태 글씨는 넣지 않는다.
-  const growth = biggest ? { label: CARD.grew, value: `${biggest.label} ▲${biggest.value.toFixed(1)}` } : null;
-  const thisWeekNth = weekNth(ctx.store.get('runs'), run);
+  const stickerShareHint = h('p', { class: 'j4-caption j4-sticker-hint', hidden: true }, SHARE.stickerShareHint);
+  const runs = ctx.store.get('runs');
+  const thisWeekNth = weekNth(runs, run);
+  const runNth = runOrdinal(runs, run.id);
+  const who = shareRunLook(ctx.store.get('runLooks'), run.id, () => runnerLook(ctx));
+  const originalStyle = ctx.store.get('settings')?.shareStyle ?? {};
+  let shareStyle = originalStyle;
   // 보이는 숫자(기본 거리·시간, 페이스는 끔). 한 번 켜면 설정을 기억한다.
   let numbers = { ...DEFAULT_NUMBERS, ...(ctx.store.get('settings')?.cardNumbers ?? {}) };
-  const runnerType = resolveRunnerType(ctx);
+  numbers.pace = shareStyle.pace ?? numbers.pace;
   const saved = new Map();
-  const mapState = { map: null, sprite: null, stand: null, petEnd: null, medal: null };
+  const mapState = { map: null, sprite: null, stickerRunner: null, petEnd: null, medal: null };
   let mapRequest;
-  let fadeFrame;
-  let mapOpacity = 1;
   let route;
-  let scene;
   let job;
   let frozen;
   let spriteReady = false;
@@ -1342,33 +1381,442 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   let sharing = false;
   let destination = 'story';
   let format = 'png';
+  let photo = null;
+  let photoRequest = 0;
+  let chosenTemplate = null;
+  let edits = {};
+  let selectedRunner = false;
+  let gesture;
+  let previewDesign;
+  let runnerTimer;
   // 상점에서 산 인증 틀·미니맵 테마. 가진 것만 고를 수 있고, 안 고르면 지금 모습 그대로다(store 'skins').
   const inventory = ctx.store.get('inventory');
   const owned = ownedSkinIds(inventory);
   let skins = resolveSkins(ctx.store.get('skins'), inventory);
-  // 인증 스타일(2026-11-22): 기본은 지금 고른 화면 스타일, 이 화면에서 이번 인증만 바꿔 볼 수 있다(저장하지 않음)
-  let cardStyle = styleOf(ctx.store.get('settings'));
 
   function makeSpec() {
+    const sprite = format === 'sticker' ? mapState.stickerRunner : mapState.sprite;
     return {
-      run, route, scene, map: mapState.map, style: cardStyle, theme: skins.theme === 'default' ? defaultMapTheme(cardStyle) : themeName(skins.theme), frame: skins.frame, numbers, weekNth: thisWeekNth, nickname: nickname.value.trim(), medalMark: medalMark?.input.checked ? mapState.medal : null, growth, runnerType, isSampleRoute,
+      run, route, map: mapState.map, theme: skins.theme === 'default' ? 'default' : themeName(skins.theme),
+      frame: skins.frame, numbers, runNth, weekNth: thisWeekNth, medalMark: medalMark?.input.checked ? mapState.medal : null, isSampleRoute,
       size: cardSize(destination),
-      character: { img: mapState.sprite, stand: mapState.stand, petEnd: mapState.petEnd }, stageName: stageName(ctx),
+      character: { img: sprite, solo: sprite, petEnd: mapState.petEnd },
       options: { showPlace: !hideNames.input.checked },
+      reducedMotion: reducedMotion(),
+      title: title.value, hideTitle: hideTitle.input.checked, photo, template: selectedTemplate(),
+      edit: format === 'sticker' ? currentStickerEdit() : gesture?.draft ?? currentEdit().value,
+      stickerTone: stickerTone(shareStyle.stickerTone),
     };
   }
 
-  const playback = createPlayback({ signal, draw(t, playing) {
+  function selectedTemplate() {
+    return chosenTemplate ?? pickTemplate({ route, photo, remembered: shareStyle.template });
+  }
+
+  function currentEdit() {
+    return editFor(edits, selectedTemplate(), shareStyle);
+  }
+
+  function currentStickerEdit() {
+    return stickerEdit(shareStyle, currentEdit().value.flip);
+  }
+
+  function remember(patch) {
+    shareStyle = rememberShareStyle(shareStyle, patch);
+    ctx.store.set('settings', { ...(ctx.store.get('settings') ?? {}), shareStyle });
+  }
+
+  function chooseStickerTone(tone) {
+    if (tone === stickerTone(shareStyle.stickerTone)) return;
+    remember({ stickerTone: tone });
+    const previous = saved.get('sticker');
+    if (previous) {
+      for (const { url } of previous.files) URL.revokeObjectURL(url);
+      saved.delete('sticker');
+    }
+    result.replaceChildren();
+    stopExport();
+    paintStickerTone(tone);
+  }
+
+  function editShare(action) {
+    endGesture();
+    const template = selectedTemplate();
+    const previous = currentEdit().value;
+    const next = reduceShareEdit(edits, template, action, action.type === 'reset' ? originalStyle : shareStyle);
+    if (next === edits) return;
+    edits = next;
+    const { value } = currentEdit();
+    const preferences = {};
+    for (const key of ['lettering', 'petHidden']) {
+      if (previous[key] !== value[key]) preferences[key] = value[key];
+    }
+    if (previous.runnerSize !== value.runnerSize || previous.runnerHidden !== value.runnerHidden) {
+      preferences.runnerSize = value.runnerHidden ? 'none' : value.runnerSize;
+    }
+    if (Object.keys(preferences).length) remember(preferences);
+    if (format !== 'png' && format !== 'sticker') {
+      playback.pause();
+      playback.seek(1);
+    }
+    changed();
+  }
+
+  async function choosePhoto() {
+    const file = photoInput.files?.[0];
+    if (!file) return;
+    photoInput.value = '';
+    const request = ++photoRequest;
+    photoMessage.textContent = '';
+    let image;
+    try {
+      image = await readSharePhoto(file);
+    } catch {
+      if (request === photoRequest && !signal.aborted) photoMessage.textContent = SHARE.photoError;
+      return;
+    }
+    if (request !== photoRequest || signal.aborted) {
+      image.close?.();
+      return;
+    }
+    photo?.close?.();
+    photo = image;
+    chosenTemplate = 'photo';
+    changed();
+  }
+
+  function togglePhoto() {
+    if (!photo) {
+      photoInput.click();
+      return;
+    }
+    photoRequest++;
+    photo.close?.();
+    photo = null;
+    chosenTemplate = null;
+    photoMessage.textContent = '';
+    changed();
+  }
+
+  const templateChips = Object.entries(SHARE.chips).map(([key, label]) => h('button', {
+    type: 'button', class: 'rn-chip', 'data-template': key, onclick: () => {
+      if (key === 'photo' && !photo) {
+        photoInput.click();
+        return;
+      }
+      if (chosenTemplate === key) return;
+      chosenTemplate = key;
+      if (key !== 'photo') remember({ template: key });
+      changed();
+    },
+  }, label));
+  const stillControls = h('div', { class: 'j4-stack j4-still-controls' },
+    h('div', { class: 'j4-still-row' }, photoButton,
+      h('div', { class: 'rn-chips', role: 'group', 'aria-label': SHARE.templateLabel }, templateChips)),
+    photoInput, photoMessage,
+    h('div', { class: 'j4-title-row' }, h('label', { class: 'j4-title-input' }, SHARE.title, title), hideTitle.row),
+    h('div', { class: 'rn-chips', role: 'group', 'aria-label': SHARE.suggestionsLabel },
+      SHARE.suggestions.map(text => h('button', { type: 'button', class: 'rn-chip', onclick: () => {
+        title.value = text;
+        changed();
+      } }, text))));
+
+  const editChip = (label, onclick) => h('button', { type: 'button', class: 'rn-chip', onclick }, label);
+  const patchEdit = patch => editShare({ type: 'change', patch });
+  const undo = editChip(SHARE.undo, () => editShare({ type: 'undo' }));
+  const reset = editChip(SHARE.reset, () => editShare({ type: 'reset' }));
+  const editHistory = h('div', { class: 'j4-edit-history' }, undo, reset);
+  const editRunner = editChip(SHARE.editRunner, () => {
+    selectedRunner = true;
+    playback.pause();
+    playback.seek(1);
+    refreshEditTools();
+    (petToggle.hidden ? flip : petToggle).focus();
+  });
+  const petToggle = editChip(SHARE.removePet, () => patchEdit({ petHidden: !currentEdit().value.petHidden }));
+  const flip = editChip(SHARE.flipRunner, () => patchEdit({ flip: !currentEdit().value.flip }));
+  const runnerToggle = editChip(SHARE.removeRunner, () => {
+    selectedRunner = true;
+    const { runnerHidden, runnerSize } = currentEdit().value;
+    patchEdit({ runnerHidden: !runnerHidden, runnerSize: runnerSize === 'none' ? null : runnerSize });
+  });
+  const home = editChip(SHARE.homeRunner, () => editShare({ type: 'home' }));
+  const directions = Object.entries({ up: ['↑', 0, -18], down: ['↓', 0, 18],
+    left: ['←', -18, 0], right: ['→', 18, 0] }).map(([key, [arrow, x, y]]) => {
+    const control = editChip(arrow, () => nudgeRunner(x, y));
+    control.setAttribute('aria-label', SHARE.directions[key]);
+    return control;
+  });
+  const nudges = h('div', { class: 'j4-edit-nudges', role: 'group', 'aria-label': SHARE.moveRunner },
+    editChip(SHARE.bigger, () => nudgeRunner(0, 0, 1.1)),
+    editChip(SHARE.smaller, () => nudgeRunner(0, 0, 1 / 1.1)), directions);
+  const runnerTools = h('div', { class: 'j4-edit-tools', role: 'group', 'aria-label': SHARE.editTools },
+    h('div', { class: 'rn-chips' }, editRunner, petToggle, flip, runnerToggle, home), nudges);
+  const arrangement = editGroup(SHARE.arrangement, SHARE.arrangements, 'layout');
+  const lettering = editGroup(SHARE.lettering, SHARE.letters, 'lettering');
+  const sizes = editGroup(SHARE.runnerSize, SHARE.runnerSizes, 'runnerSize',
+    key => patchEdit({ runnerSize: key, runnerHidden: key === 'none', runnerHeight: null }));
+  const nextPlace = editChip(SHARE.nextPlace, () => {
+    const { photoPlace } = currentEdit().value;
+    patchEdit({ photoPlace: (photoPlace + 1) % PHOTO_PLACES.length, lockupX: null, lockupY: null });
+  });
+  const photoTools = h('div', { class: 'j4-stack j4-lockup-tools' }, nextPlace, lettering.row, sizes.row);
+  const stickerSizes = editGroup(SHARE.runnerSize, SHARE.runnerSizes, 'runnerSize', runnerSize => {
+    remember({ runnerSize });
+    changed();
+  });
+  const stickerPet = editChip(SHARE.addPet, () => {
+    remember({ petHidden: !currentStickerEdit().petHidden });
+    changed();
+  });
+  const stickerFlip = editChip(SHARE.flipRunner, () => patchEdit({ flip: !currentEdit().value.flip }));
+  const stickerTools = h('div', { class: 'j4-stack j4-sticker-tools', hidden: true },
+    stickerSizes.row, h('div', { class: 'rn-chips' }, stickerPet, stickerFlip));
+
+  function editGroup(label, choices, field, pick = key => patchEdit({ [field]: key })) {
+    const buttons = Object.entries(choices).map(([key, text]) => {
+      const control = editChip(text, () => pick(key));
+      return { key, control };
+    });
+    return {
+      row: h('div', { class: 'j4-stack' }, h('h3', { class: 'rn-h3' }, label),
+        h('div', { class: 'rn-chips', role: 'group', 'aria-label': label }, buttons.map(({ control }) => control))),
+      paint(edit) {
+        for (const { key, control } of buttons) control.setAttribute('aria-pressed', String(edit[field] === key));
+      },
+    };
+  }
+
+  function refreshEditTools() {
+    const { value, past } = currentEdit();
+    const sticker = format === 'sticker';
+    const photoPanel = selectedTemplate() === 'photo';
+    const open = selectedRunner && !value.runnerHidden;
+    const defaults = editFor({}, selectedTemplate(), originalStyle).value;
+    undo.disabled = !past.length;
+    reset.disabled = Object.keys(defaults).every(key => value[key] === defaults[key]);
+    const hasRunner = usableImage(mapState.sprite) && (!photoPanel || !previewDesign || Boolean(runnerLayer(previewDesign)));
+    editRunner.hidden = value.runnerHidden || open || !spriteReady || !hasRunner;
+    petToggle.hidden = !open || !mapState.petEnd;
+    petToggle.textContent = value.petHidden ? SHARE.addPet : SHARE.removePet;
+    flip.setAttribute('aria-pressed', String(value.flip));
+    flip.hidden = nudges.hidden = !open;
+    home.hidden = !open && (!photoPanel || value.lockupX == null);
+    nudges.setAttribute('aria-label', photoPanel ? SHARE.moveLockup : SHARE.moveRunner);
+    runnerToggle.hidden = photoPanel || (!open && !value.runnerHidden);
+    runnerToggle.textContent = value.runnerHidden ? SHARE.addRunner : SHARE.removeRunner;
+    arrangement.paint(value);
+    lettering.paint(value);
+    const choice = previewDesign?.photoChoice;
+    sizes.paint({ runnerSize: value.runnerHidden || (choice?.allBusy && value.runnerSize !== 'small') ? 'none' : 'small' });
+    runnerTools.hidden = sticker;
+    stickerTools.hidden = !sticker;
+    if (sticker) {
+      const edit = currentStickerEdit();
+      const shown = usableImage(mapState.stickerRunner) && edit.runnerSize !== 'none';
+      stickerSizes.paint({ runnerSize: edit.runnerSize === 'none' ? 'none' : 'small' });
+      stickerPet.hidden = !shown || !mapState.petEnd;
+      stickerPet.textContent = edit.petHidden ? SHARE.addPet : SHARE.removePet;
+      stickerFlip.hidden = !shown;
+      stickerFlip.setAttribute('aria-pressed', String(edit.flip));
+    }
+    photoTools.hidden = !photoPanel || sticker;
+    arrangement.row.hidden = photoPanel;
+  }
+
+  const previewSpec = spec => ({ ...spec, size: [canvas.width, canvas.height] });
+  const runnerLayer = design => design?.layers.find(layer => layer.id === 'runner' && layer.kind === 'character');
+  const centerOf = box => ({ x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 });
+
+  function editedRunner(base, design, delta, factor, anchor, snapping) {
+    const layer = runnerLayer(design);
+    const box = runnerBox(layer);
+    const spec = previewSpec(makeSpec());
+    const area = safeArea(spec.size);
+    const center = centerOf(box);
+    const patch = {};
+    let nextBox = box;
+    let offset = design.runnerOffset;
+    if (factor !== 1) {
+      const height = runnerPlacement(layer).height;
+      const nextHeight = limitRunnerHeight(height * factor, layer.defaultHeight ?? layer.height);
+      if (nextHeight !== height) {
+        patch.runnerHeight = nextHeight;
+        const resized = shareDesign(buildShareData({ ...spec, edit: { ...base, ...patch } }), spec.size);
+        nextBox = runnerBox(runnerLayer(resized));
+        offset = resized.runnerOffset;
+        const nextCenter = centerOf(nextBox);
+        const scale = nextHeight / height - 1;
+        delta = { x: delta.x + center.x - nextCenter.x + (center.x - anchor.x) * scale,
+          y: delta.y + center.y - nextCenter.y + (center.y - anchor.y) * scale };
+      }
+    }
+    const moved = snapping ? snapRunner(nextBox, delta, area) : moveBox(nextBox, delta, 1080, area.h);
+    return { patch: { ...patch, runnerX: offset.x + moved.x, runnerY: offset.y + moved.y }, guide: moved.guide };
+  }
+
+  function nudgeRunner(x, y, factor = 1) {
+    const spec = previewSpec(makeSpec());
+    const design = shareDesign(buildShareData(spec), spec.size);
+    const box = runnerBox(runnerLayer(design));
+    if (design.photoChoice) {
+      const area = safeArea(spec.size);
+      if (factor === 1) patchEdit(lockupMove(design.photoChoice, moveBox(design.lockupBox, { x, y }, 1080, area.h), area.h));
+      else if (box) {
+        const layer = runnerLayer(design);
+        patchEdit({ runnerHeight: limitRunnerHeight(layer.height * factor, layer.defaultHeight) });
+      }
+    } else if (box) patchEdit(editedRunner(currentEdit().value, design, { x, y }, factor, centerOf(box), false).patch);
+  }
+
+  function pointerPoint(event) {
+    return canvasPoint(event, canvas.getBoundingClientRect(), sharePreviewArea(previewSpec(makeSpec())));
+  }
+
+  function touchPair(points) {
+    const [a, b = a] = points.values();
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, span: Math.hypot(a.x - b.x, a.y - b.y) };
+  }
+
+  function rebaseGesture() {
+    gesture.start = touchPair(gesture.points);
+    gesture.base = gesture.draft;
+    gesture.design = previewDesign;
+  }
+
+  function endGesture() {
+    if (!gesture) return;
+    const { points } = gesture;
+    gesture = null;
+    for (const id of points.keys()) if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+    refreshActions();
+  }
+
+  function startDrag(event) {
+    if (event.button !== 0 || job || sharing || !previewDesign) return;
+    const point = pointerPoint(event);
+    if (!gesture) {
+      const box = runnerBox(runnerLayer(previewDesign));
+      const kind = hitBox(previewDesign.lockupBox, point) ? 'lockup'
+        : spriteReady && hitBox(box, point) ? 'runner' : null;
+      if (!kind) return;
+      playback.pause();
+      gesture = { kind, points: new Map(), draft: currentEdit().value, dragged: false, guide: null };
+      refreshActions();
+    } else if (gesture.points.size >= 2 || !runnerLayer(previewDesign)) return;
+    gesture.points.set(event.pointerId, point);
+    canvas.setPointerCapture(event.pointerId);
+    rebaseGesture();
+  }
+
+  function moveDrag(event) {
+    if (!gesture?.points.has(event.pointerId)) return;
+    gesture.points.set(event.pointerId, pointerPoint(event));
+    const point = touchPair(gesture.points);
+    const { start, base, design, kind } = gesture;
+    const delta = { x: point.x - start.x, y: point.y - start.y };
+    const threshold = 4 * 1080 / canvas.getBoundingClientRect().width;
+    if (!gesture.dragged && Math.max(Math.hypot(delta.x, delta.y), Math.abs(point.span - start.span)) < threshold) return;
+    if (!gesture.dragged) {
+      confirmed.checked = false;
+      clearResults();
+      frozen = null;
+    }
+    gesture.dragged = true;
+    const area = safeArea([canvas.width, canvas.height]);
+    let patch;
+    if (kind === 'runner') {
+      const result = editedRunner(base, design, delta, start.span > 0 ? point.span / start.span : 1, start, true);
+      patch = result.patch;
+      gesture.guide = result.guide;
+    } else if (start.span > 0) {
+      const layer = runnerLayer(design);
+      patch = layer ? { runnerHeight: limitRunnerHeight(layer.height * point.span / start.span, layer.defaultHeight) } : {};
+    } else {
+      const moved = snapRunner(design.lockupBox, delta, area);
+      patch = lockupMove(design.photoChoice, moved, area.h);
+      gesture.guide = moved.guide;
+    }
+    gesture.draft = { ...base, ...patch };
+    playback.redraw();
+  }
+
+  function finishDrag(event) {
+    if (!gesture?.points.has(event.pointerId)) return;
+    if (event.type !== 'pointerup') {
+      endGesture();
+      playback.redraw();
+      return;
+    }
+    moveDrag(event);
+    gesture.points.delete(event.pointerId);
+    if (gesture.points.size) {
+      rebaseGesture();
+      return;
+    }
+    const { draft, dragged, kind } = gesture;
+    endGesture();
+    if (kind === 'runner' || (kind === 'lockup' && runnerLayer(previewDesign))) {
+      selectedRunner = true;
+      refreshEditTools();
+    }
+    if (dragged) patchEdit(draft);
+    playback.redraw();
+  }
+  for (const [type, handle] of Object.entries({ pointerdown: startDrag, pointermove: moveDrag,
+    pointerup: finishDrag, pointercancel: finishDrag, lostpointercapture: finishDrag })) {
+    canvas.addEventListener(type, handle, { signal });
+  }
+
+  function drawEditGuides(spec) {
+    if (!gesture?.dragged) return;
+    const area = sharePreviewArea(spec);
+    context.save();
+    if (canvas.height / canvas.width === 16 / 9) {
+      context.fillStyle = 'rgba(31, 36, 46, .21)';
+      context.fillRect(0, 0, canvas.width, canvas.height * SAFE.top);
+      context.fillRect(0, canvas.height * SAFE.bottom, canvas.width, canvas.height * (1 - SAFE.bottom));
+    }
+    if (gesture.guide != null) {
+      const x = area.x + gesture.guide * area.scale;
+      context.strokeStyle = '#72efff';
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(x, 0);
+      context.lineTo(x, canvas.height);
+      context.stroke();
+    }
+    context.restore();
+  }
+
+  function refreshStillControls() {
+    const template = selectedTemplate();
+    const sticker = format === 'sticker';
+    stillControls.hidden = sticker;
+    canvas.hidden = sticker;
+    stickerPreviews.hidden = !sticker;
+    stickerShareHint.hidden = !sticker;
+    replay.hidden = format === 'png' || sticker || reducedMotion();
+    title.placeholder = template === 'photo' ? '' : automaticTitle(run);
+    photoButton.textContent = photo ? SHARE.removePhoto : SHARE.addPhoto;
+    for (const chip of templateChips) chip.setAttribute('aria-pressed', String(chip.dataset.template === template));
+    hiddenRouteNotice.hidden = sticker || !(route?.allHidden || route?.hideAll);
+    privacyLink.hidden = !privacyLink.textContent || !hiddenRouteNotice.hidden;
+    refreshEditTools();
+    numberControls.paint();
+  }
+
+  const playback = createPlayback({ signal, seconds: SHARE_SECONDS, onPlay: endGesture, draw(t) {
     if (!context || signal.aborted) return;
     try {
-      const spec = frozen ?? makeSpec();
-      const frame = {
-        ...spec, size: [canvas.width, canvas.height],
-        options: { ...spec.options, mapOpacity: frozen ? 1 : mapOpacity, reducedMotion: reducedMotion(), showKmNumbers: playing },
-      };
-      if (format === 'sticker') drawStickerPreview(context, frame, canvas);
-      else if (t === 1 && format === 'png') renderStill(context, frame);
-      else renderCard(context, frame, t);
+      const spec = format === 'sticker' ? makeSpec() : frozen ?? makeSpec();
+      const frame = { ...previewSpec(spec), reducedMotion: reducedMotion() };
+      previewDesign = null;
+      if (format === 'sticker') drawStickerPreview(spec);
+      else if (format === 'png' || gesture || t === 1 || frame.reducedMotion) previewDesign = renderShareStill(context, frame);
+      else frames.forSpec(frame).draw(context, t);
+      if (previewDesign?.photoChoice && !gesture) refreshEditTools();
+      drawEditGuides(frame);
     } catch (error) {
       leaveImmersive();
       throw error;
@@ -1378,9 +1826,6 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
 
   function routeChanged() {
     mapRequest?.abort();
-    if (fadeFrame !== undefined) cancelAnimationFrame(fadeFrame);
-    fadeFrame = undefined;
-    mapOpacity = 1;
     const distance = Number(meters.value);
     ends.input.disabled = !hasRoute || hideAll.input.checked;
     sheetEnds.input.disabled = ends.input.disabled;
@@ -1394,19 +1839,14 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     }) : null;
     // 안내 글은 실제로 가려지는 반경과 같게 쓴다(예전에는 "약 200m"라 적고 실제는 290m로 가려졌다)
     ends.label.textContent = `출발·도착 가리기 · 약 ${ends.input.checked && route?.radiusM ? Math.ceil(route.radiusM / 10) * 10 : distance}m`;
-    scene = sceneIsVisible(defaultScene?.scene, route) ? defaultScene.scene
-      : stats && pickScene(stats, prepared, { ...defaultScene.options, visible: route });
     const hidden = route?.hiddenM > 0 || route?.allHidden;
     privacyLink.textContent = privacySummary(route, { hideEnds: ends.input.checked, hideNames: hideNames.input.checked });
-    privacyLink.hidden = !privacyLink.textContent;
     privacyLink.classList.toggle('is-muted', !hidden);
     privacyMessage.textContent = hasRoute ? routePrivacyMessage(route) : noRoute;
     previewMapMessage.textContent = '';
     const canPlay = Boolean(route?.pts.length);
     // 견본 길뿐 아니라 저장된 지도도 받을 때까지 저장·공유를 기다린다(지도 없이 길만 남은 그림 방지)
     sampleMapPending = canPlay;
-    replay.hidden = !canPlay;
-    if (!canPlay) playback.pause();
 
     mapState.map = null;
     changed();
@@ -1428,25 +1868,26 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
       previewMapMessage.textContent = text;
       sampleMapPending = false;
       refreshActions();
-      // 숨긴 창에서는 화면 갱신이 멈춰 흐려지기(0.3초)가 끝나지 않으므로 바로 다 보이게
-      if (!map || reducedMotion() || frozen || document.hidden) {
-        playback.redraw();
-        return;
-      }
-      const start = performance.now();
-      function fade(now) {
-        fadeFrame = undefined;
-        mapOpacity = reducedMotion() ? 1 : Math.min(1, (now - start) / 300);
-        playback.redraw();
-        if (mapOpacity < 1) fadeFrame = requestAnimationFrame(fade);
-      }
-      mapOpacity = 0;
-      fadeFrame = requestAnimationFrame(fade);
+      playback.redraw();
     });
   }
 
   function refreshActions() {
-    save.disabled = share.disabled = !exportReady({ spriteReady, mapPending: sampleMapPending, job, sharing });
+    save.disabled = share.disabled = Boolean(gesture) || !exportReady({ spriteReady, mapPending: sampleMapPending, job, sharing });
+    watchRunner();
+  }
+
+  function watchRunner() {
+    if (signal.aborted || spriteReady) {
+      clearTimeout(runnerTimer);
+      runnerTimer = undefined;
+      runnerNotice.hidden = true;
+    } else if (runnerTimer === undefined && runnerNotice.hidden) {
+      runnerTimer = setTimeout(() => {
+        runnerTimer = undefined;
+        runnerNotice.hidden = false;
+      }, 8_000);
+    }
   }
 
   function stopExport(text = '') {
@@ -1462,22 +1903,27 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   }
 
   function changed() {
+    endGesture();
     confirmed.checked = false;
+    frames.clear();
     clearResults();
     stopExport();
+    refreshStillControls();
     playback.redraw();
   }
 
   function clearResults() {
     result.replaceChildren();
-    for (const { url } of saved.values()) URL.revokeObjectURL(url);
+    for (const { files } of saved.values()) {
+      for (const { url } of files) URL.revokeObjectURL(url);
+    }
     saved.clear();
   }
 
-  function show(file) {
-    const { url, data, ext, key } = file;
-    const media = key === 'video' ? h('video', { src: url, controls: true, playsinline: true, preload: 'metadata', 'aria-label': '만든 영상' })
-      : h('img', { src: url, alt: key === 'gif' ? '만든 GIF' : '만든 인증 이미지' });
+  function show({ files, data, ext, key }) {
+    const media = files.map(({ url, kind }) => key === 'video'
+      ? h('video', { src: url, controls: true, playsinline: true, preload: 'metadata', 'aria-label': '만든 영상' })
+      : h('img', { src: url, alt: SHARE.stickers[kind] ?? (key === 'gif' ? '만든 GIF' : '만든 인증 이미지') }));
     result.replaceChildren(card(h('h3', { class: 'rn-h3' }, `${ext === 'webm' ? 'WebM' : ext.toUpperCase()} 만들기 완료`),
       h('p', { class: 'j4-caption' }, `${(data.ms / 1000).toFixed(1)}초 걸렸어요 · ${fileSize(data.bytes)}`), media));
   }
@@ -1486,11 +1932,9 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     playback.pause();
     if (key === 'png' || key === 'sticker') playback.seek(1);
     if (saved.has(key)) return saved.get(key);
-    await preloadFrameSkin(skins.frame).catch(() => null);   // 틀 그림이 다 와야 안전 구역을 알고 저장본에 틀이 들어간다
-    frozen ??= makeSpec();
     const controller = new AbortController();
     job = controller;
-    const { encode } = formats[key];
+    const encode = formats[key].encode;
     const report = (value, stage) => {
       if (job !== controller) return;
       if (key === 'png' || key === 'sticker') {
@@ -1509,12 +1953,18 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     working.hidden = false;
     report(0);
     try {
-      const data = await encode(frozen, { signal: controller.signal, onProgress: report });
+      // 틀의 안쪽 창과 글꼴이 준비된 다음 저장한다.
+      await Promise.all([key !== 'sticker' && preloadFrameSkin(skins.frame).catch(() => null), loadShareFonts()]);
+      if (job !== controller || signal.aborted) return null;
+      const spec = { ...(key === 'sticker' ? makeSpec() : (frozen ??= makeSpec())), reducedMotion: reducedMotion() };
+      playback.redraw();
+      const data = await encode(spec, { signal: controller.signal, onProgress: report });
       if (job !== controller || signal.aborted) return null;
       const ext = data.ext ?? key;
-      const name = key === 'sticker' ? suggestFileName(run, ext).replace(/(\.[a-z0-9]+)$/i, CARD.stickerSuffix + '$1') : suggestFileName(run, ext);
-      const file = new File([data.blob], name, { type: data.blob.type });
-      const ready = { data, ext, key, file, url: URL.createObjectURL(file) };
+      const { kind, blob } = data;
+      const file = new File([blob], suggestFileName(run, ext, kind), { type: blob.type });
+      const files = [{ kind, file, url: URL.createObjectURL(file) }];
+      const ready = { data, ext, key, files };
       saved.set(key, ready);
       show(ready);
       stopExport('인증을 만들었어요.');
@@ -1550,46 +2000,59 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   }
 
   async function useFile(action) {
-    if (sampleMapPending || job || sharing || signal.aborted) return;
+    if (save.disabled || signal.aborted) return;
     try {
       if (!(await ensurePermission(ctx, 'photo', { signal }))) return;
     } catch {
       if (!signal.aborted) message.textContent = '인증을 내보내지 못했어요. 다시 시도해 주세요.';
       return;
     }
-    if (signal.aborted) return;
+    if (signal.aborted || save.disabled) return;
     const key = format;
-    // A cached file can reach the native share sheet in the original tap.
+    // 이미 만든 파일은 누른 동작 안에서 바로 공유할 수 있다.
     const ready = saved.get(key) ?? await create(key);
     if (!ready || signal.aborted || saved.get(key) !== ready || format !== key) return;
-    if (action === 'save' && native.isNative()) {
-      // 폰 앱: 웹뷰는 파일 내려받기가 안 되므로 공유 창으로 보낸다(안내 문구는 플랫폼마다 native.saveFile이 준다)
-      const saving = await native.saveFile(ready.file, shareCopy(run.distanceM));
-      if (signal.aborted || saved.get(key) !== ready || format !== key) return;
-      // saving: { ok: true } 공유 창으로 보냄 / { ok: false } 이용자가 공유 창을 닫음(실패가 아니다) / null 못 보냄
-      if (saving?.ok) { message.textContent = saving.hint; recordExport(key, 'save'); }
-      else message.textContent = saving ? '저장하지 않았어요. 저장하려면 다시 눌러 주세요.' : '파일을 저장하지 못했어요.';
-      return;
-    }
+    const current = () => !signal.aborted && saved.get(key) === ready && format === key;
     if (action === 'save') {
-      const link = h('a', { href: ready.url, download: ready.file.name });
-      document.body.append(link);
-      link.click();
-      link.remove();
-      message.textContent = CERT_EXPORT.downloaded;
+      if (native.isNative()) {
+        sharing = true;
+        refreshActions();
+        try {
+          for (const { file, kind } of ready.files) {
+            const copy = shareCopy(run.distanceM);
+            const saving = await native.saveFile(file, kind ? { ...copy, title: SHARE.stickers[kind] } : copy);
+            if (!current()) return;
+            message.textContent = saving?.ok ? saving.hint
+              : saving ? '저장하지 않았어요. 저장하려면 다시 눌러 주세요.' : '파일을 저장하지 못했어요.';
+            if (!saving?.ok) return;
+          }
+        } finally {
+          sharing = false;
+          refreshActions();
+        }
+      } else {
+        for (const { file, url } of ready.files) {
+          const link = h('a', { href: url, download: file.name });
+          document.body.append(link);
+          link.click();
+          link.remove();
+        }
+        message.textContent = CERT_EXPORT.downloaded;
+      }
       recordExport(key, 'save');
       return;
     }
-    if (!native.isNative() && canShareFiles(navigator, [ready.file]) && navigator.userActivation?.isActive === false) {
+    const shared = [ready.files[0].file];
+    if (!native.isNative() && canShareFiles(navigator, shared) && navigator.userActivation?.isActive === false) {
       message.textContent = '인증을 만들었어요. 공유하기를 한 번 더 눌러 주세요.';
       return;
     }
     sharing = true;
     refreshActions();
     try {
-      const outcome = await shareFiles([ready.file], shareCopy(run.distanceM));
+      const outcome = await shareFiles(shared, shareCopy(run.distanceM));
       if (outcome.ok) recordExport(key, 'share');
-      if (signal.aborted || saved.get(key) !== ready || format !== key) return;
+      if (!current()) return;
       if (outcome.ok) message.textContent = outcome.method === 'share' ? voice('shareDone') : CERT_EXPORT.downloadInstead;
       else message.textContent = outcome.method === 'share' ? '공유를 취소했어요.' : '파일을 공유하지 못했어요.';
     } finally {
@@ -1603,14 +2066,17 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     tabindex: key === destination ? 0 : -1, onclick: event => {
       if (destination === key) return;
       destination = key;
+      const photoPanel = edits.photo;
+      edits = photoPanel ? { photo: { value: { ...photoPanel.value, runnerHeight: null }, past: [] } } : {};
+      selectedRunner = false;
       for (const tab of tabs) {
         const selected = tab === event.currentTarget;
         tab.setAttribute('aria-selected', String(selected));
         tab.tabIndex = selected ? 0 : -1;
       }
-      const [w, height] = cardSize(key);
-      canvas.width = w / 2;
-      canvas.height = height / 2;
+      const [w, height] = previewSize(key);
+      canvas.width = w;
+      canvas.height = height;
       changed();
     },
   }, label));
@@ -1628,57 +2094,63 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   const chips = Object.entries(formats).map(([key, { kind }]) => h('button', {
     type: 'button', class: 'rn-chip', 'data-format': key, 'aria-pressed': String(key === format), onclick: event => {
       if (format === key) return;
+      endGesture();
       format = key;
+      if (key === 'png' || key === 'sticker') playback.pause();
       tabList.hidden = key === 'sticker';   // 스티커는 비율이 따로 없다
       for (const chip of chips) chip.setAttribute('aria-pressed', String(chip === event.currentTarget));
       support.hidden = key !== 'video';
       stopExport();
+      refreshStillControls();
       playback.redraw();
       if (saved.has(key)) show(saved.get(key));
       else result.replaceChildren();
     },
   }, kind));
-  function cardStyleGroup() {
-    const buttons = UI_STYLES.map(id => h('button', {
-      type: 'button', class: 'rn-chip', 'aria-pressed': String(cardStyle === id), 'data-card-style': id,
-      onclick: () => {
-        if (cardStyle === id) return;
-        cardStyle = id;
-        for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.cardStyle === id));
-        changed();
-      },
-    }, UI_STYLE[id].name));
-    return h('div', { class: 'j4-stack' }, h('h3', { class: 'rn-h3' }, UI_STYLE.cardLabel), h('div', { class: 'rn-chips', role: 'group', 'aria-label': UI_STYLE.cardLabel }, buttons));
-  }
   // 그림에 보이는 숫자 고르기: 거리·시간·페이스·이번 주 n번째·숫자 없음. 페이스는 기본으로 꺼 두고, 바꾸면 settings.cardNumbers에 기억한다.
   function numbersGroup() {
     const keys = ['distance', 'time', 'pace', 'week'];
-    const none = () => keys.every(key => !numbers[key]);
+    const visibleKeys = () => selectedTemplate() === 'photo' ? keys.slice(0, -1) : keys;
+    const none = () => visibleKeys().every(key => !numbers[key]);
     const buttons = [...keys.map(key => h('button', { type: 'button', class: 'rn-chip', 'data-number': key, onclick: () => pick(key) }, CARD.numbers[key])),
       h('button', { type: 'button', class: 'rn-chip', 'data-number': 'none', onclick: () => pick('none') }, CARD.numbers.none)];
-    function paint() { for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.number === 'none' ? none() : Boolean(numbers[b.dataset.number]))); }
+    function paint() {
+      for (const b of buttons) {
+        const key = b.dataset.number;
+        b.hidden = key !== 'none' && !visibleKeys().includes(key);
+        b.setAttribute('aria-pressed', String(key === 'none' ? none() : Boolean(numbers[key])));
+      }
+    }
     function pick(key) {
       numbers = key === 'none' ? { distance: false, time: false, pace: false, week: false } : { ...numbers, [key]: !numbers[key] };
-      ctx.store.set('settings', { ...(ctx.store.get('settings') ?? {}), cardNumbers: numbers });
+      shareStyle = rememberShareStyle(shareStyle, { pace: numbers.pace });
+      ctx.store.set('settings', { ...(ctx.store.get('settings') ?? {}), cardNumbers: numbers, shareStyle });
       paint();
       changed();
     }
     paint();
-    return h('div', { class: 'j4-stack' }, h('h3', { class: 'rn-h3' }, CARD.numbersTitle), h('div', { class: 'rn-chips', role: 'group', 'aria-label': CARD.numbersTitle }, buttons), h('p', { class: 'j4-caption' }, CARD.numbersHint));
+    return { paint, row: h('div', { class: 'j4-stack' }, h('h3', { class: 'rn-h3' }, CARD.numbersTitle),
+      h('div', { class: 'rn-chips', role: 'group', 'aria-label': CARD.numbersTitle }, buttons),
+      h('p', { class: 'j4-caption' }, CARD.numbersHint)) };
   }
-  // 스티커 미리보기: 바둑판 위에 투명 그림을 가운데 맞춰 보여 준다
-  function drawStickerPreview(c, frame, cv) {
-    const [sw, sh] = STICKER_SIZE;
-    const k = Math.min(cv.width / sw, cv.height / sh);
-    c.save();
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.clearRect(0, 0, cv.width, cv.height);
-    const tile = 24;
-    for (let y = 0; y < cv.height; y += tile) for (let x = 0; x < cv.width; x += tile) { c.fillStyle = ((x / tile + y / tile) % 2 ? '#2a2d33' : '#34383f'); c.fillRect(x, y, tile, tile); }
-    c.translate((cv.width - sw * k) / 2, (cv.height - sh * k) / 2);
-    c.scale(k, k);
-    renderSticker(c, frame);
-    c.restore();
+  function paintStickerTone(selected) {
+    for (const { tone, control } of stickerOptions) control.setAttribute('aria-pressed', String(tone === selected));
+  }
+
+  function drawStickerPreview(spec) {
+    paintStickerTone(spec.stickerTone);
+    for (const { tone, sample } of stickerOptions) {
+      let image;
+      try {
+        image = renderShareSticker(spec, tone, { longEdge: 330,
+          createCanvas: (width, height) => h('canvas', { width, height }) });
+        image.setAttribute('aria-hidden', 'true');
+      } catch (error) {
+        if (error.message !== SHARE.emptySticker) throw error;
+        image = h('span', {}, SHARE.emptySticker);
+      }
+      sample.replaceChildren(image);
+    }
   }
   function skinGroup(label, list, key) {
     list = visibleSkins(list, owned);
@@ -1692,7 +2164,12 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
           skins = { ...skins, [key]: item.id };
           ctx.store.set('skins', skins);
           list.forEach((entry, i) => buttons[i].setAttribute('aria-pressed', String(skins[key] === entry.id)));
-          preloadFrameSkin(item.id).then(img => { if (img && !signal.aborted) playback.redraw(); });
+          preloadFrameSkin(item.id).then(img => {
+            if (img && !signal.aborted) {
+              frames.clear();
+              playback.redraw();
+            }
+          });
           changed();
         },
       }, item.name, has ? null : ' · 상점');
@@ -1700,14 +2177,14 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     return h('div', { class: 'j4-stack' }, h('h3', { class: 'rn-h3' }, label), h('div', { class: 'rn-chips', role: 'group', 'aria-label': label }, buttons));
   }
   const hasLockedSkin = [...FRAMES, ...MAP_THEMES].some(item => !item.owned && !item.reward && !owned.has(item.id));
+  const numberControls = numbersGroup();
   const skinPanel = h('div', { class: 'j4-stack j4-skins' },
-    cardStyleGroup(), numbersGroup(), skinGroup('인증 틀', FRAMES, 'frame'), skinGroup('지도 테마', MAP_THEMES, 'theme'),
+    numberControls.row, arrangement.row, photoTools, skinGroup('인증 틀', FRAMES, 'frame'), skinGroup('지도 테마', MAP_THEMES, 'theme'),
     hasLockedSkin ? button('상점에서 더 보기', () => ctx.navigate('shop'), 'sm') : null);
   const sheet = h('dialog', { class: 'rn-sheet j4-share-sheet', 'aria-labelledby': 'j4-options-title' },
     h('div', { class: 'j4-row' }, h('h2', { class: 'rn-h2', id: 'j4-options-title' }, '더 보기'),
       actionIcon('close', '닫기', () => sheet.close())),
-    sheetEnds.row, h('label', { class: 'j4-option' }, '가릴 거리', meters), hideAll.row, forceHide ? h('p', { class: 'rn-sub' }, AGE_TEXT.underShare) : null, hideNames.row, medalMark?.row ?? null,
-    h('label', { class: 'j4-option' }, '캐릭터 이름', nickname));
+    sheetEnds.row, h('label', { class: 'j4-option' }, '가릴 거리', meters), hideAll.row, forceHide ? h('p', { class: 'rn-sub' }, AGE_TEXT.underShare) : null, hideNames.row, medalMark?.row ?? null);
   sheet.addEventListener('click', event => {
     if (event.target !== sheet) return;
     const box = sheet.getBoundingClientRect();
@@ -1715,8 +2192,12 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   });
 
   signal.addEventListener('abort', () => {
+    endGesture();
+    clearTimeout(runnerTimer);
+    photo?.close?.();
+    photo = frozen = null;
     mapRequest?.abort();
-    if (fadeFrame !== undefined) cancelAnimationFrame(fadeFrame);
+    frames.clear();
     if (sheet.open) sheet.close();
     stopExport();
     clearResults();
@@ -1725,8 +2206,10 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     if (document.hidden && job) stopExport('화면을 벗어나 만들기를 멈췄어요.');
   }, { signal });
   routeChanged();
+  loadShareFonts().then(() => {
+    if (!signal.aborted) playback.redraw();
+  }).catch(() => { /* 글꼴을 받기 전 미리보기에는 기기 글꼴을 쓴다. */ });
   // 기다리는 동안 작은 러너가 제자리에서 달린다(움직임 컷, 움직임 줄이기면 멈춤). render가 없으면 예전 그림 한 장
-  const who = runnerLook(ctx);
   if (who && ctx.character?.render) {
     try {
       const view = ctx.character.render(workingSprite, who.look, { pose: 'run', size: 56, petStage: who.petStage, petWear: who.petWear });
@@ -1738,22 +2221,32 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     });
   }
   const medalSrc = equippedMedal?.art && new URL(equippedMedal.art, new URL('../assets/', import.meta.url)).href;
-  preloadFrameSkin(skins.frame).then(img => { if (img && !signal.aborted && !frozen) playback.redraw(); });
-  Promise.allSettled([runnerSprite(ctx), standingSprite(ctx), petFinale(ctx), preloadImage(medalSrc)]).then(parts => {
+  preloadFrameSkin(skins.frame).then(img => {
+    if (img && !signal.aborted && !frozen) {
+      frames.clear();
+      playback.redraw();
+    }
+  });
+  const stickerRunner = Promise.resolve().then(() => who && ctx.character?.image?.(who.look, 'run',
+    { size: 400, outline: false, shadow: false }));
+  Promise.allSettled([runnerSprite(ctx, { forShare: true, withPet: false, who }), petFinale(ctx, who),
+    preloadImage(medalSrc), stickerRunner]).then(parts => {
     if (signal.aborted) return;
-    [mapState.sprite, mapState.stand, mapState.petEnd, mapState.medal] = parts.map(part => part.value ?? null);
+    [mapState.sprite, mapState.petEnd, mapState.medal, mapState.stickerRunner] = parts.map(part => part.value ?? null);
     spriteReady = true;
     refreshActions();
+    refreshEditTools();
     if (!frozen) playback.redraw();
   });
 
   const actions = h('div', { class: 'j4-share-footer', 'data-theme': 'night' }, working, message,
-    h('div', { class: 'rn-cta rn-cta--row j4-share-actions' }, save, share));
+    h('div', { class: 'rn-cta rn-cta--row j4-share-actions' }, save, share), stickerShareHint);
   const view = h('div', { class: 'j4-page j4-share j4-stack', 'data-theme': 'night' },
     heading('인증 만들기', back),
     h('section', { class: 'j4-preview j4-stack', 'aria-label': '인증 미리보기' },
       isSampleRoute && h('p', { class: 'j4-caption' }, sampleRouteNotice),
-      privacyLink, canvas, h('label', { class: 'rn-note j4-confirm' }, confirmed, '출발·도착 가림 확인')),
+      privacyLink, hiddenRouteNotice, editHistory, canvas, runnerTools, runnerNotice, stickerPreviews, stickerTools, stillControls,
+      h('label', { class: 'rn-note j4-confirm' }, confirmed, '출발·도착 가림 확인')),
     h('div', { class: 'j4-stack j4-share-controls' }, h('h2', { class: 'rn-h3' }, '화면 비율'), tabList,
       h('div', { class: 'rn-chips', role: 'group', 'aria-label': '형식' }, chips),
       skinPanel,

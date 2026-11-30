@@ -1,5 +1,5 @@
 ﻿import { slimRoute } from './route-slim.js';
-const SLIM_FROM_POINTS = 200;
+export const SLIM_FROM_POINTS = 200;
 import { consolidateInto, transact } from '../../core/run-merge.js';
 
 const EARTH_M = 6371008.8;

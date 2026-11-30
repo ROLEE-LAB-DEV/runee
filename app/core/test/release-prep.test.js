@@ -64,7 +64,15 @@ test('지도 문구는 실제 받는 곳(공개 지도 자료 서버, 해외)으
   assert.ok(!/오픈스트리트맵에 보내요/.test(REL.mapConsent + REL.mapData));
   assert.ok(read('app/run/index.js').includes("mapPolicy(ctx.store.get('settings')"));   // 2026-11-29: 받기 정책(자동·누를 때만·끄기)
   assert.ok(read('app/screens/settings.js').includes('mapSetting()') && REL.mapChoices.off === '끄기');
-  assert.ok(read('app/run/index.js').includes('© OpenStreetMap contributors'));   // 출처 표시는 그대로
+  // 출처 표시는 지도마다(2026-11-29): 지도에 적힌 출처, 없으면 OSM 문구. 세 곳(오늘의 훈련·지도 그림·인증 카드) 모두 creditOf를 쓴다
+  assert.ok(read('app/run/lib/mapdraw.js').includes('© OpenStreetMap contributors') && read('app/run/index.js').includes('creditOf(map)'));
+  assert.ok(read('app/run/lib/card.js').includes('creditOf(spec.map)'));
+});
+
+test('설정은 창고 주소가 있을 때만 지도 자료 받기 칸을 만든다', () => {
+  const settings = read('app/screens/settings.js');
+  assert.match(settings, /mapDownloadsOn\(\)\s*\?\s*mapSetting\(\)\s*:\s*null/);
+  assert.ok(settings.includes('REL.mapData'));
 });
 
 test('자료 지우기 안내: 폰 앱이면 "이 폰", 브라우저면 "이 브라우저"', () => {

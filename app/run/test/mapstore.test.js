@@ -43,9 +43,11 @@ function fakeOsm(bboxForRoute = () => area, read = async () => ({ ok: true, data
   return { coarseBboxForRoute: bboxForRoute, fetchOsm: read, toCompact: (_, { bbox }) => compact(bbox, '새 지도') };
 }
 
-test('bundled map takes precedence and must contain every visible point', async () => {
+// 받는 순서(2026-11-29): 폰에 저장해 둔 지도가 먼저, 없으면 앱에 넣은 지도(묶음 → 예전 견본).
+test('a phone-saved map comes first; without one the bundled map must contain every visible point', async () => {
   const sample = compact();
-  const { storage } = fakeStorage([{ key: 'older', savedAt: 1, map: compact(area, '이전 지도') }]);
+  const older = compact(area, '이전 지도');
+  const { storage } = fakeStorage([{ key: 'older', savedAt: 1, map: older }]);
   const { fetchFn, calls } = fakeFetch({
     '/local/index.json': [
       { file: 'partial.json', bbox: [37.51, 126.91, 37.53, 126.95] },
@@ -53,10 +55,13 @@ test('bundled map takes precedence and must contain every visible point', async 
     ],
     '/local/sample.json': sample,
   });
-  const store = createMapStore({ baseUrl: '/local', fetchFn, storage });
+  const saved = createMapStore({ baseUrl: '/local', fetchFn, storage });
+  assert.deepEqual(await saved.getMapFor(points), { map: older, source: 'cache', message: '' });
+  assert.deepEqual(calls, []);
+  const store = createMapStore({ baseUrl: '/local', fetchFn, storage: null });
   assert.deepEqual(await store.getMapFor(points), { map: sample, source: 'bundled', message: '' });
   assert.equal((await store.getMapFor(points)).source, 'bundled');
-  assert.deepEqual(calls, ['/local/index.json', '/local/sample.json']);
+  assert.deepEqual(calls, ['/local/tiles/index.json', '/local/index.json', '/local/sample.json']);
 });
 
 test('stored map is found by coverage without an OSM request', async () => {
@@ -64,7 +69,7 @@ test('stored map is found by coverage without an OSM request', async () => {
   const { storage } = fakeStorage([{ key: 'cached', savedAt: 1, map }]);
   const { fetchFn } = fakeFetch({ './mapdata/index.json': [] });
   const osm = fakeOsm(() => assert.fail('OSM should be skipped'));
-  const store = createMapStore({ fetchFn, storage, osm });
+  const store = createMapStore({ overpass: true, fetchFn, storage, osm });
   assert.deepEqual(await store.getMapFor(points), { map, source: 'cache', message: '' });
 });
 
@@ -76,7 +81,7 @@ test('a miss without consent never fetches from Overpass; consent sends only the
 
   const external = [];
   const local = [];
-  const store = createMapStore({ storage: null, async fetchFn(url, options) {
+  const store = createMapStore({ overpass: true, storage: null, async fetchFn(url, options) {
     if (url.startsWith('./mapdata/')) {
       local.push(url);
       return { ok: true, json: async () => [] };
@@ -85,7 +90,7 @@ test('a miss without consent never fetches from Overpass; consent sends only the
     return { ok: true, json: async () => ({ elements: [] }) };
   } });
   assert.deepEqual(await store.getMapFor(visible, { coarsePoints: prepared.pts }), consent);
-  assert.deepEqual(local, ['./mapdata/index.json']);
+  assert.deepEqual(local, ['./mapdata/tiles/index.json', './mapdata/index.json']);
   assert.deepEqual(external, []);
 
   assert.equal((await store.getMapFor(visible, { allowNetwork: true, coarsePoints: prepared.pts })).source, 'network');
@@ -127,19 +132,19 @@ test('network receives only the chosen bbox and saves the compact result', async
       return compact(area, '새 지도');
     },
   };
-  const store = createMapStore({ fetchFn, storage, osm });
+  const store = createMapStore({ overpass: true, fetchFn, storage, osm });
   assert.deepEqual(await store.getMapFor(points, { allowNetwork: true }),
     { map: compact(area, '새 지도'), source: 'network', message: '' });
   assert.equal(saved.size, 1);
   assert.equal((await store.getMapFor(points.slice(1))).source, 'cache');
-  assert.equal((await createMapStore({ fetchFn, storage, osm }).getMapFor(points)).source, 'cache');
+  assert.equal((await createMapStore({ overpass: true, fetchFn, storage, osm }).getMapFor(points)).source, 'cache');
   assert.equal(requests, 1);
 });
 
 test('unavailable maps fall back to the grid and an empty route makes no request', async () => {
   const { fetchFn, calls } = fakeFetch({});
   const osm = fakeOsm(undefined, async () => ({ ok: false, message: 'offline' }));
-  const store = createMapStore({ fetchFn, osm, storage: null });
+  const store = createMapStore({ overpass: true, fetchFn, osm, storage: null });
   assert.deepEqual(await store.getMapFor([]), noRoute);
   assert.deepEqual(calls, []);
   assert.deepEqual(await store.getMapFor(points), consent);
@@ -154,7 +159,7 @@ test('concurrent routes in the same request bbox share the in-flight fetch', asy
     requests += 1;
     return waiting;
   });
-  const store = createMapStore({ fetchFn, osm, storage: null });
+  const store = createMapStore({ overpass: true, fetchFn, osm, storage: null });
   const one = store.getMapFor(points, { allowNetwork: true });
   const two = store.getMapFor([{ lat: 37.53, lon: 126.93 }], { allowNetwork: true });
   await new Promise(resolve => setImmediate(resolve));
@@ -173,7 +178,7 @@ test('cancellation during cache or bundled lookup blocks new requests, and the l
   const duringCache = new AbortController();
   const delayed = Promise.withResolvers();
   let cacheFetches = 0;
-  const cacheStore = createMapStore({ storage: { list: () => delayed.promise },
+  const cacheStore = createMapStore({ overpass: true, storage: { list: () => delayed.promise },
     fetchFn() { cacheFetches++; } });
   const cached = cacheStore.getMapFor(points, { signal: duringCache.signal });
   duringCache.abort();
@@ -183,7 +188,7 @@ test('cancellation during cache or bundled lookup blocks new requests, and the l
 
   const duringIndex = new AbortController();
   const calls = [];
-  const bundledStore = createMapStore({ storage: null, async fetchFn(url) {
+  const bundledStore = createMapStore({ overpass: true, storage: null, async fetchFn(url) {
     calls.push(url);
     return { ok: true, async json() {
       duringIndex.abort();
@@ -191,14 +196,14 @@ test('cancellation during cache or bundled lookup blocks new requests, and the l
     } };
   } });
   assert.deepEqual(await bundledStore.getMapFor(points, { signal: duringIndex.signal }), aborted);
-  assert.deepEqual(calls, ['./mapdata/index.json']);
+  assert.deepEqual(calls, ['./mapdata/tiles/index.json']);   // 앱에 넣은 묶음 목록을 읽는 중에 멈추면 그다음은 읽지 않는다
 
   const first = new AbortController();
   const second = new AbortController();
   const started = Promise.withResolvers();
   const done = Promise.withResolvers();
   const attempts = [];
-  const store = createMapStore({ storage: null, async fetchFn(url, { signal }) {
+  const store = createMapStore({ overpass: true, storage: null, async fetchFn(url, { signal }) {
     if (url === './mapdata/index.json') return { ok: true, json: async () => [] };
     attempts.push(url);
     started.resolve(signal);
@@ -223,7 +228,7 @@ test('a failed persistent read or write still allows subsequent memory hits', as
     const { storage } = fakeStorage();
     storage[method] = async () => { throw new Error('Storage unavailable'); };
     const { fetchFn } = fakeFetch({ './mapdata/index.json': [] });
-    const store = createMapStore({ fetchFn, storage, osm: fakeOsm() });
+    const store = createMapStore({ overpass: true, fetchFn, storage, osm: fakeOsm() });
     assert.equal((await store.getMapFor(points, { allowNetwork: true })).source, 'network');
     assert.equal((await store.getMapFor(points)).source, 'cache');
   }
@@ -233,7 +238,7 @@ test('the oldest saved area is evicted when the cache exceeds eight entries', as
   const { storage, saved, removed } = fakeStorage();
   const { fetchFn } = fakeFetch({ './mapdata/index.json': [] });
   const bounds = ([{ lat, lon }]) => [lat - 0.01, lon - 0.01, lat + 0.01, lon + 0.01];
-  const store = createMapStore({ fetchFn, storage, osm: fakeOsm(bounds) });
+  const store = createMapStore({ overpass: true, fetchFn, storage, osm: fakeOsm(bounds) });
   const routes = Array.from({ length: 9 }, (_, i) => [{ lat: 37, lon: 126 + i / 10 }]);
   for (const route of routes) assert.equal((await store.getMapFor(route, { allowNetwork: true })).source, 'network');
   assert.equal(saved.size, 8);

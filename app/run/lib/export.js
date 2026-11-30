@@ -1,8 +1,9 @@
 import {videoFormats as nativeVideoFormats, shareFiles as nativeShareFiles} from '../../core/native.js';
 import {pngNow} from '../../core/png.js';
 import {CERT_EXPORT} from '../../copy/run-8.js';
-import {frameKey, renderCard, renderStill, renderSticker, STICKER_SIZE, useCpuLayers} from './card.js';
 import {cardSize} from './card-layout.js';
+import {createShareFrameRenderer, renderShareSticker, renderShareStill, SHARE_SECONDS} from './share-card.js';
+import {STICKER_EDGE, stickerTone} from './share-rules.js';
 import {createGifEncoder} from './gif.js';
 import {canUseGifWorker, createWorkerGifEncoder} from './gif-async.js';
 
@@ -11,7 +12,7 @@ const VIDEO_TYPES = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;co
 const VIDEO_UNAVAILABLE = CERT_EXPORT.videoUnavailable;
 const VIDEO_FAILED = CERT_EXPORT.videoFailed;
 
-// The optional env supplies browser APIs or a clock to tests and other hosts.
+// 시험이나 다른 실행 환경에서 브라우저 기능과 시계를 넘길 수 있다.
 function services(env = {}) {
   const document = env.document ?? globalThis.document;
   const OffscreenCanvas = env.OffscreenCanvas ?? globalThis.OffscreenCanvas;
@@ -82,7 +83,7 @@ function toPng(canvas) {
   });
 }
 
-export async function exportPng(spec, {scale = 1, signal, onProgress, env} = {}) {
+export async function exportPng(spec, {scale = 1, signal, onProgress, env, render = renderShareStill} = {}) {
   checkAbort(signal);
   checkPositive(scale, '그림 크기');
   const api = services(env);
@@ -98,7 +99,7 @@ export async function exportPng(spec, {scale = 1, signal, onProgress, env} = {})
   const canvas = api.createCanvas(w, h, {capture: false});
   const ctx = openContext(canvas);
   ctx.setTransform(w / baseW, 0, 0, h / baseH, 0, 0);
-  renderStill(ctx, spec);
+  render(ctx, spec);
   onProgress?.(1, 'finish');
   checkAbort(signal);
   const blob = await toPng(canvas);
@@ -106,7 +107,6 @@ export async function exportPng(spec, {scale = 1, signal, onProgress, env} = {})
   return {blob, ms: api.now() - start, bytes: blob.size};
 }
 
-/** 내 러너 스티커: 바탕이 투명한 PNG(지도·장소 없음). scale 1 = 900×1200 */
 export async function exportSticker(spec, {scale = 1, signal, onProgress, env} = {}) {
   checkAbort(signal);
   checkPositive(scale, '그림 크기');
@@ -117,18 +117,14 @@ export async function exportSticker(spec, {scale = 1, signal, onProgress, env} =
     await api.yieldTask();
     checkAbort(signal);
   }
-  const [baseW, baseH] = STICKER_SIZE;
-  const w = Math.max(1, Math.round(baseW * scale));
-  const h = Math.max(1, Math.round(baseH * scale));
-  const canvas = api.createCanvas(w, h, {capture: false});
-  const ctx = openContext(canvas);
-  ctx.setTransform(w / baseW, 0, 0, h / baseH, 0, 0);
-  renderSticker(ctx, spec);
+  const kind = stickerTone(spec.stickerTone);
+  const createCanvas = (w, h) => api.createCanvas(w, h, {capture: false});
+  const canvas = renderShareSticker(spec, kind, {longEdge: Math.max(1, STICKER_EDGE * scale), createCanvas});
   onProgress?.(1, 'finish');
   checkAbort(signal);
   const blob = await toPng(canvas);
   checkAbort(signal);
-  return {blob, ms: api.now() - start, bytes: blob.size, ext: 'png'};
+  return {kind, blob, ms: api.now() - start, bytes: blob.size, ext: 'png'};
 }
 
 async function encodeGif(spec, {width, fps, seconds}, api, signal, report) {
@@ -136,47 +132,47 @@ async function encodeGif(spec, {width, fps, seconds}, api, signal, report) {
   const height = Math.max(1, Math.round(width * baseH / baseW));
   const canvas = api.createCanvas(width, height, {capture: false});
   const ctx = openContext(canvas, {read: true});
-  ctx.setTransform(width / baseW, 0, 0, height / baseH, 0, 0);
-  useCpuLayers(true);
+  const { draw, frameKey } = createShareFrameRenderer((w, h) => api.createCanvas(w, h, {capture: false}))
+    .forSpec({ ...spec, size: [width, height] });
   const encoder = api.makeGif({width, height});
   let bytes;
   const timings = {renderMs: 0, readMs: 0, addMs: 0};
   const frames = Math.max(1, Math.round(fps * seconds));
   const delay = seconds * 1000 / frames;
   try {
-  const at = i => frames === 1 ? 1 : i / (frames - 1);
-  const stamp = i => Math.round(i * delay / 10) * 10;
-  for (let i = 0; i < frames; i++) {
+    const at = i => i === frames - 1 ? 1 : i / frames;
+    const stamp = i => Math.round(i * delay / 10) * 10;
+    for (let i = 0; i < frames; i++) {
+      checkAbort(signal);
+      // 같은 그림은 한 번 그리고 보여 주는 시간만 늘린다.
+      const key = frameKey(at(i));
+      let last = i;
+      while (last + 1 < frames && frameKey(at(last + 1)) === key) last++;
+      let time = api.now();
+      draw(ctx, at(i));
+      timings.renderMs += api.now() - time;
+      time = api.now();
+      const {data} = ctx.getImageData(0, 0, width, height);
+      timings.readMs += api.now() - time;
+      time = api.now();
+      await encoder.addFrame(data, stamp(last + 1) - stamp(i));
+      timings.addMs += api.now() - time;
+      i = last;
+      report((i + 1) / frames);
+      checkAbort(signal);
+      // 다음 그림을 그리기 전에 진행 표시와 취소 버튼에 차례를 넘긴다.
+      await api.yieldTask();
+    }
     checkAbort(signal);
-    // 가만히 있는 구간의 같은 그림은 한 번만 그리고 보여 주는 시간만 늘린다(보이는 움직임은 그대로)
-    const key = frameKey(spec, at(i));
-    let last = i;
-    while (last + 1 < frames && frameKey(spec, at(last + 1)) === key) last++;
-    let t = api.now();
-    renderCard(ctx, spec, at(i));
-    timings.renderMs += api.now() - t; t = api.now();
-    const {data} = ctx.getImageData(0, 0, width, height);
-    timings.readMs += api.now() - t; t = api.now();
-    const delayMs = stamp(last + 1) - stamp(i);
-    await encoder.addFrame(data, delayMs); // 워커가 밀리면 여기서 기다린다
-    timings.addMs += api.now() - t;
-    i = last;
-    report((i + 1) / frames);
-    checkAbort(signal);
-    // Let the browser draw progress and dispatch cancellation between frames.
-    await api.yieldTask();
-  }
-  checkAbort(signal);
-  bytes = await encoder.finish();
+    bytes = await encoder.finish();
   } finally {
-    useCpuLayers(false);
     encoder.dispose?.(); // 취소·오류에도 워커를 닫는다
   }
   if (globalThis.__runeeProfile) globalThis.__runeeGifTimings = {frames, width, height, bytes: bytes.byteLength, ...timings, ...encoder.stats};
   return {data: bytes, frames};
 }
 
-export async function exportGif(spec, {width = 540, fps = 10, seconds = 8, onProgress, signal, env} = {}) {
+export async function exportGif(spec, {width = 540, fps = 10, seconds = SHARE_SECONDS, onProgress, signal, env} = {}) {
   checkAbort(signal);
   checkPositive(width, 'GIF 너비');
   checkPositive(fps, '초당 그림 수');
@@ -226,7 +222,7 @@ function openRecorder(MediaRecorder, stream, types) {
   throw cause;
 }
 
-function recordCanvas(canvas, ctx, spec, types, {fps, seconds, onProgress, signal}, api, start) {
+function recordCanvas(canvas, ctx, draw, types, {fps, seconds, onProgress, signal}, api, start) {
   const duration = seconds * 1000;
   const interval = 1000 / fps;
   return new Promise((resolve, reject) => {
@@ -240,7 +236,7 @@ function recordCanvas(canvas, ctx, spec, types, {fps, seconds, onProgress, signa
       if (recorder) {
         recorder.ondataavailable = recorder.onerror = recorder.onstop = null;
         if (recorder.state !== 'inactive') {
-          try { recorder.stop(); } catch { /* Recorder may already be stopping. */ }
+          try { recorder.stop(); } catch { /* 녹화가 이미 멈추는 중일 수 있다. */ }
         }
       }
       for (const track of stream?.getTracks() ?? []) track.stop();
@@ -262,7 +258,7 @@ function recordCanvas(canvas, ctx, spec, types, {fps, seconds, onProgress, signa
       try {
         const elapsed = Math.max(0, api.now() - startedAt);
         const t = Math.min(1, elapsed / duration);
-        renderCard(ctx, spec, t);
+        draw(ctx, t);
         if (t === 1) {
           completed = true;
           stream.getVideoTracks?.()[0]?.requestFrame?.();
@@ -289,7 +285,7 @@ function recordCanvas(canvas, ctx, spec, types, {fps, seconds, onProgress, signa
     try {
       checkAbort(signal);
       signal?.addEventListener('abort', cancel, {once: true});
-      renderCard(ctx, spec, 0);
+      draw(ctx, 0);
       stream = canvas.captureStream(fps);
       const selected = openRecorder(api.MediaRecorder, stream, types);
       recorder = selected.recorder;
@@ -323,24 +319,30 @@ function recordCanvas(canvas, ctx, spec, types, {fps, seconds, onProgress, signa
   });
 }
 
-export async function exportVideo(spec, {fps = 30, seconds = 8, onProgress, signal, env} = {}) {
+export async function exportVideo(spec, {fps = 30, seconds = SHARE_SECONDS, width = 540, onProgress, signal, env} = {}) {
   checkAbort(signal);
   checkPositive(fps, '초당 그림 수');
   checkPositive(seconds, '영상 길이');
+  checkPositive(width, '영상 너비');
   const api = services(env);
   const start = api.now();
-  const canvas = api.createCanvas(...sizeOf(spec), {capture: true});
+  const [baseW, baseH] = sizeOf(spec);
+  width = Math.max(2, Math.round(width / 2) * 2);
+  // 일부 영상 인코더는 가로·세로가 짝수여야 한다.
+  const size = [width, Math.max(2, Math.round(width * baseH / baseW / 2) * 2)];
+  const canvas = api.createCanvas(...size, {capture: true});
   const types = supportedVideoTypes(api.MediaRecorder, canvas, env);
   if (!types.length) throw new Error(VIDEO_UNAVAILABLE);
-  // WebCodecs VideoEncoder could render faster than real time with a container muxer.
   const ctx = openContext(canvas);
+  const { draw } = createShareFrameRenderer((w, h) => api.createCanvas(w, h, {capture: false}))
+    .forSpec({ ...spec, size });
   let lastError;
   // 형식을 하나씩 시도한다(MP4가 되다 안 되다 하는 기기 대비). 사용자가 취소한 경우만 멈춘다.
   let mp4Failed = false;
   for (const type of types) {
     if (mp4Failed && type.startsWith('video/mp4')) continue; // 같은 MP4 인코더라 또 해도 같다
     try {
-      return await recordCanvas(canvas, ctx, spec, [type], {fps, seconds, onProgress, signal}, api, start);
+      return await recordCanvas(canvas, ctx, draw, [type], {fps, seconds, onProgress, signal}, api, start);
     } catch (error) {
       if (error?.name === 'AbortError') throw error;
       lastError = error;
@@ -398,13 +400,14 @@ export async function shareFiles(files, {title, text, env} = {}) {
 
 let nextExportId = Math.floor(Math.random() * 36 ** 4);
 
-export function suggestFileName(run, kind = 'png') {
+export function suggestFileName(run, kind = 'png', tone) {
   const date = /^\d{4}-\d{2}-\d{2}/.exec(run?.startedAt)?.[0] ?? new Date().toISOString().slice(0, 10);
   const km = Number.isFinite(run?.distanceM) ? Math.max(0, run.distanceM) / 1000 : 0;
   const format = String(kind).split(';')[0].split('/').at(-1);
   const ext = ['png', 'gif', 'mp4', 'webm'].includes(format) ? format : kind === 'video' ? 'mp4' : 'png';
   const id = (nextExportId++).toString(36).padStart(4, '0');
-  return `runee-${date.replaceAll('-', '')}-${km.toFixed(1)}km-${id}.${ext}`;
+  const suffix = tone ? `-스티커-${stickerTone(tone) === 'ink' ? '먹' : '흰'}` : '';
+  return `runee-${date.replaceAll('-', '')}-${km.toFixed(1)}km-${id}${suffix}.${ext}`;
 }
 
 export function describeSupport(options = {}) {

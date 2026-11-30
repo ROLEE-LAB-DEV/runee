@@ -7,7 +7,13 @@
 //   'auto'   지도가 없으면 결과 화면·인증 만들기에서 알아서 받는다
 //   'manual' "나중에"를 고른 사람: 받기 단추만 둔다. 다시 묻지 않는다(설정에서 자동으로 바꿀 수 있다)
 //   'off'    자동 받기도 단추도 없다. 받아 둔 지도는 그대로 쓴다
+import { WAREHOUSE_URL } from './mapstore.js';
+
 export const MAP_POLICIES = ['auto', 'manual', 'off'];
+
+export function mapDownloadsOn(url = WAREHOUSE_URL) {
+  return typeof url === 'string' && url.trim().length > 0;
+}
 
 export function mapPolicy(settings, { underFourteen = false } = {}) {
   if (settings?.mapRequests === false || settings?.mapConsent === 'off') return 'off';

@@ -22,7 +22,7 @@ import { LEGAL, openLink, whereLabel } from '../core/release.js';
 import { addSampleFriend } from '../core/review-sample.js';
 import { friendsCode } from '../core/features.js';
 import { openRunStages } from './run-stages.js';
-import { setMapPolicy, shownMapPolicy } from '../run/lib/map-consent.js';
+import { mapDownloadsOn, setMapPolicy, shownMapPolicy } from '../run/lib/map-consent.js';
 import { gate as ageGate } from '../core/friends.js';
 
 // 지금 앱에서 쓰는 선택 권한(경로·사진)과 폰 앱에서 열릴 것(심박·알림). 쓰는 곳이 없는 권한은 묻지 않는다.
@@ -458,7 +458,7 @@ export function mount(container, ctx) {
     section('인증·달린 길',
       settingSwitch('hideRouteEnds', '공유할 때 출발·도착 구간 가리기', true, warning),
       settingSwitch('showPlaceName', '인증에 장소 이름 넣기', false),
-      mapSetting()),
+      mapDownloadsOn() ? mapSetting() : null),
     section('화면', styleSetting(), settingSwitch('largeText', '글자 크게', false, largeTextExplanation),
       settingSwitch('showMedalMark', '메달·칭호·테두리 표시', true, null, ['이름 옆 메달 표지·칭호·캐릭터 테두리를 보여요.', '끄면 화면에서만 숨겨요.'])),
     lookLockSection(),

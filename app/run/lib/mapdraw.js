@@ -8,6 +8,8 @@ const METERS_PER_DEGREE = 111320;
 const RAD = Math.PI / 180;
 const FONT = '"Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
 const ATTRIBUTION = '© OpenStreetMap contributors';
+// 지도 출처는 지도마다 다르다(2026-11-29). 지도에 적힌 것이 없으면 예전 문구를 쓴다.
+export const creditOf = map => (typeof map?.attribution === 'string' && map.attribution.trim()) || ATTRIBUTION;
 const geometry = new WeakMap();
 const gridSteps = [50, 100, 200, 250, 500, 1000, 2000, 5000, 10000, 20000, 50000];
 const scaleSteps = [50, 100, 250, 500, 1000, 2000];
@@ -255,20 +257,53 @@ function visibleGeometry(items, box, screen, minSize = 0) {
   });
 }
 
-function traceGeometry(ctx, items, screen, closed = false, dx = 0, dy = 0) {
+function traceGeometry(ctx, items, screen, closed = false, dx = 0, dy = 0, holes = null) {
+  ctx.beginPath();
+  for (const p of items) traceRing(ctx, p, screen, closed, dx, dy, false);
+  // 구멍 고리(섬, 공원 안 호수)는 면과 반대 방향으로 그려 한 번의 채우기(nonzero)에서 뚫린다.
+  // 다른 면이 그 자리를 덮고 있으면 그 면은 그대로 채워진다(evenodd처럼 겹친 면이 지워지지 않는다).
+  for (const p of holes ?? []) traceRing(ctx, p, screen, true, dx, dy, true);
+}
+
+// z14 칸 테두리 위의 변인가(묶음 지도 map.clip === 14). 제작 도구가 물·공원을 칸 테두리에 딱 맞게 잘라 두었다.
+const TILE_N = 2 ** 14;
+const tileX = lon => (lon + 180) / 360 * TILE_N;
+const tileY = lat => {
+  const r = lat * RAD;
+  return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * TILE_N;
+};
+const onGrid = v => Math.abs(v - Math.round(v)) < 4e-4;
+export function onTileEdge(lat1, lon1, lat2, lon2) {
+  return (lat1 === lat2 && onGrid(tileY(lat1))) || (lon1 === lon2 && onGrid(tileX(lon1)));
+}
+
+// 면의 테두리 선. 칸 테두리에서 잘린 변은 건너뛴다(직선 이음매가 보이지 않게).
+function traceEdges(ctx, items, screen, clip) {
   ctx.beginPath();
   for (const p of items) {
-    // Keep polygon winding consistent so overlapping areas can be filled in one operation.
-    const reverse = closed && shape(p).reverse;
-    const first = reverse ? p.length - 2 : 0;
-    const end = reverse ? -2 : p.length;
-    const step = reverse ? -2 : 2;
-    ctx.moveTo(screen.x(p[first + 1]) + dx, screen.y(p[first]) + dy);
-    for (let i = first + step; i !== end; i += step) {
-      ctx.lineTo(screen.x(p[i + 1]) + dx, screen.y(p[i]) + dy);
+    let pen = false;
+    for (let i = 0; i + 1 < p.length; i += 2) {
+      const x = screen.x(p[i + 1]);
+      const y = screen.y(p[i]);
+      const cut = i >= 2 && clip && onTileEdge(p[i - 2], p[i - 1], p[i], p[i + 1]);
+      if (!pen || cut) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+      pen = true;
     }
-    if (closed) ctx.closePath();
   }
+}
+
+function traceRing(ctx, p, screen, closed, dx, dy, hole) {
+  // Keep polygon winding consistent so overlapping areas can be filled in one operation.
+  const reverse = closed && (hole ? !shape(p).reverse : shape(p).reverse);
+  const first = reverse ? p.length - 2 : 0;
+  const end = reverse ? -2 : p.length;
+  const step = reverse ? -2 : 2;
+  ctx.moveTo(screen.x(p[first + 1]) + dx, screen.y(p[first]) + dy);
+  for (let i = first + step; i !== end; i += step) {
+    ctx.lineTo(screen.x(p[i + 1]) + dx, screen.y(p[i]) + dy);
+  }
+  if (closed) ctx.closePath();
 }
 
 function drawOsm(ctx, map, screen, mpp, ui, colors) {
@@ -278,10 +313,14 @@ function drawOsm(ctx, map, screen, mpp, ui, colors) {
   const area = (kind, edge) => {
     const items = visibleGeometry(layers[kind], box, screen);
     if (!items.length) return;
-    traceGeometry(ctx, items, screen, true);
+    const holes = visibleGeometry(map.holes?.[kind], box, screen);
+    traceGeometry(ctx, items, screen, true, 0, 0, holes);
     fill(ctx, colors[kind]);
+    if (map.clip === 14) traceEdges(ctx, [...items, ...holes], screen, true);
+    else if (holes.length) traceGeometry(ctx, [...items, ...holes], screen, true);
     stroke(ctx, colors[edge], Math.max(1, ui * 3), 0.8);
   };
+  area('park', 'park_edge');
   area('water', 'water_edge');
   const streams = visibleGeometry(layers.waterway, box, screen);
   if (streams.length) {
@@ -289,7 +328,6 @@ function drawOsm(ctx, map, screen, mpp, ui, colors) {
     stroke(ctx, colors.water_edge, waterWidth + 1.5, 0.7);
     stroke(ctx, colors.water, waterWidth);
   }
-  area('park', 'park_edge');
 
   if (mpp <= 3) {
     const buildings = visibleGeometry(layers.building, box, screen, 1.5);
@@ -387,13 +425,18 @@ function roadLabelAnchor(p, screen, w, h, span) {
   return { ...pixelAt(longest, middle), angle };
 }
 
+// 곳 이름의 크기 차례와 보이기 시작하는 축척(m/px). 예전 지도(Overpass)의 kind도 같은 이름(OSM place=*)이다.
+const PLACE_RANK = { city: 0, town: 1, borough: 1, suburb: 2, village: 2, quarter: 3, neighbourhood: 4, hamlet: 4, isolated_dwelling: 5 };
+const PLACE_MAX_MPP = { city: 18, town: 18, borough: 18, suburb: 7, village: 7, quarter: 3, neighbourhood: 1.8, hamlet: 1.8, isolated_dwelling: 1.2 };
+const MAX_PLACE_LABELS = 8;
+
 function drawNames(ctx, names, screen, w, h, mpp, ui, theme) {
   const occupied = [];
-  function keep(x, y, width, height, angle = 0) {
+  function keep(x, y, width, height, angle = 0, inset = 4) {
     const dx = (Math.abs(width * Math.cos(angle)) + Math.abs(height * Math.sin(angle))) / 2 + 3;
     const dy = (Math.abs(width * Math.sin(angle)) + Math.abs(height * Math.cos(angle))) / 2 + 3;
     const box = { west: x - dx, north: y + dy, east: x + dx, south: y - dy };
-    if (box.west < 4 || box.east > w - 4 || box.south < 4 || box.north > h - 4
+    if (box.west < inset || box.east > w - inset || box.south < inset || box.north > h - inset
         || occupied.some(other => overlaps(box, [other.south, other.west, other.north, other.east]))) {
       return false;
     }
@@ -427,11 +470,18 @@ function drawNames(ctx, names, screen, w, h, mpp, ui, theme) {
   }
   if (mpp <= 18) {
     const placeSize = Math.max(12, Math.round(ui * 24));
+    const placeInset = Math.max(16, Math.round(Math.min(w, h) * 0.06));
     font(ctx, placeSize, 800);
-    for (const place of names.places ?? []) {
+    // 곳 이름은 큰 곳부터, 작은 동네 이름은 가까이 볼 때만(2026-11-29: 묶음 지도에 동 이름이 많아 인증 그림이 이름으로 덮였다)
+    const places = (names.places ?? []).filter(place => mpp <= (PLACE_MAX_MPP[place.kind] ?? 18))
+      .sort((a, b) => (PLACE_RANK[a.kind] ?? 3) - (PLACE_RANK[b.kind] ?? 3));
+    let shown = 0;
+    for (const place of places) {
+      if (shown >= MAX_PLACE_LABELS) break;
       const { x, y } = screen.point(place);
-      if (place.name && screen.onScreen(x, y) && keep(x, y, ctx.measureText(place.name).width, placeSize)) {
+      if (place.name && screen.onScreen(x, y) && keep(x, y, ctx.measureText(place.name).width, placeSize, 0, placeInset)) {
         label(ctx, place.name, x, y, theme.text, theme.map_bg2);
+        shown++;
       }
     }
   }
@@ -876,7 +926,7 @@ export function drawScene(ctx, { w, h, view, map, theme = 'game', route, progres
       ctx.textAlign = 'right';
       ctx.textBaseline = 'bottom';
       font(ctx, Math.max(9, Math.round(17 * ui)), 500);
-      label(ctx, ATTRIBUTION, w - inset, h - inset, colors.osm.credit, colors.map_bg2);
+      label(ctx, creditOf(map), w - inset, h - inset, colors.osm.credit, colors.map_bg2);
     }
     if (frame) drawFrame(ctx, w, h, radius, Math.max(2, colors.frame_px * ui), colors);
   } finally {

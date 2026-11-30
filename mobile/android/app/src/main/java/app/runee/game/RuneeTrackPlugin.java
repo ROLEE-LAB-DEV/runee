@@ -5,7 +5,11 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
+import android.os.ResultReceiver;
 import android.provider.Settings;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -15,7 +19,10 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.IOException;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicReference;
 import org.json.JSONObject;
 
 /**
@@ -26,6 +33,8 @@ import org.json.JSONObject;
  */
 @CapacitorPlugin(name = "RuneeTrack")
 public class RuneeTrackPlugin extends Plugin {
+    private static final long START_WAIT_MS = 8000L;   // 이전 종료에서 밀린 점을 다 받은 뒤 시작할 수 있다.
+
     private boolean locationGranted() {
         return ContextCompat.checkSelfPermission(getContext(), Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
     }
@@ -39,8 +48,11 @@ public class RuneeTrackPlugin extends Plugin {
     }
 
     private boolean send(String action, PluginCall call) {
+        return send(new Intent(getContext(), RuneeTrackService.class).setAction(action), call);
+    }
+
+    private boolean send(Intent intent, PluginCall call) {
         try {
-            Intent intent = new Intent(getContext(), RuneeTrackService.class).setAction(action);
             ContextCompat.startForegroundService(getContext(), intent);
             return true;
         } catch (RuntimeException e) {
@@ -49,25 +61,44 @@ public class RuneeTrackPlugin extends Plugin {
         }
     }
 
+    private void sendStart(String action, PluginCall call) {
+        // Capacitor의 Bridge는 플러그인 메서드를 CapacitorPlugins 스레드에서 실행한다.
+        // 메인 스레드에서 호출되면 기다리지 않는다. 서비스와 완료 응답이 메인에서 실행된다.
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> result = new AtomicReference<>();
+        ResultReceiver receiver = new ResultReceiver(new Handler(Looper.getMainLooper())) {
+            @Override
+            protected void onReceiveResult(int code, Bundle data) {
+                result.set(data.getString(RuneeTrackService.EXTRA_START_RESULT));
+                done.countDown();
+            }
+        };
+        Intent intent = new Intent(getContext(), RuneeTrackService.class).setAction(action)
+            .putExtra(RuneeTrackService.EXTRA_START_RESULT, receiver)
+            .putExtra("id", call.getString("id", ""))
+            .putExtra("startedAt", call.getString("startedAt", ""))
+            .putExtra("requestedAt", System.currentTimeMillis())
+            .putExtra("provider", call.getString("provider", "auto"));
+        if (!send(intent, call)) return;
+        String status = RuneeTrackService.await(done, START_WAIT_MS) ? result.get() : null;
+        if ("start-failed".equals(status) || "denied".equals(status) || "unresolved".equals(status)) call.reject(status);
+        else call.resolve();   // 응답이 늦으면 점을 읽을 때 오류를 받는다.
+    }
+
     @PluginMethod
     public void start(PluginCall call) {
         if (!locationGranted()) { call.reject("denied"); return; }
         askNotificationsOnce();
         // 확인하지 않은 남은 기록(점이 든 파일)이 있으면 새 시작을 받지 않는다: 화면이 복구·저장·버리기를 정한 뒤에만 시작한다(2026-11-25 코드 검수 2)
         if (RuneeTrackService.hasUnresolved(getContext())) { call.reject("unresolved"); return; }
-        String id = call.getString("id", "");
-        String startedAt = call.getString("startedAt", "");
-        RuneeTrackService.setMode(getContext(), call.getString("provider", "auto"));
-        RuneeTrackService.reset(getContext(), id, startedAt, System.currentTimeMillis());
-        if (send(RuneeTrackService.ACTION_START, call)) call.resolve();
+        sendStart(RuneeTrackService.ACTION_START, call);
     }
 
     @PluginMethod
     public void continueRun(PluginCall call) {
         if (!locationGranted()) { call.reject("denied"); return; }
         askNotificationsOnce();
-        RuneeTrackService.setMode(getContext(), call.getString("provider", "auto"));
-        if (send(RuneeTrackService.ACTION_CONTINUE, call)) call.resolve();
+        sendStart(RuneeTrackService.ACTION_CONTINUE, call);
     }
 
     @PluginMethod
@@ -96,7 +127,12 @@ public class RuneeTrackPlugin extends Plugin {
         String wanted = call.getString("id", "");
         if (wanted != null && !wanted.isEmpty() && !RuneeTrackService.fileIdMatches(getContext(), wanted)) { call.resolve(); return; }
         getContext().stopService(new Intent(getContext(), RuneeTrackService.class));
-        RuneeTrackService.discard(getContext());
+        try {
+            RuneeTrackService.discard(getContext());
+        } catch (IOException e) {
+            call.reject("failed");
+            return;
+        }
         call.resolve();
     }
 
@@ -130,7 +166,9 @@ public class RuneeTrackPlugin extends Plugin {
     @PluginMethod
     public void drain(PluginCall call) {
         int from = call.getInt("from", 0);
-        if (Boolean.TRUE.equals(call.getBoolean("flush", false))) { if (RuneeTrackService.flush()) { try { Thread.sleep(400); } catch (InterruptedException ignored) { } } }   // 정지·종료 직전: 묶여 있던 점을 먼저 받는다
+        if (Boolean.TRUE.equals(call.getBoolean("flush", false))) {
+            RuneeTrackService.flushAndWait(RuneeTrackService.WAIT_MS);
+        }
         List<double[]> list = RuneeTrackService.since(from);
         JSArray points = new JSArray();
         for (double[] p : list) {

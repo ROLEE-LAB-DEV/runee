@@ -5,7 +5,7 @@ import test from 'node:test';
 import { createMapStore } from '../lib/mapstore.js';
 import { prepareRoute } from '../lib/geo.js';
 import { bboxForRoute, coarseBboxForRoute } from '../lib/osmcompact.js';
-import { canFetchByButton, mapPolicy, mapRequestPlan, mapSettings, shouldAutoFetch, shownMapPolicy } from '../lib/map-consent.js';
+import { canFetchByButton, mapDownloadsOn, mapPolicy, mapRequestPlan, mapSettings, shouldAutoFetch, shownMapPolicy } from '../lib/map-consent.js';
 import { runMapRoutes } from '../index.js';
 import { fitView } from '../lib/mapdraw.js';
 
@@ -45,7 +45,7 @@ function recordingStore() {
     toCompact: (_, { bbox }) => ({ v: 1, bbox, layers: {}, names: { roads: [], places: [] } }),
   };
   const fetchFn = async () => ({ ok: true, json: async () => [] });
-  return { store: createMapStore({ storage: null, fetchFn, osm }), requests };
+  return { store: createMapStore({ overpass: true, storage: null, fetchFn, osm }), requests };
 }
 
 test('이번 사례: 100m 안을 맴돈 0.8km 길은 가리면 남는 길이 없어 길 전체를 1km 격자로 뭉갠 범위로 받는다', async () => {
@@ -105,12 +105,20 @@ test('좌표가 없는 기록은 요청하지 않고 "위치가 없어요"로 �
 
 test('실제로 요청했다가 못 받았을 때만 "받지 못했어요"', async () => {
   const osm = { bboxForRoute, coarseBboxForRoute, fetchOsm: async () => ({ ok: false }), toCompact: () => null };
-  const store = createMapStore({ storage: null, fetchFn: async () => ({ ok: true, json: async () => [] }), osm });
+  const store = createMapStore({ overpass: true, storage: null, fetchFn: async () => ({ ok: true, json: async () => [] }), osm });
   const pts = oneWay(2000);
   assert.equal((await store.getMapFor(pts)).reason, 'needs-consent');
   const failed = await store.getMapFor(pts, { allowNetwork: true });
   assert.equal(failed.reason, 'failed');
   assert.match(failed.message, /받지 못/);
+});
+
+test('지도 자료 받기는 창고 주소가 있을 때만 켜진다', () => {
+  assert.equal(mapDownloadsOn(''), false);
+  assert.equal(mapDownloadsOn('  '), false);
+  assert.equal(mapDownloadsOn('https://maps.example.test/'), true);
+  assert.equal(mapDownloadsOn(null), false);
+  assert.equal(mapDownloadsOn(), false);
 });
 
 test('받기 정책: 처음엔 묻고, 받기 → 자동, 나중에 → 단추만, 끄기 → 아무것도 없음', () => {

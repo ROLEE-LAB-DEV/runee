@@ -1,24 +1,7 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
-import { registerHooks } from "node:module";
 import test from "node:test";
 import { cardSize } from "../lib/card-layout.js";
-
-const mapUrl = new URL("../lib/mapdraw.js", import.meta.url);
-const cardUrl = new URL("../lib/card.js", import.meta.url).href;
-// These tests render a record with no route. Allow them to run before J2 ships.
-const hook = !existsSync(mapUrl) && registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (context.parentURL === cardUrl && specifier === "./mapdraw.js") {
-      const stub = "export function drawScene() { throw Error('unexpected map'); } " +
-        "export { drawScene as fitView, drawScene as pointAt };";
-      return { url: "data:text/javascript," + encodeURIComponent(stub), shortCircuit: true };
-    }
-    return nextResolve(specifier, context);
-  },
-});
-const { describeSupport, exportGif, exportPng, exportSticker, exportVideo, shareFiles, suggestFileName } = await import("../lib/export.js");
-if (hook) hook.deregister();
+import { describeSupport, exportGif, exportPng, exportVideo, shareFiles, suggestFileName } from "../lib/export.js";
 
 const AVC = "video/mp4;codecs=avc1.42E01E";
 const MP4 = "video/mp4";
@@ -43,7 +26,7 @@ function fakeCanvas() {
         fillText(value) { texts.push(value); },
         createLinearGradient() { return gradient; },
         createRadialGradient() { return gradient; },
-        measureText(value) { return { width: String(value).length * 60 }; },
+        measureText(value) { return { width: String(value).length * 20, actualBoundingBoxAscent: 24, actualBoundingBoxDescent: 5 }; },
         getImageData() {
           reads++;
           return { data: new Uint8ClampedArray(width * height * 4).fill(255) };
@@ -52,6 +35,7 @@ function fakeCanvas() {
         get(target, prop, receiver) { return Reflect.get(target, prop, receiver) ?? (() => {}); },
       });
       return {
+        width, height,
         getContext: () => ctx,
         toBlob(callback, type) { callback(new Blob(["png"], { type })); },
         captureStream(fps) {
@@ -113,6 +97,20 @@ function mediaEnv(supported, failOn) {
   });
 }
 
+function mockSprites(t, fake) {
+  const original = { OffscreenCanvas: globalThis.OffscreenCanvas, Path2D: globalThis.Path2D };
+  globalThis.OffscreenCanvas = class {
+    constructor(width, height) { return fake.env.createCanvas(width, height, { capture: false }); }
+  };
+  globalThis.Path2D = class { ellipse() {} };
+  t.after(() => {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  });
+}
+
 test("PNG renders the still at the requested scale", async () => {
   const fake = fakeCanvas();
   const result = await exportPng(spec, { scale: 0.5, env: fake.env });
@@ -134,14 +132,15 @@ test("PNG, video and GIF use the selected destination aspect ratio", async () =>
 
     const gif = fakeCanvas();
     await exportGif(input, { width: 36, fps: 1, seconds: 1, env: gif.env });
-    assert.deepEqual(gif.dimensions, [[36, size[1] / 30, false]]);
+    assert.deepEqual(gif.dimensions, Array.from({ length: 2 }, () => [36, size[1] / 30, false]));
 
     const video = mediaEnv([AVC]);
     const recording = exportVideo(input, { fps: 10, seconds: 1, env: video.env });
     video.runAt(1000);
     video.runAt(1100);
     assert.equal((await recording).ext, "mp4");
-    assert.deepEqual(video.dimensions, [[...size, true]]);
+    const height = Math.round(size[1] / 4) * 2;
+    assert.deepEqual(video.dimensions, [[540, height, true], [540, height, false]]);
   }
 });
 
@@ -162,13 +161,16 @@ test("PNG discards the rendered frame if the user changes the settings during en
   await assert.rejects(result, { name: "AbortError" });
 });
 
-test("GIF renders one frame at a time and reports progress and cancellation", async () => {
+test("움직이는 GIF는 한 장씩 그리며 진행과 취소를 알린다", async t => {
+  const image = { width: 30, height: 100 };
+  const input = { ...spec, character: { img: image }, template: "poster" };
   const fake = fakeCanvas();
+  mockSprites(t, fake);
   const progress = [];
-  const result = await exportGif(spec, { width: 18, fps: 4, seconds: 1, onProgress: x => progress.push(x), env: fake.env });
+  const result = await exportGif(input, { width: 18, fps: 4, seconds: 1, onProgress: x => progress.push(x), env: fake.env });
   assert.equal(result.frames, 4);
-  assert.equal(fake.reads, 4);
-  assert.deepEqual(fake.dimensions, [[18, 32, false]]);
+  assert.equal(fake.reads, 5); // 러너 자르기 한 번과 GIF 그림 네 번
+  assert.deepEqual(fake.dimensions, [[18, 32, false], [30, 100, false], [18, 32, false], [18, 32, false], [18, 32, false]]);
   assert.equal(result.blob.type, "image/gif");
   assert.equal(result.bytes, result.blob.size);
   assert.equal(progress[0], 0);
@@ -177,7 +179,7 @@ test("GIF renders one frame at a time and reports progress and cancellation", as
 
   const interrupted = fakeCanvas();
   const controller = new AbortController();
-  await assert.rejects(exportGif(spec, {
+  await assert.rejects(exportGif(input, {
     width: 18, env: interrupted.env, signal: controller.signal,
     onProgress: fraction => { if (fraction > 0) controller.abort(); },
   }), { name: "AbortError" });
@@ -225,7 +227,7 @@ test("GIF above 10 MB retries once at a smaller size with the same duration", as
     },
   });
   assert.deepEqual(attempts.map(({ width, height }) => [width, height]), [[18, 32], [16, 28]]);
-  assert.deepEqual(attempts.map(({ delays }) => delays.length), [12, 10]);
+  assert.deepEqual(attempts.map(({ delays }) => delays.length), [1, 1]);
   assert.ok(attempts.every(({ delays }) => delays.reduce((sum, delay) => sum + delay, 0) === 1000));
   assert.ok(progress.every((value, i) => i === 0 || value >= progress[i - 1]));
   assert.equal(progress.at(-1), 1);
@@ -316,21 +318,6 @@ test("each export gets a distinct filename containing only the date, distance, a
   const names = Array.from({ length: 20 }, () => suggestFileName(run));
   assert.equal(new Set(names).size, names.length);
   for (const name of names) assert.match(name, /^runee-20261118-5\.2km-[a-z0-9]{4,}\.png$/);
-});
-
-test("sticker export makes a 900x1200 transparent PNG without a map and keeps the small brand mark", async () => {
-  const fake = fakeCanvas();
-  const result = await exportSticker(spec, { env: fake.env });
-  assert.deepEqual(fake.dimensions, [[900, 1200, false]]);
-  assert.deepEqual(fake.transforms, [[1, 0, 0, 1, 0, 0]]);
-  assert.ok(fake.texts.includes("runee · 내 러너 키우기"));
-  assert.ok(fake.texts.includes("5.20 km") && fake.texts.includes("32:10"));
-  assert.ok(!fake.texts.some(text => /공원|OpenStreetMap|가림/.test(text)));
-  assert.equal(result.blob.type, "image/png");
-  assert.equal(result.ext, "png");
-  const half = fakeCanvas();
-  await exportSticker(spec, { scale: 0.5, env: half.env });
-  assert.deepEqual(half.dimensions, [[450, 600, false]]);
 });
 
 test("PNG는 바로 압축하는 길(toDataURL)이 있으면 그쪽으로 만든다: 화면이 가만히 있으면 한참 기다리는 toBlob을 부르지 않는다 (2026-11-29 실기기 13초)", async () => {

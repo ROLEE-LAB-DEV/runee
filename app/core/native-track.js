@@ -25,6 +25,7 @@ export function nativeGeo(env) {
     lastProvider: null,
     /**
      * opts: { runId, startedAt } 새 달리기 / { continueRun: true } 파일에 남은(또는 방금 멈춘) 달리기에 이어서 / { fromIndex } 이미 가진 점 개수
+     * onPositions를 넘기면 한 번에 가져온 점을 묶어서 받는다.
      */
     watchPosition(success, error, opts = {}) {
       const self = this;
@@ -32,7 +33,7 @@ export function nativeGeo(env) {
       const session = { from: opts.continueRun ? (Number.isFinite(opts.fromIndex) ? opts.fromIndex : nextIndex) : 0, stopped: false, timer: null, onVisible: null, browserId: undefined };
       sessions.set(id, session);
       const drain = async () => {
-        if (session.stopped) return;
+        if (session.stopped || !session.started) return;
         try {
           const { api } = await plugin();
           const result = await api.drain({ from: session.from, ...(session.flushing && { flush: true }) });
@@ -40,8 +41,14 @@ export function nativeGeo(env) {
           if (session.stopped) return;
           session.from = result.next;
           nextIndex = result.next;
-          for (const p of result.points ?? []) success(toPosition(p));
+          const points = result.points ?? [];
+          if (opts.onPositions) {
+            if (points.length) opts.onPositions(points.map(toPosition));
+          } else {
+            for (const p of points) success(toPosition(p));
+          }
           if (result.error === 'denied') error({ code: 1 });
+          else if (result.error === 'start-failed') error({ code: 2, startFailed: true, reason: result.error });
           else if (result.error) error({ code: 2 });
         } catch { /* 한 번 못 읽어도 다음 차례에 다시 읽는다 */ }
       };
@@ -49,20 +56,26 @@ export function nativeGeo(env) {
       (async () => {
         try {
           const { api } = await plugin();
+          if (session.stopped) return;
           if (!api) {   // 서비스 플러그인이 없는 환경(점검용 가짜 폰 등)은 브라우저 위치 읽기로 그대로 기록한다
             const browser = env?.geolocation ?? globalThis.navigator?.geolocation;
-            if (!session.stopped && browser?.watchPosition) session.browserId = browser.watchPosition(success, error, { enableHighAccuracy: true, maximumAge: 0 });
-            else if (!session.stopped) error({ code: 2 });
+            if (browser?.watchPosition) session.browserId = browser.watchPosition(success, error, { enableHighAccuracy: true, maximumAge: 0 });
+            else error({ code: 2 });
             return;
           }
           const provider = opts.provider ?? self.provider ?? 'auto';
           if (opts.continueRun) await api.continueRun({ provider });
-          else { nextIndex = 0; await api.start({ id: opts.runId ?? '', startedAt: opts.startedAt ?? '', provider }); }
+          else {
+            await api.start({ id: opts.runId ?? '', startedAt: opts.startedAt ?? '', provider });
+            nextIndex = 0;
+          }
         } catch (e) {
-          if (!session.stopped) error({ code: /denied/.test(String(e?.message ?? e)) ? 1 : 2 });
+          const reason = String(e?.message ?? e);
+          if (!session.stopped) error(/denied/.test(reason) ? { code: 1 } : { code: 2, startFailed: true, reason });
           return;
         }
         if (session.stopped) { (await plugin()).api?.stop().catch(() => {}); return; }
+        session.started = true;
         session.timer = timers.setInterval(drain, 1000);
         session.onVisible = () => { if (!doc.hidden) void drain(); };   // 화면이 돌아오면 그동안 모인 점을 바로 가져온다
         doc?.addEventListener?.('visibilitychange', session.onVisible);
@@ -85,7 +98,8 @@ export function nativeGeo(env) {
       if (session.browserId !== undefined) { (env?.geolocation ?? globalThis.navigator?.geolocation)?.clearWatch?.(session.browserId); return; }
       if (session.timer) timers.clearInterval(session.timer);
       if (session.onVisible) doc?.removeEventListener?.('visibilitychange', session.onVisible);
-      plugin().then(({ api }) => api?.stop()).catch(() => {});   // 서비스는 끝내고 점 파일은 남긴다(저장을 마친 뒤 discard)
+      // 시작 요청이 거절됐다면 서비스에 남아 있는 이전 달리기에 손대지 않는다.
+      if (session.started) plugin().then(({ api }) => api?.stop()).catch(() => {});   // 서비스는 끝내고 점 파일은 남긴다(저장을 마친 뒤 discard)
     },
     /** 앱을 다시 열었을 때 남아 있는 달리기. 없으면 null */
     async recover() {

@@ -1,6 +1,7 @@
 ﻿import { localIsoTime, makeRunId, prepareRoute } from './geo.js';
-import { processTrack } from './track.js';
+import { GAP_MS, MAX_ACCURACY_M, MIN_GAP_MS, processTrack } from './track.js';
 import { checkRunQuietly, selectNotices } from './notices.js';
+import { track as trackCopy } from '../../copy/track.js';
 
 const HIDDEN_WARNING = '화면을 끄거나 다른 앱으로 가면 위치 기록이 멈출 수 있어요.';
 const CHECK_EVERY_MS = 60_000;
@@ -30,6 +31,7 @@ export function createRecorder({
   const seen = new Set();
 
 
+  const hasPoints = () => Boolean(raw.length || state.points.length);
   const elapsed = () => (elapsedMs + (state.status === 'recording' ? Math.max(0, now() - activeSince) : 0)) / 1000;
 
   function publish() {
@@ -108,18 +110,29 @@ export function createRecorder({
     state.signal = out.points.length ? 'tracking' : 'waiting';
   }
 
-  function addPosition({ coords, timestamp }) {
-    const { latitude: lat, longitude: lon, accuracy, altitude } = coords ?? {};
-    if (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 50 ||
-        !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
-    const ts = Number.isFinite(timestamp) ? timestamp : now();
+  function appendPosition({ lat, lon, acc, ts, ele }, warnOnGap) {
+    if (!Number.isFinite(acc) || acc < 0 || acc > MAX_ACCURACY_M ||
+        !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180 ||
+        !Number.isFinite(ts)) return;
     const previous = raw.at(-1);
-    if (previous && ts - previous.ts < 500) return;
-    if (previous && ts - previous.ts > 30000 && !breakPending) {
-      state.warning = '위치 신호가 잠시 잡히지 않았어요.';
+    if (previous && ts - previous.ts < MIN_GAP_MS) return;
+    // 늦게 들어온 정지 전 점은 앞 구간에 붙이고, 경계는 정지 시각 뒤의 첫 점에 둔다.
+    const gapBreak = breakPending && ts > (pauses.at(-1)?.from ?? -Infinity);
+    if (warnOnGap && previous && ts - previous.ts > GAP_MS && !breakPending) {
+      state.warning = trackCopy.weak;
     }
-    raw.push({ lat, lon, acc: accuracy, ts, ...(Number.isFinite(altitude) && { ele: altitude }), ...(breakPending && { gapBreak: true }) });
-    breakPending = false;
+    raw.push({ lat, lon, acc, ts, ...(Number.isFinite(ele) && { ele }), ...(gapBreak && { gapBreak: true }) });
+    if (gapBreak) breakPending = false;
+  }
+
+  function addPositions(positions) {
+    const before = raw.length;
+    for (const { coords, timestamp } of positions) {
+      const { latitude: lat, longitude: lon, accuracy: acc, altitude: ele } = coords ?? {};
+      const ts = Number.isFinite(timestamp) ? timestamp : now();
+      appendPosition({ lat, lon, acc, ts, ele }, true);
+    }
+    if (raw.length === before) return;
     recompute();
     publish();
   }
@@ -138,25 +151,33 @@ export function createRecorder({
   }
 
   function positionFailed(error) {
-    if (error?.code === 1) {
-
+    if (error?.code === 1 || error?.startFailed) {
       stopClock();
       stopWatching();
       state.status = 'error';
-      state.error = '위치 권한이 꺼져 있어요. 브라우저 설정에서 위치를 허용해 주세요.';
+      if (hasPoints()) {
+        state.error = '위치 기록을 이어가지 못했어요. 종료를 눌러 지금까지 기록을 저장할 수 있어요.';
+      } else if (error.code === 1) {
+        state.error = '위치 권한이 꺼져 있어요. 브라우저 설정에서 위치를 허용해 주세요.';
+      } else if (error.reason === 'unresolved') {
+        state.error = '지난 달리기 기록이 남아 있어요. 이 화면을 다시 열어 저장하거나 버린 뒤 시작해 주세요.';
+      } else {
+        state.error = '위치 기록을 시작하지 못했어요. 다시 시작해 주세요. 지금까지 저장된 기록은 그대로예요.';
+      }
     } else {
-      state.warning = '위치 신호를 기다리고 있어요.';
+      state.warning = trackCopy.waiting;
     }
     publish();
   }
 
   function watch(continueRun = false) {
     const generation = ++watchGeneration;
+    const onPositions = (positions) => { if (generation === watchGeneration) addPositions(positions); };
     try {
       const id = geo.watchPosition(
-        (position) => { if (generation === watchGeneration) addPosition(position); },
+        (position) => onPositions([position]),
         (error) => { if (generation === watchGeneration) positionFailed(error); },
-        { enableHighAccuracy: true, maximumAge: 0, runId: state.id, startedAt: state.startedAt, continueRun },
+        { enableHighAccuracy: true, maximumAge: 0, runId: state.id, startedAt: state.startedAt, continueRun, onPositions },
       );
       if (generation === watchGeneration) watchId = id;
       else geo.clearWatch?.(id);
@@ -171,8 +192,10 @@ export function createRecorder({
 
   return {
     state,
+    get hasPoints() { return hasPoints(); },
     start() {
       if (state.status === 'recording' || state.status === 'paused') return;
+      if (state.status === 'error' && hasPoints()) return;
       elapsedMs = 0;
       nextCheckAt = CHECK_EVERY_MS;
       seen.clear();
@@ -221,8 +244,7 @@ export function createRecorder({
      */
     restore({ id, startedAt, startTs, pointsRaw = [], events = [] }) {
       raw.length = 0; pauses.length = 0;
-      for (const p of pointsRaw) raw.push({ lat: p.lat, lon: p.lon, acc: p.acc, ts: p.t, ...(Number.isFinite(p.ele) && { ele: p.ele }) });
-      startMs = Number.isFinite(startTs) && startTs > 0 ? startTs : (raw[0]?.ts ?? now());
+      startMs = Number.isFinite(startTs) && startTs > 0 ? startTs : (pointsRaw[0]?.t ?? now());
       // 서비스가 적은 정지·재개 시각(end/pause → resume 짝)이 정지 구간이다. 마지막이 짝 없는 정지면 거기서 활동이 멈춘 것으로 본다.
       const closed = [];
       let open = null;
@@ -230,12 +252,23 @@ export function createRecorder({
         if (e.type === 'pause' || e.type === 'end') { if (open === null) open = e.ts; }
         else if (e.type === 'resume' && open !== null) { closed.push({ from: open, to: e.ts }); open = null; }
       }
-      const lastTs = Math.max(raw.at(-1)?.ts ?? startMs, ...events.map(e => e.ts));
+      breakPending = false;
+      let resumeIndex = 0;
+      for (const { lat, lon, acc, t: ts, ele } of pointsRaw) {
+        // 서비스는 쉬는 동안 점을 모으지 않는다. 재개 뒤 받은 점의 위치 시각은 재개 시각보다 앞설 수 있다.
+        while (resumeIndex < closed.length && ts > closed[resumeIndex].from) {
+          breakPending = true;
+          resumeIndex++;
+        }
+        appendPosition({ lat, lon, acc, ts, ele }, false);
+      }
+      // 파일에 재개 뒤 점이 아직 없다면, 살아 있는 서비스에 붙었을 때 다음 점에서 길을 끊는다.
+      breakPending ||= resumeIndex < closed.length;
+      const lastTs = Math.max(pointsRaw.at(-1)?.t ?? startMs, ...events.map(e => e.ts));
       const endTs = open !== null ? Math.min(open, lastTs) : lastTs;
       pauses.push(...closed);
       elapsedMs = Math.max(0, endTs - startMs - closed.reduce((sum, p) => sum + Math.max(0, Math.min(p.to, endTs) - Math.min(p.from, endTs)), 0));
       pauses.push({ from: open ?? lastTs, to: now() });   // 앱이 다시 열려 이어 달리기를 누를 때까지가 정지 구간
-      breakPending = true;
       Object.assign(state, { id, startedAt, status: 'paused', warning: null, error: null, notices: [] });
       recompute();
       publish();
@@ -249,7 +282,6 @@ export function createRecorder({
       const paused = args.events?.length && ['pause', 'end'].includes(args.events.at(-1).type);
       if (paused) return;
       pauses.pop();   // restore 가 덧붙인 "앱이 닫혀 있던" 정지 구간을 뺀다: 서비스는 쉬지 않고 기록했다
-      breakPending = false;
       const closed = pauses.reduce((sum, p) => sum + Math.max(0, (p.to ?? now()) - p.from), 0);
       elapsedMs = Math.max(0, now() - startMs - closed);
       activeSince = now();

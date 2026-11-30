@@ -25,7 +25,9 @@ test('2. 남은 기록 확인이 끝나기 전에는 시작을 막고, 읽기 �
   // 이전 파일은 서비스가 시작된 뒤(ACTION_START 안)에만 지운다: reset() 안에는 delete 가 없다
   const reset = service.slice(service.indexOf('static synchronized void reset'), service.indexOf('static void discard'));
   assert.ok(!reset.includes('delete()'));
-  assert.ok(/ACTION_START\.equals\(action\)\) \{\s*File old = trackFile\(this\);\s*if \(old\.exists\(\)\) old\.delete\(\)/.test(service));
+  // 새 시작은 위치 등록이 성공한 뒤에만 이전 파일을 지운다(2026-11-30 달리기 안정화 6)
+  const begin = service.slice(service.indexOf('private boolean beginRun'), service.indexOf('private int failStart'));
+  assert.ok(begin.indexOf('startUpdates()') > 0 && begin.indexOf('startUpdates()') < begin.indexOf('Files.deleteIfExists(file.toPath())'));
   assert.ok(plugin.includes('fileIdMatches') && read('app/core/native-track.js').includes('{ failed: true }'));
 });
 

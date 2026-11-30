@@ -57,6 +57,17 @@
       ],
       "port": 8793,
       "autoPort": false
+    },
+    {
+      "name": "runee-sharelab",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "art/캐릭터만들기/도구/save_server.py",
+        "8794",
+        "briefs/개발-인증공유-시안-그림/_받기"
+      ],
+      "port": 8794,
+      "autoPort": false
     }
   ]
 }

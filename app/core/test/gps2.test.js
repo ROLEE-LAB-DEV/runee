@@ -21,10 +21,11 @@ test('서비스: 안드로이드 12+는 퓨즈드(높은 정확도·1초), 없�
 test('서비스: 화면이 꺼지면 10초까지 묶어 받고, 켜질 때·정지·종료 때 밀린 점을 바로 받는다(점 간격은 1초 그대로)', () => {
   const s = read(SERVICE);
   for (const part of ['ACTION_SCREEN_OFF', 'ACTION_SCREEN_ON', 'setMaxUpdateDelayMillis(screenOff ? SCREEN_OFF_BATCH_MS : 0L)', 'SCREEN_OFF_BATCH_MS = 10000L', 'requestFlush', 'onLocationChanged(List<Location> locations)', 'unregisterReceiver']) assert.ok(s.includes(part), part);
-  assert.ok(/stopUpdates\(\) \{\s*if \(manager != null\) \{\s*flushNow\(\);/.test(s));
+  // 정지·종료는 밀린 점을 다 받은 뒤(onFlushComplete 또는 3초) 등록을 푼다(2026-11-30 달리기 안정화 1)
+  assert.ok(s.includes('onFlushComplete(int requestCode)') && /private void stop\(long now\) \{[\s\S]*?flushNow\(/.test(s));
   assert.ok(s.includes('current.jsonl') && s.includes('START_STICKY'));   // 파일 이어 쓰기·알림 갱신은 그대로
   const plugin = read('mobile/android/app/src/main/java/app/runee/game/RuneeTrackPlugin.java');
-  assert.ok(plugin.includes('RuneeTrackService.flush()') && plugin.includes('"provider"'));
+  assert.ok(plugin.includes('RuneeTrackService.flushAndWait(') && plugin.includes('"provider"'));
 });
 
 test('위치 방식 스위치: 자동/GPS만이 서비스까지 가고, 서비스가 쓰는 방식을 돌려받는다', async () => {

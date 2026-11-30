@@ -1,5 +1,12 @@
 import { coarseBboxForRoute, fetchOsm, toCompact } from './osmcompact.js';
+import { cellBounds, cellsAround, mergeTiles, pickCells, unpackTile } from './maptiles.js';
 import { release as COPY } from '../../copy/release.js';
+
+// 지도 받는 순서(2026-11-29, research/61 12장):
+//   ① 폰에 저장해 둔 지도 → ② 앱에 넣은 묶음(mapdata/tiles/, z13 칸 파일) → (예전 견본 3곳 mapdata/*.json)
+//   → ③ [자리만] 우리 창고(warehouseUrl이 비어 있으면 요청 0건) → ⑤ 지도 없이 길·캐릭터만.
+// 공개 Overpass 자동 받기는 껐다(overpass: false). fetchOsm·ENDPOINTS는 되돌리기용으로 osmcompact.js에 남겨 두었다.
+export const WAREHOUSE_URL = '';
 
 const CACHE_LIMIT = 8;
 // 지도가 없는 까닭(reason)마다 문구를 따로 쓴다(2026-11-29). "받지 못했어요"는 실제로 요청했다가 못 받은 때만.
@@ -8,6 +15,7 @@ export const MAP_MESSAGES = {
   'needs-consent': COPY.mapNeedsConsent,
   'no-route': COPY.mapNoRoute,
   'too-wide': COPY.mapTooWide,
+  'no-coverage': COPY.mapNoCoverage,
 };
 const defaultOsm = { coarseBboxForRoute, fetchOsm, toCompact };
 const none = reason => ({ map: null, source: 'none', reason, ...(reason === 'needs-consent' && { needsConsent: true }),
@@ -40,6 +48,10 @@ function routeBounds(points) {
 
 function isMap(map) {
   return map?.v === 1 && isBbox(map.bbox) && map.layers && typeof map.layers === 'object';
+}
+
+function overlaps(a, b) {
+  return a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 }
 
 function indexedDbStorage() {
@@ -86,9 +98,16 @@ function indexedDbStorage() {
 
 // An injected storage adapter implements list(), put({ key, map, savedAt }) and delete(key).
 // IndexedDB is used in browsers by default. Passing null selects memory storage directly.
-export function createMapStore({ baseUrl = './mapdata/', fetchFn = globalThis.fetch, storage, osm = defaultOsm } = {}) {
+export function createMapStore({ baseUrl = './mapdata/', fetchFn = globalThis.fetch, storage, osm = defaultOsm,
+  tilesUrl, warehouseUrl = WAREHOUSE_URL, overpass = false } = {}) {
   let backing = storage;
   const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+  const tilesBase = tilesUrl ? (tilesUrl.endsWith('/') ? tilesUrl : `${tilesUrl}/`) : `${base}tiles/`;
+  const warehouse = typeof warehouseUrl === 'string' && warehouseUrl.trim()
+    ? (warehouseUrl.endsWith('/') ? warehouseUrl : `${warehouseUrl}/`) : '';
+  const tileFiles = new Map();
+  const merged = new Map();
+  let tileIndex;
   const samples = new Map();
   const cache = new Map();
   const pending = new Map();
@@ -172,6 +191,73 @@ export function createMapStore({ baseUrl = './mapdata/', fetchFn = globalThis.fe
       if (map && contains(map.bbox, bounds)) return map;
     }
     return null;
+  }
+
+  async function readFrom(url, signal) {
+    signal.throwIfAborted();
+    const response = await fetchFn(url, { signal });
+    if (!response.ok) throw new Error(`Map data request failed (${response.status})`);
+    return response.json();
+  }
+
+  // ② 앱에 넣은 묶음의 목록(mapdata/tiles/index.json). 없으면 묶음 없이 간다.
+  async function getTileIndex(signal) {
+    if (tileIndex !== undefined) return tileIndex;
+    return sharedRequest('tiles:index', signal, async requestSignal => {
+      const index = await readFrom(`${tilesBase}index.json`, requestSignal).catch(() => null);
+      requestSignal.throwIfAborted();
+      tileIndex = index && typeof index.tiles === 'object' && index.tiles ? index : null;
+      return tileIndex;
+    }).catch(() => null);
+  }
+
+  async function readCell(root, key, signal) {
+    const id = `${root}${key}`;
+    if (tileFiles.has(id)) return tileFiles.get(id);
+    const file = await sharedRequest(`cell:${id}`, signal, async requestSignal => {
+      const raw = await readFrom(`${root}13/${key}.json`, requestSignal);
+      requestSignal.throwIfAborted();
+      const map = unpackTile(raw);
+      return isMap(map) ? map : null;
+    }).catch(() => null);
+    if (file) tileFiles.set(id, file);
+    return file;
+  }
+
+  // 같은 칸 묶음이면 같은(얼린) 지도 객체를 돌려준다. 인증을 내보내는 동안 지도 판이 바뀌지 않는다.
+  async function mergedCells(root, keys, signal, index) {
+    const id = `${root}|${keys.join(',')}`;
+    if (merged.has(id)) return merged.get(id);
+    const files = [];
+    for (const key of keys) {
+      signal?.throwIfAborted();
+      files.push(await readCell(root, key, signal));
+    }
+    signal?.throwIfAborted();
+    const map = mergeTiles(files, { index });
+    if (map) merged.set(id, map);
+    return map;
+  }
+
+  async function getTiles(bounds, signal) {
+    const index = await getTileIndex(signal);
+    if (!index) return null;
+    const around = cellsAround(bounds);
+    const keys = pickCells(bounds, index.tiles)
+      .filter(key => around.includes(key) || overlaps(cellBounds(...key.split('/').map(Number)), bounds));
+    if (!keys.length) return null;
+    return mergedCells(tilesBase, keys, signal, index);
+  }
+
+  // ③ 우리 창고(2월 출시 전에 켬). 주소가 비어 있으면 아무 요청도 하지 않는다. 창고에는 꼭짓점 둘레 2×2 칸만 묻는다.
+  async function getWarehouse(bounds, signal) {
+    if (!warehouse) return null;
+    const map = await mergedCells(warehouse, cellsAround(bounds), signal);
+    if (map) {
+      writes = writes.then(() => save(`warehouse:${map.cells.join(',')}`, map));
+      await writes;
+    }
+    return map;
   }
 
   async function persist(operation) {
@@ -261,32 +347,56 @@ export function createMapStore({ baseUrl = './mapdata/', fetchFn = globalThis.fe
   // 돌려주는 값: { map, source: 'bundled'|'cache'|'network'|'none', message, reason? }
   // reason(지도가 없을 때만): 'needs-consent'(받아 둔 지도가 없고 받기를 아직 안 함) · 'failed'(요청했는데 못 받음)
   //   · 'no-route'(요청할 위치가 없음) · 'too-wide'(범위가 너무 넓어 요청하지 않음) · 'aborted'
+  // 바깥으로 받을 곳이 하나라도 켜져 있는가. 없으면 '받기 동의'를 묻지 않고 '앱에 없는 지역'으로 알린다.
+  const canDownload = () => Boolean(warehouse) || overpass === true;
+
   async function getMapFor(visiblePoints, { allowNetwork = false, signal, coarsePoints } = {}) {
     if (signal?.aborted) return none('aborted');
     const area = requestArea(visiblePoints, coarsePoints);
     if (!area.bbox || !area.bounds) return none(area.reason ?? 'no-route');
     const { bounds } = area;
+    const whole = routeBounds(coarsePoints?.length ? coarsePoints : visiblePoints) ?? bounds;
+    const missing = () => (canDownload() ? 'needs-consent' : 'no-coverage');
     try {
       cacheReady ??= loadCache();
       await cacheReady;
       signal?.throwIfAborted();
+      const cached = cachedMap(bounds);
+      if (cached) return { map: cached, source: 'cache', message: '' };
+      const tiles = await getTiles(whole, signal);
+      signal?.throwIfAborted();
+      if (tiles) return { map: tiles, source: 'bundled', message: '' };
       const bundled = await getBundled(bounds, signal);
       signal?.throwIfAborted();
       if (bundled) return { map: bundled, source: 'bundled', message: '' };
-      const cached = cachedMap(bounds);
-      if (cached) return { map: cached, source: 'cache', message: '' };
+      if (!canDownload()) return none('no-coverage');
       if (allowNetwork !== true) return none('needs-consent');
-      const bbox = area.request();
-      if (!contains(bbox, bounds)) return none('too-wide');
-      const result = await getNetwork(bounds, bbox, signal);
-      signal?.throwIfAborted();
-      if (result) return result;
+      if (warehouse) {
+        const stored = await getWarehouse(whole, signal);
+        signal?.throwIfAborted();
+        if (stored) return { map: stored, source: 'network', message: '' };
+      }
+      if (overpass === true) {
+        const bbox = area.request();
+        if (!contains(bbox, bounds)) return none('too-wide');
+        const result = await getNetwork(bounds, bbox, signal);
+        signal?.throwIfAborted();
+        if (result) return result;
+      }
     } catch {
       // An unavailable provider or a failed conversion leaves the grid and route usable.
       if (signal?.aborted) return none('aborted');
     }
-    return none(allowNetwork === true ? 'failed' : 'needs-consent');
+    return none(allowNetwork === true && canDownload() ? 'failed' : missing());
   }
 
-  return { getMapFor, getBundledBboxes };
+  // 견본 길을 놓을 수 있는 범위: 예전 견본 지도 + 앱에 넣은 묶음의 지역들
+  async function getAllBboxes({ signal } = {}) {
+    const old = await getBundledBboxes({ signal });
+    const index = await getTileIndex(signal);
+    const areas = (index?.areas ?? []).map(a => a?.bbox).filter(isBbox);
+    return old || areas.length ? [...(old ?? []), ...areas] : null;
+  }
+
+  return { getMapFor, getBundledBboxes: getAllBboxes, canDownload };
 }

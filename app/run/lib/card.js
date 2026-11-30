@@ -13,7 +13,10 @@ export function shareRoute(run, prepared, options) {
   return visibleRoute(prepared, { ...options, seed: run.id });
 }
 
-const CREDIT = "© OpenStreetMap contributors";
+// 지도 출처는 지도마다 다르다(2026-11-29): 앱에 넣은 묶음은 "© OpenMapTiles © OpenStreetMap contributors",
+// 예전에 받아 둔 지도는 "© OpenStreetMap contributors". 지도에 적힌 것이 없으면 이것을 쓴다.
+export const CREDIT = "© OpenStreetMap contributors";
+export const creditOf = map => (typeof map?.attribution === "string" && map.attribution.trim()) || CREDIT;
 const FONT = '"Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 const INTRO_END = 0.08;
 const RUN_END = 0.73;
@@ -494,8 +497,10 @@ export function renderCard(ctx, spec, t) {
     const [x, y, w, h] = mapBox;
     const creditX = Math.min(x + w - 18, width - layout.inset);
     const creditY = Math.min(y + h + 5, layout.distanceY - layout.distanceSize * .77);
-    panel(ctx, creditX - 290, creditY - 23, 299, 32, 8, night.panel);
-    text(ctx, CREDIT, creditX, creditY, 18, night.text, { align: "right", maxWidth: 282, weight: 500 });
+    const credit = creditOf(spec.map);
+    const creditW = Math.min(Math.max(282, textWidth(ctx, credit, 18, 500)), Math.max(282, w - 26));
+    panel(ctx, creditX - creditW - 8, creditY - 23, creditW + 17, 32, 8, night.panel);
+    text(ctx, credit, creditX, creditY, 18, night.text, { align: "right", maxWidth: creditW, weight: 500 });
   }
   brandMark(ctx, layout);
   if (safe) ctx.restore();

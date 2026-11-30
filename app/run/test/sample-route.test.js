@@ -13,7 +13,8 @@ const mapdataUrl = new URL('../mapdata/', import.meta.url);
 const bboxes = JSON.parse(await readFile(new URL('index.json', mapdataUrl), 'utf8')).map(entry => entry.bbox);
 const run = Object.freeze({ id: 'run-s18', source: 'sample', route: null, distanceM: 5200, durationSec: 1930 });
 const fetchLocal = async url => new Response(await readFile(new URL(url)));
-const temporaryRoute = [{ lat: 37.5, lon: 127 }, { lat: 37.501, lon: 127.003 }];
+// 앱에 넣은 지도 묶음(서울·쿠알라룸푸르) 밖의 길(부산). 2026-11-29: 서울 안은 이제 묶음 지도가 있어 대체 길이 필요 없다.
+const temporaryRoute = [{ lat: 35.1, lon: 129.0 }, { lat: 35.101, lon: 129.003 }];
 const bundledRoute = [{ lat: 37.518, lon: 126.904 }, { lat: 37.54, lon: 126.952 }];
 
 test('기록 거리와 가장 가까운 견본을 고르고 동률이면 목록 앞쪽을 쓴다', () => {

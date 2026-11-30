@@ -119,6 +119,10 @@ function lineLength(points) {
   return m;
 }
 
+// 지도 묶음 제작 도구(tools/maptiles/)가 같은 단순화·작은 건물 버리기 규칙을 쓰도록 내보낸다(2026-11-29).
+export const COMPACT_LAYERS = LAYERS;
+export const compactRules = { simplify, flatten, areaOf, lineLength, minBuildingM2: 30 };
+
 export function toCompact(overpassJson, { name = '', bbox, maxBytes = 1500000 } = {}) {
   const timestamp = new Date(overpassJson.osm3s?.timestamp_osm_base ?? Date.now());
   const compact = {

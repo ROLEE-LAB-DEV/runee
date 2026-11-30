@@ -5,6 +5,8 @@
 //   - 주소 뒤 ?phase=2 (끄기 ?phase=1). 예: index.html?phase=2#/home. 한 번 켜면 이 기기에 저장되어 유지된다.
 //   - 설정 맨 아래 "개발용" 칸. 그 칸은 주소에 ?dev=1 이 있거나 이미 켜져 있을 때만 보인다.
 // 저장 위치: store 'dev' = { petsPhase2: true }
+import { RELEASE } from './release-flag.js';
+
 export function petsPhase2(store) {
   try { return store?.get?.('dev')?.petsPhase2 === true; } catch { return false; }
 }
@@ -29,22 +31,24 @@ export function showDevPanel(store, search = globalThis.location?.search ?? '', 
 }
 
 // 친구 러너 코드·친선전·도전장 (2026-11-24 사용자 결정: "코드를 보내는 번거로운 수준이면 일단 없는 게 낫다. 서버가 필요하면 나중에 서버와 함께 친구·동호회를 만든다").
-// 기본은 꺼짐: 대회 목록의 "친구 러너 친선전", 그 화면(길 friends), 설정의 심사자용 견본 친구가 모두 숨겨진다. 코드는 지우지 않았다.
+// 출시판과 개발판 기본값에서는 숨긴다. 대회 목록의 "친구 러너 친선전", 그 화면(길 friends), 설정의 심사자용 견본 친구가 모두 숨겨진다. 코드는 지우지 않았다.
 // 켜는 길(개발 확인용): 주소 뒤 ?friends=1 (끄기 ?friends=0). 한 번 켜면 이 기기에 저장된다. 저장 위치: store 'dev' = { friendsCode: true }
-export function friendsCode(store) {
+export function friendsCode(store, release = RELEASE) {
+  if (release) return false;
   try { return store?.get?.('dev')?.friendsCode === true; } catch { return false; }
 }
 export function setFriendsCode(store, on) {
   store.set('dev', { ...(store.get('dev') || {}), friendsCode: !!on });
 }
-export function applyFriendsFlag(store, search = globalThis.location?.search ?? '', hash = globalThis.location?.hash ?? '') {
+export function applyFriendsFlag(store, search = globalThis.location?.search ?? '', hash = globalThis.location?.hash ?? '', release = RELEASE) {
+  if (release) return false;
   const params = new URLSearchParams(String(search).replace(/^\?/, ''));
   const q = String(hash).split('?')[1];
   if (q) for (const [k, v] of new URLSearchParams(q)) if (!params.has(k)) params.set(k, v);
   const flag = params.get('friends');
   if (flag !== '0' && flag !== '1') return false;
   const on = flag === '1';
-  if (friendsCode(store) === on) return false;
+  if (friendsCode(store, release) === on) return false;
   setFriendsCode(store, on);
   return true;
 }

@@ -35,7 +35,7 @@ test('끝내기는 두 번 눌러야 하고(오터치 방지), 정지·종료 �
 
 test('폰 앱은 화면이 꺼져도 멈추지 않고, 화면을 옮겨도 기록이 이어진다', () => {
   assert.ok(index.includes('if (geo?.background) return;'));
-  assert.ok(index.includes("if (!['recording', 'paused'].includes(recorder.state.status)) { recorder.stop({ check: false });"));
+  assert.ok(index.includes("if (!['recording', 'paused'].includes(recorder.state.status) && !savable) { recorder.stop({ check: false });"));
   assert.ok(index.includes('sharedRecorder ??= createRecorder('));
 });
 

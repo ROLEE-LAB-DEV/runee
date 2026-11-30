@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:">
+<title>인증 공유 시안 실험실</title>
+<style>
+  :root { color-scheme: light; background: #eeedeb; color: #252624; font: 16px "runee Sans", "Malgun Gothic", sans-serif; }
+  body { margin: 0; padding: 24px; }
+  header { max-width: 640px; margin-bottom: 28px; }
+  h1 { margin: 0 0 6px; font-size: 28px; }
+  p { margin: 0; }
+  h2 { margin: 22px 0 8px; font-size: 18px; }
+  .row { display: grid; grid-template-columns: repeat(5, 360px); gap: 16px; width: max-content; }
+  figure { margin: 0; }
+  figcaption { padding: 6px 0; font-weight: 700; }
+  canvas { width: 100%; height: auto; display: block; background: #e1dfdc; }
+  .single { width: min(100%, 620px); }
+  .downloads { max-width: 720px; padding-left: 20px; }
+  .downloads li { margin: 8px 0; }
+  #download-status { min-height: 1.5em; }
+  #frame-times { display: block; margin-top: 8px; white-space: pre-line; }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<header>
+  <h1>인증 공유 시안 실험실</h1>
+  <p>이전 판과 새 시안 네 가지를 견줍니다. 이름을 누르면 크게 볼 수 있어요.</p>
+  <p><a href="?downloads=1">저장 목록</a></p>
+  <button id="frame-test" type="button" disabled>60장 그리는 시간 재기</button>
+  <output id="frame-times" aria-live="polite"></output>
+</header>
+<main id="previews" aria-live="polite">그림을 준비하고 있어요.</main>
+<script type="module">
+import { styleOf } from '../../core/ui-style.js';
+import { STAGES } from '../../core/labels.js';
+import { parseRouteFile } from '../lib/gpx.js';
+import { computeStats, prepareRoute } from '../lib/geo.js';
+import { cardSize } from '../lib/card-layout.js';
+import { createMapStore } from '../lib/mapstore.js';
+import { DEFAULT_NUMBERS, defaultMapTheme, renderStill, shareRoute } from '../lib/card.js';
+import { pickScene } from '../lib/scenes.js';
+import { prepareSprite } from '../lib/sprite.js';
+import { buildShareData, createShareFrameRenderer, loadShareFonts, renderShareSticker, renderShareStill } from '../lib/share-card.js';
+import { alphaBounds, renderDesign, textBounds } from '../lib/share-design.js';
+import { exportSticker } from '../lib/export.js';
+import { SHARE } from '../../copy/share.js';
+import { runnerLockup, TEMPLATES } from '../lib/share-templates.js';
+import { INK, PAPER_TEXT, SAFE } from '../lib/share-rules.js';
+import { jobs, LOCKUP_PHOTOS, POSTER_SKY_SAMPLES, SAMPLE_PHOTOS } from '../../../tools/share-lab/render.mjs';
+
+const DATE = '2026-11-27T19:40:00+09:00';
+const NOW = { id: 'now', name: '이전 판', oneLine: '지도와 러너를 담은 이전 그림', forWhom: '익숙한 기록 화면을 좋아하는 사람' };
+const choices = [NOW, ...TEMPLATES];
+const query = new URLSearchParams(location.search);
+const previews = document.querySelector('#previews');
+const store = createMapStore({ baseUrl: '../mapdata/', storage: null, warehouseUrl: '', overpass: false });
+const photos = new URL('../../../briefs/개발-인증공유-시안-그림/견본사진/', location.href);
+const reference = new URL('../../../research/65-인증샷-시스템-설계-그림/', location.href);
+const sizes = { story: cardSize('story'), feed: cardSize('feed'), square: cardSize('square') };
+const files = {
+  stand: '../../assets/character/whole/w-3-stand.webp', run: '../../assets/character/whole/w-3-run.webp',
+  other: '../../assets/character/whole/m-3-run.webp', pet: '../../assets/character/pet/pet-corgi-adult-stand.webp',
+  sit: '../../assets/character/pet/pet-cat-adult-sit.webp',
+  rise: '../../assets/character/pet/pet-cat-adult-greet-1.webp',
+  greet: '../../assets/character/pet/pet-cat-adult-greet-2.webp',
+};
+
+async function read(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`자료를 읽지 못했어요. ${url}`);
+  return response;
+}
+
+async function image(src) {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  return img;
+}
+
+function canvas(w, h) {
+  return Object.assign(document.createElement('canvas'), { width: w, height: h });
+}
+
+function buildSample(sample, prepared, photo, isSampleRoute = true) {
+  const { distanceM, durationSec, avgPaceSecPerKm, splits } = computeStats(prepared);
+  const run = { id: sample.id, source: isSampleRoute ? 'sample' : 'gps', title: sample.title, place: sample.place,
+    startedAt: DATE, distanceM, durationSec: durationSec ?? 1800, avgPaceSecPerKm };
+  const route = shareRoute(run, prepared, { hideEndsM: 200 });
+  const scene = pickScene({ distanceM, durationSec, splits }, prepared, { visible: route, hasElevation: prepared.elevGainM != null });
+  return { run, route, photo, scene, isSampleRoute };
+}
+
+function shortSample(riverside) {
+  const { lat, lon } = riverside.pts[0];
+  const origin = Date.parse(DATE) / 1000;
+  // 약 680m를 네 바퀴로 돌면 가리는 거리가 줄어들어도 길이 전부 숨는다.
+  const radius = 27.12;
+  const points = Array.from({ length: 161 }, (_, i) => {
+    const angle = i * Math.PI / 20;
+    return { lat: lat + radius * Math.sin(angle) / 111320,
+      lon: lon + radius * (1 - Math.cos(angle)) / (111320 * Math.cos(lat * Math.PI / 180)), t: origin + i * 1.5 };
+  });
+  const sample = buildSample({ id: 'short', title: '짧은 맴돌기' }, prepareRoute(points), null, false);
+  if (!sample.route.allHidden) throw new Error('짧은 견본 길이 전부 가려지지 않았어요.');
+  return sample;
+}
+
+async function prepare() {
+  const index = await (await read('../samples/index.json')).json();
+  const samples = Object.keys(SAMPLE_PHOTOS).map(id => {
+    const sample = index.find(item => item.id === id && item.file.endsWith('.gpx'));
+    if (!sample) throw new Error(`견본 길을 찾지 못했어요. ${id}`);
+    return sample;
+  });
+  const pictures = Promise.all(Object.entries(files).map(async ([key, src]) => [key, await image(src)]));
+  const paths = await Promise.all(samples.map(async sample => {
+    const file = await (await read(`../samples/${sample.file}`)).text();
+    const prepared = prepareRoute(parseRouteFile(sample.file, file).points);
+    if (!prepared.ok) throw new Error(`견본 길을 읽지 못했어요. ${sample.title}`);
+    const data = buildSample(sample, prepared, await image(new URL(SAMPLE_PHOTOS[sample.id], photos)));
+    const result = await store.getMapFor(data.route.pts);
+    data.map = result.map;
+    return { data, prepared };
+  }));
+  const short = shortSample(paths[0].prepared);
+  return { records: [...paths.map(path => path.data), short], pictures: Object.fromEntries(await pictures) };
+}
+
+function renderer({ records, pictures }) {
+  const ids = records.map(record => record.run.id);
+  const style = styleOf();
+  const nowCharacter = {
+    img: prepareSprite(pictures.run), stand: prepareSprite(pictures.stand, { maxH: 400, outlinePx: 8 }),
+    petEnd: { stand: pictures.pet, scale: .48 },
+  };
+  const running = prepareSprite(pictures.run, { maxH: 416, outlinePx: 0 });
+  function painter(id, template, ratio = 'story', opts = {}) {
+    const record = records.find(record => record.run.id === id);
+    const choice = choices.find(choice => choice.id === template);
+    const size = opts.size ?? sizes[ratio];
+    if (!record || !choice || !size) throw new Error('길, 시안, 그림 비율을 확인해 주세요.');
+    const numbers = { ...DEFAULT_NUMBERS, pace: opts.pace === true };
+    if (template !== 'now') {
+      const photo = opts.noPhoto ? null : record.photo ?? (template === 'photo' ? records[0].photo : null);
+      let run = template === 'poster' && opts.sampleStartedAt
+        ? { ...record.run, startedAt: opts.sampleStartedAt } : record.run;
+      const petEnd = opts.greeting ? { sit: pictures.sit, rise: pictures.rise, greet: pictures.greet } : nowCharacter.petEnd;
+      const character = { img: opts.stageThree ? pictures.run : opts.otherRunner ? pictures.other : running, petEnd };
+      if (opts.stageThree) {
+        const sample = LOCKUP_PHOTOS[id];
+        run = { ...run, distanceM: sample?.distanceM ?? 680,
+          durationSec: opts.durationSec ?? sample?.durationSec ?? run.durationSec };
+      }
+      const spec = { ...record, run, photo, numbers, character, size, template,
+        route: opts.noGps ? null : record.route, isSampleRoute: !opts.noGps && record.isSampleRoute,
+        words: opts.words, sky: opts.sky, showRoute: opts.showRoute, dark: opts.dark, edit: opts.edit };
+      if (opts.lockupOnly) return { size, draw(ctx) {
+        ctx.fillStyle = '#BDBDBD';
+        ctx.fillRect(0, 0, ...size);
+        const data = buildShareData(spec);
+        const lockup = runnerLockup(data, size, { x: 0, y: 0, color: INK });
+        ctx.save();
+        ctx.translate(size[0] * .11, size[1] * .30);
+        ctx.scale(1.75, 1.75);
+        renderDesign(ctx, { ...lockup, size, clear: false });
+        ctx.restore();
+      } };
+      if (opts.sticker) {
+        const sticker = () => renderShareSticker(spec, opts.sticker, { createCanvas: canvas });
+        if (!opts.onPhoto) return { sticker, stickerSpec: { ...spec, stickerTone: opts.sticker } };
+        return { size, draw(ctx) {
+          renderDesign(ctx, { size, background: { kind: 'photo', image: photo }, layers: [] });
+          const source = sticker();
+          const width = size[0] * .5;
+          const left = opts.sticker === 'ink' ? .28 : .14;
+          ctx.drawImage(source, size[0] * left, size[1] * .15, width, source.height * width / source.width);
+          source.width = 1;
+        } };
+      }
+      if (opts.t != null) {
+        const scene = createShareFrameRenderer().forSpec(spec);
+        return { size, draw: (ctx, t = opts.t) => scene.draw(ctx, t) };
+      }
+      return { size, draw(ctx) {
+        const design = renderShareStill(ctx, spec);
+        if (opts.guides) drawSafe(ctx, size);
+        return design;
+      } };
+    }
+    const spec = { ...record, style, theme: defaultMapTheme(style), frame: 'none', numbers, weekNth: 1,
+      nickname: '', medalMark: null, growth: null, runnerType: null, size, stageName: STAGES[2]?.name,
+      character: nowCharacter,
+      options: { showPlace: false, mapOpacity: 1, reducedMotion: false },
+    };
+    return { size, draw: ctx => renderStill(ctx, spec) };
+  }
+
+  function photoChecks() {
+    return Object.entries(LOCKUP_PHOTOS).map(([id, { name }]) => {
+      const { size, draw } = painter(id, 'photo', 'story', { stageThree: true });
+      const target = canvas(...size);
+      const { photoChoice, lockupBox, layers } = draw(target.getContext('2d'));
+      target.width = 1;
+      const top = lockupBox.top / size[1];
+      const bottom = lockupBox.bottom / size[1];
+      const textBottom = Math.max(...layers.filter(layer => ['distance', 'time', 'date'].includes(layer.id))
+        .flatMap(textBounds).map(box => box.bottom)) / size[1];
+      if (top < SAFE.top || textBottom > SAFE.bottom) throw new Error(name + ' 사진의 안전 구역을 확인해 주세요.');
+      if (id === 'park-loop-3km' && bottom > .55) throw new Error('락업이 신발 쪽에 닿아요.');
+      if (photoChoice.color !== (id === 'riverside-5km' ? INK : PAPER_TEXT)) {
+        throw new Error(name + ' 사진 글자색을 다시 확인해 주세요.');
+      }
+      return { 이름: name, x: photoChoice.x, y: photoChoice.y, 글자색: photoChoice.color, 위끝: top, 아래끝: bottom };
+    });
+  }
+
+  function drawSafe(ctx, [w, h]) {
+    ctx.save();
+    ctx.setLineDash([14, 10]);
+    ctx.strokeStyle = '#E24149';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(w * SAFE.left, h * SAFE.top, w * (SAFE.right - SAFE.left), h * (SAFE.bottom - SAFE.top));
+    ctx.fillStyle = '#E24149';
+    ctx.font = '700 23px "runee Sans"';
+    ctx.fillText('꼭 읽힐 글의 안전 구역', w * SAFE.left, h * SAFE.top - 10);
+    ctx.restore();
+  }
+
+  async function lockupBoard() {
+    const samples = Object.entries(LOCKUP_PHOTOS);
+    const target = canvas(3 * 360 + 4 * 16, 2 * (640 + 40) + 16);
+    const ctx = target.getContext('2d');
+    ctx.fillStyle = '#EFEEEC';
+    ctx.fillRect(0, 0, target.width, target.height);
+    ctx.font = '700 20px "runee Sans"';
+    ctx.fillStyle = INK;
+    for (const [i, [id, { name }]] of samples.entries()) {
+      const x = 16 + i * 376;
+      const sketch = await image(new URL(`01-사진락업-${name}.png`, reference));
+      const app = picture(id, 'photo', 'story', { stageThree: true });
+      ctx.fillText(`${name} · 배치 그림`, x, 29);
+      ctx.drawImage(sketch, x, 40, 360, 640);
+      ctx.fillText(`${name} · 앱 그림`, x, 709);
+      ctx.drawImage(app, x, 720, 360, 640);
+      app.width = 1;
+    }
+    return target;
+  }
+
+  async function stickerBoard() {
+    const sketch = await image(new URL('05-투명락업스티커.png', reference));
+    const panelHeight = 430, panelWidth = 346, gap = 16, top = 48;
+    const sketchHeight = panelHeight * 2 + gap;
+    const sketchWidth = Math.round(sketchHeight * sketch.naturalWidth / sketch.naturalHeight);
+    const left = sketchWidth + 2 * gap;
+    const target = canvas(left + (panelWidth + gap) * 2, top + sketchHeight + gap);
+    const ctx = target.getContext('2d');
+    ctx.fillStyle = '#EFEEEC';
+    ctx.fillRect(0, 0, target.width, target.height);
+    ctx.font = '700 21px "runee Sans"';
+    ctx.fillStyle = INK;
+    ctx.fillText('설계 배치', gap, 31);
+    ctx.fillText('앱 스티커 · 강변 왕복 5km', left, 31);
+    ctx.drawImage(sketch, gap, top, sketchWidth, sketchHeight);
+    Object.entries(SHARE.stickers).forEach(([tone, label], row) => {
+      const y = top + row * (panelHeight + gap);
+      const colors = tone === 'white' ? ['#40444C', '#5A5F68'] : ['#EAEAEA', '#CACACA'];
+      for (const [column, runnerSize] of ['small', 'none'].entries()) {
+        const x = left + column * (panelWidth + gap);
+        const tile = 20;
+        for (let dy = 0; dy < panelHeight; dy += tile) {
+          for (let dx = 0; dx < panelWidth; dx += tile) {
+            ctx.fillStyle = colors[(dx / tile + dy / tile) % 2];
+            ctx.fillRect(x + dx, y + dy, Math.min(tile, panelWidth - dx), Math.min(tile, panelHeight - dy));
+          }
+        }
+        const source = picture('riverside-5km', 'photo', 'story', { stageThree: true, sticker: tone, edit: { runnerSize } });
+        const k = Math.min((panelWidth - 40) / source.width, (panelHeight - 74) / source.height);
+        const w = source.width * k, h = source.height * k;
+        ctx.drawImage(source, x + (panelWidth - w) / 2, y + (panelHeight - h) / 2 - 12, w, h);
+        ctx.fillStyle = tone === 'white' ? PAPER_TEXT : INK;
+        ctx.fillText(`${label} · ${column ? '러너 없이' : '작은 러너'}`, x + 20, y + panelHeight - 22);
+        source.width = 1;
+      }
+    });
+    return target;
+  }
+
+  async function stickerChecks() {
+    return Promise.all(Object.keys(SHARE.stickers).map(async tone => {
+      const { stickerSpec } = painter('riverside-5km', 'photo', 'story', { stageThree: true, sticker: tone });
+      const { blob } = await exportSticker(stickerSpec);
+      const bitmap = await createImageBitmap(blob);
+      const { width, height } = bitmap;
+      const target = canvas(width, height);
+      const ctx = target.getContext('2d');
+      ctx.drawImage(bitmap, 0, 0);
+      bitmap.close();
+      const { data } = ctx.getImageData(0, 0, width, height);
+      const box = alphaBounds(data, width, height);
+      target.width = 1;
+      if (!box || box.x < 1 || box.y < 1 || box.x + box.w >= width || box.y + box.h >= height ||
+          !data.some((value, i) => i % 4 === 3 && value === 255)) {
+        throw new Error(SHARE.stickers[tone] + ' 스티커의 투명 여백이나 글자를 확인해 주세요.');
+      }
+      return { 글자색: SHARE.stickers[tone], 너비: width, 높이: height, 여백: [box.x, box.y] };
+    }));
+  }
+
+  function picture(...args) {
+    const { size, sticker, draw } = painter(...args);
+    if (sticker) return sticker();
+    const target = canvas(...size);
+    draw(target.getContext('2d'));
+    return target;
+  }
+
+  function boardPicture(which) {
+    if (which === 'original') {
+      const [w, h] = sizes.story;
+      const target = canvas(choices.length * w, h);
+      const ctx = target.getContext('2d');
+      choices.forEach((choice, i) => {
+        const source = picture(ids[0], choice.id);
+        ctx.drawImage(source, i * w, 0);
+        source.width = 1;
+      });
+      return target;
+    }
+    const isRatio = which === 'ratios';
+    const isShort = which === 'short';
+    const columns = isRatio ? TEMPLATES : choices;
+    const rows = isRatio ? ['story', 'feed', 'square'] : isShort ? ['short'] : ids.slice(0, 3);
+    const gap = 22, left = 28, top = 104, w = 360, rowLabels = 145, end = 20;
+    const ratios = { story: '9:16 · 스토리', feed: '4:5 · 세로', square: '1:1 · 정사각' };
+    const heightOf = ratio => sizes[ratio][1] / 3;
+    const height = top + rows.reduce((sum, row) => sum + heightOf(isRatio ? row : 'story') + rowLabels, 0) + end;
+    const target = canvas(left * 2 + columns.length * w + (columns.length - 1) * gap, height);
+    const ctx = target.getContext('2d');
+    ctx.fillStyle = '#efeeec';
+    ctx.fillRect(0, 0, target.width, target.height);
+    function write(value, x, y, size, weight, color = '#242624', maxWidth = target.width - x) {
+      ctx.fillStyle = color;
+      ctx.font = `${weight} ${size}px "Noto Sans KR"`;
+      ctx.fillText(value, x, y, maxWidth);
+    }
+    write(isRatio ? '그림 비율 견줌판' : isShort ? '길 전체를 가린 견줌판' : '인증 공유 그림 견줌판', left, 54, 34, 900);
+    write(isRatio ? '강변 왕복 5km' : isShort ? '출발·도착 가리기 · 짧은 맴돌기' : '스토리 9:16 · 출발·도착 가리기', left, 84, 18, 500, '#565751');
+    let y = top;
+    for (const row of rows) {
+      const id = isRatio ? ids[0] : row;
+      const ratio = isRatio ? row : 'story';
+      const h = heightOf(ratio);
+      write(isRatio ? ratios[row] : records.find(record => record.run.id === id).title, left, y + 24, 21, 800);
+      columns.forEach((choice, i) => {
+        const x = left + i * (w + gap);
+        const imageY = y + 62;
+        write(choice.name, x, y + 51, 18, 700);
+        const source = picture(id, choice.id, ratio);
+        ctx.drawImage(source, x, imageY, w, h);
+        source.width = 1;
+        write(choice.oneLine, x, imageY + h + 23, 17, 800, '#242624', w);
+        write('이런 사람에게', x, imageY + h + 44, 14, 700, '#595b54', w);
+        write(choice.forWhom, x, imageY + h + 64, 16, 500, '#242624', w);
+      });
+      y += h + rowLabels;
+    }
+    return target;
+  }
+
+  function timing() {
+    return Object.fromEntries(choices.map(choice => {
+      const { size, draw } = painter(ids[0], choice.id, 'story');
+      const target = canvas(...size);
+      const ctx = target.getContext('2d');
+      const times = [];
+      for (let i = 0; i < 6; i++) {
+        const start = performance.now();
+        draw(ctx);
+        // 그리기 명령이 끝날 때까지 기다린다. PNG로 바꾸는 시간은 뺀다.
+        ctx.getImageData(0, 0, 1, 1);
+        if (i > 0) times.push(performance.now() - start);
+      }
+      return [choice.id, Number(times.sort((a, b) => a - b)[2].toFixed(2))];
+    }));
+  }
+
+  function frameTiming() {
+    return [540, 1080].flatMap(width => ['diary', 'photo', 'poster'].map(template => {
+      const height = width * 16 / 9;
+      const size = [width, height];
+      const { draw } = painter(ids[0], template, 'story', { size, t: 0, greeting: true });
+      const target = canvas(...size);
+      const ctx = target.getContext('2d', { willReadFrequently: false });
+      // 첫 준비와 마지막 정지 그림을 미리 그린 뒤 장면이 끝나는 시간까지 잰다.
+      for (const t of [0, .5, 1]) draw(ctx, t);
+      ctx.getImageData(0, 0, 1, 1);
+      const frames = 60;
+      const times = [];
+      for (let i = 0; i < frames; i++) {
+        const start = performance.now();
+        draw(ctx, i / (frames - 1));
+        ctx.getImageData(0, 0, 1, 1);
+        times.push(performance.now() - start);
+      }
+      target.width = 1;
+      const avgMs = Number((times.reduce((sum, ms) => sum + ms, 0) / frames).toFixed(2));
+      const maxMs = Number(Math.max(...times).toFixed(2));
+      return { template, width, height, frames, avgMs, maxMs };
+    }));
+  }
+
+  function figure(record, choice, ratio, single = false) {
+    const label = `${choice.name} · ${record.title}`;
+    const sky = query.get('sky');
+    const skySample = choice.id === 'poster' && Object.hasOwn(POSTER_SKY_SAMPLES, sky) ? POSTER_SKY_SAMPLES[sky] : null;
+    const target = picture(record.run.id, choice.id, ratio, single ? {
+      sticker: query.get('sticker'), showRoute: query.has('routeSticker'), sky, ...skySample,
+      dark: query.has('dark'), noPhoto: query.has('noPhoto'), pace: query.has('pace'), otherRunner: query.has('otherRunner'),
+      t: query.has('t') ? Math.min(1, Math.max(0, Number(query.get('t')) || 0)) : null,
+      greeting: query.has('greeting'),
+      edit: query.has('edit') ? { runnerX: -130, runnerY: -120, runnerHeight: sizes[ratio][1] * .13,
+        flip: true, petHidden: true, layout: 'line', lettering: 'ink', lockupX: .1, lockupY: .23 } : undefined,
+    } : {});
+    target.setAttribute('role', 'img');
+    target.setAttribute('aria-label', label);
+    const link = Object.assign(document.createElement('a'), {
+      href: single ? location.pathname : `?route=${record.run.id}&template=${choice.id}&ratio=${ratio}`,
+      textContent: single ? '전체 견줌 보기' : choice.name,
+    });
+    const fig = document.createElement('figure');
+    const caption = document.createElement('figcaption');
+    caption.append(link);
+    fig.append(caption, target);
+    return fig;
+  }
+
+  function show() {
+    previews.replaceChildren();
+    const record = records.find(item => item.run.id === query.get('route'));
+    const choice = choices.find(item => item.id === query.get('template'));
+    if (record && choice) {
+      const ratio = Object.hasOwn(sizes, query.get('ratio')) ? query.get('ratio') : 'story';
+      const view = figure(record, choice, ratio, true);
+      view.className = 'single';
+      previews.append(view);
+    } else {
+      for (const record of records) {
+        const title = Object.assign(document.createElement('h2'), { textContent: record.title });
+        const row = Object.assign(document.createElement('div'), { className: 'row' });
+        row.append(...choices.map(choice => figure(record, choice, 'story')));
+        previews.append(title, row);
+      }
+    }
+  }
+
+  function showDownloads() {
+    const status = Object.assign(document.createElement('p'), { id: 'download-status', role: 'status' });
+    const list = Object.assign(document.createElement('ul'), { className: 'downloads' });
+    for (const job of jobs()) {
+      const file = job.file.split('/').at(-1);
+      const item = document.createElement('li');
+      const button = Object.assign(document.createElement('button'), { textContent: file, type: 'button' });
+      button.addEventListener('click', async () => {
+        button.disabled = true;
+        status.textContent = '그림을 준비하고 있어요.';
+        try {
+          const target = await jobPicture(job);
+          const blob = await new Promise(resolve => target.toBlob(resolve, 'image/png'));
+          target.width = 1;
+          if (!blob) throw new Error('PNG를 만들지 못했어요.');
+          const url = URL.createObjectURL(blob);
+          Object.assign(document.createElement('a'), { download: file, href: url }).click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          status.textContent = `${file} 다운로드를 시작했어요.`;
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          button.disabled = false;
+        }
+      });
+      item.append(button);
+      list.append(item);
+    }
+    const back = Object.assign(document.createElement('a'), { textContent: '전체 견줌 보기', href: location.pathname });
+    previews.replaceChildren(back, status, list);
+  }
+
+  const board = which => which === 'photo-lockup' ? lockupBoard() : which === 'sticker' ? stickerBoard() : boardPicture(which);
+  const jobPicture = job => (job.method === 'board' ? board : picture)(...job.args);
+  return { ids, templates: TEMPLATES.map(({ id, name }) => ({ id, name })), picture, timing, frameTiming, show, showDownloads,
+    jobs, photoChecks, stickerChecks, board: async which => (await board(which)).toDataURL('image/png'),
+    png: (...args) => picture(...args).toDataURL('image/png') };
+}
+
+try {
+  const [, data] = await Promise.all([loadShareFonts(), prepare()]);
+  window.shareLab = renderer(data);
+  const frameTest = document.querySelector('#frame-test');
+  frameTest.disabled = false;
+  frameTest.onclick = () => {
+    const names = new Map(TEMPLATES.map(({ id, name }) => [id, name]));
+    document.querySelector('#frame-times').textContent = window.shareLab.frameTiming().map(result =>
+      `${names.get(result.template)} · ${result.width}×${result.height} · 평균 ${result.avgMs}ms · 최대 ${result.maxMs}ms`).join('\n');
+  };
+  if (query.has('export')) previews.textContent = '그림을 저장할 준비가 됐어요.';
+  else if (query.has('downloads')) window.shareLab.showDownloads();
+  else window.shareLab.show();
+  document.body.dataset.ready = '1';
+} catch (error) {
+  document.body.dataset.error = error.message;
+  previews.textContent = error.message;
+  console.error(error);
+}
+</script>
+</body>
+</html>

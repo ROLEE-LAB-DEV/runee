@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>지도 비교: 예전 견본 지도 ↔ 앱에 넣은 묶음 (2026-11-29)</title>
+<style>
+  body { margin: 0; background: #15172a; color: #eee; font: 14px "Malgun Gothic", sans-serif; }
+  .row { display: flex; gap: 12px; padding: 8px 12px; }
+  figure { margin: 0; }
+  figcaption { padding: 4px 0; font-weight: 700; }
+  canvas { display: block; background: #222; }
+  #log { padding: 4px 12px; font-size: 12px; color: #aab; white-space: pre; }
+</style>
+</head>
+<body>
+<div class="row" id="cards"></div>
+<div class="row" id="close"></div>
+<div id="log"></div>
+<script type="module">
+// 개발용: 견본 길 세 곳의 인증 그림을 예전 견본 지도(mapdata/*.json, Overpass)와 새 묶음(mapdata/tiles/)으로 나란히 그린다.
+// ?place=riverside-5km|park-loop-3km|downtown-10km
+import { parseRouteFile } from '../lib/gpx.js';
+import { prepareRoute } from '../lib/geo.js';
+import { renderStill, shareRoute, DEFAULT_NUMBERS } from '../lib/card.js';
+import { drawScene, fitView } from '../lib/mapdraw.js';
+import { createMapStore } from '../lib/mapstore.js';
+
+// 하천 확인: ?stream=이름&lat=..&lon=.. → 그 점을 지나는 1.2km 남북 길로 새 묶음만 그린다(인증 그림 | 가까이)
+const query = new URLSearchParams(location.search);
+const stream = query.get('stream');
+const id = query.get('place') ?? 'riverside-5km';
+const samples = await (await fetch('../samples/index.json')).json();
+const sample = (stream || query.get('run')) ? { title: stream, place: '하천 확인', file: '', mapId: '' } : samples.find(s => s.id === id);
+const lat0 = Number(query.get('lat'));
+const lon0 = Number(query.get('lon'));
+const prepared = (stream || query.get('run'))
+  ? prepareRoute([{ lat: lat0 - 0.0054, lon: lon0, time: '2026-11-29T10:00:00Z' }, { lat: lat0 + 0.0054, lon: lon0, time: '2026-11-29T10:07:00Z' }])
+  : prepareRoute(parseRouteFile(sample.file, await (await fetch('../samples/' + sample.file)).text()).points);
+const run = { id: 'compare-' + id, source: 'sample', distanceM: prepared.totalM, durationSec: prepared.durationSec || 1800,
+  startedAt: '2026-11-29T19:30:00+09:00', title: sample.title, place: sample.place };
+const route = shareRoute(run, prepared, { hideEndsM: 200 });
+
+const oldMap = (stream || query.get('run')) ? null : await (await fetch('../mapdata/' + sample.mapId + '.json')).json();
+const t0 = performance.now();
+const store = createMapStore({ baseUrl: '../mapdata/', storage: null });
+const result = await store.getMapFor(prepared.pts);
+const loadMs = performance.now() - t0;
+
+const log = document.getElementById('log');
+log.textContent = `새 지도: ${result.source} · 칸 ${result.map?.cells?.join(' ')} · 읽고 합치기 ${loadMs.toFixed(0)}ms`
+  + ` · 물 ${result.map?.layers.water.length} 구멍 ${result.map?.holes?.water.length}+${result.map?.holes?.park.length} 건물 ${result.map?.layers.building.length}`;
+
+function card(map, label) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 540; canvas.height = 960;
+  renderStill(canvas.getContext('2d'), {
+    run, route, scene: null, map, style: 'cozy', theme: 'game', frame: 'none', numbers: DEFAULT_NUMBERS,
+    nickname: '', growth: null, runnerType: null, isSampleRoute: true, size: [540, 960],
+    character: { img: null }, stageName: '', options: { showPlace: true },
+  });
+  const fig = document.createElement('figure');
+  fig.append(Object.assign(document.createElement('figcaption'), { textContent: label }), canvas);
+  return fig;
+}
+
+// 가까이 보기: 길 한가운데를 크게(이음매·샛길·겹친 이름 확인)
+function close(map, label) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 540; canvas.height = 420;
+  const mid = stream ? { lat: lat0, lon: lon0 } : prepared.pts[Math.floor(prepared.pts.length / 2)];
+  const view = { ...fitView(prepared.pts, 540, 420, 20), lat: mid.lat, lon: mid.lon, mpp: 1.6 };
+  drawScene(canvas.getContext('2d'), { w: 540, h: 420, view, map, theme: 'light', route: { ...prepared },
+    options: { frame: false, km: false, compass: false } });
+  const fig = document.createElement('figure');
+  fig.append(Object.assign(document.createElement('figcaption'), { textContent: label }), canvas);
+  return fig;
+}
+
+if (query.get('run')) {
+  // 개발 화면(dev.html)에 넣어 둔 기록으로 오늘의 훈련 지도(가리지 않은 길)와 인증 그림(가린 길, 인증 화면과 같은 찾기)을 나란히
+  // ?run=<id>: 개발 화면에 넣어 둔 기록. ?run=loop&loop=길이m,반지름m,바퀴&lat=&lon=: 그 점 둘레를 맴도는 가짜 위치 기록을 여기서 만든다
+  const { buildRun } = await import('../lib/geo.js');
+  const loopRun = () => {
+    const [totalM, R, laps] = query.get('loop').split(',').map(Number);
+    const pts = [];
+    const n = Math.round(totalM / 4);
+    const t0 = Date.parse('2026-11-29T10:00:00Z');
+    for (let i = 0; i <= n; i++) {
+      const d = i * totalM / n;
+      const a = 2 * Math.PI * d / (totalM / laps);
+      const rr = R * (0.75 + 0.25 * Math.cos(3 * a));
+      pts.push({ lat: lat0 + rr * Math.sin(a) / 111320, lon: lon0 + rr * (1 - Math.cos(a)) / (111320 * Math.cos(lat0 * Math.PI / 180)), t: t0 + d / 800 * 720000 });
+    }
+    return buildRun({ source: 'gps', startedAt: '2026-11-29T18:00:00+08:00', points: pts, durationSec: totalM / 800 * 720,
+      key: query.get('title') ?? 'loop', title: query.get('title') ?? `맴돈 길 ${(totalM / 1000).toFixed(1)}km`, recordingMethod: 'active' });
+  };
+  const saved = query.get('run') === 'loop' ? loopRun()
+    : JSON.parse(localStorage.getItem('runee.run-dev.runs') ?? '[]').find(r => r.id === query.get('run'));
+  const full = prepareRoute(saved.route);
+  const shared = shareRoute(saved, full, { hideEndsM: 200 });
+  const today = await store.getMapFor(full.pts);
+  let shareMap = await store.getMapFor(shared.pts);
+  if (!shareMap.map) shareMap = await store.getMapFor([], { coarsePoints: full.pts });
+  const todayCanvas = document.createElement('canvas');
+  todayCanvas.width = 390; todayCanvas.height = 420;
+  drawScene(todayCanvas.getContext('2d'), { w: 390, h: 420, view: fitView(full.pts, 390, 420, Math.min(84, 390 * 0.23, 420 * 0.24)),
+    map: today.map, theme: query.get('theme') ?? 'light', route: full, options: { frame: false, km: false } });
+  const shareCanvas = document.createElement('canvas');
+  shareCanvas.width = 540; shareCanvas.height = 960;
+  renderStill(shareCanvas.getContext('2d'), { run: saved, route: shared, scene: null, map: shareMap.map, style: 'cozy', theme: 'game', frame: 'none',
+    numbers: DEFAULT_NUMBERS, nickname: '', growth: null, runnerType: null, isSampleRoute: false, size: [540, 960],
+    character: { img: null }, stageName: '', options: { showPlace: true } });
+  const fig = (c, t) => { const f = document.createElement('figure'); f.append(Object.assign(document.createElement('figcaption'), { textContent: t }), c); return f; };
+  document.getElementById('cards').append(fig(todayCanvas, `${saved.title} · 오늘의 훈련 지도(${today.source})`),
+    fig(shareCanvas, `${saved.title} · 인증 그림(지도 ${shareMap.map ? shareMap.source : '없음'}, 길 ${shared.allHidden ? '전체 가림' : '일부 가림'})`));
+} else if (stream) {
+  document.getElementById('cards').append(card(result.map, `${stream} · 인증 그림(새 묶음)`), close(result.map, `${stream} · 가까이(새 묶음)`));
+} else {
+  document.getElementById('cards').append(card(oldMap, `예전 견본 지도 (Overpass, ${sample.place})`), card(result.map, '앱에 넣은 묶음 (OpenMapTiles z14)'));
+  document.getElementById('close').append(close(oldMap, '예전 · 가까이'), close(result.map, '새 묶음 · 가까이'));
+}
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>
