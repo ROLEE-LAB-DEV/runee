@@ -3,6 +3,7 @@
 //   인스타 판(variant 'insta')은 코드도 QR도 없다(공개 게시물로 번지지 않게).
 //   내가 붙인 친구 이름으로 나오고, 내가 실제로 달린 기록(거리·시간·페이스·경로)은 어디에도 넣지 않는다.
 import { cardCopy } from '../copy/card.js';
+import { friends } from '../copy/friends.js';
 import { pngBlob } from '../core/png.js';
 
 const K = cardCopy.challenge;
@@ -46,7 +47,7 @@ export function renderChallenge(ctx, spec) {
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, W, H);
 
-  put(ctx, 'runee', 64, 110, 64, TEXT, { align: 'left', weight: 900 });
+  put(ctx, '러니', 64, 110, 64, TEXT, { align: 'left', weight: 900 });
   put(ctx, headline(spec.outcome), W / 2, 250, 78, TEXT, { weight: 900 });
   const sub = [spec.courseName, spec.outcome !== 'draw' && Number.isFinite(spec.gapSec) ? K.gap(Math.max(0, spec.gapSec).toFixed(1)) : null].filter(Boolean).join(' · ');
   if (sub) put(ctx, sub, W / 2, 322, 40, SUB, { weight: 600 });
@@ -60,7 +61,7 @@ export function renderChallenge(ctx, spec) {
   put(ctx, K.practice, W / 2, ground + 126, 28, SUB, { weight: 600 });
 
   if (chat) put(ctx, K.codeSent, W / 2, ground + 186, 30, ACCENT, { weight: 800 });
-  put(ctx, cardCopy.brand, W / 2, H - 40, 28, SUB, { weight: 700 });
+  put(ctx, friends.challengeBrand, W / 2, H - 40, 28, SUB, { weight: 700 });
   ctx.restore();
 }
 

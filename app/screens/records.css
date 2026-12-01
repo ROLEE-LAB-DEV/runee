@@ -10,7 +10,28 @@
   gap: var(--sp-1) var(--sp-2);
 }
 
-.records-week-preview { overflow-wrap: anywhere; }
+.records-week > h2 { flex: 1; }
+.records-week-preview { order: 1; flex-basis: 100%; text-align: center; }
+.records-stamps {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  list-style: none;
+  margin: 0 0 var(--sp-2);
+  padding: 0;
+  font-size: var(--fs-12);
+  color: var(--c-text-2);
+}
+.records-stamps li { display: grid; justify-items: center; gap: var(--sp-1); }
+.records-stamp {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--c-surface-2);
+}
+.records-stamp--ran { color: var(--c-primary-ink); background: var(--c-primary-soft); }
+.records-stamp .rn-icon { width: 16px; height: 16px; }
 .records-week .rn-btn { min-height: var(--tap-min); }
 .records-copy-status:empty { display: none; }
 

@@ -24,7 +24,7 @@ test('도전장: 두 러너와 내가 붙인 친구 이름, 승패 한 줄, "내
   const { ctx, labels, images } = fake();
   renderChallenge(ctx, spec('insta'));
   assert.deepEqual(images, [person, friendImg]);
-  for (const text of ['민수형', '새벽바람', headline('loss'), '강변 5km · 0.4초 차이', cardCopy.challenge.practice, cardCopy.brand]) assert.ok(labels.includes(text), text);
+  for (const text of ['민수형', '새벽바람', headline('loss'), '강변 5km · 0.4초 차이', cardCopy.challenge.practice, '러니', '러니 · 내 러너 키우기']) assert.ok(labels.includes(text), text);
   assert.deepEqual(CHALLENGE_SIZE, [1080, 1350]);
   assert.equal(headline('win'), '이번엔 내가 이겼어요');
   assert.equal(headline('loss'), '다음엔 내가 이긴다');

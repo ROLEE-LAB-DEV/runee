@@ -116,7 +116,7 @@ test("PNG renders the still at the requested scale", async () => {
   const result = await exportPng(spec, { scale: 0.5, env: fake.env });
   assert.deepEqual(fake.dimensions, [[540, 960, false]]);
   assert.deepEqual(fake.transforms, [[0.5, 0, 0, 0.5, 0, 0]]);
-  assert.ok(fake.texts.includes("5.20") && fake.texts.includes("runee"));
+  assert.ok(fake.texts.join("").includes("5.20") && fake.texts.includes("runee"));
   assert.equal(result.blob.type, "image/png");
   assert.equal(result.bytes, result.blob.size);
   assert.ok(result.ms >= 0);
@@ -141,6 +141,28 @@ test("PNG, video and GIF use the selected destination aspect ratio", async () =>
     assert.equal((await recording).ext, "mp4");
     const height = Math.round(size[1] / 4) * 2;
     assert.deepEqual(video.dimensions, [[540, height, true], [540, height, false]]);
+  }
+});
+
+test('지나감·한 주·쌓인 기록을 영상과 GIF로 내보낸다', async t => {
+  const runner = { width: 37, height: 100 };
+  const sprite = { ...runner, frames: [runner, { ...runner }] };
+  const gif = fakeCanvas();
+  mockSprites(t, gif);
+  for (const [template, heading] of [['passing', '수요일 새벽 달리기'], ['week', '11.23–11.29 · 한 주'],
+    ['then-now', '8주 동안 12번 달렸어요']]) {
+    const input = { ...spec, template, title: '수요일 새벽 달리기',
+      character: { img: sprite }, weekSummary: { week: '2026-11-23' }, stack: {
+        count: 12, firstDay: '2026-10-05', lastDay: '2026-11-29', weeks: 8, weeklyDays: [3, 0, 1, 4, 1, 0, 2, 1],
+      } };
+    const { blob } = await exportGif(input, { width: 36, fps: 2, seconds: 2, env: gif.env });
+    assert.equal(blob.type, 'image/gif');
+    assert.match(await blob.slice(0, 6).text(), /^GIF8[79]a$/);
+    const video = mediaEnv([AVC]);
+    const pending = exportVideo(input, { width: 36, fps: 4, seconds: 1, env: video.env });
+    for (const ms of [250, 500, 750, 1000, 1250]) if (video.jobs.size) video.runAt(ms);
+    assert.equal((await pending).ext, 'mp4');
+    assert(video.texts.includes(heading));
   }
 });
 

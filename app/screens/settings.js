@@ -242,7 +242,6 @@ export function mount(container, ctx) {
   const warning = sub('집 근처가 보일 수 있어요');
   warning.id = 'rn-settings-route-warning';
   warning.classList.add('rn-settings__warning');
-  const BODY_INFO = ['열린 단계 중 원하는 모습으로 그림을 고정해요.', '그림만 고정되고 성장은 그대로 이어져요.'];
   const SOUND_INFO = ['버튼, 성장 반영, 단계 오름, 선물, 메달에 짧은 소리가 나요.', '달리기 기록 중에는 꺼져요.'];
   const VIBRATION_INFO = ['성장 반영, 단계 오름, 배지에 짧게 울려요.', '달리기 기록 중에는 꺼져요.'];
   const largeTextExplanation = sub('화면 글자를 조금 키워요.');
@@ -255,7 +254,7 @@ export function mount(container, ctx) {
     sampleStatus.textContent = name ? `현재는 ‘${name}’ 견본을 쓰고 있어요.` : '선택한 견본 자료가 없어요.';
   }
   const sampleButton = kind => button(sampleNames[kind] + '으로 바꾸기', event => {
-    confirm('견본 자료를 바꿀까요?', '이 기기에 저장한 runee 자료를 새 견본 자료로 바꿔요.', '바꾸기', () => {
+    confirm('견본 자료를 바꿀까요?', '이 기기에 저장한 러니 자료를 새 견본 자료로 바꿔요.', '바꾸기', () => {
       loadSample(store, kind, ctx.engine);
       navigate('home');
     }, event.currentTarget);
@@ -267,7 +266,7 @@ export function mount(container, ctx) {
     const moveFocus = exportStatus.contains(event?.currentTarget);
     try {
       const json = JSON.stringify(exportData(store, includeRoute.checked), null, 2);
-      const out = await saveJson(`runee-기록요약-${localDateStamp()}.json`, json, { title: 'runee 기록 요약' });
+      const out = await saveJson(`runee-기록요약-${localDateStamp()}.json`, json, { title: '러니 기록 요약' });
       exportStatus.replaceChildren(out.hint && out.ok ? sub(out.hint) : '');
       if (moveFocus) downloadButton.focus();
     } catch (error) {
@@ -277,7 +276,7 @@ export function mount(container, ctx) {
       if (moveFocus) retry.focus();
     }
   }
-  const downloadButton = button('요약 내려받기', downloadRecords, 'block');
+  const downloadButton = button(REL.downloadSummary, downloadRecords, 'block');
 
   const importer = backupImporter(ctx, 'block');
   const backupRoute = h('input', { type: 'checkbox' });
@@ -286,7 +285,7 @@ export function mount(container, ctx) {
     const moveFocus = backupStatus.contains(document.activeElement);
     try {
       const json = JSON.stringify(makeBackup(store, { includeRoute: backupRoute.checked }));
-      const out = await saveJson(`runee-백업-${localDateStamp()}.json`, json, { title: 'runee 백업' });
+      const out = await saveJson(`runee-백업-${localDateStamp()}.json`, json, { title: '러니 백업' });
       backupStatus.replaceChildren(out.hint && out.ok ? sub(out.hint) : '');
       if (moveFocus) backupButton.focus();
     } catch (error) {
@@ -314,46 +313,21 @@ export function mount(container, ctx) {
     }, event.currentTarget);
   }, 'block soft');
 
-  function goToControl(control) {
-    control.scrollIntoView({ block: 'center' });
-    control.focus({ preventScroll: true });
-  }
-
   const dataUse = section('내 자료는 어디에 있나요',
     h('table', { class: 'rn-settings__data-table' },
       h('thead', {}, h('tr', {},
-        h('th', { scope: 'col' }, 'runee가 쓰는 것'),
+        h('th', { scope: 'col' }, '러니가 쓰는 것'),
         h('th', { scope: 'col' }, '쓰지 않는 것'))),
       h('tbody', {}, h('tr', {},
         h('td', {},
           h('p', {}, '내 자료(캐릭터·달린 기록·장비)는 이 기기에만 저장돼요.'),
           h('p', {}, '달린 길도 이 기기에만 있어요. 공유할 때는 출발·도착 근처가 자동으로 가려져요.'),
           h('p', {}, REL.mapData)),
-        h('td', {}, '건강 기록을 광고·분석·구매 권유·협찬사 제공에 쓰는 일')))),
-    h('div', { class: 'rn-settings__data-actions' },
-      button('기록 요약 내려받기', () => goToControl(downloadButton), 'ghost'),
-      button('자료 지우기', () => goToControl(erase), 'ghost')));
+        h('td', {}, '건강 기록을 광고·분석·구매 권유·협찬사 제공에 쓰는 일')))));
 
-  const back = button(icon('back'), () => { if (history.length > 1) history.back(); else navigate('records'); }, 'icon');
+  const back = button(icon('back'), () => ctx.back ? ctx.back() : navigate('records'), 'icon');
   back.setAttribute('aria-label', '뒤로 가기');
   const status = h('div', { 'aria-live': 'polite' }, sub('연결 상태를 확인하고 있어요.'));
-  // 내 모습 고정(B3 6-5): 지금까지 열린 단계 가운데 고른다. 성장과 단계 이름은 그대로 오른다. 기본은 "자라는 대로".
-  function lookLockSection() {
-    const wrap = h('div', { class: 'rn-chips', style: { flexWrap: 'wrap' }, role: 'group', 'aria-label': '내 모습 고정' });
-    const draw = () => {
-      const stage = Math.max(1, store.get('character')?.stage ?? 1);
-      const lock = ctx.appearance.read(store).lockStage;
-      wrap.replaceChildren(...[null, ...[1, 2, 3, 4, 5].filter(n => n <= stage)].map(n => h('button', {
-        type: 'button', class: 'rn-chip', 'aria-pressed': String((lock ?? null) === n),
-        onclick: () => { ctx.appearance.setLock(store, n); toast('저장했어요'); draw(); },
-      }, n ? `${n}단계 모습` : '성장에 맞춰')));
-    };
-    draw();
-    unsubscribers.push(store.subscribe('character', draw), store.subscribe('appearance', draw));
-    return section('내 모습',
-      h('div', { class: 'rn-info-row' }, sub('원하는 모습으로 그림을 고정할 수 있어요.'), ui.info('내 모습 고정', BODY_INFO)), wrap);
-  }
-
   // 이름 바꾸기 단축(언제든 무료). 펫 이름도 여기서 바꾼다.
   function renameSheet() {
     const character = store.get('character');
@@ -376,8 +350,9 @@ export function mount(container, ctx) {
   }
 
   // 판 번호: 폰 앱은 빌드마다 올라가는 번호·시각, 웹은 "웹 판"
-  const buildLine = h('p', { class: 'rn-cap' }, `runee 시험판 ${APP_VERSION}`);
-  readBuildInfo().then(info => { if (mounted) buildLine.textContent = `runee 시험판 ${APP_VERSION} · ${buildLabel(info)}`; });
+  const buildTitle = RELEASE ? '러니' : '러니 시험판';
+  const buildLine = h('p', { class: 'rn-cap' }, `${buildTitle} ${APP_VERSION}`);
+  readBuildInfo().then(info => { if (mounted) buildLine.textContent = `${buildTitle} ${APP_VERSION} · ${buildLabel(info)}`; });
 
   // 약관·처리방침 링크와 문의 연락처: 주소·메일은 core/release.js에서 채운다. 비어 있으면 "준비 중".
   function legalSection() {
@@ -422,7 +397,7 @@ export function mount(container, ctx) {
           { label: '취소' },
           { label: '보내기', cls: 'primary', onclick: async () => {
             try {
-              const out = await saveJson(`runee-문제보고-${localDateStamp()}.json`, json, { title: 'runee 문제 보고' });
+              const out = await saveJson(`runee-문제보고-${localDateStamp()}.json`, json, { title: '러니 문제 보고' });
               reportStatus.replaceChildren(out.ok ? sub(out.hint ?? '파일을 만들었어요.') : '');
             } catch (error) {
               ctx.reportError?.(error, 'send-report');
@@ -439,7 +414,6 @@ export function mount(container, ctx) {
 
   const page = h('div', { class: 'rn-page rn-settings' },
     h('div', { class: 'rn-settings__header' }, back, ui.header('설정')),
-    dataUse,
     section('권한 안내',
       h('h3', { class: 'rn-settings__subhead' }, '필수'),
       h('ul', { class: 'rn-settings__permissions' },
@@ -461,45 +435,46 @@ export function mount(container, ctx) {
       mapDownloadsOn() ? mapSetting() : null),
     section('화면', styleSetting(), settingSwitch('largeText', '글자 크게', false, largeTextExplanation),
       settingSwitch('showMedalMark', '메달·칭호·테두리 표시', true, null, ['이름 옆 메달 표지·칭호·캐릭터 테두리를 보여요.', '끄면 화면에서만 숨겨요.'])),
-    lookLockSection(),
     section('캐릭터',
       button('이름 바꾸기', renameSheet, 'block'),
       button('캐릭터 다시 만들기', () => navigate('onboarding', { redo: '1' }), 'block')),
     // 그림체는 T5로 확정(2026-11-19 본기지). 고를 묶음이 둘 이상일 때만 이 칸을 보인다.
     (ctx.character?.artPacks?.length > 1) ? section('그림체 미리보기', artPackPicker(),
       sub('고르는 중인 그림체를 미리 보는 기능이에요. 일부 그림은 지금 그림체로 보일 수 있어요.')) : null,
-    section('견본 자료(시연용)', sampleStatus, sampleButton('empty'), sampleButton('active')),
-    section('기록 요약 내려받기',
-      sub('읽기 쉽게 정리한 기록 파일이에요. 전체를 옮기려면 "자료 옮기기"를 써요.'),
-      h('label', { class: 'rn-settings__export-option' }, includeRoute, '달린 길(위치 좌표)도 넣기'),
-      downloadButton, exportStatus,
-      sub('달린 길은 이 기기에만 저장돼요.')),
-    section('자료 옮기기',
-      sub(BACKUP_WARNING),
-      h('label', { class: 'rn-settings__export-option' }, backupRoute, '달린 길도 넣기'),
-      backupButton, backupStatus, importer.element),
-    section('자료 지우기', sub(native.isNative() ? REL.erasePhone : REL.eraseWeb), erase),
-    section('계정',
-      sub('지금은 계정이 없고 자료가 이 기기에만 있어요.'),
-      h('h3', { class: 'rn-settings__subhead' }, '계정 삭제'),
-      button('자료 지우기로 가기', () => goToControl(erase), 'block'),
-      sub('계정이 생기면 웹에서도 삭제를 요청할 수 있어요. 지금은 위의 자료 지우기로 모두 지워요.')),
-    section('시험판 안내',
-      sub('개발 중인 시험판이에요. 결제·온라인 대회·알림·계정은 준비 중이에요.')),
-    section('개발 연결 상태', status, buildLine),
     section('문제 보내기',
       sub('앱이 잘 안 될 때 진단 파일을 만들어 보낼 수 있어요. 보내기 전에 내용을 먼저 보여 줘요.'),
       button('문제 보내기', openReport, 'block'), reportStatus),
     legalSection(),
+    h('details', { class: 'rn-card rn-settings__more' },
+      h('summary', { class: 'rn-h3' }, REL.dataMore, ' ', h('span', { class: 'rn-sub' }, REL.dataMoreHint)),
+      h('div', { class: 'rn-stack-4' },
+        section(REL.downloadSummary,
+          sub('읽기 쉽게 정리한 기록 파일이에요. 전체를 옮기려면 "자료 옮기기"를 써요.'),
+          h('label', { class: 'rn-settings__export-option' }, includeRoute, '달린 길(위치 좌표)도 넣기'),
+          downloadButton, exportStatus,
+          sub('달린 길은 이 기기에만 저장돼요.')),
+        section('자료 옮기기',
+          sub(BACKUP_WARNING),
+          h('label', { class: 'rn-settings__export-option' }, backupRoute, '달린 길도 넣기'),
+          backupButton, backupStatus, importer.element),
+        section('자료 지우기', sub(native.isNative() ? REL.erasePhone : REL.eraseWeb), sub(REL.accountErasure), erase),
+        dataUse)),
+    RELEASE ? buildLine : null,
     reviewHolder,
-    // 위치 방식 시험 스위치: 시험판(RELEASE 아님)에서만 보인다. 서비스가 다음 달리기부터 읽는다.
-    RELEASE ? null : locationModeSection(),
-    // 단계별 달리기 비교(2026-11-27, 개발·시험용): 시험판에서만. 내 러너의 1·3·5단계 달리기를 나란히 본다(자료는 안 바뀜)
-    RELEASE || !ctx.character?.render ? null : section('단계별 달리기 비교', sub('개발·시험용이에요. 내 러너 모습 그대로 1·3·5단계 달리기를 나란히 봐요.'), button('나란히 보기', () => { closeStages?.(); closeStages = openRunStages(ctx); }, 'block')),
     // 개발용 칸: 기본으로는 보이지 않는다(주소에 ?dev=1 이 있거나 2차 펫이 이미 켜져 있을 때만). 2차 펫 스위치는 core/features.js.
     ctx.features?.showDevPanel(store) ? section('개발용', sub('2차(러닝 조끼, 한정 스킨, 숨은 배지)는 지인 시험 1차 뒤에 열려요. 확인용 스위치예요.'),
       button(ctx.features.petsPhase2(store) ? '2차 끄기' : '2차 켜기', () => { ctx.features.setPetsPhase2(store, !ctx.features.petsPhase2(store)); toast(ctx.features.petsPhase2(store) ? '2차를 켰어요' : '2차를 껐어요'); ctx.reload(); }, 'block'),
-      h('p', { class: 'rn-cap' }, ctx.features.petsPhase2(store) ? '지금: 켜짐' : '지금: 꺼짐')) : null);
+      h('p', { class: 'rn-cap' }, ctx.features.petsPhase2(store) ? '지금: 켜짐' : '지금: 꺼짐')) : null,
+    RELEASE ? null : h('details', { class: 'rn-card' },
+      h('summary', { class: 'rn-h3' }, '개발용', ' ', h('span', { class: 'rn-sub' }, '개발·시험할 때만 보여요')),
+      h('div', { class: 'rn-stack-4' },
+        section('견본 자료(시연용)', sampleStatus, sampleButton('empty'), sampleButton('active')),
+        section('시험판 안내', sub('개발 중인 시험판이에요. 결제·온라인 대회·알림·계정은 준비 중이에요.')),
+        section('개발 연결 상태', status, buildLine),
+        locationModeSection(),
+        ctx.character?.render ? section('단계별 달리기 비교',
+          sub('내 러너 모습 그대로 1·3·5단계 달리기를 나란히 봐요.'),
+          button('나란히 보기', () => { closeStages?.(); closeStages = openRunStages(ctx); }, 'block')) : null)));
 
   let closeStages = null;
   function locationModeSection() {
@@ -528,7 +503,7 @@ export function mount(container, ctx) {
         button('다시 시도', showModuleStatus)));
     }
   }
-  showModuleStatus();
+  if (!RELEASE) showModuleStatus();
 
   return {
     unmount() {

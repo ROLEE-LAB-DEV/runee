@@ -75,7 +75,8 @@
       runId = params.runId ?? runId;
       for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.route === route));
       if (route === 'run' || route === 'share') {
-        current = mount(container, { route, params: { runId }, store, navigate, character, engine, labels, ui, toast });
+        current = mount(container, { route, params: { runId }, store, navigate, character, engine, labels, ui, toast,
+          shareDiagnostics: true });
       } else {
         container.replaceChildren(h('div', { class: 'j4-stack' },
           header(labels.ROUTES[route]),

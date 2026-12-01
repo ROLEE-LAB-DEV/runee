@@ -1,7 +1,7 @@
 import { voice } from '../copy/voice.js';
 import { assetUrl } from '../character/asset-url.js';
 import { badge, button, card, h, icon, loadCss, note, section, sheet, soon } from '../core/ui.js';
-import { STATS, dateKo, timeRewardLine } from '../core/labels.js';
+import { STATS, timeRewardLine } from '../core/labels.js';
 import { collectionLine } from '../core/medals.js';
 import { addRunOnce, buildRun, computeStats, formatDuration, formatKm, formatPace, localIsoTime, playbackDistance, prepareRoute, timeAt, visibleRoute } from './lib/geo.js';
 import { parseRouteFile, readRouteFile } from './lib/gpx.js';
@@ -19,18 +19,20 @@ import { cardSize } from './lib/card-layout.js';
 import { enterImmersive, growthBatteryLine, noticeText, showGrowthMoment } from './lib/growth-moment.js';
 import { recentLevelThree, checkRunQuietly, growthFeedback } from './lib/notices.js';
 import { canShareFiles, describeSupport, exportGif, exportPng, exportSticker, exportVideo, shareFiles, suggestFileName } from './lib/export.js';
-import { exportReady, privacySummary, shareCopy, stepForProgress, weekNth } from './lib/share-details.js';
+import { exportReady, previewPixels, privacySummary, roundedRadius, shareCopy, stepForProgress, weekNth } from './lib/share-details.js';
+import { lookAfterPromotion, monthForRun, seenShareSuggestions, shareSuggestions, snapshotLook, stackForRun, weekForRun } from './lib/share-history.js';
 import { buildShareData, createShareFrameRenderer, loadShareFonts, pickTemplate, renderShareSticker, renderShareStill, shareDesign, sharePreviewArea, SHARE_SECONDS } from './lib/share-card.js';
 import { runnerBox, runnerPlacement, usableImage } from './lib/share-design.js';
-import { canvasPoint, editFor, hitBox, limitRunnerHeight, lockupMove, moveBox, reduceShareEdit, rememberShareStyle, snapRunner, stickerEdit } from './lib/share-edit.js';
-import { automaticTitle, PHOTO_PLACES, safeArea } from './lib/share-templates.js';
-import { runOrdinal, SAFE, shareRunLook, stickerTone } from './lib/share-rules.js';
+import { canvasPoint, editFor, hitBox, limitRunnerHeight, lockupMove, passingTap, reduceShareEdit, rememberShareStyle, runnerSizePatch, snapRunner } from './lib/share-edit.js';
+import { automaticTitle, PHOTO_PLACES, safeArea, titleOf, titleSuggestionKey } from './lib/share-templates.js';
+import { routePanelAvailable, runOrdinal, SAFE, SHARE_PANELS, sharePanels, stickerTone } from './lib/share-rules.js';
 import { transact } from '../core/run-merge.js';
 import { pickScene, sceneLines } from './lib/scenes.js';
 import { describeDistance, runExclusionLine } from './lib/run-descriptions.js';
 import { CERT_EXPORT } from '../copy/run-8.js';
 import { shareDays, sync as syncBadges } from '../core/badges.js';
-import { recordDay } from '../core/kst.js';
+import { recordDateText, recordDay } from '../core/kst.js';
+import { isSampleRun, isWaitingRun } from '../core/run-eligibility.js';
 import { noteExport } from '../core/trial-stats.js';
 import { GROWTH, LIMITS } from '../copy/ko.js';
 import { josa } from '../copy/josa.js';
@@ -118,7 +120,7 @@ export function latestRuns(store) {
 }
 
 function dateText(run) {
-  return run.startedAt && Number.isFinite(Date.parse(run.startedAt)) ? dateKo(run.startedAt) : '날짜 없음';
+  return recordDateText(run, '날짜 없음');
 }
 
 function recordingNoticeStrip(signal) {
@@ -165,12 +167,29 @@ export function saveWithLook(run, ctx) {
       if (result.error) throw new Error(result.error);
       if (result.added) {
         const who = runnerLook(ctx);
-        if (who) draft.set('runLooks', { ...draft.get('runLooks'), [result.run.id]: who });
+        if (who) draft.set('runLooks', { ...draft.get('runLooks'), [result.run.id]: snapshotLook(draft, who) });
       }
       return result;
     });
   } catch {
     return { added: false, error: '저장 공간이 부족해서 저장하지 못했어요. 공간을 비운 뒤 다시 저장해 주세요.' };
+  }
+}
+
+function updateSavedLook(store, run, saved = store.get('runLooks')?.[run.id]) {
+  const after = lookAfterPromotion(store, run, saved);
+  if (after === saved) return saved;
+  try {
+    return transact(store, draft => {
+      const looks = draft.get('runLooks');
+      const current = looks?.[run.id];
+      const updated = lookAfterPromotion(draft, run, current);
+      if (updated !== current) draft.set('runLooks', { ...looks, [run.id]: updated });
+      return updated;
+    });
+  } catch {
+    // 성장 이력은 이미 남아 있어 다음에 다시 인증을 열 때 살린다.
+    return after;
   }
 }
 
@@ -225,9 +244,13 @@ async function petFinale(ctx, who) {
   if (!id) return null;
   const cat = await catEndImages(ctx, id, who);
   if (cat) return cat;
-  const stand = await petEndImage(ctx, id, 'stand', who);
+  const runs = ctx.character?.petRuns?.(id);
+  const [stand, run] = await Promise.all([
+    petEndImage(ctx, id, 'stand', who),
+    runs !== false && petEndImage(ctx, id, 'run', who),
+  ]);
   const stage = who.petStage || 3;
-  return stand ? { stand, scale: ctx.character?.petRuns?.(id) ? [0.34, 0.41, 0.48][stage - 1] : 0.52 } : null;
+  return stand || run ? { stand, run, scale: runs ? [0.34, 0.41, 0.48][stage - 1] : 0.52 } : null;
 }
 
 async function waitingRunner(ctx) {
@@ -373,7 +396,7 @@ function trackRecorder(ctx) {
   return sharedRecorder;
 }
 
-function importPanel(ctx, signal, openRun, empty = false) {
+function importPanel(ctx, signal, openRun, compact) {
   const status = h('div', { role: 'status', 'aria-live': 'polite' });
   const announce = (message, action) => status.replaceChildren(message ? card(note(message), action) : '');
   const samples = h('div', { class: 'j4-actions' }, h('p', { class: 'j4-caption' }, '견본 기록을 불러오는 중이에요.'));
@@ -395,7 +418,7 @@ function importPanel(ctx, signal, openRun, empty = false) {
   // 남은 기록을 확인하는 동안과 복구 선택이 열려 있는 동안은 새 기록을 시작하지 못한다(복구할 기록을 덮어쓰지 않게, 2026-11-25 코드 검수 2)
   let recoveryHold = Boolean(geo);
   const recorderMessage = h('p', { class: 'j4-caption', role: 'status' });
-  const begin = button('시작', async () => {
+  const begin = button('달리기 시작', async () => {
     if (askingLocation || signal.aborted) return;
     askingLocation = true;
     updateButtons();
@@ -413,7 +436,7 @@ function importPanel(ctx, signal, openRun, empty = false) {
       askingLocation = false;
       if (!signal.aborted) updateButtons();
     }
-  });
+  }, 'primary lg block');
   const pause = button('일시 정지', async () => {
     if (recorder.state.status === 'paused') recorder.resume();
     else { await recorder.flush(); recorder.pause(); }
@@ -443,6 +466,9 @@ function importPanel(ctx, signal, openRun, empty = false) {
       if (geo) announce(error.message, button(TRACK.discardYes, () => void discardTrack().then(() => announce(''))));
     }
   });
+  const recordingControls = h('div', { class: 'j4-stack' }, recorded,
+    h('div', { class: 'j4-actions' }, pause, stop));
+  const recovery = h('div', { class: 'j4-stack' });
   const file = h('input', { type: 'file', accept: '.gpx,.csv', 'aria-label': 'GPX 또는 CSV 파일', onchange: () => {
     const selected = file.files[0];
     file.value = '';
@@ -454,6 +480,9 @@ function importPanel(ctx, signal, openRun, empty = false) {
     const paused = recorder.state.status === 'paused';
     const hasRunToSave = recorder.state.status === 'error' && recorder.hasPoints;
     begin.disabled = busy || askingLocation || recoveryHold || Boolean(unsavedGps) || recording || paused || hasRunToSave;
+    const recovering = recoveryHold && recovery.hasChildNodes();
+    begin.hidden = recovering || recording || paused || hasRunToSave;
+    recordingControls.hidden = recovering || !(recording || paused || hasRunToSave);
     pause.disabled = !recording && !paused;
     pause.textContent = paused ? '이어서 기록' : '일시 정지';
     stop.disabled = !recording && !paused && !recorder.state.points.length;
@@ -503,7 +532,6 @@ function importPanel(ctx, signal, openRun, empty = false) {
   async function discardTrack(id) { if (geo) await geo.discard(id); }
 
   // 앱이 죽었다 다시 열려도 남아 있는 달리기: 이어 달리기 / 저장 / 버리기
-  const recovery = h('div', { class: 'j4-stack' });
   async function checkRecovery() {
     if (!geo || ['recording', 'paused'].includes(recorder.state.status)) { recoveryHold = false; return; }
     if (ageGate(ctx.store.get('profile')) === 'under') {   // 만 14세 미만: 남은 위치 원본은 복구하지 않고 지운다
@@ -646,21 +674,33 @@ function importPanel(ctx, signal, openRun, empty = false) {
     if (!signal.aborted) samples.replaceChildren(h('p', { class: 'j4-caption' }, '견본 목록을 열지 못했어요.'));
   });
 
+  const hint = h('p', { class: 'rn-item__sub' }, native.isNative() ? TRACK.phoneHint : TRACK.phoneHintWeb);
   const samplePicker = card(h('h3', {}, '견본 기록 고르기'), samples);
-  // 처음 보이는 것: 워치 기록 가져오기 / 이 폰으로 기록하기. 견본·파일 가져오기는 아래 "더 보기"로 내렸다.
-  const more = h('details', { class: 'rn-card j4-more' },
-    h('summary', { class: 'rn-item__title' }, TRACK.moreTitle, ' ', h('span', { class: 'rn-cap' }, TRACK.moreHint)),
-    h('div', { class: 'j4-stack' }, samplePicker,
-      h('div', { class: 'rn-item__body j4-stack' }, h('h3', { class: 'rn-item__title' }, 'GPX 파일 불러오기'),
+  const watchControls = healthImportBody(ctx, { signal, actionLabel: TRACK.watchTitle, actionClass: compact ? 'sm' : 'block' });
+  const watchButton = watchControls.find(control => control.tagName === 'BUTTON');
+  const watchStatus = watchButton ? watchControls.at(-1) : null;
+  const watchHelp = watchControls.filter(control => control !== watchButton && control !== watchStatus);
+  const more = h('details', { class: compact ? 'j4-more' : 'rn-card j4-more' },
+    h('summary', { class: compact ? 'rn-btn rn-btn--sm' : 'rn-item__title' }, TRACK.moreTitle,
+      compact ? icon('chevron-down') : [' ', h('span', { class: 'rn-cap' }, TRACK.moreHint)]),
+    h('div', { class: 'j4-stack j4-more-body' }, compact ? hint : null,
+      compact && watchButton ? watchHelp : null, samplePicker,
+      h('div', { class: 'rn-item__body j4-stack' }, h('h3', { class: 'rn-item__title' }, TRACK.fileTitle),
         h('p', { class: 'rn-item__sub' }, 'GPX와 CSV 파일을 읽을 수 있어요.'), file)));
-  return h('div', { class: 'j4-stack' }, recovery, status,
-    card(h('div', { class: 'rn-list j4-import-list' },
-      h('div', { class: 'rn-item' }, h('div', { class: 'rn-item__body j4-stack' }, h('h3', { class: 'rn-item__title' }, TRACK.watchTitle), ...healthImportBody(ctx, { signal }))),
-      h('div', { class: 'rn-item' }, h('div', { class: 'rn-item__body j4-stack' },
-        h('h3', { class: 'rn-item__title' }, TRACK.phoneTitle),
-        h('p', { class: 'rn-item__sub' }, native.isNative() ? TRACK.phoneHint : TRACK.phoneHintWeb),
-        beforeRun, noticeStrip.element, recorded, recorderMessage, h('div', { class: 'j4-actions' }, begin, pause, stop))))),
-    more);
+  const startControls = [begin, recordingControls, recovery, beforeRun, noticeStrip.element, recorderMessage];
+  if (compact) {
+    const watch = watchButton ?? button(TRACK.watchTitle, () => {
+      ctx.ui.sheet({ title: TRACK.watchTitle, body: watchHelp });
+    }, 'sm');
+    if (!watchButton) watch.setAttribute('aria-haspopup', 'dialog');
+    watch.classList.add('j4-watch-action');
+    return h('div', { class: 'j4-stack j4-run-start j4-run-compact' }, startControls,
+      h('div', { class: 'j4-run-secondary' }, watch, more), watchStatus, status);
+  }
+  const watch = card(watchButton ?? h('h2', { class: 'rn-item__title' }, TRACK.watchTitle),
+    watchControls.filter(control => control !== watchButton));
+  return h('div', { class: 'j4-stack j4-run-start' },
+    card(...startControls, hint), status, watch, more);
 }
 
 function routePrivacyMessage(route) {
@@ -682,7 +722,7 @@ function runMapPolicy(ctx, run) {
   return mapPolicy(ctx.store.get('settings'), { underFourteen: ageGate(ctx.store.get('profile')) === 'under' });
 }
 
-function todayMap({ route, requestPoints, coarsePoints }, ctx, signal, controls, readPolicy, hideEnds, scene, sampleRoute, timedRoute) {
+function todayMap({ route, requestPoints, coarsePoints }, ctx, signal, readPolicy, hideEnds, scene, sampleRoute, timedRoute) {
   const canvas = h('canvas', { 'aria-label': sampleRoute ? '견본 길 지도' : '오늘 달린 길 지도', role: 'img' });
   const sceneBubble = h('div', { class: 'j4-scene-bubble', role: 'status' });
   const context = canvas.getContext('2d');
@@ -877,7 +917,7 @@ function todayMap({ route, requestPoints, coarsePoints }, ctx, signal, controls,
   expandMap.setAttribute('aria-haspopup', 'dialog');
   const exitMap = actionIcon('close', '큰 지도 닫기', closeMap);
   exitMap.classList.add('j4-map-exit');
-  const mapArea = h('div', { class: 'j4-map' }, canvas, controls, expandMap, exitMap, sceneBubble,
+  const mapArea = h('div', { class: 'j4-map' }, canvas, expandMap, exitMap, sceneBubble,
     h('div', { class: 'j4-map-controls' },
       h('div', { class: 'j4-actions' }, zoomButton('지도 확대', '+', 1.35), zoomButton('지도 축소', '−', 1 / 1.35)),
       button('길 전체 보기', fit, 'sm')),
@@ -1116,6 +1156,7 @@ function growthCard(run, ctx, signal, share, pauseMap) {
       const preview = checkRunQuietly(ctx, run, recent);
       const firstGoalBefore = ctx.store.get('goals')?.firstMetWeek;
       const result = ctx.applyRun ? await ctx.applyRun(run.id) : applyLocalRun(ctx, run.id);
+      if (result?.stageUp) updateSavedLook(ctx.store, run);
       if (signal.aborted) return;
       if (!result) return alreadyApplied();
       if (result.pending) throw new Error('Growth is pending');
@@ -1166,12 +1207,11 @@ function growthCard(run, ctx, signal, share, pauseMap) {
     }
   }, 'primary lg block');
   const error = h('p', { class: 'j4-caption', role: 'status' });
-  if (run.applied) alreadyApplied();
+  if (isSampleRun(run)) content.append(badge('견본'), h('p', { class: 'j4-caption' }, '성장에는 반영하지 않아요. 내 달리기로 해 보세요.'));
+  else if (run.applied) alreadyApplied();
   // 가입 전 기록: 성장에 넣지 않고 내 평소 달리기를 아는 데만 쓴다(2026-11-22)
   else if (run.past) content.append(h('p', {}, '가입 전 기록이에요.'), h('p', { class: 'j4-caption' }, '평소 수준을 아는 데만 써요.'));
-  // 견본 기록: 보여 주기용이라 성장·땀방울·선물·목표에 넣지 않는다(2026-11-24)
-  else if (run.source === 'sample') content.append(h('p', {}, '견본 기록이에요.'), h('p', { class: 'j4-caption' }, '성장에는 반영하지 않아요. 내 달리기로 해 보세요.'));
-  else content.append(apply, error);
+  else content.append(h('p', { class: 'j4-caption' }, TRACK.growthReady), apply, error);
   return card(h('h2', { class: 'rn-h3' }, '오늘의 성장'), content);
 }
 
@@ -1179,7 +1219,7 @@ function otherRuns(runs, run, ctx) {
   if (!runs.length) return null;
   return section('다른 기록', card(h('ul', { class: 'j4-other' }, runs.slice(0, 5).map(record => {
     const item = button([
-      h('span', {}, h('b', {}, record.title || '달리기 기록'), h('small', {}, dateText(record))),
+      h('span', {}, h('b', {}, record.title || '달리기 기록'), h('small', {}, dateText(record)), isSampleRun(record) ? badge('견본') : null),
       h('span', { class: 'rn-num' }, `${formatKm(record.distanceM)} km`),
     ], () => ctx.navigate('run', { runId: record.id }), 'block');
     if (run.id === record.id) item.setAttribute('aria-current', 'true');
@@ -1189,65 +1229,52 @@ function otherRuns(runs, run, ctx) {
 
 const importNotices = new WeakMap();
 
+function runHeading(ctx) {
+  return heading('달리기', actionIcon('back', '뒤로 가기', () => ctx.back ? ctx.back() : ctx.navigate('home')));
+}
+
 function runScreen(ctx, signal, runs, run, prepared, isSampleRoute) {
   function openRun(record, message, notices) {
     if (message || notices?.length) importNotices.set(ctx.store, { id: record.id, message, notices });
     ctx.navigate('run', { runId: record.id });
   }
 
-  const back = actionIcon('back', '홈으로', () => ctx.navigate('home'));
-  if (!run) return h('div', { class: 'j4-page j4-stack' }, heading('오늘의 훈련', back),
-    importPanel(ctx, signal, openRun, true));
+  const top = runHeading(ctx);
+  const start = importPanel(ctx, signal, openRun, Boolean(run));
+  if (!run) return h('div', { class: 'j4-page j4-stack' }, top, start);
 
   const hasRoute = prepared.ok && prepared.totalM > 0;
   const hideEnds = ctx.store.get('settings')?.hideRouteEnds !== false;
   const stats = isSampleRoute ? computeStats(prepared) : hasRoute ? runStats(run, prepared) : null;
   const share = () => ctx.navigate('share', { runId: run.id });
-  const top = heading('오늘의 훈련', back);
+  const waiting = isWaitingRun(run);
   const shareButton = button([icon('camera'), '인증 만들기'], share, 'lg block');
   const mapRoutes = hasRoute ? runMapRoutes(run, prepared, hideEnds) : null;
   const moment = stats ? savedScene(run, prepared, stats, ctx.store, mapRoutes.shared).scene : null;
   const scene = mapRoutes
-    ? todayMap(mapRoutes, ctx, signal, top, () => runMapPolicy(ctx, run), hideEnds, moment, isSampleRoute ? prepared : null,
+    ? todayMap(mapRoutes, ctx, signal, () => runMapPolicy(ctx, run), hideEnds, moment, isSampleRoute ? prepared : null,
       !isSampleRoute && Number.isFinite(prepared.durationSec) && prepared.durationSec > 0 ? prepared : null) : null;
   const notice = importNotices.get(ctx.store);
   importNotices.delete(ctx.store);
   const finishedNotices = notice?.id === run.id && notice.notices?.length ? recordingNoticeStrip(signal) : null;
   finishedNotices?.show(notice.notices);
 
-  const add = button([icon('plus'), '기록 추가'], showImport, 'sm');
-  function showImport() {
-    scene?.pause();
-    const lifecycle = new AbortController();
-    const dialog = h('dialog', { class: 'j4-dialog', 'aria-label': '기록 가져오기' },
-      h('div', { class: 'j4-row' }, h('h2', { class: 'rn-h2' }, '기록 가져오기'),
-        actionIcon('close', '닫기', () => dialog.close())),
-      importPanel(ctx, lifecycle.signal, openRun));
-    function close() {
-      lifecycle.abort();
-      dialog.remove();
-      signal.removeEventListener('abort', close);
-      if (!signal.aborted) add.focus();
-    }
-    signal.addEventListener('abort', close, { once: true });
-    dialog.addEventListener('close', close, { once: true });
-    page.append(dialog);
-    dialog.showModal();
-  }
-
   const record = runRecord(run, stats);
-  const page = h('div', { class: 'j4-page' }, scene?.mapSlot ?? top,
+  const growth = growthCard(run, ctx, signal, shareButton, scene?.pause);
+  const training = h('div', { class: 'j4-page' },
+    waiting ? h('div', { class: 'j4-run-body j4-growth-ready' }, growth) : null,
+    h('h2', { class: 'rn-h3 j4-training-title' }, '오늘의 훈련'),
+    scene?.mapSlot,
     h('div', { class: `j4-run-body j4-stack${scene ? ' has-map' : ''}` },
       isSampleRoute && h('p', { class: 'j4-actions j4-caption' }, badge('견본 길'), sampleRouteNotice),
       finishedNotices?.element, record.metrics,
       notice?.id === run.id && notice.message && h('div', { role: 'status' }, note(notice.message)),
       scene?.tools,
       record.pace,
-      growthCard(run, ctx, signal, shareButton, scene?.pause),
+      waiting ? null : growth,
       shareButton,
-      otherRuns(runs, run, ctx),
-      h('div', { class: 'j4-add' }, add)));
-  return page;
+      otherRuns(runs, run, ctx)));
+  return h('div', { class: 'j4-page j4-stack' }, top, waiting && ctx.params?.runId ? [training, start] : [start, training]);
 }
 
 function switchRow(text, checked, change) {
@@ -1300,7 +1327,11 @@ async function readSharePhoto(file) {
   }
 }
 
+// 앱을 열어 둔 동안 기록마다 제목과 사진을 기억한다.
+const shareDrafts = new Map();
+
 function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) {
+  const draft = shareDrafts.get(run.id);
   const back = actionIcon('back', '오늘의 훈련으로', () => ctx.navigate('run', { runId: run.id }));
   const hasRoute = prepared.ok && prepared.totalM > 0;
   const defaultHideEnds = ctx.store.get('settings')?.hideRouteEnds !== false;
@@ -1308,9 +1339,9 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   let autoFetch = null;
   const autoFetchOnce = () => autoFetch ??= maps.getMapFor(mapPlan.requestPoints,
     { allowNetwork: true, coarsePoints: mapPlan.coarsePoints, signal });
-  const previewSize = kind => kind === 'feed' ? [272, 340] : cardSize(kind).map(length => length / 4);
-  const [previewWidth, previewHeight] = previewSize('story');
-  const canvas = h('canvas', { width: previewWidth, height: previewHeight, role: 'img', 'aria-label': SHARE.preview });
+  const canvas = h('canvas', { width: 1, height: 1, role: 'img', 'aria-label': SHARE.preview });
+  const dragSurface = h('div', { class: 'j4-preview-drag', hidden: true, 'aria-hidden': 'true' });
+  const canvasWrap = h('div', { class: 'j4-preview-canvas' }, canvas, dragSurface);
   const context = canvas.getContext('2d');
   const frames = createShareFrameRenderer();
   const runnerNotice = h('p', { class: 'j4-caption', role: 'status', hidden: true }, SHARE.runnerLoading);
@@ -1323,32 +1354,37 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   const stickerPreviews = h('div', { class: 'j4-stickers', role: 'group', 'aria-label': SHARE.lettering, hidden: true },
     stickerOptions.map(({ control }) => control));
   const title = h('input', {
-    type: 'text', class: 'j4-input', maxlength: 24, value: '', autocomplete: 'off', oninput: changed,
+    id: 'j4-share-title', type: 'text', class: 'j4-input', maxlength: 24,
+    value: draft?.title ?? '', autocomplete: 'off', oninput: changed,
   });
-  const hideTitle = switchRow(SHARE.hideTitle, false, changed);
+  const titleRemaining = h('span', { class: 'j4-caption', id: 'j4-title-remaining' });
+  title.setAttribute('aria-describedby', titleRemaining.id);
+  const hideTitle = switchRow(SHARE.hideTitle, draft?.hideTitle ?? false, changed);
   const photoInput = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: choosePhoto });
   const photoMessage = h('p', { class: 'j4-caption', role: 'status' });
   const photoButton = h('button', { type: 'button', class: 'rn-chip', onclick: togglePhoto }, SHARE.addPhoto);
-  const ends = switchRow('출발·도착 가리기 · 약 200m', defaultHideEnds, routeChanged);
-  const sheetEnds = switchRow('출발·도착 가리기', defaultHideEnds, () => {
-    ends.input.checked = sheetEnds.input.checked;
+  const ends = switchRow('출발·도착 가리기', defaultHideEnds, routeChanged);
+  // 만 14세 미만은 내 달린 길을 공유하지 않는다(길 전체 가리기를 켜 두고 끌 수 없다). 견본 길은 내 위치가 아니라 그대로 쓴다.
+  const underage = ageGate(ctx.store.get('profile')) === 'under';
+  const forceHide = !isSampleRoute && underage;
+  let hideEntireRoute = forceHide;
+  const hideAll = switchRow('길 전체 가리기', forceHide, () => {
+    hideEntireRoute = hideAll.input.checked;
     routeChanged();
   });
-  // 만 14세 미만은 내 달린 길을 공유하지 않는다(길 전체 가리기를 켜 두고 끌 수 없다). 견본 길은 내 위치가 아니라 그대로 쓴다.
-  const forceHide = !isSampleRoute && ageGate(ctx.store.get('profile')) === 'under';
-  const hideAll = switchRow('길 전체 가리기', forceHide, routeChanged);
   const hideNames = switchRow('장소 이름 가리기', true, routeChanged);
-  // 장착한 메달의 그림을 인증에 넣는다(기본 켬).
+  // 장착한 메달은 인증에서 표시를 켤 수 있다.
   const equippedMedal = ctx.medals?.earned?.().find(medal => medal.id === ctx.store.get('character')?.equipped?.charm) ?? null;
-  const medalMark = equippedMedal ? switchRow('메달 표지 넣기', ctx.store.get('settings')?.showMedalMark !== false, changed) : null;
+  const medalMark = equippedMedal ? switchRow('메달 표지 넣기', ctx.store.get('settings')?.showMedalMark === true, changed) : null;
   const meters = h('select', { class: 'j4-input', onchange: routeChanged },
-    [100, 200, 500].map(value => h('option', { value, selected: value === 200 }, `${value}m`)));
+    [[100, '좁게'], [200, '보통'], [500, '넓게']].map(([value, label]) => h('option', { value, selected: value === 200 }, label)));
   const confirmed = h('input', { type: 'checkbox' });
   const privacyLink = h('button', { type: 'button', class: 'j4-privacy-link',
     'aria-haspopup': 'dialog', onclick: () => sheet.showModal() });
   const privacyMessage = h('p', { class: 'j4-caption', role: 'status' });
-  const hiddenRouteNotice = h('button', { type: 'button', class: 'j4-privacy-link', hidden: true,
-    'aria-haspopup': 'dialog', onclick: () => sheet.showModal() }, SHARE.hiddenRoute);
+  const hiddenRouteNotice = h('button', { type: 'button', class: 'j4-privacy-link j4-sticker-route', hidden: true,
+    'aria-haspopup': 'dialog', onclick: () => sheet.showModal() },
+    forceHide ? SHARE.hiddenStickerRouteLocked : SHARE.hiddenStickerRoute);
   const previewMapMessage = h('p', { class: 'j4-caption', role: 'status' });
   const support = h('p', { class: 'j4-caption', hidden: true }, describeSupport());
   const progress = h('progress', { max: 1, value: 0, 'aria-label': '인증 만드는 중' });
@@ -1360,18 +1396,28 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   const result = h('div', { class: 'j4-result' });
   const save = button([icon('download'), '저장'], () => useFile('save'), 'lg');
   const share = button([icon('share'), '공유하기'], () => useFile('share'), 'primary lg');
-  const stickerShareHint = h('p', { class: 'j4-caption j4-sticker-hint', hidden: true }, SHARE.stickerShareHint);
+
   const runs = ctx.store.get('runs');
   const thisWeekNth = weekNth(runs, run);
   const runNth = runOrdinal(runs, run.id);
-  const who = shareRunLook(ctx.store.get('runLooks'), run.id, () => runnerLook(ctx));
+  const who = updateSavedLook(ctx.store, run) ?? runnerLook(ctx);
   const originalStyle = ctx.store.get('settings')?.shareStyle ?? {};
+  const autoTitle = automaticTitle(run);
+  const titleKey = titleSuggestionKey(run);
+  const stack = stackForRun(ctx.store, run);
+  const stackWho = stack?.current?.look && stack.current.look !== who?.look ? stack.current : null;
+  const stackPrefix = SHARE.templates.find(item => item.id === 'then-now').filePrefix;
+  const monthPrefix = SHARE.templates.find(item => item.id === 'month').filePrefix;
+  const ownMonth = monthForRun(ctx.store, run);
+  const openedAt = new Date();
+  const suggestions = shareSuggestions(ctx.store, run, stack, openedAt);
+  const dismissedSuggestions = new Set();
   let shareStyle = originalStyle;
   // 보이는 숫자(기본 거리·시간, 페이스는 끔). 한 번 켜면 설정을 기억한다.
   let numbers = { ...DEFAULT_NUMBERS, ...(ctx.store.get('settings')?.cardNumbers ?? {}) };
   numbers.pace = shareStyle.pace ?? numbers.pace;
   const saved = new Map();
-  const mapState = { map: null, sprite: null, stickerRunner: null, petEnd: null, medal: null };
+  const mapState = { map: null, sprite: null, stickerRunner: null, stackRunner: null, petEnd: null, medal: null };
   let mapRequest;
   let route;
   let job;
@@ -1380,13 +1426,22 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   let sampleMapPending = false;
   let sharing = false;
   let destination = 'story';
+  let proofDestination = 'feed';
+  let proofReturnFormat = null;
+  let panelChoice = null;
+  let weekRun = run;
+  let weekPrepared;
+  let weekRoute;
+  let weekSummary;
+  let monthRun = run;
+  let monthSummary = ownMonth;
+  let checkedRoute;
   let format = 'png';
-  let photo = null;
+  let photo = draft?.photo ?? null;
   let photoRequest = 0;
-  let chosenTemplate = null;
   let edits = {};
-  let selectedRunner = false;
   let gesture;
+  let swipe;
   let previewDesign;
   let runnerTimer;
   // 상점에서 산 인증 틀·미니맵 테마. 가진 것만 고를 수 있고, 안 고르면 지금 모습 그대로다(store 'skins').
@@ -1394,35 +1449,52 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   const owned = ownedSkinIds(inventory);
   let skins = resolveSkins(ctx.store.get('skins'), inventory);
 
+  const activeDestination = () => proofReturnFormat !== null ? proofDestination : destination;
+  const availablePanels = () => sharePanels({ route, photo, monthSummary: ownMonth, stack });
+  const previousWeek = () => editPanel() === 'week' && weekRun.id !== run.id;
+  const proofPace = () => shareStyle.proofPace ?? true;
+  const stackRunner = () => stackWho ? mapState.stackRunner : mapState.sprite;
+
   function makeSpec() {
-    const sprite = format === 'sticker' ? mapState.stickerRunner : mapState.sprite;
+    const sprite = format === 'sticker' ? mapState.stickerRunner
+      : editPanel() === 'then-now' ? stackRunner() : mapState.sprite;
+    const template = selectedTemplate();
+    const edit = gesture?.draft ?? currentEdit().value;
     return {
-      run, route, map: mapState.map, theme: skins.theme === 'default' ? 'default' : themeName(skins.theme),
-      frame: skins.frame, numbers, runNth, weekNth: thisWeekNth, medalMark: medalMark?.input.checked ? mapState.medal : null, isSampleRoute,
-      size: cardSize(destination),
+      run: template === 'month' ? monthRun : run,
+      route: previousWeek() ? weekRoute : route, map: mapState.map, theme: skins.theme === 'default' ? 'default' : themeName(skins.theme),
+      frame: skins.frame, numbers: template === 'proof' ? { pace: proofPace() } : numbers,
+      runNth, weekNth: thisWeekNth, medalMark: medalMark?.input.checked ? mapState.medal : null,
+      isSampleRoute: isSampleRoute || isSampleRun(run),
+      size: cardSize(activeDestination()),
       character: { img: sprite, solo: sprite, petEnd: mapState.petEnd },
       options: { showPlace: !hideNames.input.checked },
       reducedMotion: reducedMotion(),
-      title: title.value, hideTitle: hideTitle.input.checked, photo, template: selectedTemplate(),
-      edit: format === 'sticker' ? currentStickerEdit() : gesture?.draft ?? currentEdit().value,
+      title: title.value, hideTitle: hideTitle.input.checked, photo, template,
+      edit, weekRun, weekSummary: template === 'week' ? (weekSummary ??= weekForRun(ctx.store, weekRun)) : null,
+      monthSummary: template === 'month' ? monthSummary : null,
+      stack: template === 'then-now' ? stack : null,
       stickerTone: stickerTone(shareStyle.stickerTone),
     };
   }
 
   function selectedTemplate() {
-    return chosenTemplate ?? pickTemplate({ route, photo, remembered: shareStyle.template });
+    if (proofReturnFormat !== null) return 'proof';
+    if (availablePanels().includes(panelChoice)) return panelChoice;
+    return pickTemplate({ photo: panelChoice ? null : photo, route, remembered: shareStyle.template, monthSummary: ownMonth, stack });
+  }
+
+  function editPanel() {
+    const template = selectedTemplate();
+    return format === 'sticker' && template !== 'month' ? 'sticker' : template;
   }
 
   function currentEdit() {
-    return editFor(edits, selectedTemplate(), shareStyle);
+    return editFor(edits, editPanel(), shareStyle);
   }
 
-  function currentStickerEdit() {
-    return stickerEdit(shareStyle, currentEdit().value.flip);
-  }
-
-  function remember(patch) {
-    shareStyle = rememberShareStyle(shareStyle, patch);
+  function remember(patch, panel) {
+    shareStyle = rememberShareStyle(shareStyle, patch, panel);
     ctx.store.set('settings', { ...(ctx.store.get('settings') ?? {}), shareStyle });
   }
 
@@ -1431,7 +1503,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     remember({ stickerTone: tone });
     const previous = saved.get('sticker');
     if (previous) {
-      for (const { url } of previous.files) URL.revokeObjectURL(url);
+      URL.revokeObjectURL(previous.url);
       saved.delete('sticker');
     }
     result.replaceChildren();
@@ -1441,20 +1513,23 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
 
   function editShare(action) {
     endGesture();
-    const template = selectedTemplate();
+    const template = editPanel();
     const previous = currentEdit().value;
     const next = reduceShareEdit(edits, template, action, action.type === 'reset' ? originalStyle : shareStyle);
-    if (next === edits) return;
+    if (next === edits) {
+      playback.redraw();
+      return;
+    }
     edits = next;
     const { value } = currentEdit();
     const preferences = {};
-    for (const key of ['lettering', 'petHidden']) {
+    for (const key of ['lettering', 'petHidden', 'silhouette']) {
       if (previous[key] !== value[key]) preferences[key] = value[key];
     }
     if (previous.runnerSize !== value.runnerSize || previous.runnerHidden !== value.runnerHidden) {
       preferences.runnerSize = value.runnerHidden ? 'none' : value.runnerSize;
     }
-    if (Object.keys(preferences).length) remember(preferences);
+    if (Object.keys(preferences).length) remember(preferences, template);
     if (format !== 'png' && format !== 'sticker') {
       playback.pause();
       playback.seek(1);
@@ -1481,7 +1556,8 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     }
     photo?.close?.();
     photo = image;
-    chosenTemplate = 'photo';
+    panelChoice = null;
+    proofReturnFormat = null;
     changed();
   }
 
@@ -1493,85 +1569,123 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     photoRequest++;
     photo.close?.();
     photo = null;
-    chosenTemplate = null;
+    if (panelChoice === 'photo') panelChoice = null;
     photoMessage.textContent = '';
     changed();
   }
 
-  const templateChips = Object.entries(SHARE.chips).map(([key, label]) => h('button', {
-    type: 'button', class: 'rn-chip', 'data-template': key, onclick: () => {
-      if (key === 'photo' && !photo) {
-        photoInput.click();
-        return;
-      }
-      if (chosenTemplate === key) return;
-      chosenTemplate = key;
-      if (key !== 'photo') remember({ template: key });
-      changed();
-    },
-  }, label));
-  const stillControls = h('div', { class: 'j4-stack j4-still-controls' },
-    h('div', { class: 'j4-still-row' }, photoButton,
-      h('div', { class: 'rn-chips', role: 'group', 'aria-label': SHARE.templateLabel }, templateChips)),
-    photoInput, photoMessage,
-    h('div', { class: 'j4-title-row' }, h('label', { class: 'j4-title-input' }, SHARE.title, title), hideTitle.row),
-    h('div', { class: 'rn-chips', role: 'group', 'aria-label': SHARE.suggestionsLabel },
-      SHARE.suggestions.map(text => h('button', { type: 'button', class: 'rn-chip', onclick: () => {
-        title.value = text;
-        changed();
-      } }, text))));
-
   const editChip = (label, onclick) => h('button', { type: 'button', class: 'rn-chip', onclick }, label);
   const patchEdit = patch => editShare({ type: 'change', patch });
-  const undo = editChip(SHARE.undo, () => editShare({ type: 'undo' }));
-  const reset = editChip(SHARE.reset, () => editShare({ type: 'reset' }));
-  const editHistory = h('div', { class: 'j4-edit-history' }, undo, reset);
-  const editRunner = editChip(SHARE.editRunner, () => {
-    selectedRunner = true;
+  const proofButton = editChip(SHARE.chips.proof, toggleProof);
+  const routeNotice = h('p', { id: 'j4-route-notice', class: 'j4-caption', role: 'status', hidden: true }, SHARE.routeUnavailable);
+  const stackNotice = h('p', { id: 'j4-stack-notice', class: 'j4-caption', hidden: Boolean(stack) },
+    SHARE.stackUnavailable);
+  const monthNotice = h('p', { id: 'j4-month-notice', class: 'j4-caption', hidden: Boolean(ownMonth?.count) },
+    SHARE.monthUnavailable);
+
+  function selectPanel(template, record = run) {
+    if (!availablePanels().includes(template)) return;
+    const source = template === 'month' ? monthRun : template === 'week' ? weekRun : run;
+    if (selectedTemplate() === template && source === record) return;
+    panelChoice = template;
+    proofReturnFormat = null;
+    if (template === 'week') {
+      weekRun = record;
+      weekPrepared = record.id === run.id ? null : prepareRoute(record.route);
+      updateWeekRoute();
+      weekSummary = undefined;
+    }
+    if (template === 'month') {
+      monthRun = record;
+      monthSummary = record === run ? ownMonth : monthForRun(ctx.store, record);
+    }
+    if (template !== 'photo') remember({ template });
     playback.pause();
+    changed();
     playback.seek(1);
-    refreshEditTools();
-    (petToggle.hidden ? flip : petToggle).focus();
+  }
+
+  const panelNames = Object.fromEntries(SHARE.templates.map(({ id, name }) => [id, name]));
+  const panelName = h('span', { 'aria-live': 'polite' });
+  const panelDots = ['photo', ...SHARE_PANELS].map(key => {
+    const control = h('button', { type: 'button', 'aria-label': panelNames[key], onclick: () => selectPanel(key) });
+    return { key, control };
   });
+  const panelIndicators = h('div', { class: 'j4-panel-dots', role: 'group', 'aria-label': SHARE.preview },
+    panelDots.map(({ control }) => control));
+  const panelRail = h('div', { class: 'j4-panel-rail' }, panelIndicators, panelName);
+  const templateChips = SHARE_PANELS.map(key => {
+    const label = panelNames[key];
+    const chip = editChip(label, () => {
+      if (key === 'route' && !routePanelAvailable(route)) {
+        routeNotice.hidden = false;
+        return;
+      }
+      selectPanel(key);
+    });
+    chip.dataset.template = key;
+    if (key === 'route') chip.setAttribute('aria-describedby', routeNotice.id);
+    if (key === 'month' && !ownMonth?.count) {
+      chip.setAttribute('aria-disabled', 'true');
+      chip.setAttribute('aria-describedby', monthNotice.id);
+    }
+    if (key === 'then-now' && !stack) {
+      chip.setAttribute('aria-disabled', 'true');
+      chip.setAttribute('aria-describedby', stackNotice.id);
+    }
+    return chip;
+  });
+  const templateTools = h('div', { class: 'j4-stack' }, h('h3', { class: 'rn-h3' }, SHARE.templateLabel),
+    h('div', { class: 'rn-chips', role: 'group', 'aria-label': SHARE.templateLabel }, templateChips), routeNotice, monthNotice, stackNotice);
+  const suggestionButtons = suggestions.map(({ template, key, run }) =>
+    h('button', { type: 'button', class: 'j4-suggest', onclick: () => {
+      dismissedSuggestions.add(template);
+      if (format === 'sticker') chooseFormat('png');
+      selectPanel(template, run);
+    } },
+      template === 'month' ? SHARE.monthSuggestion(Number(key.slice(5)))
+        : template === 'week' ? SHARE.weekSuggestion : SHARE.stackSuggestion));
+  const suggestOff = switchRow(SHARE.suggestOff, ctx.store.get('settings')?.shareSuggest === false, () => {
+    ctx.store.set('settings', { ...(ctx.store.get('settings') ?? {}), shareSuggest: !suggestOff.input.checked });
+    refreshStillControls();
+  });
+  const photoPicker = h('div', { class: 'j4-stack' },
+    h('div', { class: 'rn-chips j4-photo-picker' }, photoButton, proofButton), photoInput, photoMessage);
+  const preferredTitle = ctx.store.get('settings')?.shareTitleChoices?.[titleKey];
+  const titleSuggestions = SHARE.suggestions.includes(preferredTitle)
+    ? [preferredTitle, ...SHARE.suggestions.filter(text => text !== preferredTitle)] : SHARE.suggestions;
+  const titleChips = titleSuggestions.map(text => editChip(text, () => {
+    title.value = text;
+    if (titleKey) {
+      const settings = ctx.store.get('settings') ?? {};
+      ctx.store.set('settings', { ...settings, shareTitleChoices: { ...settings.shareTitleChoices, [titleKey]: text } });
+    }
+    changed();
+  }));
+  const titleChoices = h('div', { class: 'rn-chips', role: 'group', 'aria-label': SHARE.suggestionsLabel }, titleChips);
+  const titleTools = h('div', { class: 'j4-stack' },
+    h('div', { class: 'j4-title-input' },
+      h('div', { class: 'j4-title-label' }, h('label', { for: title.id }, SHARE.title), titleRemaining), title),
+    titleChoices, hideTitle.row);
+
+  const undo = editChip(SHARE.undo, () => editShare({ type: 'undo' }));
+  undo.classList.add('j4-undo');
+  const reset = editChip(SHARE.reset, () => editShare({ type: 'reset' }));
   const petToggle = editChip(SHARE.removePet, () => patchEdit({ petHidden: !currentEdit().value.petHidden }));
   const flip = editChip(SHARE.flipRunner, () => patchEdit({ flip: !currentEdit().value.flip }));
-  const runnerToggle = editChip(SHARE.removeRunner, () => {
-    selectedRunner = true;
-    const { runnerHidden, runnerSize } = currentEdit().value;
-    patchEdit({ runnerHidden: !runnerHidden, runnerSize: runnerSize === 'none' ? null : runnerSize });
-  });
   const home = editChip(SHARE.homeRunner, () => editShare({ type: 'home' }));
-  const directions = Object.entries({ up: ['↑', 0, -18], down: ['↓', 0, 18],
-    left: ['←', -18, 0], right: ['→', 18, 0] }).map(([key, [arrow, x, y]]) => {
-    const control = editChip(arrow, () => nudgeRunner(x, y));
-    control.setAttribute('aria-label', SHARE.directions[key]);
-    return control;
-  });
-  const nudges = h('div', { class: 'j4-edit-nudges', role: 'group', 'aria-label': SHARE.moveRunner },
-    editChip(SHARE.bigger, () => nudgeRunner(0, 0, 1.1)),
-    editChip(SHARE.smaller, () => nudgeRunner(0, 0, 1 / 1.1)), directions);
-  const runnerTools = h('div', { class: 'j4-edit-tools', role: 'group', 'aria-label': SHARE.editTools },
-    h('div', { class: 'rn-chips' }, editRunner, petToggle, flip, runnerToggle, home), nudges);
   const arrangement = editGroup(SHARE.arrangement, SHARE.arrangements, 'layout');
   const lettering = editGroup(SHARE.lettering, SHARE.letters, 'lettering');
   const sizes = editGroup(SHARE.runnerSize, SHARE.runnerSizes, 'runnerSize',
-    key => patchEdit({ runnerSize: key, runnerHidden: key === 'none', runnerHeight: null }));
+    key => patchEdit(runnerSizePatch(key)));
+  const silhouette = switchRow(SHARE.silhouette, false, () => patchEdit({ silhouette: silhouette.input.checked }));
+  const runnerTools = h('div', { class: 'j4-stack j4-edit-tools' }, h('h3', { class: 'rn-h3' }, SHARE.runner), sizes.row,
+    h('div', { class: 'rn-chips', role: 'group', 'aria-label': SHARE.runner }, flip, petToggle, home), silhouette.row);
   const nextPlace = editChip(SHARE.nextPlace, () => {
     const { photoPlace } = currentEdit().value;
     patchEdit({ photoPlace: (photoPlace + 1) % PHOTO_PLACES.length, lockupX: null, lockupY: null });
   });
-  const photoTools = h('div', { class: 'j4-stack j4-lockup-tools' }, nextPlace, lettering.row, sizes.row);
-  const stickerSizes = editGroup(SHARE.runnerSize, SHARE.runnerSizes, 'runnerSize', runnerSize => {
-    remember({ runnerSize });
-    changed();
-  });
-  const stickerPet = editChip(SHARE.addPet, () => {
-    remember({ petHidden: !currentStickerEdit().petHidden });
-    changed();
-  });
-  const stickerFlip = editChip(SHARE.flipRunner, () => patchEdit({ flip: !currentEdit().value.flip }));
-  const stickerTools = h('div', { class: 'j4-stack j4-sticker-tools', hidden: true },
-    stickerSizes.row, h('div', { class: 'rn-chips' }, stickerPet, stickerFlip));
+  const photoTools = h('div', { class: 'j4-stack j4-lockup-tools' }, lettering.row, nextPlace);
 
   function editGroup(label, choices, field, pick = key => patchEdit({ [field]: key })) {
     const buttons = Object.entries(choices).map(([key, text]) => {
@@ -1581,57 +1695,60 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     return {
       row: h('div', { class: 'j4-stack' }, h('h3', { class: 'rn-h3' }, label),
         h('div', { class: 'rn-chips', role: 'group', 'aria-label': label }, buttons.map(({ control }) => control))),
-      paint(edit) {
-        for (const { key, control } of buttons) control.setAttribute('aria-pressed', String(edit[field] === key));
+      paint(edit, allowed) {
+        for (const { key, control } of buttons) {
+          control.hidden = Boolean(allowed && !allowed.includes(key));
+          control.setAttribute('aria-pressed', String(edit[field] === key));
+        }
       },
     };
   }
 
   function refreshEditTools() {
     const { value, past } = currentEdit();
+    const panel = editPanel();
     const sticker = format === 'sticker';
-    const photoPanel = selectedTemplate() === 'photo';
-    const open = selectedRunner && !value.runnerHidden;
-    const defaults = editFor({}, selectedTemplate(), originalStyle).value;
+    const weekly = panel === 'week';
+    const stacked = panel === 'then-now';
+    const anchored = panel === 'route' || panel === 'proof' || panel === 'month' || weekly || stacked;
+    const compact = sticker || panel === 'photo' || panel === 'proof';
+    const defaults = editFor({}, panel, originalStyle).value;
+    const runner = sticker ? mapState.stickerRunner : stacked ? stackRunner() : mapState.sprite;
+    const shown = usableImage(runner) && !value.runnerHidden;
     undo.disabled = !past.length;
     reset.disabled = Object.keys(defaults).every(key => value[key] === defaults[key]);
-    const hasRunner = usableImage(mapState.sprite) && (!photoPanel || !previewDesign || Boolean(runnerLayer(previewDesign)));
-    editRunner.hidden = value.runnerHidden || open || !spriteReady || !hasRunner;
-    petToggle.hidden = !open || !mapState.petEnd;
+    runnerTools.hidden = weekly && !mapState.petEnd;
+    sizes.row.hidden = weekly;
+    petToggle.hidden = !shown || !mapState.petEnd || value.silhouette || panel === 'proof';
     petToggle.textContent = value.petHidden ? SHARE.addPet : SHARE.removePet;
+    silhouette.row.hidden = panel === 'sticker' || panel === 'proof' || weekly;
+    silhouette.input.checked = value.silhouette;
+    flip.hidden = anchored || !shown || (panel === 'passing' && previewDesign?.layers.some(layer => layer.id === 'route'));
     flip.setAttribute('aria-pressed', String(value.flip));
-    flip.hidden = nudges.hidden = !open;
-    home.hidden = !open && (!photoPanel || value.lockupX == null);
-    nudges.setAttribute('aria-label', photoPanel ? SHARE.moveLockup : SHARE.moveRunner);
-    runnerToggle.hidden = photoPanel || (!open && !value.runnerHidden);
-    runnerToggle.textContent = value.runnerHidden ? SHARE.addRunner : SHARE.removeRunner;
+    home.hidden = anchored || sticker || panel === 'passing';
+    home.disabled = ![value.runnerX, value.runnerY, value.runnerHeight, value.photoPlace, value.lockupX, value.lockupY].some(Boolean);
     arrangement.paint(value);
     lettering.paint(value);
-    const choice = previewDesign?.photoChoice;
-    sizes.paint({ runnerSize: value.runnerHidden || (choice?.allBusy && value.runnerSize !== 'small') ? 'none' : 'small' });
-    runnerTools.hidden = sticker;
-    stickerTools.hidden = !sticker;
-    if (sticker) {
-      const edit = currentStickerEdit();
-      const shown = usableImage(mapState.stickerRunner) && edit.runnerSize !== 'none';
-      stickerSizes.paint({ runnerSize: edit.runnerSize === 'none' ? 'none' : 'small' });
-      stickerPet.hidden = !shown || !mapState.petEnd;
-      stickerPet.textContent = edit.petHidden ? SHARE.addPet : SHARE.removePet;
-      stickerFlip.hidden = !shown;
-      stickerFlip.setAttribute('aria-pressed', String(edit.flip));
-    }
-    photoTools.hidden = !photoPanel || sticker;
-    arrangement.row.hidden = photoPanel;
+    paintRunnerSizes(value, panel);
+    photoTools.hidden = panel !== 'photo';
+    arrangement.row.hidden = compact || anchored;
   }
 
-  const previewSpec = spec => ({ ...spec, size: [canvas.width, canvas.height] });
+  function paintRunnerSizes(value, panel) {
+    const largeOnly = panel === 'passing' && previewDesign?.largeRunnerOnly;
+    const compact = ['sticker', 'photo', 'proof'].includes(panel);
+    const size = value.runnerHidden ? 'none' : largeOnly ? 'large' : value.runnerSize ?? (compact ? 'small' : 'medium');
+    sizes.paint({ runnerSize: size }, compact ? ['none', 'small'] : panel === 'route' ? ['none', 'small', 'medium']
+      : largeOnly ? ['none', 'large'] : null);
+  }
+
   const runnerLayer = design => design?.layers.find(layer => layer.id === 'runner' && layer.kind === 'character');
   const centerOf = box => ({ x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 });
 
-  function editedRunner(base, design, delta, factor, anchor, snapping) {
+  function editedRunner(base, design, delta, factor, anchor) {
     const layer = runnerLayer(design);
     const box = runnerBox(layer);
-    const spec = previewSpec(makeSpec());
+    const spec = makeSpec();
     const area = safeArea(spec.size);
     const center = centerOf(box);
     const patch = {};
@@ -1651,26 +1768,12 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
           y: delta.y + center.y - nextCenter.y + (center.y - anchor.y) * scale };
       }
     }
-    const moved = snapping ? snapRunner(nextBox, delta, area) : moveBox(nextBox, delta, 1080, area.h);
+    const moved = snapRunner(nextBox, delta, area);
     return { patch: { ...patch, runnerX: offset.x + moved.x, runnerY: offset.y + moved.y }, guide: moved.guide };
   }
 
-  function nudgeRunner(x, y, factor = 1) {
-    const spec = previewSpec(makeSpec());
-    const design = shareDesign(buildShareData(spec), spec.size);
-    const box = runnerBox(runnerLayer(design));
-    if (design.photoChoice) {
-      const area = safeArea(spec.size);
-      if (factor === 1) patchEdit(lockupMove(design.photoChoice, moveBox(design.lockupBox, { x, y }, 1080, area.h), area.h));
-      else if (box) {
-        const layer = runnerLayer(design);
-        patchEdit({ runnerHeight: limitRunnerHeight(layer.height * factor, layer.defaultHeight) });
-      }
-    } else if (box) patchEdit(editedRunner(currentEdit().value, design, { x, y }, factor, centerOf(box), false).patch);
-  }
-
   function pointerPoint(event) {
-    return canvasPoint(event, canvas.getBoundingClientRect(), sharePreviewArea(previewSpec(makeSpec())));
+    return canvasPoint(event, canvas.getBoundingClientRect(), sharePreviewArea(makeSpec()));
   }
 
   function touchPair(points) {
@@ -1685,6 +1788,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   }
 
   function endGesture() {
+    swipe = null;
     if (!gesture) return;
     const { points } = gesture;
     gesture = null;
@@ -1696,17 +1800,48 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     if (event.button !== 0 || job || sharing || !previewDesign) return;
     const point = pointerPoint(event);
     if (!gesture) {
-      const box = runnerBox(runnerLayer(previewDesign));
-      const kind = hitBox(previewDesign.lockupBox, point) ? 'lockup'
-        : spriteReady && hitBox(box, point) ? 'runner' : null;
-      if (!kind) return;
+      if (swipe) {
+        swipe = null;
+        return;
+      }
+      const { kind, box } = editHitArea();
+      if (!hitBox(box, point)) {
+        const panel = selectedTemplate();
+        if (!availablePanels().includes(panel) || previewDesign.layers.some(layer =>
+          layer.kind === 'character' && hitBox(runnerBox(layer), point))) return;
+        swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, panel };
+        canvas.setPointerCapture(event.pointerId);
+        return;
+      }
       playback.pause();
-      gesture = { kind, points: new Map(), draft: currentEdit().value, dragged: false, guide: null };
+      gesture = { kind, points: new Map(), draft: currentEdit().value, dragged: false, guide: null, started: event.timeStamp };
       refreshActions();
-    } else if (gesture.points.size >= 2 || !runnerLayer(previewDesign)) return;
+    } else {
+      gesture.multiple = true;
+      if (gesture.points.size >= 2 || (gesture.kind !== 'passing' && !runnerLayer(previewDesign))) return;
+    }
     gesture.points.set(event.pointerId, point);
     canvas.setPointerCapture(event.pointerId);
     rebaseGesture();
+  }
+
+  function editHitArea() {
+    const panel = editPanel();
+    if (['route', 'proof', 'week', 'month'].includes(panel)) return {};
+    if (panel === 'passing' || panel === 'then-now') return { kind: 'passing', box: spriteReady && previewDesign.tapBox };
+    if (previewDesign.lockupBox) return { kind: 'lockup', box: previewDesign.lockupBox };
+    return { kind: 'runner', box: spriteReady && runnerBox(runnerLayer(previewDesign)) };
+  }
+
+  function placeDragSurface(spec) {
+    const { box } = editHitArea();
+    dragSurface.hidden = !box;
+    if (!box) return;
+    const { x, y, width, height, scale } = sharePreviewArea(spec);
+    dragSurface.style.left = (x + box.left * scale) / width * 100 + '%';
+    dragSurface.style.top = (y + box.top * scale) / height * 100 + '%';
+    dragSurface.style.width = (box.right - box.left) * scale / width * 100 + '%';
+    dragSurface.style.height = (box.bottom - box.top) * scale / height * 100 + '%';
   }
 
   function moveDrag(event) {
@@ -1717,16 +1852,19 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     const delta = { x: point.x - start.x, y: point.y - start.y };
     const threshold = 4 * 1080 / canvas.getBoundingClientRect().width;
     if (!gesture.dragged && Math.max(Math.hypot(delta.x, delta.y), Math.abs(point.span - start.span)) < threshold) return;
+    if (kind === 'passing') {
+      gesture.dragged = true;
+      return;
+    }
     if (!gesture.dragged) {
-      confirmed.checked = false;
       clearResults();
       frozen = null;
     }
     gesture.dragged = true;
-    const area = safeArea([canvas.width, canvas.height]);
+    const area = safeArea(cardSize(destination));
     let patch;
     if (kind === 'runner') {
-      const result = editedRunner(base, design, delta, start.span > 0 ? point.span / start.span : 1, start, true);
+      const result = editedRunner(base, design, delta, start.span > 0 ? point.span / start.span : 1, start);
       patch = result.patch;
       gesture.guide = result.guide;
     } else if (start.span > 0) {
@@ -1742,6 +1880,18 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   }
 
   function finishDrag(event) {
+    if (swipe?.id === event.pointerId) {
+      const start = swipe;
+      swipe = null;
+      if (event.type !== 'pointerup' || selectedTemplate() !== start.panel) return;
+      const dx = event.clientX - start.x, dy = event.clientY - start.y;
+      const threshold = Math.max(36, canvas.getBoundingClientRect().width * .18);
+      if (Math.abs(dx) < threshold || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      const panels = availablePanels();
+      const next = panels[panels.indexOf(start.panel) - Math.sign(dx)];
+      if (next) selectPanel(next);
+      return;
+    }
     if (!gesture?.points.has(event.pointerId)) return;
     if (event.type !== 'pointerup') {
       endGesture();
@@ -1754,25 +1904,27 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
       rebaseGesture();
       return;
     }
-    const { draft, dragged, kind } = gesture;
+    const { draft, dragged, kind, started, multiple, design } = gesture;
     endGesture();
-    if (kind === 'runner' || (kind === 'lockup' && runnerLayer(previewDesign))) {
-      selectedRunner = true;
-      refreshEditTools();
-    }
-    if (dragged) patchEdit(draft);
-    playback.redraw();
+    if (kind === 'passing') {
+      const next = passingTap(draft, { elapsed: event.timeStamp - started, moved: dragged, multiple,
+        largeOnly: design.largeRunnerOnly });
+      if (next) patchEdit(next);
+      else playback.redraw();
+    } else if (dragged) patchEdit(draft);
+    else playback.redraw();
   }
   for (const [type, handle] of Object.entries({ pointerdown: startDrag, pointermove: moveDrag,
     pointerup: finishDrag, pointercancel: finishDrag, lostpointercapture: finishDrag })) {
     canvas.addEventListener(type, handle, { signal });
   }
+  dragSurface.addEventListener('pointerdown', startDrag, { signal });
 
   function drawEditGuides(spec) {
     if (!gesture?.dragged) return;
     const area = sharePreviewArea(spec);
     context.save();
-    if (canvas.height / canvas.width === 16 / 9) {
+    if (destination === 'story') {
       context.fillStyle = 'rgba(31, 36, 46, .21)';
       context.fillRect(0, 0, canvas.width, canvas.height * SAFE.top);
       context.fillRect(0, canvas.height * SAFE.bottom, canvas.width, canvas.height * (1 - SAFE.bottom));
@@ -1792,31 +1944,91 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   function refreshStillControls() {
     const template = selectedTemplate();
     const sticker = format === 'sticker';
-    stillControls.hidden = sticker;
-    canvas.hidden = sticker;
+    const proof = template === 'proof';
+    const monthly = template === 'month';
+    const history = template === 'week' || monthly || template === 'then-now';
+    const canUseRoute = routePanelAvailable(route);
+    canvas.hidden = canvasWrap.hidden = sticker;
     stickerPreviews.hidden = !sticker;
-    stickerShareHint.hidden = !sticker;
+    panelRail.hidden = sticker;
+    panelIndicators.hidden = proof;
+    if (panelName.textContent !== panelNames[template]) panelName.textContent = panelNames[template];
+    const panels = availablePanels();
+    for (const { key, control } of panelDots) {
+      control.hidden = proof || !panels.includes(key);
+      control.setAttribute('aria-pressed', String(key === template));
+    }
+    ratioTools.hidden = sticker && !monthly;
+    photoButton.hidden = sticker;
+    templateTools.hidden = sticker;
+    numberControls.row.hidden = history;
+    mapThemeTools.hidden = sticker || !['route', 'proof'].includes(template);
+    if (medalMark) medalMark.row.hidden = monthly;
+    for (const [i, control] of suggestionButtons.entries()) {
+      const { template: offered, run: source } = suggestions[i];
+      const alreadyOpen = offered === template && (offered !== 'month' || source.id === monthRun.id);
+      control.hidden = suggestOff.input.checked || alreadyOpen || dismissedSuggestions.has(offered);
+    }
     replay.hidden = format === 'png' || sticker || reducedMotion();
-    title.placeholder = template === 'photo' ? '' : automaticTitle(run);
+    title.placeholder = autoTitle;
+    titleRemaining.textContent = SHARE.titleRemaining(title.maxLength - title.value.length);
     photoButton.textContent = photo ? SHARE.removePhoto : SHARE.addPhoto;
-    for (const chip of templateChips) chip.setAttribute('aria-pressed', String(chip.dataset.template === template));
-    hiddenRouteNotice.hidden = sticker || !(route?.allHidden || route?.hideAll);
-    privacyLink.hidden = !privacyLink.textContent || !hiddenRouteNotice.hidden;
+    proofButton.setAttribute('aria-pressed', String(proof));
+    for (const chip of templateChips) {
+      const key = chip.dataset.template;
+      chip.hidden = key === 'photo' && !photo;
+      chip.setAttribute('aria-pressed', String(key === template));
+      if (key === 'route') chip.setAttribute('aria-disabled', String(!canUseRoute));
+    }
+    if (canUseRoute) routeNotice.hidden = true;
+    previewMapMessage.hidden = sticker || !['route', 'proof'].includes(template);
+    const active = activeDestination();
+    for (const tab of tabs) {
+      const selected = tab.dataset.ratio === active;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    }
+    const [w, height] = cardSize(active);
+    canvas.style.setProperty('--j4-ratio', w / height);
+    canvasWrap.style.setProperty('--j4-ratio', w / height);
+    privacyLink.hidden = monthly;
+    hiddenRouteNotice.hidden = !sticker || monthly || !(route?.allHidden || route?.hideAll);
+    const earlierWeek = previousWeek();
+    paintPrivacy(earlierWeek ? weekRoute : route, earlierWeek);
     refreshEditTools();
     numberControls.paint();
+  }
+
+  function resizePreview() {
+    const { width, height } = canvas.getBoundingClientRect();
+    if (!width || !height) return false;
+    const [w, h] = previewPixels(width, height, globalThis.devicePixelRatio, gesture?.dragged);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    return true;
   }
 
   const playback = createPlayback({ signal, seconds: SHARE_SECONDS, onPlay: endGesture, draw(t) {
     if (!context || signal.aborted) return;
     try {
       const spec = format === 'sticker' ? makeSpec() : frozen ?? makeSpec();
-      const frame = { ...previewSpec(spec), reducedMotion: reducedMotion() };
       previewDesign = null;
-      if (format === 'sticker') drawStickerPreview(spec);
-      else if (format === 'png' || gesture || t === 1 || frame.reducedMotion) previewDesign = renderShareStill(context, frame);
-      else frames.forSpec(frame).draw(context, t);
-      if (previewDesign?.photoChoice && !gesture) refreshEditTools();
-      drawEditGuides(frame);
+      if (format === 'sticker') {
+        drawStickerPreview(spec);
+      } else if (resizePreview()) {
+        const frame = { ...spec, size: [canvas.width, canvas.height], reducedMotion: reducedMotion() };
+        if (format === 'png' || gesture || t === 1 || frame.reducedMotion) {
+          previewDesign = renderShareStill(context, frame);
+          if (frame.template === 'passing') {
+            flip.hidden = !runnerLayer(previewDesign) || previewDesign.layers.some(layer => layer.id === 'route');
+          }
+        } else previewDesign = frames.forSpec(frame).draw(context, t);
+        if (frame.template === 'passing') paintRunnerSizes(frame.edit, 'passing');
+        placeDragSurface(frame);
+        drawEditGuides(frame);
+      }
     } catch (error) {
       leaveImmersive();
       throw error;
@@ -1824,25 +2036,38 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   } });
   const replay = h('div', { class: 'j4-playback' }, playback.play, playback.slider, playback.time);
 
+  function privacyOptions(locked) {
+    return { hideEndsM: ends.input.checked ? Number(meters.value) : 0, hideAll: locked || hideEntireRoute };
+  }
+
+  function updateWeekRoute() {
+    weekRoute = weekPrepared?.ok && weekPrepared.totalM > 0
+      ? shareRoute(weekRun, weekPrepared, privacyOptions(underage)) : null;
+  }
+
+  function paintPrivacy(route, earlier) {
+    const available = earlier ? Boolean(route) : hasRoute;
+    const locked = earlier ? underage : forceHide;
+    hideAll.input.checked = locked || hideEntireRoute;
+    ends.input.disabled = !available || hideAll.input.checked;
+    hideAll.input.disabled = !available || locked;
+    confirmationRow.hidden = !available;
+    if (checkedRoute !== route) confirmed.checked = false;
+    checkedRoute = route;
+    meters.disabled = ends.input.disabled || !ends.input.checked;
+    const radius = route ? roundedRadius(route.radiusM) : null;
+    privacyLink.textContent = privacySummary(route, { hideEnds: ends.input.checked, hideNames: hideNames.input.checked })
+      || SHARE.privacy + ' ›';
+    privacyMessage.textContent = !available ? noRoute
+      : route.allHidden ? '길 전체를 가렸어요'
+        : radius > 0 ? '출발·도착 근처 ' + radius + 'm를 가렸어요' : '출발·도착이 보여요';
+  }
+
   function routeChanged() {
     mapRequest?.abort();
-    const distance = Number(meters.value);
-    ends.input.disabled = !hasRoute || hideAll.input.checked;
-    sheetEnds.input.disabled = ends.input.disabled;
-    sheetEnds.input.checked = ends.input.checked;
-    hideAll.input.disabled = !hasRoute || forceHide;
-    if (forceHide) hideAll.input.checked = true;
-    meters.disabled = ends.input.disabled || !ends.input.checked;
-    route = hasRoute ? shareRoute(run, prepared, {
-      hideEndsM: ends.input.checked ? distance : 0,
-      hideAll: hideAll.input.checked,
-    }) : null;
-    // 안내 글은 실제로 가려지는 반경과 같게 쓴다(예전에는 "약 200m"라 적고 실제는 290m로 가려졌다)
-    ends.label.textContent = `출발·도착 가리기 · 약 ${ends.input.checked && route?.radiusM ? Math.ceil(route.radiusM / 10) * 10 : distance}m`;
-    const hidden = route?.hiddenM > 0 || route?.allHidden;
-    privacyLink.textContent = privacySummary(route, { hideEnds: ends.input.checked, hideNames: hideNames.input.checked });
-    privacyLink.classList.toggle('is-muted', !hidden);
-    privacyMessage.textContent = hasRoute ? routePrivacyMessage(route) : noRoute;
+    confirmed.checked = false;
+    route = hasRoute ? shareRoute(run, prepared, privacyOptions(forceHide)) : null;
+    updateWeekRoute();
     previewMapMessage.textContent = '';
     const canPlay = Boolean(route?.pts.length);
     // 견본 길뿐 아니라 저장된 지도도 받을 때까지 저장·공유를 기다린다(지도 없이 길만 남은 그림 방지)
@@ -1873,7 +2098,10 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   }
 
   function refreshActions() {
-    save.disabled = share.disabled = Boolean(gesture) || !exportReady({ spriteReady, mapPending: sampleMapPending, job, sharing });
+    const mapPending = ['route', 'proof'].includes(editPanel()) && sampleMapPending;
+    const missingStackRunner = editPanel() === 'then-now' && !currentEdit().value.runnerHidden && !usableImage(stackRunner());
+    stackError.hidden = !spriteReady || !missingStackRunner;
+    save.disabled = share.disabled = Boolean(gesture) || missingStackRunner || !exportReady({ spriteReady, mapPending, job, sharing });
     watchRunner();
   }
 
@@ -1899,12 +2127,20 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
       playback.redraw();
     }
     refreshActions();
-    message.textContent = text;
+    showMessage(text);
+  }
+
+  function showMessage(text = '') {
+    message.textContent = text || (format === 'sticker' ? SHARE.stickerShareHint : '');
   }
 
   function changed() {
     endGesture();
-    confirmed.checked = false;
+    if (title.value || hideTitle.input.checked || photo) {
+      shareDrafts.set(run.id, { title: title.value, hideTitle: hideTitle.input.checked, photo });
+    } else {
+      shareDrafts.delete(run.id);
+    }
     frames.clear();
     clearResults();
     stopExport();
@@ -1914,18 +2150,18 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
 
   function clearResults() {
     result.replaceChildren();
-    for (const { files } of saved.values()) {
-      for (const { url } of files) URL.revokeObjectURL(url);
-    }
+    for (const { url } of saved.values()) URL.revokeObjectURL(url);
     saved.clear();
   }
 
-  function show({ files, data, ext, key }) {
-    const media = files.map(({ url, kind }) => key === 'video'
+  function show({ url, kind, data, key }) {
+    const media = key === 'video'
       ? h('video', { src: url, controls: true, playsinline: true, preload: 'metadata', 'aria-label': '만든 영상' })
-      : h('img', { src: url, alt: SHARE.stickers[kind] ?? (key === 'gif' ? '만든 GIF' : '만든 인증 이미지') }));
-    result.replaceChildren(card(h('h3', { class: 'rn-h3' }, `${ext === 'webm' ? 'WebM' : ext.toUpperCase()} 만들기 완료`),
-      h('p', { class: 'j4-caption' }, `${(data.ms / 1000).toFixed(1)}초 걸렸어요 · ${fileSize(data.bytes)}`), media));
+      : h('img', { src: url, alt: SHARE.stickers[kind] ?? (key === 'gif' ? '만든 GIF' : '만든 인증 이미지') });
+    const diagnostics = ctx.shareDiagnostics
+      ? h('p', { class: 'j4-caption' }, (data.ms / 1000).toFixed(1) + '초 걸렸어요 · ' + fileSize(data.bytes))
+      : null;
+    result.replaceChildren(card(h('h3', { class: 'rn-h3' }, SHARE.made[key]), diagnostics, media));
   }
 
   async function create(key) {
@@ -1946,7 +2182,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
         percent.textContent = `${Math.round(value * 100)}%`;
       }
       const step = stepForProgress(key === 'sticker' ? 'png' : key, { value, stage });
-      if (message.textContent !== step) message.textContent = step;
+      if (message.textContent !== step) showMessage(step);
     };
     refreshActions();
     playback.redraw();
@@ -1962,12 +2198,21 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
       if (job !== controller || signal.aborted) return null;
       const ext = data.ext ?? key;
       const { kind, blob } = data;
-      const file = new File([blob], suggestFileName(run, ext, kind), { type: blob.type });
-      const files = [{ kind, file, url: URL.createObjectURL(file) }];
-      const ready = { data, ext, key, files };
+      const source = spec.template === 'week' ? spec.weekRun : spec.run;
+      const prefix = spec.template === 'then-now' && key !== 'sticker' ? stackPrefix + '-' : '';
+      let name = prefix + suggestFileName(source, ext, kind);
+      let caption = titleOf(spec);
+      if (spec.template === 'month') {
+        const { month, currentDay, meters } = spec.monthSummary;
+        name = name.replace(/(?=-스티커-|\.[^.]+$)/, `-${monthPrefix}-${currentDay.slice(0, 7)}`);
+        caption = spec.hideTitle ? '' : spec.title.trim() || SHARE.monthDistance(month, (meters / 1000).toFixed(1));
+      }
+      const file = new File([blob], name, { type: blob.type });
+      const copy = shareCopy(run.distanceM, caption);
+      const ready = { data, ext, key, kind, file, copy, url: URL.createObjectURL(file) };
       saved.set(key, ready);
       show(ready);
-      stopExport('인증을 만들었어요.');
+      stopExport(SHARE.made[key]);
       return ready;
     } catch (error) {
       if (job === controller) {
@@ -1975,7 +2220,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
         stopExport(aborted ? '만들기를 취소했어요.' : key === 'video' ? CERT_EXPORT.videoFailed
           : key === 'gif' && /GIF/.test(error.message ?? '') ? 'GIF를 만들지 못했어요. 그림이나 영상으로 저장해 주세요.' : error.message);
         if (!aborted && key === 'video') {
-          result.replaceChildren(button(CERT_EXPORT.gif, () => chips.find(chip => chip.dataset.format === 'gif').click(), 'block'));
+          result.replaceChildren(button(CERT_EXPORT.gif, () => gifChip.click(), 'block'));
         }
       }
       return null;
@@ -2004,7 +2249,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     try {
       if (!(await ensurePermission(ctx, 'photo', { signal }))) return;
     } catch {
-      if (!signal.aborted) message.textContent = '인증을 내보내지 못했어요. 다시 시도해 주세요.';
+      if (!signal.aborted) showMessage('인증을 내보내지 못했어요. 다시 시도해 주세요.');
       return;
     }
     if (signal.aborted || save.disabled) return;
@@ -2013,48 +2258,44 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     const ready = saved.get(key) ?? await create(key);
     if (!ready || signal.aborted || saved.get(key) !== ready || format !== key) return;
     const current = () => !signal.aborted && saved.get(key) === ready && format === key;
+    const { file, kind, url, copy } = ready;
     if (action === 'save') {
       if (native.isNative()) {
         sharing = true;
         refreshActions();
         try {
-          for (const { file, kind } of ready.files) {
-            const copy = shareCopy(run.distanceM);
-            const saving = await native.saveFile(file, kind ? { ...copy, title: SHARE.stickers[kind] } : copy);
-            if (!current()) return;
-            message.textContent = saving?.ok ? saving.hint
-              : saving ? '저장하지 않았어요. 저장하려면 다시 눌러 주세요.' : '파일을 저장하지 못했어요.';
-            if (!saving?.ok) return;
-          }
+          const saving = await native.saveFile(file, copy);
+          if (!current()) return;
+          showMessage(saving?.ok ? saving.hint
+            : saving ? '저장하지 않았어요. 저장하려면 다시 눌러 주세요.' : '파일을 저장하지 못했어요.');
+          if (!saving?.ok) return;
         } finally {
           sharing = false;
           refreshActions();
         }
       } else {
-        for (const { file, url } of ready.files) {
-          const link = h('a', { href: url, download: file.name });
-          document.body.append(link);
-          link.click();
-          link.remove();
-        }
-        message.textContent = CERT_EXPORT.downloaded;
+        const link = h('a', { href: url, download: file.name });
+        document.body.append(link);
+        link.click();
+        link.remove();
+        showMessage(CERT_EXPORT.downloaded);
       }
       recordExport(key, 'save');
       return;
     }
-    const shared = [ready.files[0].file];
+    const shared = [file];
     if (!native.isNative() && canShareFiles(navigator, shared) && navigator.userActivation?.isActive === false) {
-      message.textContent = '인증을 만들었어요. 공유하기를 한 번 더 눌러 주세요.';
+      showMessage(SHARE.made[key] + '. 공유하기를 한 번 더 눌러 주세요.');
       return;
     }
     sharing = true;
     refreshActions();
     try {
-      const outcome = await shareFiles(shared, shareCopy(run.distanceM));
+      const outcome = await shareFiles(shared, copy);
       if (outcome.ok) recordExport(key, 'share');
       if (!current()) return;
-      if (outcome.ok) message.textContent = outcome.method === 'share' ? voice('shareDone') : CERT_EXPORT.downloadInstead;
-      else message.textContent = outcome.method === 'share' ? '공유를 취소했어요.' : '파일을 공유하지 못했어요.';
+      if (outcome.ok) showMessage(outcome.method === 'share' ? voice('shareDone') : CERT_EXPORT.downloadInstead);
+      else showMessage(outcome.method === 'share' ? '공유를 취소했어요.' : '파일을 공유하지 못했어요.');
     } finally {
       sharing = false;
       refreshActions();
@@ -2062,21 +2303,15 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   }
 
   const tabs = Object.entries(destinations).map(([key, label]) => h('button', {
-    type: 'button', class: 'rn-seg__item', role: 'tab', 'aria-selected': String(key === destination),
-    tabindex: key === destination ? 0 : -1, onclick: event => {
-      if (destination === key) return;
-      destination = key;
-      const photoPanel = edits.photo;
-      edits = photoPanel ? { photo: { value: { ...photoPanel.value, runnerHeight: null }, past: [] } } : {};
-      selectedRunner = false;
-      for (const tab of tabs) {
-        const selected = tab === event.currentTarget;
-        tab.setAttribute('aria-selected', String(selected));
-        tab.tabIndex = selected ? 0 : -1;
+    type: 'button', class: 'rn-seg__item', role: 'tab', 'data-ratio': key, onclick: () => {
+      if (activeDestination() === key) return;
+      if (proofReturnFormat !== null) proofDestination = key;
+      else {
+        destination = key;
+        const { photo: photoPanel, sticker, proof } = edits;
+        edits = { ...(sticker && { sticker }), ...(proof && { proof }) };
+        if (photoPanel) edits.photo = { value: { ...photoPanel.value, runnerHeight: null }, past: [] };
       }
-      const [w, height] = previewSize(key);
-      canvas.width = w;
-      canvas.height = height;
       changed();
     },
   }, label));
@@ -2091,37 +2326,74 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     next.click();
     next.focus();
   } }, tabs);
-  const chips = Object.entries(formats).map(([key, { kind }]) => h('button', {
-    type: 'button', class: 'rn-chip', 'data-format': key, 'aria-pressed': String(key === format), onclick: event => {
-      if (format === key) return;
-      endGesture();
-      format = key;
-      if (key === 'png' || key === 'sticker') playback.pause();
-      tabList.hidden = key === 'sticker';   // 스티커는 비율이 따로 없다
-      for (const chip of chips) chip.setAttribute('aria-pressed', String(chip === event.currentTarget));
-      support.hidden = key !== 'video';
-      stopExport();
-      refreshStillControls();
-      playback.redraw();
-      if (saved.has(key)) show(saved.get(key));
-      else result.replaceChildren();
-    },
-  }, kind));
-  // 그림에 보이는 숫자 고르기: 거리·시간·페이스·이번 주 n번째·숫자 없음. 페이스는 기본으로 꺼 두고, 바꾸면 settings.cardNumbers에 기억한다.
+  const ratioTools = h('div', { class: 'j4-stack' }, h('h3', { class: 'rn-h3' }, '화면 비율'), tabList);
+  const formatChip = (key, label = formats[key].kind) => h('button', {
+    type: 'button', class: 'rn-chip', 'data-format': key, 'aria-pressed': String(key === format),
+    onclick: () => chooseFormat(key),
+  }, label);
+  const mainFormats = ['png', 'sticker', 'video'];
+  const chips = mainFormats.map(key => formatChip(key));
+  const gifChip = formatChip('gif', SHARE.gifFormat);
+  const formatTools = h('div', { class: 'rn-chips j4-formats', role: 'group', 'aria-label': '형식' }, chips);
+
+  function toggleProof() {
+    if (proofReturnFormat === null) {
+      proofDestination = 'feed';
+      proofReturnFormat = format;
+      chooseFormat('png');
+    } else {
+      const previous = proofReturnFormat;
+      proofReturnFormat = null;
+      chooseFormat(previous);
+    }
+    changed();
+  }
+
+  function chooseFormat(key) {
+    if (format === key) return;
+    endGesture();
+    format = key;
+    if (key === 'png' || key === 'sticker') playback.pause();
+    const mainFormat = key === 'gif' ? 'video' : key;
+    chips.forEach((chip, i) => chip.setAttribute('aria-pressed', String(mainFormats[i] === mainFormat)));
+    gifChip.setAttribute('aria-pressed', String(key === 'gif'));
+    support.hidden = key !== 'video';
+    stopExport();
+    refreshStillControls();
+    playback.redraw();
+    if (saved.has(key)) {
+      show(saved.get(key));
+      showMessage(SHARE.made[key]);
+    } else {
+      result.replaceChildren();
+    }
+  }
+
   function numbersGroup() {
     const keys = ['distance', 'time', 'pace', 'week'];
-    const visibleKeys = () => selectedTemplate() === 'photo' ? keys.slice(0, -1) : keys;
+    const visibleKeys = () => editPanel() === 'proof' ? ['pace']
+      : ['photo', 'sticker', 'route'].includes(editPanel()) ? keys.slice(0, -1) : keys;
     const none = () => visibleKeys().every(key => !numbers[key]);
-    const buttons = [...keys.map(key => h('button', { type: 'button', class: 'rn-chip', 'data-number': key, onclick: () => pick(key) }, CARD.numbers[key])),
+    const paceHint = h('p', { class: 'j4-caption' }, CARD.numbersHint);
+    const buttons = [...keys.map(key => h('button', { type: 'button', class: 'rn-chip', 'data-number': key, onclick: () => pick(key) }, key === 'week' ? SHARE.week : CARD.numbers[key])),
       h('button', { type: 'button', class: 'rn-chip', 'data-number': 'none', onclick: () => pick('none') }, CARD.numbers.none)];
     function paint() {
+      const proof = editPanel() === 'proof';
+      paceHint.hidden = proof || Boolean(numbers.pace);
       for (const b of buttons) {
         const key = b.dataset.number;
-        b.hidden = key !== 'none' && !visibleKeys().includes(key);
-        b.setAttribute('aria-pressed', String(key === 'none' ? none() : Boolean(numbers[key])));
+        b.hidden = key === 'none' ? proof : !visibleKeys().includes(key);
+        b.setAttribute('aria-pressed', String(key === 'none' ? none() : proof ? proofPace() : Boolean(numbers[key])));
       }
     }
     function pick(key) {
+      if (editPanel() === 'proof') {
+        if (key === 'pace') {
+          remember({ proofPace: !proofPace() });
+          changed();
+        }
+        return;
+      }
       numbers = key === 'none' ? { distance: false, time: false, pace: false, week: false } : { ...numbers, [key]: !numbers[key] };
       shareStyle = rememberShareStyle(shareStyle, { pace: numbers.pace });
       ctx.store.set('settings', { ...(ctx.store.get('settings') ?? {}), cardNumbers: numbers, shareStyle });
@@ -2131,7 +2403,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     paint();
     return { paint, row: h('div', { class: 'j4-stack' }, h('h3', { class: 'rn-h3' }, CARD.numbersTitle),
       h('div', { class: 'rn-chips', role: 'group', 'aria-label': CARD.numbersTitle }, buttons),
-      h('p', { class: 'j4-caption' }, CARD.numbersHint)) };
+      paceHint) };
   }
   function paintStickerTone(selected) {
     for (const { tone, control } of stickerOptions) control.setAttribute('aria-pressed', String(tone === selected));
@@ -2142,7 +2414,10 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     for (const { tone, sample } of stickerOptions) {
       let image;
       try {
-        image = renderShareSticker(spec, tone, { longEdge: 330,
+        const { width, height } = sample.getBoundingClientRect();
+        if (!width || !height) continue;
+        const longEdge = Math.max(...previewPixels(width, height, globalThis.devicePixelRatio));
+        image = renderShareSticker(spec, tone, { longEdge,
           createCanvas: (width, height) => h('canvas', { width, height }) });
         image.setAttribute('aria-hidden', 'true');
       } catch (error) {
@@ -2178,13 +2453,22 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   }
   const hasLockedSkin = [...FRAMES, ...MAP_THEMES].some(item => !item.owned && !item.reward && !owned.has(item.id));
   const numberControls = numbersGroup();
-  const skinPanel = h('div', { class: 'j4-stack j4-skins' },
-    numberControls.row, arrangement.row, photoTools, skinGroup('인증 틀', FRAMES, 'frame'), skinGroup('지도 테마', MAP_THEMES, 'theme'),
-    hasLockedSkin ? button('상점에서 더 보기', () => ctx.navigate('shop'), 'sm') : null);
+  const stackError = h('p', { class: 'j4-caption', role: 'status', hidden: true }, SHARE.stackRunnerError);
+  const mapThemeTools = skinGroup('지도 테마', MAP_THEMES, 'theme');
+  const controls = h('details', { class: 'j4-share-more' },
+    h('summary', {}, SHARE.more),
+    h('div', { class: 'j4-stack j4-share-controls' },
+      titleTools, templateTools, runnerTools, numberControls.row, arrangement.row, photoTools,
+      ratioTools, gifChip, support,
+      skinGroup('인증 틀', FRAMES, 'frame'), mapThemeTools, medalMark?.row,
+      hasLockedSkin ? button('상점에서 더 보기', () => ctx.navigate('shop'), 'sm') : null, reset, suggestOff.row));
+  const confirmationRow = h('label', { class: 'j4-option j4-confirm' }, confirmed, SHARE.privacyConfirmed);
   const sheet = h('dialog', { class: 'rn-sheet j4-share-sheet', 'aria-labelledby': 'j4-options-title' },
-    h('div', { class: 'j4-row' }, h('h2', { class: 'rn-h2', id: 'j4-options-title' }, '더 보기'),
+    h('div', { class: 'j4-row' }, h('h2', { class: 'rn-h2', id: 'j4-options-title' }, SHARE.privacy),
       actionIcon('close', '닫기', () => sheet.close())),
-    sheetEnds.row, h('label', { class: 'j4-option' }, '가릴 거리', meters), hideAll.row, forceHide ? h('p', { class: 'rn-sub' }, AGE_TEXT.underShare) : null, hideNames.row, medalMark?.row ?? null);
+    ends.row, h('label', { class: 'j4-option' }, '가릴 범위', meters), privacyMessage,
+    hideAll.row, forceHide ? h('p', { class: 'rn-sub' }, AGE_TEXT.underShare) : null, hideNames.row,
+    confirmationRow);
   sheet.addEventListener('click', event => {
     if (event.target !== sheet) return;
     const box = sheet.getBoundingClientRect();
@@ -2194,7 +2478,6 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   signal.addEventListener('abort', () => {
     endGesture();
     clearTimeout(runnerTimer);
-    photo?.close?.();
     photo = frozen = null;
     mapRequest?.abort();
     frames.clear();
@@ -2230,28 +2513,34 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   const stickerRunner = Promise.resolve().then(() => who && ctx.character?.image?.(who.look, 'run',
     { size: 400, outline: false, shadow: false }));
   Promise.allSettled([runnerSprite(ctx, { forShare: true, withPet: false, who }), petFinale(ctx, who),
-    preloadImage(medalSrc), stickerRunner]).then(parts => {
+    preloadImage(medalSrc), stickerRunner, stackWho && runnerSprite(ctx, { forShare: true, withPet: false, who: stackWho })]).then(parts => {
     if (signal.aborted) return;
-    [mapState.sprite, mapState.petEnd, mapState.medal, mapState.stickerRunner] = parts.map(part => part.value ?? null);
+    [mapState.sprite, mapState.petEnd, mapState.medal, mapState.stickerRunner, mapState.stackRunner] = parts.map(part => part.value ?? null);
     spriteReady = true;
     refreshActions();
     refreshEditTools();
     if (!frozen) playback.redraw();
   });
 
-  const actions = h('div', { class: 'j4-share-footer', 'data-theme': 'night' }, working, message,
-    h('div', { class: 'rn-cta rn-cta--row j4-share-actions' }, save, share), stickerShareHint);
-  const view = h('div', { class: 'j4-page j4-share j4-stack', 'data-theme': 'night' },
-    heading('인증 만들기', back),
-    h('section', { class: 'j4-preview j4-stack', 'aria-label': '인증 미리보기' },
-      isSampleRoute && h('p', { class: 'j4-caption' }, sampleRouteNotice),
-      privacyLink, hiddenRouteNotice, editHistory, canvas, runnerTools, runnerNotice, stickerPreviews, stickerTools, stillControls,
-      h('label', { class: 'rn-note j4-confirm' }, confirmed, '출발·도착 가림 확인')),
-    h('div', { class: 'j4-stack j4-share-controls' }, h('h2', { class: 'rn-h3' }, '화면 비율'), tabList,
-      h('div', { class: 'rn-chips', role: 'group', 'aria-label': '형식' }, chips),
-      skinPanel,
-      ends.row, privacyMessage, button('더 보기', () => sheet.showModal(), 'sm'), replay, previewMapMessage, support),
-    result, sheet);
+  const actions = h('div', { class: 'j4-share-footer' }, working, message,
+    h('div', { class: 'rn-cta rn-cta--row' }, save, share));
+  const preview = h('section', { class: 'j4-preview', 'aria-label': SHARE.preview },
+    privacyLink, suggestionButtons,
+    h('div', { class: 'j4-preview-stage' }, canvasWrap, stickerPreviews, undo),
+    panelRail, hiddenRouteNotice, replay,
+    isSampleRoute && h('p', { class: 'j4-caption' }, sampleRouteNotice), runnerNotice, stackError);
+  const view = h('div', { class: 'j4-page j4-share j4-stack' },
+    heading('인증 만들기', back), preview, formatTools, photoPicker, controls, previewMapMessage, result, sheet);
+  const observer = new ResizeObserver(() => playback.redraw());
+  observer.observe(canvas);
+  observer.observe(stickerPreviews);
+  globalThis.addEventListener('resize', playback.redraw, { signal });
+  signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+  if (suggestions.length) {
+    try {
+      ctx.store.set('settings', seenShareSuggestions(ctx.store.get('settings') ?? {}, suggestions, openedAt));
+    } catch { /* 설정을 쓰지 못해도 인증 화면은 열린다. */ }
+  }
   return { view, actions };
 }
 
@@ -2282,9 +2571,9 @@ export function mount(container, ctx) {
     }
 
     if (isSampleRouteCandidate(run)) {
-      const back = leave ? actionIcon('back', '오늘의 훈련으로', () => ctx.navigate('run', { runId: run.id }))
-        : actionIcon('back', '홈으로', () => ctx.navigate('home'));
-      view = h('div', { class: 'j4-page j4-stack' }, heading(leave ? '인증 만들기' : '오늘의 훈련', back),
+      const top = leave ? heading('인증 만들기', actionIcon('back', '오늘의 훈련으로', () => ctx.navigate('run', { runId: run.id })))
+        : runHeading(ctx);
+      view = h('div', { class: 'j4-page j4-stack' }, top,
         h('p', { class: 'j4-caption', role: 'status' }, '견본 길을 불러오는 중이에요.'));
       container.replaceChildren(view);
       maps.getBundledBboxes({ signal }).then(bboxes => {

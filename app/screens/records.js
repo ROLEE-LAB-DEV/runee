@@ -1,3 +1,6 @@
+import { recordDateText } from '../core/kst.js';
+import { isSampleRun } from '../core/run-eligibility.js';
+import { runTotals, weekStamps } from '../core/record-summary.js';
 import { voice } from '../copy/voice.js';
 const PAGE_SIZE = 10;
 const SECTIONS = [
@@ -36,7 +39,7 @@ export function mount(container, ctx) {
   const read = key => store.get(key) ?? [];
   const sourceName = run => SOURCES[run.source] ?? '출처 알 수 없음';
   const summary = h('section', { class: 'rn-card rn-card--tight rn-stack', 'aria-label': '달리기 요약' });
-  const weekPreview = h('p', { class: 'rn-sub records-week-preview' });
+  const weekPreview = h('div', { class: 'records-week-preview' });
   const copyStatus = h('div', { class: 'records-copy-status' });
   const copyButton = button('이번 주 기록 복사', copyWeek, 'soft');
   const weekSummary = h('section', { class: 'rn-stack', 'aria-label': '이번 주' },
@@ -104,7 +107,6 @@ export function mount(container, ctx) {
     const trigger = event.currentTarget;
     try {
       const text = ctx.weekCopy();
-      weekPreview.textContent = text;
       if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
       else copyWithTextarea(text, trigger);
       if (!copyButton.isConnected) return;
@@ -123,22 +125,16 @@ export function mount(container, ctx) {
   }
 
   function drawSummary(runs) {
-    weekPreview.textContent = ctx.weekCopy();
-    const now = new Date();
-    let monthDistance = 0;
-    let monthCount = 0;
-    let totalDistance = 0;
-    let totalSeconds = 0;
-    for (const run of runs) {
-      const date = new Date(run.startedAt ?? NaN);
-      const distance = run.distanceM ?? 0;
-      totalDistance += distance;
-      totalSeconds += run.durationSec ?? 0;
-      if (date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth()) {
-        monthDistance += distance;
-        monthCount++;
-      }
-    }
+    const cells = weekStamps(runs);
+    const count = cells.filter(Boolean).length;
+    weekPreview.replaceChildren(
+      h('ul', { class: 'records-stamps', 'aria-label': '요일별 도장' }, cells.map((ran, index) =>
+        h('li', { 'aria-label': `${'월화수목금토일'[index]}${ran ? ', 달린 날' : ''}` },
+          h('span', { class: ran ? 'records-stamp records-stamp--ran' : 'records-stamp', 'aria-hidden': 'true' },
+            ran ? icon('check') : null),
+          h('span', { 'aria-hidden': 'true' }, '월화수목금토일'[index])))),
+      h('p', { class: 'rn-sub' }, `달린 날 ${count}일`));
+    const { monthDistance, monthCount, totalDistance, totalSeconds } = runTotals(runs);
     const minutes = Math.round(totalSeconds / 60);
     const hours = Math.floor(minutes / 60);
     summary.replaceChildren(
@@ -167,7 +163,7 @@ export function mount(container, ctx) {
     }
 
     closeDetail = ui.sheet({
-      title: `${dateText(run.startedAt)} 달리기`,
+      title: `${recordDateText(run)} 달리기`,
       body: content,
       actions: [
         { label: '인증 만들기', cls: 'primary', onclick: () => navigate('share', { runId: run.id }) },
@@ -189,13 +185,13 @@ export function mount(container, ctx) {
   }
 
   function runRow(run) {
-    const details = rowAction(dateText(run.startedAt), runMetrics(run), badge(sourceName(run)),
+    const details = rowAction(recordDateText(run), runMetrics(run), badge(sourceName(run)),
       event => openRun(run, event.currentTarget));
     details.setAttribute('aria-haspopup', 'dialog');
     const row = h('li', { class: 'rn-item records-run-row' }, details,
       h('div', { class: 'rn-between records-run-status' },
-        badge(run.past ? '가입 전 기록 · 기준용' : run.applied ? '성장 반영됨' : '반영 전', run.applied ? 'accent' : ''),
-        run.applied || run.past ? null : button('성장에 반영하기', () => {
+        isSampleRun(run) ? null : badge(run.past ? '가입 전 기록 · 기준용' : run.applied ? '성장 반영됨' : '반영 전', run.applied ? 'accent' : ''),
+        isSampleRun(run) || run.applied || run.past ? null : button('성장에 반영하기', () => {
           try {
             const result = ctx.applyRun(run.id);
             if (result?.pending) ctx.toast('성장을 반영하지 못했어요. 기록은 그대로 있어요. 다시 시도해 주세요.');
@@ -242,8 +238,8 @@ export function mount(container, ctx) {
       h('ul', { class: 'rn-list' }, certs.map(cert => {
         const run = runsById.get(cert.runId);
         const kind = CERT_KINDS[String(cert.kind).toLowerCase()] ?? '인증';
-        const date = dateText(run?.startedAt ?? cert.at);
-        const kindBadge = badge(kind);
+        const date = recordDateText(run ?? { startedAt: cert.at, utcOffsetMinutes: cert.utcOffsetMinutes });
+        const kindBadge = badge(isSampleRun(run) ? `${kind} · 견본` : kind);
         return h('li', { class: 'rn-item' }, run
           ? rowAction(date, labels.km(run.distanceM ?? 0), kindBadge, () => navigate('share', { runId: run.id }))
           : h('div', { class: 'rn-between records-cert-missing' },

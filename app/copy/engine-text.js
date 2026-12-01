@@ -12,7 +12,7 @@ const fix0 = x => (Number.isFinite(x) ? x.toFixed(0) : '');
 // 알림(engine growthNotices / checkRun). level 2·3의 꼬리말은 지시하지 않고 허락하는 말로.
 const NOTICE = {
   'check-record': () => '속도가 너무 빠르게 잡혀 성장에서 뺐어요. 기록을 확인해 주세요.',
-  'first-record': () => '첫 기록을 성장에 반영했어요.',
+  'first-record': () => '첫 기록이에요. 이제 달린 만큼 캐릭터가 자라요.',
   'welcome-back': () => '오랜만의 달리기를 성장에 반영했어요.',
   daily_time_soft: () => `오늘은 충분히 성장했어요. 이제부터는 조금씩 올라요. ${SAVED}`,
   'stat-cap': v => `${LIMITS.stat(STAT_NAMES[v?.stat] ?? '이 능력치')} ${SAVED}`,

@@ -39,6 +39,7 @@ export const look = {
   close: '닫기',
   buy: '사기',
   toShop: '상점에서 보기',
+  shopGoalHint: '위 메뉴의 목표에서 주간 목표와 받을 장비를 볼 수 있어요.',
   bibTitle: '가슴 번호표',
   patchOn: '달고 있어요',
   patchNone: '능력치 없음',

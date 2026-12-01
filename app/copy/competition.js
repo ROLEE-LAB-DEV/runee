@@ -1,4 +1,7 @@
 export const competition = {
+  viewBattle: '대결 보기',
+  viewGuide: '안내 보기',
+  viewContestGuide: name => `${name} 안내 보기`,
   standing: ({ ahead, of }) => `예상 기록이 같은 리그 ${of}명 중 ${ahead}명보다 빨라요.`,
   aheadCount: ({ ahead, of }) => `예상 기록 · ${of}명 중 ${ahead}명 앞섬`,
   gap: (seconds) => {

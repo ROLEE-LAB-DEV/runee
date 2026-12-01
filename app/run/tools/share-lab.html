@@ -12,11 +12,12 @@
   h1 { margin: 0 0 6px; font-size: 28px; }
   p { margin: 0; }
   h2 { margin: 22px 0 8px; font-size: 18px; }
-  .row { display: grid; grid-template-columns: repeat(5, 360px); gap: 16px; width: max-content; }
+  .row { display: grid; grid-auto-columns: 360px; grid-auto-flow: column; gap: 16px; width: max-content; }
   figure { margin: 0; }
   figcaption { padding: 6px 0; font-weight: 700; }
   canvas { width: 100%; height: auto; display: block; background: #e1dfdc; }
   .single { width: min(100%, 620px); }
+  [aria-disabled="true"] { opacity: .48; }
   .downloads { max-width: 720px; padding-left: 20px; }
   .downloads li { margin: 8px 0; }
   #download-status { min-height: 1.5em; }
@@ -27,8 +28,8 @@
 <body>
 <header>
   <h1>인증 공유 시안 실험실</h1>
-  <p>이전 판과 새 시안 네 가지를 견줍니다. 이름을 누르면 크게 볼 수 있어요.</p>
-  <p><a href="?downloads=1">저장 목록</a></p>
+  <p>인증 판을 견줍니다. 이름을 누르면 크게 볼 수 있어요.</p>
+  <p><a href="?downloads=1">저장 목록</a> · <a href="?month=1">한 달 시안 견주기</a> · <a href="?month-ink=1">잉크 도장 견주기</a></p>
   <button id="frame-test" type="button" disabled>60장 그리는 시간 재기</button>
   <output id="frame-times" aria-live="polite"></output>
 </header>
@@ -44,12 +45,17 @@ import { DEFAULT_NUMBERS, defaultMapTheme, renderStill, shareRoute } from '../li
 import { pickScene } from '../lib/scenes.js';
 import { prepareSprite } from '../lib/sprite.js';
 import { buildShareData, createShareFrameRenderer, loadShareFonts, renderShareSticker, renderShareStill } from '../lib/share-card.js';
-import { alphaBounds, renderDesign, textBounds } from '../lib/share-design.js';
+import { alphaBounds, cropTransparent, layerBounds, photoTextBounds, renderDesign, runnerBox } from '../lib/share-design.js';
 import { exportSticker } from '../lib/export.js';
 import { SHARE } from '../../copy/share.js';
-import { runnerLockup, TEMPLATES } from '../lib/share-templates.js';
-import { INK, PAPER_TEXT, SAFE } from '../lib/share-rules.js';
-import { jobs, LOCKUP_PHOTOS, POSTER_SKY_SAMPLES, SAMPLE_PHOTOS } from '../../../tools/share-lab/render.mjs';
+import { kstMonday, recordDay } from '../../core/kst.js';
+import { figureSrc } from '../../character/index.js';
+import { shareEditDefaults } from '../lib/share-edit.js';
+import { monthForRun, stackForRun, weekForRun } from '../lib/share-history.js';
+import { MONTH_TEMPLATES, PHOTO_MIN_CONTRAST, runnerLockup, TEMPLATES } from '../lib/share-templates.js';
+import { INK, PAPER_TEXT, routePanelAvailable, SAFE } from '../lib/share-rules.js';
+import { themes } from '../lib/theme.js';
+import { historySample, HISTORY_SAMPLES, jobs, LOCKUP_PHOTOS, monthSample, PASSING_MOMENTS, POSTER_SKY_SAMPLES, SAMPLE_PHOTOS, STACK_SAMPLES } from '../../../tools/share-lab/render.mjs';
 
 const DATE = '2026-11-27T19:40:00+09:00';
 const NOW = { id: 'now', name: '이전 판', oneLine: '지도와 러너를 담은 이전 그림', forWhom: '익숙한 기록 화면을 좋아하는 사람' };
@@ -63,6 +69,7 @@ const sizes = { story: cardSize('story'), feed: cardSize('feed'), square: cardSi
 const files = {
   stand: '../../assets/character/whole/w-3-stand.webp', run: '../../assets/character/whole/w-3-run.webp',
   other: '../../assets/character/whole/m-3-run.webp', pet: '../../assets/character/pet/pet-corgi-adult-stand.webp',
+  petRun: '../../assets/character/pet/pet-corgi-adult-run-1.webp',
   sit: '../../assets/character/pet/pet-cat-adult-sit.webp',
   rise: '../../assets/character/pet/pet-cat-adult-greet-1.webp',
   greet: '../../assets/character/pet/pet-cat-adult-greet-2.webp',
@@ -109,6 +116,18 @@ function shortSample(riverside) {
   return sample;
 }
 
+function loopSample({ lat, lon }) {
+  // 실제 위치를 쓰지 않는 견본이다. 지름 약 28m 안에서 약 800m를 달린 선을 만든다.
+  const pts = Array.from({ length: 181 }, (_, i) => {
+    const angle = i * Math.PI / 10;
+    const radius = 14;
+    return { lat: lat + radius * Math.sin(angle) / 111320,
+      lon: lon + radius * Math.cos(angle) / (111320 * Math.cos(lat * Math.PI / 180)) };
+  });
+  return { title: '맴돈 길', run: { id: 'loop-scribble', startedAt: DATE, distanceM: 800, durationSec: 300 },
+    route: { pts }, isSampleRoute: true };
+}
+
 async function prepare() {
   const index = await (await read('../samples/index.json')).json();
   const samples = Object.keys(SAMPLE_PHOTOS).map(id => {
@@ -117,6 +136,21 @@ async function prepare() {
     return sample;
   });
   const pictures = Promise.all(Object.entries(files).map(async ([key, src]) => [key, await image(src)]));
+  const histories = Promise.all(Object.entries({ ...HISTORY_SAMPLES, ...STACK_SAMPLES }).map(async ([label, options]) => {
+    const data = historySample(options);
+    const store = { get: key => data[key] };
+    const last = data.runs.at(-1);
+    const stack = stackForRun(store, last);
+    const loadRunner = look => image(figureSrc(look, 'run'));
+    const firstMonday = kstMonday(recordDay(data.runs[0]));
+    const firstWeek = data.runs.findLast(run => kstMonday(recordDay(run)) === firstMonday);
+    const [firstRunner, currentRunner] = await Promise.all([
+      loadRunner(data.runLooks[firstWeek.id].look), loadRunner(stack.current.look),
+    ]);
+    return [label, { last, firstWeek, firstRunner, currentRunner, stack,
+      summary: weekForRun(store, last, new Date(last.startedAt)),
+      firstSummary: weekForRun(store, firstWeek, new Date(firstWeek.startedAt)) }];
+  }));
   const paths = await Promise.all(samples.map(async sample => {
     const file = await (await read(`../samples/${sample.file}`)).text();
     const prepared = prepareRoute(parseRouteFile(sample.file, file).points);
@@ -127,37 +161,79 @@ async function prepare() {
     return { data, prepared };
   }));
   const short = shortSample(paths[0].prepared);
-  return { records: [...paths.map(path => path.data), short], pictures: Object.fromEntries(await pictures) };
+  return { records: [...paths.map(path => path.data), short], loop: loopSample(paths[0].prepared.pts[0]),
+    pictures: Object.fromEntries(await pictures), histories: Object.fromEntries(await histories) };
 }
 
-function renderer({ records, pictures }) {
+function renderer({ records, loop, pictures, histories }) {
   const ids = records.map(record => record.run.id);
   const style = styleOf();
   const nowCharacter = {
     img: prepareSprite(pictures.run), stand: prepareSprite(pictures.stand, { maxH: 400, outlinePx: 8 }),
-    petEnd: { stand: pictures.pet, scale: .48 },
+    petEnd: { stand: pictures.pet, run: pictures.petRun, scale: .48 },
   };
   const running = prepareSprite(pictures.run, { maxH: 416, outlinePx: 0 });
+  const monthSummaries = new Map();
+  function monthPainter(choice, size, opts) {
+    const month = opts.month ?? '보통';
+    if (!monthSummaries.has(month)) {
+      const runs = monthSample(month);
+      const store = { get: () => runs };
+      monthSummaries.set(month, monthForRun(store, runs.at(-1), { includePast: month !== '가입전제외' }));
+    }
+    const data = { monthSummary: monthSummaries.get(month), tone: opts.tone ?? choice.tone, sticker: opts.sticker,
+      monthDistanceLabels: opts.monthDistanceLabels, monthStampRim: opts.monthStampRim,
+      character: { run: pictures.run }, petRun: pictures.petRun, edit: opts.edit, routePrivacy: opts.routePrivacy };
+    const spec = { ...choice.make(data, size), size };
+    const draw = ctx => renderDesign(ctx, spec);
+    if (!opts.sticker) return { size, draw };
+    return { sticker() {
+      const target = canvas(...size);
+      draw(target.getContext('2d'));
+      const cropped = cropTransparent(target, canvas, .03);
+      target.width = 1;
+      return cropped;
+    } };
+  }
+
   function painter(id, template, ratio = 'story', opts = {}) {
-    const record = records.find(record => record.run.id === id);
-    const choice = choices.find(choice => choice.id === template);
     const size = opts.size ?? sizes[ratio];
+    const monthChoice = template === 'month' ? TEMPLATES.find(choice => choice.id === template)
+      : MONTH_TEMPLATES.find(choice => choice.id === template);
+    if (monthChoice && size) return monthPainter(monthChoice, size, opts);
+    const record = id === loop.run.id ? loop : records.find(record => record.run.id === id);
+    const choice = choices.find(choice => choice.id === template);
     if (!record || !choice || !size) throw new Error('길, 시안, 그림 비율을 확인해 주세요.');
-    const numbers = { ...DEFAULT_NUMBERS, pace: opts.pace === true };
+    if (template === 'week' || template === 'then-now') {
+      const { last, firstWeek, firstRunner, currentRunner, stack, summary, firstSummary } =
+        histories[opts.history] ?? histories['여-마른'];
+      const spec = {
+        template, size, run: opts.firstWeek ? firstWeek : last,
+        character: { img: opts.firstWeek ? firstRunner : currentRunner,
+          petEnd: template === 'week' || opts.withPet ? nowCharacter.petEnd : null },
+        weekSummary: opts.firstWeek ? firstSummary : summary,
+        stack,
+      };
+      return { size, draw: ctx => renderShareStill(ctx, spec) };
+    }
+    const numbers = { ...DEFAULT_NUMBERS, pace: opts.pace ?? template === 'proof' };
     if (template !== 'now') {
       const photo = opts.noPhoto ? null : record.photo ?? (template === 'photo' ? records[0].photo : null);
-      let run = template === 'poster' && opts.sampleStartedAt
+      let run = opts.sampleStartedAt
         ? { ...record.run, startedAt: opts.sampleStartedAt } : record.run;
       const petEnd = opts.greeting ? { sit: pictures.sit, rise: pictures.rise, greet: pictures.greet } : nowCharacter.petEnd;
-      const character = { img: opts.stageThree ? pictures.run : opts.otherRunner ? pictures.other : running, petEnd };
-      if (opts.stageThree) {
+      const character = { img: opts.otherRunner ? pictures.other : opts.stageThree ? pictures.run : running,
+        stand: pictures.stand, petEnd };
+      if (opts.stageThree && id !== loop.run.id) {
         const sample = LOCKUP_PHOTOS[id];
         run = { ...run, distanceM: sample?.distanceM ?? 680,
-          durationSec: opts.durationSec ?? sample?.durationSec ?? run.durationSec };
+          durationSec: opts.durationSec ?? sample?.durationSec ?? (template === 'passing' ? 240 : run.durationSec) };
       }
-      const spec = { ...record, run, photo, numbers, character, size, template,
-        route: opts.noGps ? null : record.route, isSampleRoute: !opts.noGps && record.isSampleRoute,
-        words: opts.words, sky: opts.sky, showRoute: opts.showRoute, dark: opts.dark, edit: opts.edit };
+      const spec = { ...record, run, photo, numbers, character, size, template, theme: opts.theme,
+        title: opts.title, runNth: opts.runNth,
+        route: opts.noGps ? null : record.route, isSampleRoute: !opts.noGps && !opts.runNth && record.isSampleRoute,
+        words: opts.words, sky: opts.sky, showRoute: opts.showRoute, dark: opts.dark,
+        edit: opts.style ? { ...shareEditDefaults(template, opts.style), ...opts.edit } : opts.edit };
       if (opts.lockupOnly) return { size, draw(ctx) {
         ctx.fillStyle = '#BDBDBD';
         ctx.fillRect(0, 0, ...size);
@@ -199,23 +275,82 @@ function renderer({ records, pictures }) {
     return { size, draw: ctx => renderStill(ctx, spec) };
   }
 
+  function lineContrast(ctx, color, { left, right, top, bottom }) {
+    const linear = byte => {
+      const value = byte / 255;
+      return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+    };
+    const light = (red, green, blue) => .2126 * linear(red) + .7152 * linear(green) + .0722 * linear(blue);
+    const foreground = light(...color.slice(1).match(/../g).map(byte => parseInt(byte, 16)));
+    const x = Math.floor(left), y = Math.floor(top);
+    const { data } = ctx.getImageData(x, y, Math.ceil(right) - x, Math.ceil(bottom) - y);
+    let minimum = Infinity;
+    for (let i = 0; i < data.length; i += 4) {
+      const shade = light(data[i], data[i + 1], data[i + 2]);
+      minimum = Math.min(minimum, (Math.max(foreground, shade) + .05) / (Math.min(foreground, shade) + .05));
+    }
+    return minimum;
+  }
+
   function photoChecks() {
     return Object.entries(LOCKUP_PHOTOS).map(([id, { name }]) => {
       const { size, draw } = painter(id, 'photo', 'story', { stageThree: true });
       const target = canvas(...size);
-      const { photoChoice, lockupBox, layers } = draw(target.getContext('2d'));
-      target.width = 1;
+      const ctx = target.getContext('2d', { willReadFrequently: true });
+      const { photoChoice, lockupBox, background, layers } = draw(ctx);
       const top = lockupBox.top / size[1];
       const bottom = lockupBox.bottom / size[1];
-      const textBottom = Math.max(...layers.filter(layer => ['distance', 'time', 'date'].includes(layer.id))
-        .flatMap(textBounds).map(box => box.bottom)) / size[1];
-      if (top < SAFE.top || textBottom > SAFE.bottom) throw new Error(name + ' 사진의 안전 구역을 확인해 주세요.');
+      if (top < SAFE.top || bottom > SAFE.bottom) throw new Error(name + ' 사진의 안전 구역을 확인해 주세요.');
       if (id === 'park-loop-3km' && bottom > .55) throw new Error('락업이 신발 쪽에 닿아요.');
-      if (photoChoice.color !== (id === 'riverside-5km' ? INK : PAPER_TEXT)) {
-        throw new Error(name + ' 사진 글자색을 다시 확인해 주세요.');
+      if (photoChoice.lines.length !== 4) throw new Error(name + ' 사진의 글줄 네 개를 확인해 주세요.');
+      // 저장 크기로 그린 사진과 받침을 읽고 글줄 상자마다 대비가 가장 낮은 점을 찾는다.
+      renderDesign(ctx, { size, background, layers: layers.filter(layer => layer.id === 'record-plate') });
+      const contrasts = photoChoice.lines.map(({ left, right, top, bottom }) => lineContrast(ctx, photoChoice.color,
+        { left: left * size[0], right: right * size[0], top: top * size[1], bottom: bottom * size[1] }));
+      target.width = 1;
+      if (contrasts.some(value => value < PHOTO_MIN_CONTRAST)) {
+        throw new Error(`${name} 사진의 거리·시간·날짜·서명 대비를 확인해 주세요. ${contrasts.map(n => n.toFixed(2)).join(', ')}`);
       }
-      return { 이름: name, x: photoChoice.x, y: photoChoice.y, 글자색: photoChoice.color, 위끝: top, 아래끝: bottom };
+      return { 이름: name, x: photoChoice.x, y: photoChoice.y, 글자색: photoChoice.color, 위끝: top, 아래끝: bottom,
+        받침: photoChoice.opacity, 글줄대비: contrasts.map(n => Number(n.toFixed(2))) };
     });
+  }
+
+  function routeChecks() {
+    return Object.keys(themes).flatMap(theme => Object.keys(sizes).map(ratio => {
+      const id = theme === 'night' ? 'downtown-10km' : 'riverside-5km';
+      const name = `${id} · ${theme} · ${ratio}`;
+      const { size, draw } = painter(id, 'route', ratio, { stageThree: true, theme, runNth: 12 });
+      const target = canvas(...size);
+      const ctx = target.getContext('2d', { willReadFrequently: true });
+      const { background, layers } = draw(ctx);
+      if (background.kind !== 'map') throw new Error(name + ' 지도를 읽지 못했어요.');
+      const [w, h] = size;
+      const band = Math.ceil(h * .03);
+      for (const y of [0, h - band]) {
+        const { data } = ctx.getImageData(0, y, w, band);
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] !== 255 || !(data[i] || data[i + 1] || data[i + 2])) {
+            throw new Error(name + ' 위·아래 3%에서 검정 또는 투명 픽셀이 나왔어요.');
+          }
+        }
+      }
+      const rows = layers.filter(layer => ['distance', 'time', 'date', 'brand'].includes(layer.id));
+      const boxes = rows.map(item => layerBounds(photoTextBounds(item)));
+      const record = layerBounds(boxes);
+      const figure = runnerBox({ ...layers.find(layer => layer.id === 'runner'), pet: null });
+      const gap = (figure.top - record.bottom) / size[1];
+      if (figure.right > record.left && figure.left < record.right && gap < .02 - 1e-8) {
+        throw new Error(name + ' 길의 러너 머리와 글줄 사이를 확인해 주세요.');
+      }
+      renderDesign(ctx, { size, background, layers: layers.filter(layer => layer.id === 'record-plate') });
+      const contrasts = rows.map((item, i) => lineContrast(ctx, item.color, boxes[i]));
+      target.width = 1;
+      if (contrasts.some(value => value < PHOTO_MIN_CONTRAST)) {
+        throw new Error(name + ' 길의 거리·시간·날짜·서명 대비를 확인해 주세요.');
+      }
+      return { 이름: name, 머리여백: gap, 글줄대비: contrasts.map(n => Number(n.toFixed(2))) };
+    }));
   }
 
   function drawSafe(ctx, [w, h]) {
@@ -230,22 +365,67 @@ function renderer({ records, pictures }) {
     ctx.restore();
   }
 
-  async function lockupBoard() {
-    const samples = Object.entries(LOCKUP_PHOTOS);
-    const target = canvas(3 * 360 + 4 * 16, 2 * (640 + 40) + 16);
+  async function compareBoard(samples) {
+    const target = canvas(samples.length * 360 + (samples.length + 1) * 16, 2 * (640 + 40) + 16);
     const ctx = target.getContext('2d');
     ctx.fillStyle = '#EFEEEC';
     ctx.fillRect(0, 0, target.width, target.height);
     ctx.font = '700 20px "runee Sans"';
     ctx.fillStyle = INK;
-    for (const [i, [id, { name }]] of samples.entries()) {
+    for (const [i, { name, sketch: file, args }] of samples.entries()) {
       const x = 16 + i * 376;
-      const sketch = await image(new URL(`01-사진락업-${name}.png`, reference));
-      const app = picture(id, 'photo', 'story', { stageThree: true });
+      const sketch = await image(new URL(file, reference));
+      const app = picture(...args);
+      const height = 360 * app.height / app.width;
       ctx.fillText(`${name} · 배치 그림`, x, 29);
-      ctx.drawImage(sketch, x, 40, 360, 640);
+      ctx.drawImage(sketch, x, 40, 360, height);
       ctx.fillText(`${name} · 앱 그림`, x, 709);
-      ctx.drawImage(app, x, 720, 360, 640);
+      ctx.drawImage(app, x, 720, 360, height);
+      app.width = 1;
+    }
+    return target;
+  }
+
+  function lockupBoard() {
+    return compareBoard(Object.entries(LOCKUP_PHOTOS).map(([id, { name }]) => ({
+      name, sketch: `01-사진락업-${name}.png`, args: [id, 'photo', 'story', { stageThree: true }],
+    })));
+  }
+
+  function passingBoard() {
+    return compareBoard(['밤', '낮', '짧은길'].map(name => {
+      const short = name === '짧은길';
+      return { name, sketch: `02-지나감-${name}.png`, args: [short ? 'short' : 'riverside-5km', 'passing', 'story', {
+        stageThree: true, sampleStartedAt: PASSING_MOMENTS[short ? '밤' : name],
+        title: short ? '금요일 저녁' : '금요일 퇴근런 5k', runNth: short ? 2 : 12, edit: { petHidden: short },
+      }] };
+    }));
+  }
+
+  function proofRouteBoard() {
+    const river = 'riverside-5km';
+    return compareBoard([
+      { name: '기록 크게', sketch: '04-증명-4x5.png', args: [river, 'proof', 'feed',
+        { stageThree: true, sampleStartedAt: '2026-11-27T19:42:00+09:00' }] },
+      ...[['낮', 'light'], ['밤', 'night']].map(([name, theme]) => ({
+        name: `길 · ${name}`, sketch: `03-길-${name}.png`, args: [river, 'route', 'story',
+          { stageThree: true, theme, runNth: 12 }],
+      })),
+    ]);
+  }
+
+  function historyBoard() {
+    const target = canvas(768, 696);
+    const ctx = target.getContext('2d');
+    ctx.fillStyle = '#EFEEEC';
+    ctx.fillRect(0, 0, target.width, target.height);
+    ctx.fillStyle = INK;
+    ctx.font = '700 20px "runee Sans"';
+    for (const [i, template] of ['week', 'then-now'].entries()) {
+      const x = 16 + i * 376;
+      const app = picture(ids[0], template, 'story', { history: '여-살찐', withPet: true });
+      ctx.fillText(SHARE.chips[template], x, 30);
+      ctx.drawImage(app, x, 40, 360, 640);
       app.width = 1;
     }
     return target;
@@ -309,6 +489,92 @@ function renderer({ records, pictures }) {
       }
       return { 글자색: SHARE.stickers[tone], 너비: width, 높이: height, 여백: [box.x, box.y] };
     }));
+  }
+
+  function monthBoard() {
+    const w = 288, gap = 14, left = 128, top = 62, fullHeight = w * 16 / 9;
+    const rows = [
+      { label: '밝은 바탕', height: fullHeight, tone: '밝은' },
+      { label: '어두운 바탕', height: fullHeight, tone: '어두운' },
+      { label: '흰 스티커', height: 325, sticker: 'white', colors: ['#3B404A', '#515663'] },
+      { label: '먹 스티커', height: 325, sticker: 'ink', colors: ['#E9E8E4', '#CECDC8'] },
+      { label: '적게 달린 달', height: fullHeight, month: '적게' },
+    ];
+    const target = canvas(left + MONTH_TEMPLATES.length * (w + gap), top + rows.reduce((n, row) => n + row.height + gap, 0));
+    const ctx = target.getContext('2d');
+    ctx.fillStyle = '#EEEBE4';
+    ctx.fillRect(0, 0, target.width, target.height);
+    ctx.fillStyle = INK;
+    ctx.font = '700 20px "runee Sans"';
+    MONTH_TEMPLATES.forEach(({ id, letter, name }, i) => {
+      const heading = id === 'month-route-calendar' ? SHARE.monthCandidate(name) : name;
+      ctx.fillText(letter + ' · ' + heading, left + i * (w + gap), 39, w);
+    });
+    let y = top;
+    for (const { label, height, tone, sticker, colors, month } of rows) {
+      ctx.fillStyle = INK;
+      ctx.font = '600 15px "runee Sans"';
+      ctx.fillText(label, gap, y + 24);
+      let checker;
+      if (colors) {
+        const tile = canvas(32, 32);
+        const tileContext = tile.getContext('2d');
+        tileContext.fillStyle = colors[0];
+        tileContext.fillRect(0, 0, 32, 32);
+        tileContext.fillStyle = colors[1];
+        tileContext.fillRect(0, 0, 16, 16);
+        tileContext.fillRect(16, 16, 16, 16);
+        checker = ctx.createPattern(tile, 'repeat');
+      }
+      MONTH_TEMPLATES.forEach(({ id }, i) => {
+        const x = left + i * (w + gap);
+        const source = picture(ids[0], id, 'story', { size: [2 * w, 2 * fullHeight], tone, sticker, month });
+        if (checker) {
+          ctx.fillStyle = checker;
+          ctx.fillRect(x, y, w, height);
+        }
+        const k = Math.min((w - (sticker ? 32 : 0)) / source.width, (height - (sticker ? 30 : 0)) / source.height);
+        const width = source.width * k, drawnHeight = source.height * k;
+        ctx.drawImage(source, x + (w - width) / 2, y + (height - drawnHeight) / 2, width, drawnHeight);
+        source.width = 1;
+      });
+      y += height + gap;
+    }
+    return target;
+  }
+
+  function monthInkBoard() {
+    const tiles = [
+      ['밝은 바탕', '밝은-보통'], ['어두운 바탕', '어두운-보통'], ['흰 스티커', '스티커-흰', '#3B404A'],
+      ['먹 스티커', '스티커-먹', '#E9E8E4'], ['많이 달린 달', '밝은-많이'],
+      ['적게 달린 달', '밝은-적게'], ['한 번 달린 달', '밝은-1번'], ['가입 전 포함', '밝은-가입전포함'],
+      ['4:5', '밝은-4x5'], ['1:1', '밝은-1x1'],
+    ];
+    const w = 288, h = 512, gap = 14, heading = 32;
+    const target = canvas(5 * (w + gap) + gap, 2 * (h + gap + heading) + gap);
+    const ctx = target.getContext('2d');
+    ctx.fillStyle = '#EEEBE4';
+    ctx.fillRect(0, 0, target.width, target.height);
+    ctx.font = '700 20px "runee Sans"';
+    const byFile = new Map(jobs().map(job => [job.file, job]));
+    tiles.forEach(([label, suffix, matte], i) => {
+      const x = gap + i % 5 * (w + gap);
+      const y = gap + Math.floor(i / 5) * (h + gap + heading) + heading;
+      const [id, template, ratio, opts] = byFile.get(`한달/A-${suffix}.png`).args;
+      const [width, height] = sizes[ratio];
+      const source = picture(id, template, ratio, { ...opts, size: [w * 2, Math.round(w * 2 * height / width)] });
+      ctx.fillStyle = INK;
+      ctx.fillText(label, x, y - 9, w);
+      if (matte) {
+        ctx.fillStyle = matte;
+        ctx.fillRect(x, y, w, h);
+      }
+      const scale = Math.min((w - (matte ? 32 : 0)) / source.width, h / source.height);
+      const dw = source.width * scale, dh = source.height * scale;
+      ctx.drawImage(source, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+      source.width = 1;
+    });
+    return target;
   }
 
   function picture(...args) {
@@ -390,7 +656,7 @@ function renderer({ records, pictures }) {
   }
 
   function frameTiming() {
-    return [540, 1080].flatMap(width => ['diary', 'photo', 'poster'].map(template => {
+    return [540, 1080].flatMap(width => ['route', 'photo', 'poster'].map(template => {
       const height = width * 16 / 9;
       const size = [width, height];
       const { draw } = painter(ids[0], template, 'story', { size, t: 0, greeting: true });
@@ -418,11 +684,23 @@ function renderer({ records, pictures }) {
     const label = `${choice.name} · ${record.title}`;
     const sky = query.get('sky');
     const skySample = choice.id === 'poster' && Object.hasOwn(POSTER_SKY_SAMPLES, sky) ? POSTER_SKY_SAMPLES[sky] : null;
+    if (choice.id === 'route' && !routePanelAvailable(record.route)) {
+      const notice = Object.assign(document.createElement('p'), { hidden: true, textContent: SHARE.routeUnavailable });
+      notice.setAttribute('role', 'status');
+      const button = Object.assign(document.createElement('button'), { type: 'button', textContent: SHARE.chips.route });
+      button.setAttribute('aria-disabled', 'true');
+      button.addEventListener('click', () => { notice.hidden = false; });
+      const figure = document.createElement('figure');
+      figure.append(button, notice);
+      return figure;
+    }
     const target = picture(record.run.id, choice.id, ratio, single ? {
       sticker: query.get('sticker'), showRoute: query.has('routeSticker'), sky, ...skySample,
-      dark: query.has('dark'), noPhoto: query.has('noPhoto'), pace: query.has('pace'), otherRunner: query.has('otherRunner'),
+      dark: query.has('dark'), noPhoto: query.has('noPhoto'), pace: query.has('pace') ? true : undefined,
+      theme: query.get('theme') === 'night' ? 'night' : undefined, otherRunner: query.has('otherRunner'),
       t: query.has('t') ? Math.min(1, Math.max(0, Number(query.get('t')) || 0)) : null,
       greeting: query.has('greeting'),
+      history: query.get('history'), firstWeek: query.has('firstWeek'), withPet: query.has('withPet'),
       edit: query.has('edit') ? { runnerX: -130, runnerY: -120, runnerHeight: sizes[ratio][1] * .13,
         flip: true, petHidden: true, layout: 'line', lettering: 'ink', lockupX: .1, lockupY: .23 } : undefined,
     } : {});
@@ -444,7 +722,7 @@ function renderer({ records, pictures }) {
     const record = records.find(item => item.run.id === query.get('route'));
     const choice = choices.find(item => item.id === query.get('template'));
     if (record && choice) {
-      const ratio = Object.hasOwn(sizes, query.get('ratio')) ? query.get('ratio') : 'story';
+      const ratio = Object.hasOwn(sizes, query.get('ratio')) ? query.get('ratio') : choice.id === 'proof' ? 'feed' : 'story';
       const view = figure(record, choice, ratio, true);
       view.className = 'single';
       previews.append(view);
@@ -452,7 +730,7 @@ function renderer({ records, pictures }) {
       for (const record of records) {
         const title = Object.assign(document.createElement('h2'), { textContent: record.title });
         const row = Object.assign(document.createElement('div'), { className: 'row' });
-        row.append(...choices.map(choice => figure(record, choice, 'story')));
+        row.append(...choices.filter(choice => choice.id !== 'diary').map(choice => figure(record, choice, choice.id === 'proof' ? 'feed' : 'story')));
         previews.append(title, row);
       }
     }
@@ -490,10 +768,19 @@ function renderer({ records, pictures }) {
     previews.replaceChildren(back, status, list);
   }
 
-  const board = which => which === 'photo-lockup' ? lockupBoard() : which === 'sticker' ? stickerBoard() : boardPicture(which);
+  const boards = { 'photo-lockup': lockupBoard, sticker: stickerBoard, passing: passingBoard, 'proof-route': proofRouteBoard,
+    history: historyBoard, month: monthBoard, 'month-ink': monthInkBoard };
+  const board = which => Object.hasOwn(boards, which) ? boards[which]() : boardPicture(which);
   const jobPicture = job => (job.method === 'board' ? board : picture)(...job.args);
   return { ids, templates: TEMPLATES.map(({ id, name }) => ({ id, name })), picture, timing, frameTiming, show, showDownloads,
-    jobs, photoChecks, stickerChecks, board: async which => (await board(which)).toDataURL('image/png'),
+    showMonth(which = 'month') {
+      const target = board(which);
+      target.setAttribute('role', 'img');
+      target.setAttribute('aria-label', which === 'month-ink' ? '잉크 도장 시안 열 가지를 견준 그림'
+        : '잉크 도장, 길 모양 달력, 숫자 포스터, 달력 띠, 길 달력을 견준 그림');
+      previews.replaceChildren(target);
+    },
+    jobs, photoChecks, routeChecks, stickerChecks, historySample, board: async which => (await board(which)).toDataURL('image/png'),
     png: (...args) => picture(...args).toDataURL('image/png') };
 }
 
@@ -508,7 +795,18 @@ try {
       `${names.get(result.template)} · ${result.width}×${result.height} · 평균 ${result.avgMs}ms · 최대 ${result.maxMs}ms`).join('\n');
   };
   if (query.has('export')) previews.textContent = '그림을 저장할 준비가 됐어요.';
-  else if (query.has('downloads')) window.shareLab.showDownloads();
+  else if (query.has('photo-checks')) {
+    const result = window.shareLab.photoChecks().map(item => {
+      const line = document.createElement('p');
+      line.textContent = `${item.이름} · 위끝 ${(item.위끝 * 100).toFixed(1)}% · 아래끝 ${(item.아래끝 * 100).toFixed(1)}% · `
+        + `${item.글자색 === INK ? '먹 글씨' : '흰 글씨'} · 받침 ${Math.round(item.받침 * 100)}% · `
+        + `거리·시간·날짜·서명 대비 ${item.글줄대비.map(n => n.toFixed(2)).join(' / ')}`;
+      return line;
+    });
+    previews.replaceChildren(...result);
+  } else if (query.has('downloads')) window.shareLab.showDownloads();
+  else if (query.has('month-ink')) window.shareLab.showMonth('month-ink');
+  else if (query.has('month')) window.shareLab.showMonth();
   else window.shareLab.show();
   document.body.dataset.ready = '1';
 } catch (error) {

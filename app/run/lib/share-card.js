@@ -1,11 +1,12 @@
 import { SHARE } from '../../copy/share.js';
+import { AMP, runPose } from '../../character/run-motion.js';
 import { cardSize } from './card-layout.js';
-import { routeSegments } from './geo.js';
-import { cropTransparent, projectTrail, lockupBounds, renderDesign, runnerBox, shareCanvas, shareLayerOrder, runnerPlacement, usableImage } from './share-design.js';
-import { runnerLockup, safeArea, TEMPLATES } from './share-templates.js';
+import { cropTransparent, projectTrail, layerBounds, lockupBounds, renderDesign, runnerBox, shareCanvas, shareLayerOrder, runnerPlacement, trailMotion, usableImage } from './share-design.js';
+import { monthMarkBounds, runnerLockup, safeArea, TEMPLATES } from './share-templates.js';
 import { drawFrameSkin, frameSafe } from './skins.js';
+import { frameAt } from './sprite.js';
 import { limitRunnerHeight, moveBox } from './share-edit.js';
-import { INK, RUNNER_SIZES, STICKER_COLORS, STICKER_EDGE, stickerTone } from './share-rules.js';
+import { INK, routePanelAvailable, RUNNER_SIZES, sharePanels, STICKER_COLORS, STICKER_EDGE, stickerTone } from './share-rules.js';
 
 const templates = new Map(TEMPLATES.map(template => [template.id, template]));
 let fontsReady;
@@ -34,23 +35,27 @@ export function loadShareFonts() {
   return fontsReady;
 }
 
-export function pickTemplate({ route, photo, remembered }) {
+export function pickTemplate({ route, photo, remembered, monthSummary, stack }) {
   if (photo) return 'photo';
-  if (!routeSegments(route).some(part => part.length > 1)) return 'poster';
-  return remembered === 'poster' ? 'poster' : 'diary';
+  const panel = remembered === 'diary' ? 'route' : remembered;
+  return sharePanels({ route, monthSummary, stack }).includes(panel) ? panel : 'passing';
 }
 
 export function buildShareData(spec) {
   const { character, photo } = spec;
   const petEnd = character?.petEnd;
   const template = templates.has(spec.template) && (spec.template !== 'photo' || photo)
+    && (spec.template !== 'route' || routePanelAvailable(spec.route))
+    && (spec.template !== 'month' || spec.monthSummary?.count)
     ? spec.template : pickTemplate(spec);
   return {
     ...spec, template,
     theme: !spec.theme || spec.theme === 'default' ? 'light' : spec.theme,
-    character: { run: (template === 'photo' || spec.edit?.petHidden) ? character?.solo ?? character?.img : character?.img },
+    character: { run: (template === 'photo' || spec.edit?.petHidden || spec.edit?.silhouette) ? character?.solo ?? character?.img : character?.img,
+      stand: character?.stand },
     runnerHidden: spec.edit?.runnerHidden || spec.edit?.runnerSize === 'none',
     pet: petEnd?.stand ?? petEnd?.greet ?? petEnd?.sit ?? null,
+    petRun: petEnd?.run || null,
     // 다 자란 코기(.48)는 러너 키의 36%로 보인다.
     petScale: (petEnd?.scale ?? .52) * .75,
     showPlace: spec.showPlace ?? spec.options?.showPlace ?? false,
@@ -64,6 +69,7 @@ export function shareDesign(data, size) {
   if (data.template === 'photo') {
     return { ...design, lockupBox: lockupBounds(design.layers) };
   }
+  if (['passing', 'proof', 'route', 'week', 'month', 'then-now'].includes(data.template)) return design;
   let runnerOffset;
   const layers = design.layers.filter(layer => layer.id !== 'runner' || !data.runnerHidden).map(layer => {
     if (layer.id !== 'runner') return layer;
@@ -97,7 +103,7 @@ export function sharePreviewArea({ size, frame }) {
 
 export function renderShareStill(ctx, spec) {
   const data = buildShareData(spec);
-  const size = spec.size ?? cardSize();
+  const size = spec.size ?? cardSize(data.template === 'proof' ? 'feed' : 'story');
   const design = shareDesign(data, size);
   const frame = spec.frame && spec.frame !== 'none' ? spec.frame : null;
   const safe = frame && frameSafe(frame, ...size);
@@ -136,18 +142,25 @@ function drawInCard(ctx, design, safe, { outside } = {}) {
 
 export function shareStickerDesign(data, size, kind) {
   const tone = stickerTone(kind);
+  if (data.template === 'month') return shareDesign({ ...data, sticker: tone }, size);
   const color = STICKER_COLORS[tone];
   const shadow = tone === 'white' ? { color: 'rgba(0,0,0,.35)', blur: 8, offset: 2 } : undefined;
   const strength = RUNNER_SIZES[data.edit?.runnerSize] ?? RUNNER_SIZES.small;
-  return runnerLockup({ ...data, medalMark: null }, size, { x: 0, y: 0, color, shadow, strength });
+  const lockup = runnerLockup({ ...data, medalMark: null }, size, { x: 0, y: 0, color, shadow, strength });
+  const outline = { width: 1.25, color: tone === 'white' ? '#00000073' : '#ffffffa6' };
+  const smallShadow = tone === 'white' ? { color: '#00000033', blur: 4, offset: 1 } : undefined;
+  return { ...lockup, layers: lockup.layers.map(layer => ['date', 'brand'].includes(layer.id)
+    ? { ...layer, outline, shadow: smallShadow } : layer) };
 }
 
 export function renderShareSticker(spec, kind, { longEdge = STICKER_EDGE, createCanvas = shareCanvas } = {}) {
-  const [w, h] = cardSize('story');
   const character = spec.character && { ...spec.character, img: spec.character.solo ?? spec.character.img };
   const data = buildShareData({ ...spec, character });
+  const monthly = data.template === 'month';
+  const [w, h] = (monthly && spec.size) || cardSize('story');
   const design = shareStickerDesign(data, [w, h], kind);
-  const { left, right, top, bottom } = lockupBounds(design.layers);
+  const { left, right, top, bottom } = monthly ? layerBounds(design.layers.flatMap(layer => layer.kind === 'character'
+    ? [runnerBox(layer)].filter(Boolean) : monthMarkBounds(layer))) : lockupBounds(design.layers);
   const margin = .03;
   const k = longEdge / ((1 + 2 * margin) * Math.max(right - left, bottom - top));
   // 그림자와 글자 끝을 넉넉히 그린 뒤 실제로 색이 있는 픽셀까지 잘라 낸다.
@@ -155,53 +168,25 @@ export function renderShareSticker(spec, kind, { longEdge = STICKER_EDGE, create
   const source = createCanvas(Math.ceil((right - left + 2 * spare) * k), Math.ceil((bottom - top + 2 * spare) * k));
   const ctx = source.getContext('2d', { willReadFrequently: true });
   ctx.translate((spare - left) * k, (spare - top) * k);
-  renderDesign(ctx, { ...design, size: [w * k, h * k], clear: false });
+  const layers = design.layers.map(layer => layer.outline
+    ? { ...layer, outline: { ...layer.outline, width: layer.outline.width / k } } : layer);
+  renderDesign(ctx, { ...design, layers, size: [w * k, h * k], clear: false });
   return cropTransparent(source, createCanvas, margin);
-}
-
-// 보이는 길 조각 안의 선분만 쌓는다. 조각 사이의 빈 곳에는 길도 러너도 그리지 않는다.
-function trailMotion(layer) {
-  const projected = projectTrail(layer);
-  const legs = [];
-  let length = 0;
-  for (const [part, points] of projected.entries()) {
-    for (let leg = 0; leg < points.length - 1; leg++) {
-      const a = points[leg], b = points[leg + 1];
-      const dx = b.x - a.x, dy = b.y - a.y;
-      const span = Math.hypot(dx, dy);
-      if (!span) continue;
-      legs.push({ part, leg, a, dx, dy, span, from: length });
-      length += span;
-    }
-  }
-  if (!legs.length) return null;
-  return {
-    projected,
-    at(progress) {
-      const distance = progress * length;
-      let lo = 0, hi = legs.length - 1;
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (distance >= legs[mid + 1].from) lo = mid + 1;
-        else hi = mid;
-      }
-      const { part, leg, a, dx, dy, from, span } = legs[lo];
-      const p = Math.min(1, (distance - from) / span);
-      return { part, leg, x: a.x + dx * p, y: a.y + dy * p, flip: dx < 0 };
-    },
-  };
 }
 
 function animation(spec, data, size, frame, safe, createCanvas) {
   const still = shareDesign(data, size);
   const { background, layers } = still;
   const runner = layers.find(layer => layer.id === 'runner');
-  const route = layers.find(layer => layer.id === 'route' && data.template === 'diary');
+  const inPlace = ['passing', 'week', 'then-now'].includes(data.template);
+  const fullMap = data.template === 'route';
+  const route = layers.find(layer => layer.id === 'route' && (fullMap || data.template === 'diary'));
   const photo = background.kind === 'photo';
   const motion = !(spec.reducedMotion ?? spec.options?.reducedMotion);
-  const trail = motion && route && trailMotion(route);
+  const trail = motion && route && trailMotion(route.projected ?? projectTrail(route));
   const place = motion && runner && usableImage(data.character.run) && runnerPlacement(runner);
-  const active = motion && (photo || trail || (place && data.template === 'poster'));
+  const walking = inPlace && layers.some(layer => layer.kind === 'character');
+  const active = motion && (walking || photo || trail || (place && data.template === 'poster'));
   const [w, h] = size;
   const end = route ? 5.4 : 4.5;
   const stepEnd = end + .35;
@@ -210,14 +195,17 @@ function animation(spec, data, size, frame, safe, createCanvas) {
   const goal = place && { x: runner.x + place.runnerCenter, y: runner.y };
   const tip = trail && trail.at(1);
   const arrival = trail ? { x: route.x + tip.x, y: route.y + tip.y } : goal;
-  const height = place && (trail ? Math.max(route.h * .16, place.height / 2.1) : place.height);
+  const height = place && (fullMap ? Math.min(place.height * .65, h * RUNNER_SIZES.small * 1080 / w)
+    : trail ? Math.max(route.h * .16, place.height / 2.1) : place.height);
   const mix = (a, b, p) => a + (b - a) * p;
-  const pet = data.edit?.petHidden ? null : spec.character?.petEnd;
+  const pet = data.edit?.petHidden || data.edit?.silhouette ? null : spec.character?.petEnd;
+  const petFallback = runner?.pet;
   const pets = [pet?.sit, pet?.rise ?? pet?.sit, pet?.greet]
-    .map(image => usableImage(image) ? image : runner?.pet);
-  const before = layers.filter(layer => shareLayerOrder(layer) < 2);
+    .map(image => usableImage(image) ? image : petFallback);
+  const before = layers.filter(layer => shareLayerOrder(layer) < (walking ? 3 : 2));
   const after = layers.filter(layer => shareLayerOrder(layer) > 3);
-  const bright = trail && { ...route, projected: trail.projected };
+  const bright = trail && { ...route, projected: trail.projected,
+    runnerCutout: route.tangled ? runnerBox(runner) : null };
   const faint = trail && { ...bright, id: 'faint-route', opacity: .30, arrival: false };
   let base, dim, foreground, border, finish;
 
@@ -244,7 +232,7 @@ function animation(spec, data, size, frame, safe, createCanvas) {
   function frameKey(t) {
     const seconds = t * SHARE_SECONDS;
     if (!active || seconds >= stillFrom || (trail && !place && seconds >= end)) return 'still';
-    if (!photo && seconds < prepareUntil) return 'ready';
+    if (!walking && !photo && seconds < prepareUntil) return 'ready';
     return t;
   }
 
@@ -258,7 +246,7 @@ function animation(spec, data, size, frame, safe, createCanvas) {
       const point = trail.at(progress);
       return [
         progress > 0 && { ...bright, arrival: false, tip: point },
-        leg && { ...leg, x: route.x + point.x, y: route.y + point.y, flip: point.flip, clip: route },
+        leg && { ...leg, x: route.x + point.x, y: route.y + point.y, flip: point.flip, clip: fullMap ? null : route },
       ].filter(Boolean);
     }
     if (!leg || seconds < prepareUntil) return [];
@@ -269,6 +257,7 @@ function animation(spec, data, size, frame, safe, createCanvas) {
   function afterRun(seconds) {
     if (!place) return [bright].filter(Boolean);
     const p = Math.min(1, (seconds - end) / (stepEnd - end));
+    if (fullMap) return [bright, { ...runner, height: mix(height, place.height, p) }];
     const slide = moved ? Math.min(1, Math.max(0, (seconds - stepEnd) / (petStart - stepEnd))) : 1;
     const step = seconds >= petStart ? Math.min(2, Math.floor(3 * (seconds - petStart) / (stillFrom - petStart))) : -1;
     const petImage = step < 0 ? null : pets[step];
@@ -284,6 +273,20 @@ function animation(spec, data, size, frame, safe, createCanvas) {
       return still;
     }
     const seconds = t * SHARE_SECONDS;
+    if (walking) {
+      const phase = seconds * 1.6 % 1;
+      const items = layers.map(layer => {
+        if (layer.kind !== 'character') return layer;
+        const sprite = data.character.run;
+        const pose = sprite?.frames?.length > 1 ? 0 : runPose(phase).lift * AMP * layer.height;
+        return { ...layer, y: layer.y - pose, image: { ...layer.image, run: frameAt(sprite, phase) } };
+      });
+      ctx.drawImage(base, 0, 0);
+      paint(ctx, items.filter(item => item.kind === 'character'));
+      if (foreground) ctx.drawImage(foreground, 0, 0);
+      if (border) ctx.drawImage(border, 0, 0);
+      return { ...still, layers: items };
+    }
     if (photo) {
       const bg = { ...background, zoom: 1 + .03 * (1 - seconds / stillFrom) };
       paint(ctx, [], bg, INK);
@@ -310,7 +313,7 @@ export function createShareFrameRenderer(createCanvas = shareCanvas) {
     clear() { key = scene = undefined; },
     forSpec(spec) {
       const data = buildShareData(spec);
-      const size = spec.size ?? cardSize();
+      const size = spec.size ?? cardSize(data.template === 'proof' ? 'feed' : 'story');
       const frame = spec.frame && spec.frame !== 'none' ? spec.frame : null;
       const safe = frame && frameSafe(frame, ...size);
       const { run, numbers, words, character, route, map, theme, template } = data;
@@ -320,10 +323,11 @@ export function createShareFrameRenderer(createCanvas = shareCanvas) {
       const next = [template, ...size, frame, safe, fontVersion, theme, route, map, data.showPlace, data.photo,
         data.title, data.hideTitle, typeof words === 'string' ? words : words?.title, words?.note, data.sky,
         data.dark, data.showRoute, data.sticker, data.weekNth, data.runNth, data.medalMark, data.isSampleRoute,
-        run?.startedAt, run?.distanceM, run?.durationSec, run?.avgPaceSecPerKm,
+        run?.startedAt, run?.utcOffsetMinutes, run?.distanceM, run?.durationSec, run?.avgPaceSecPerKm,
         numbers?.date, numbers?.distance, numbers?.time, numbers?.pace, numbers?.week,
-        character.run, data.pet, data.petScale, pet?.sit, pet?.rise, pet?.greet,
-        edit?.runnerX, edit?.runnerY, edit?.runnerHeight, edit?.runnerHidden, edit?.petHidden, edit?.flip,
+        character.run, character.stand, data.pet, data.petRun, data.petScale, pet?.sit, pet?.rise, pet?.greet,
+        data.weekSummary, data.weekRun, data.monthSummary, data.stack,
+        edit?.runnerX, edit?.runnerY, edit?.runnerHeight, edit?.runnerHidden, edit?.petHidden, edit?.silhouette, edit?.flip,
         edit?.layout, edit?.lettering, edit?.runnerSize, edit?.photoPlace, edit?.lockupX, edit?.lockupY,
         data.reducedMotion ?? data.options?.reducedMotion];
       if (!key || !next.every((value, i) => Object.is(value, key[i]))) {

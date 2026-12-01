@@ -4,7 +4,7 @@
 // 몸을 묻지 않는다(체중·키·체형·나이·건강 상태 없음). 문항마다 "잘 모르겠어요"가 있다.
 export const QUESTIONS = [
   { key: 'freq', title: '요즘 얼마나 자주 달려요?', options: [['none', '아직 안 달려요'], ['monthly', '한 달에 몇 번'], ['weekly-1-2', '주 1~2번'], ['weekly-3plus', '주 3번 넘게']], use: '주간 목표 추천에만 써요' },
-  { key: 'likes', title: '어떤 달리기가 끌려요?', options: [['long', '천천히 오래'], ['fast', '짧고 빠르게'], ['hill', '오르막이 있는 길']], use: '시작 체형 추천에 써요' },
+  { key: 'likes', title: '어떤 달리기가 끌려요?', options: [['long', '천천히 오래'], ['fast', '짧고 빠르게'], ['hill', '오르막이 있는 길']], use: '시작 능력치 배분에 써요' },
   { key: 'tiresFirst', title: '달리다 보면 어디가 먼저 힘들어요?', options: [['breath', '숨이 먼저 차요'], ['legs', '다리가 먼저 무거워요'], ['late', '뒤로 갈수록 힘이 빠져요']], use: '시작 능력치 배분에 써요' },
 ];
 export const UNKNOWN = ['unknown', '잘 모르겠어요'];

@@ -76,7 +76,7 @@ function drawSceneCard(g, data, { hideNames, runners, medal, scene, sceneKey }) 
   }
   write(g, copy.personalFinish, 100, top + 44, 30, '#d6cce7');
   write(g, me.rank + '위 · ' + formatTime(me.timeSec, true), 100, top + 112, 54, '#fff5ef', { weight: 800 });
-  write(g, 'runee', 80, 1594, 34, '#ffcfb2', { weight: 900 });
+  write(g, '러니', 80, 1594, 34, '#ffcfb2', { weight: 900 });
   write(g, official ? '공식 대결' : '연습 대결', 1000, 1594, 28, '#ffe9dc', { align: 'right' });
 }
 
@@ -132,7 +132,7 @@ export function drawBattleCard(data, { hideNames = true, runners = new Map(), me
   write(g, `${me.rank}위 · ${formatTime(me.timeSec, true)}`, 152, labelY + 72, 54, white, { weight: 800 });
   g.fillStyle = '#635778';
   g.fillRect(80, 1228, 920, 2);
-  write(g, 'runee', 80, 1290, 38, peach, { weight: 900 });
+  write(g, '러니', 80, 1290, 38, peach, { weight: 900 });
   write(g, official ? '공식 대결' : '연습 대결', 1000, 1290, 28, soft, { align: 'right' });
   return canvas;
 }
@@ -157,10 +157,10 @@ async function savePicture(blob, filename) {
   try {
     const files = [new File([blob], filename, { type: 'image/png' })];
     // 폰 앱(감싸기) 안이면 시스템 공유 창으로 보낸다
-    const viaApp = await nativeShareFiles(files, { title: 'runee 대결 결과' });
+    const viaApp = await nativeShareFiles(files, { title: '러니 대결 결과' });
     if (viaApp) return '';
     if (navigator.share && navigator.canShare?.({ files })) {
-      await navigator.share({ files, title: 'runee 대결 결과' });
+      await navigator.share({ files, title: '러니 대결 결과' });
       return '';
     }
   } catch (error) {

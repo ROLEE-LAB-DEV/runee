@@ -1,5 +1,6 @@
 import { CERT_EXPORT } from '../../copy/run-8.js';
 import { cardCopy as K } from '../../copy/card.js';
+import { recordDay } from '../../core/kst.js';
 import { drawScene, fitView, pointAt, project } from "./mapdraw.js";
 import { playbackDistance, segmentAt, visibleRoute } from "./geo.js";
 
@@ -109,10 +110,10 @@ function header(ctx, spec, layout, showPlace) {
   ctx.fillStyle = night.accent;
   ctx.fill();
 
-  const date = /^\d{4}-\d{2}-\d{2}/.exec(run.startedAt)?.[0].replaceAll("-", ".");
+  const date = recordDay(run)?.replaceAll("-", ".");
   if (dateY && date) {
     text(ctx, date, inset, dateY, 42, night.text);
-    const period = timeOfDay(run.startedAt);
+    const period = timeOfDay(run.startedAt, undefined, run.utcOffsetMinutes);
     if (period) text(ctx, period, inset + textWidth(ctx, date, 42, 800) + 18, dateY, 27, night.sub, { weight: 600 });
   }
   // 가져온 GPX의 제목(파일 이름·앱이 붙인 이름)에는 집 주소 등이 들어 있을 수 있어 그림에 넣지 않는다(남은 문제 ②).
@@ -383,13 +384,13 @@ function finale(ctx, spec, layout, [x, y, w, h], k, persistent = false) {
 // 스토리의 아래 작은 글씨 한 줄: 날짜·시간대·가림 안내를 이어 쓴다(위 250px·아래 300px 비움). 장면 이름은 같은 줄 오른쪽(sceneY).
 function infoRow(ctx, spec, layout, note) {
   const run = spec.run ?? {};
-  const date = /^\d{4}-\d{2}-\d{2}/.exec(run.startedAt)?.[0].replaceAll("-", ".");
+  const date = recordDay(run)?.replaceAll("-", ".");
   let x = layout.inset;
   const y = layout.infoY;
   if (date) {
     text(ctx, date, x, y, 30, night.text);
     x += textWidth(ctx, date, 30, 800) + 16;
-    const period = timeOfDay(run.startedAt);
+    const period = timeOfDay(run.startedAt, undefined, run.utcOffsetMinutes);
     if (period) { text(ctx, period, x, y, 24, night.sub, { weight: 600 }); x += textWidth(ctx, period, 24, 600) + 16; }
   }
   if (note) text(ctx, note, x, y, 22, night.sub, { weight: 600 });

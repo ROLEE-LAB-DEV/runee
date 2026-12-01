@@ -4,13 +4,13 @@ import { jobs, LOCKUP_PHOTOS, POSTER_SKY_SAMPLES, SAMPLE_PHOTOS } from '../../..
 import { shareRoute } from '../lib/card.js';
 import { prepareRoute } from '../lib/geo.js';
 import { characterPlacement, cropTransparent, renderDesign, tabularNumber, textBounds } from '../lib/share-design.js';
-import { ARCHIVED_TEMPLATES, automaticTitle, formatDistance, numberText, safeArea, TEMPLATES } from '../lib/share-templates.js';
+import { ARCHIVED_TEMPLATES, automaticTitle, formatDistance, numberText, safeArea, TEMPLATES, titleSuggestionKey } from '../lib/share-templates.js';
 
 import { INK, PAPER_TEXT, SAFE } from '../lib/share-rules.js';
 
 const run = { id: '견본', startedAt: '2026-11-27T19:40:00+09:00', distanceM: 5010, durationSec: 1891,
   place: '비공개 장소' };
-const map = { attribution: '© OpenMapTiles © OpenStreetMap contributors' };
+const map = { attribution: '© OpenMapTiles © OpenStreetMap contributors', layers: {} };
 const prepared = prepareRoute([{ lat: 37.52, lon: 126.90 }, { lat: 37.54, lon: 126.93 }]);
 const route = shareRoute(run, prepared, { hideEndsM: 200 });
 const data = { run, route, map, photo: {}, character: { run: { width: 60, height: 100 } }, pet: {} };
@@ -24,7 +24,12 @@ beforeEach(() => {
   previousCanvas = globalThis.OffscreenCanvas;
   globalThis.OffscreenCanvas = class {
     getContext() {
-      return { drawImage() {}, getImageData: (_x, _y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(255) }) };
+      return {
+        save() {}, restore() {}, beginPath() {}, roundRect() {}, clip() {}, setLineDash() {},
+        moveTo() {}, lineTo() {}, arc() {}, stroke() {}, fill() {},
+        createLinearGradient: () => ({ addColorStop() {} }),
+        fillRect() {}, drawImage() {}, getImageData: (_x, _y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(255) }),
+      };
     }
   };
 });
@@ -48,15 +53,15 @@ test('락업의 숫자 폭이 고르고 5km와 10km 글자 키가 같다', () =>
     ],
   });
   assert.deepEqual(['5.01', '10.09', '0.68'].map(value => tabularNumber(value, measure).width), [33, 43, 33]);
-  for (const template of TEMPLATES) {
+  for (const template of TEMPLATES.filter(({ id }) => !['week', 'month', 'then-now'].includes(id))) {
     for (const size of sizes) {
       const reference = byId(template.make(data, size), 'distance');
       for (const distanceM of [10090, 680]) {
         const distance = byId(template.make({ ...data, run: { ...run, distanceM } }, size), 'distance');
         assert.deepEqual([distance.size, distance.y], [reference.size, reference.y]);
         assert.equal(distance.maxWidth, reference.maxWidth, template.id);
-        assert.equal(distance.tabular, template.id === 'photo', template.id);
-        if (template.id !== 'photo') assert.equal(distance.unitGap, 10, template.id);
+        assert.equal(distance.tabular, ['photo', 'passing', 'proof', 'route'].includes(template.id), template.id);
+        if (!distance.tabular) assert.equal(distance.unitGap, 10, template.id);
       }
     }
   }
@@ -90,26 +95,32 @@ test('락업의 숫자 폭이 고르고 5km와 10km 글자 키가 같다', () =>
 });
 
 test('거리는 미터를 올리지 않고, 날짜는 기록에 적힌 날짜만 표시한다', () => {
-  assert.deepEqual([formatDistance(680.9), formatDistance(680.9, true), formatDistance(999.99)], ['680 m', '680 m', '999 m']);
-  assert.deepEqual([formatDistance(1000), formatDistance(5010), formatDistance(5010, true), formatDistance(10090, true)],
-    ['1.00 km', '5.01 km', '5k', '10k']);
+  assert.deepEqual([formatDistance(680.9), formatDistance(680.9, true), formatDistance(999.99)], ['680 m', '680m', '999 m']);
+  assert.deepEqual([formatDistance(1000), formatDistance(5010), ...[5010, 10090, 4680, 4949, 4950].map(m => formatDistance(m, true))],
+    ['1.00 km', '5.01 km', '5k', '10k', '4.6k', '4.9k', '4.9k']);
   assert.deepEqual(numberText({ run }), { distance: '5.01 km', time: '31:31', pace: '', date: '11월 27일' });
   assert.deepEqual(numberText({ run, numbers: { distance: false, time: false, pace: true, date: false } }),
     { distance: '', time: '', pace: "6'17\"", date: '' });
-  assert.equal(numberText({ run: { ...run, startedAt: '2026-11-28T00:15:00+09:00' } }).date, '11월 28일');
+  assert.equal(numberText({ run: { ...run, startedAt: '2026-11-27T15:30:00Z' } }).date, '11월 28일');
 });
 
 test('자동 제목과 포스터 바탕은 기록의 요일과 시간대를 따른다', () => {
+  for (const [distanceM, label] of [[10090, '10k'], [5010, '5k'], [4680, '4.6k'], [680, '680m']]) {
+    assert.equal(automaticTitle({ ...run, distanceM }), '금요일 저녁런 ' + label);
+  }
   const cycles = [
-    ['2026-11-27T19:40:00+09:00', '금요일 저녁 러닝', '#282335'],
-    [POSTER_SKY_SAMPLES.mist.sampleStartedAt, '토요일 아침 러닝', '#26343B'],
-    [POSTER_SKY_SAMPLES.slate.sampleStartedAt, '금요일 밤 러닝', '#1A2130'],
-    ['2026-11-25T22:15:00-06:00', '수요일 밤 러닝', '#1A2130'],
-    ['2026-11-27T12:05:00+09:00', '금요일 낮 러닝', '#9DB8D9'],
-    ['2026-11-29T19:40:00+09:00', '일요일 저녁 러닝', '#282335'],
+    ['2026-11-27T19:40:00+09:00', '금요일 저녁런 5k', '#282335'],
+    [POSTER_SKY_SAMPLES.mist.sampleStartedAt, '토요일 아침런 5k', '#26343B'],
+    [POSTER_SKY_SAMPLES.slate.sampleStartedAt, '금요일 밤런 5k', '#1A2130'],
+    ['2026-11-25T22:15:00-06:00', '수요일 밤런 5k', '#1A2130', -360],
+    ['2026-11-25T22:15:00-06:00', '목요일 낮런 5k', '#9DB8D9'],
+    ['2026-11-27T13:40:00Z', '금요일 밤런 5k', '#1A2130'],
+    ['2026-11-27T15:30:00Z', '토요일 밤런 5k', '#1A2130'],
+    ['2026-11-27T12:05:00+09:00', '금요일 낮런 5k', '#9DB8D9'],
+    ['2026-11-29T19:40:00+09:00', '일요일 저녁런 5k', '#282335'],
   ];
-  for (const [startedAt, title, color] of cycles) {
-    const record = { ...data, run: { ...run, startedAt } };
+  for (const [startedAt, title, color, utcOffsetMinutes] of cycles) {
+    const record = { ...data, run: { ...run, startedAt, utcOffsetMinutes } };
     assert.equal(automaticTitle(record.run), title);
     const sheet = poster.make(record, story);
     for (const size of sizes) {
@@ -121,13 +132,14 @@ test('자동 제목과 포스터 바탕은 기록의 요일과 시간대를 따�
     }
     assert.equal(sheet.background.colors[0], color);
   }
-  assert.equal(byId(poster.make(short, story), 'headline').text, '금요일 저녁 러닝');
+  assert.equal(titleSuggestionKey({ ...run, startedAt: '2026-11-27T15:30:00Z' }), '6-3');
+  assert.equal(byId(poster.make(short, story), 'headline').text, '금요일 저녁런 680m');
   assert.equal(byId(poster.make({ ...data, words: { title: '오늘 길 좋았다' } }, story), 'headline').text, '오늘 길 좋았다');
   assert.equal(byId(diary.make({ ...data, words: { note: '오늘 길 좋았다' } }, story), 'note').text, '오늘 길 좋았다');
 });
 
 test('사진 락업의 중요한 글과 길은 세 비율의 안전 구역 안에 놓인다', () => {
-  assert.deepEqual(TEMPLATES.map(item => item.id), ['poster', 'diary', 'photo', 'split']);
+  assert.deepEqual(TEMPLATES.map(item => item.id), ['poster', 'diary', 'photo', 'split', 'passing', 'proof', 'route', 'week', 'month', 'then-now']);
   assert.deepEqual(Object.keys(ARCHIVED_TEMPLATES), ['type', 'map']);
   assert.deepEqual(photo.make(data, [270, 480]), photo.make(data, story));
   assert.deepEqual(photo.make(data, [272, 340]), photo.make(data, [1080, 1350]));
@@ -150,7 +162,10 @@ test('사진 락업의 중요한 글과 길은 세 비율의 안전 구역 안�
           assert(box.left >= left - .001 && box.right <= right + .001 && box.top >= top && box.bottom <= bottom);
         }
         for (let i = 1; i < texts.length; i++) assert(texts[i].top >= texts[i - 1].bottom);
-        assert.equal(byId(design, 'brand').alpha, .65);
+        const brand = byId(design, 'brand');
+        assert.equal(brand.alpha, .60);
+        assert.equal(brand.size, h * .013 * .8);
+        assert(brand.tracking > 0);
       }
     }
   }
@@ -186,7 +201,7 @@ test('지도·사진·경로와 짧은 길의 대체 배치를 시안별로 고�
     const window = byId(sheet, 'window');
     const credit = byId(sheet, 'credit');
     assert.deepEqual([credit.x, credit.y, credit.size, credit.color, credit.text],
-      [window.x, window.y + window.h + 12, 22, '#6F6A62', map.attribution]);
+      [window.x, window.y + window.h + 12, 22, INK, map.attribution]);
     assert.equal(byId(sheet, 'runner').clip, undefined);
     assert.equal(byId(sheet, 'note').weight, 600);
     if (size[1] > 1080) {
@@ -248,7 +263,7 @@ test('지도·사진·경로와 짧은 길의 대체 배치를 시안별로 고�
   assert.equal(shortDistance.x, shortDate.x);
   assert.deepEqual([shortDistance.value, shortDistance.unit, shortTime.value], ['680', 'm', '4:00']);
   const shortTitle = byId(splitShort, 'headline');
-  assert.equal(shortTitle.text, '금요일 저녁 러닝');
+  assert.equal(shortTitle.text, '금요일 저녁런 680m');
   assert(shortDate.y < shortTitle.y && shortTitle.y < shortDistance.y);
   for (const size of sizes.slice(1)) {
     const wide = split.make(data, size);
@@ -268,7 +283,7 @@ test('완전히 가린 길에는 지도와 윤곽, 출처를 그리지 않는다
       const { background, layers } = template.make({ ...short, route, showRoute: true }, story);
       assert.notEqual(background.kind, 'map');
       assert(!layers.some(layer => ['route', 'map-window', 'credit'].includes(layer.kind)));
-      assert(layers.some(layer => layer.kind === 'character'));
+      assert.equal(layers.some(layer => layer.kind === 'character'), !['proof', 'route', 'month'].includes(template.id));
     }
   }
 });
@@ -289,7 +304,7 @@ test('투명 PNG는 알파 픽셀의 위아래와 양옆까지 잘라 낸다', (
 
 test('저장 목록은 지금 그림, 네 후보와 추가 판, 3단계 검수 그림을 담는다', () => {
   const list = jobs();
-  const stage = list.filter(job => job.file.startsWith('3단계/'));
+  const stage = list.filter(job => /^3단계\/(?:[1-3]-|견줌판-(?:사진락업|스티커))/.test(job.file));
   assert.equal(stage.length, 22);
   for (const [id, { name }] of Object.entries(LOCKUP_PHOTOS)) {
     assert(stage.some(job => job.file === `3단계/1-lockup-${id}-9x16.png` && job.args[3].lockupOnly));
@@ -315,7 +330,7 @@ test('저장 목록은 지금 그림, 네 후보와 추가 판, 3단계 검수 �
   for (const template of ['diary', 'photo', 'poster']) {
     assert.deepEqual(list.filter(job => job.args[1] === template && job.args[3]?.t != null).map(job => job.args[3].t), [0, .5, 1]);
   }
-  for (const { id, filePrefix } of TEMPLATES) {
+  for (const { id, filePrefix } of [poster, diary, photo, split]) {
     const base = (suffix, args) => ({ file: '시안/' + filePrefix + '-' + suffix + '.png', method: 'png', args });
     for (const route of Object.keys(SAMPLE_PHOTOS)) {
       assert(list.some(job => job.file === base(route + '-9x16').file));
@@ -347,5 +362,56 @@ test('저장 목록은 지금 그림, 네 후보와 추가 판, 3단계 검수 �
     ['견줌판-짧은길.png', 'short'], ['견줌판-원본-riverside.png', 'original'],
     ['3단계/견줌판-사진락업.png', 'photo-lockup'],
     ['3단계/견줌판-스티커.png', 'sticker'],
+    ['3단계/견줌판-지나감.png', 'passing'],
+    ['3단계/견줌판-기록크게-길.png', 'proof-route'],
+    ['3단계/견줌판-한주-쌓인기록.png', 'history'],
+    ['한달/견줌판-한달.png', 'month'],
+    ['한달/견줌판-잉크도장.png', 'month-ink'],
   ]);
+});
+
+test('브라우저 저장 목록에 지나감 그림 열여섯 장과 견줌판 한 장을 둔다', () => {
+  const passing = jobs().filter(({ file }) => file.startsWith('3단계/4-passing-'));
+  assert.deepEqual(passing.map(({ file }) => file.slice('3단계/4-passing-'.length)), [
+    'riverside-5km-9x16.png', 'park-loop-3km-9x16.png', 'downtown-10km-9x16.png',
+    '낮-riverside-5km.png', '밤-riverside-5km.png', '아침-riverside-5km.png', 'short-680m.png',
+    'short-remembered-small.png', 'loop-scribble.png',
+    '보통-riverside-5km.png', '작게-riverside-5km.png', '없음-riverside-5km.png', '실루엣-riverside-5km.png',
+    '남성-downtown-10km.png', 'riverside-5km-4x5.png', 'riverside-5km-1x1.png',
+  ]);
+  assert(passing.every(({ args }) => args[1] === 'passing'));
+  const remembered = passing.find(({ file }) => file.endsWith('short-remembered-small.png'));
+  assert.equal(remembered.args[0], 'short');
+  assert.deepEqual(remembered.args[3].style, { runnerSize: 'small' });
+});
+
+test('브라우저 저장 목록에 기록 크게 일곱 장과 길 다섯 장, 견줌판을 둔다', () => {
+  const stage = jobs().filter(({ file }) => /^3단계\/(5-proof-|6-route-)/.test(file));
+  const filenames = stage.map(({ file }) => file.split('/').at(-1));
+  for (const id of Object.keys(SAMPLE_PHOTOS)) {
+    assert(filenames.includes(`5-proof-${id}-4x5.png`));
+    assert(filenames.includes(`6-route-${id}-9x16.png`));
+  }
+  for (const filename of ['5-proof-short.png', '5-proof-nogps.png', '5-proof-riverside-1x1.png',
+    '5-proof-riverside-9x16.png', '6-route-riverside-4x5.png', '6-route-riverside-1x1.png']) {
+    assert(filenames.includes(filename));
+  }
+  const route = stage.filter(({ args }) => args[1] === 'route' && args[2] === 'story');
+  assert.deepEqual(new Set(route.map(({ args }) => args[3].theme)), new Set(['light', 'night']));
+  assert.equal(stage.length, 12);
+});
+
+test('두 결산 판은 네 조합과 첫 주, 여러 기간, 세 화면 비율, 반려동물과 견줌판을 저장 목록에 둔다', () => {
+  const list = jobs();
+  const files = new Set(list.map(job => job.file));
+  for (const type of ['여-마른', '여-살찐', '남-마른', '남-살찐']) {
+    assert(files.has(`3단계/7-week-${type}.png`));
+    assert(files.has(`3단계/8-stack-${type}.png`));
+  }
+  for (const file of ['7-week-첫주', '7-week-4x5', '7-week-1x1', '8-stack-2주-3번', '8-stack-30주-100번넘음',
+    '8-stack-66주', '8-stack-4x5', '8-stack-1x1', '8-stack-반려동물', '견줌판-한주-쌓인기록']) {
+    assert(files.has(`3단계/${file}.png`));
+  }
+  assert(![...files].some(file => file.startsWith('3단계/8-then-now-')));
+  assert.equal(list.filter(({ file }) => file.startsWith('3단계/8-stack-')).length, 10);
 });

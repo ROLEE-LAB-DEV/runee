@@ -100,11 +100,9 @@ body[data-route="onboarding"] #screen > .rn-mount:has(> .rn-onboarding) {
 
 .rn-onboarding__intro-stage::before { content: none; }
 .rn-onboarding__gift-stage { height: 300px; }
-.rn-onboarding__body-stage { height: min(220px, 25dvh); }
 
 .rn-onboarding__intro-stage .rn-onboarding__runner,
-.rn-onboarding__gift-stage .rn-onboarding__runner,
-.rn-onboarding__body-stage .rn-onboarding__runner {
+.rn-onboarding__gift-stage .rn-onboarding__runner {
   height: calc(100% - var(--sp-5));
 }
 
@@ -318,19 +316,13 @@ body[data-route="onboarding"] #screen > .rn-mount:has(> .rn-onboarding) {
   padding-top: var(--sp-1);
 }
 
-.rn-onboarding__rec {
-  position: absolute;
-  inset: var(--sp-1) auto auto var(--sp-1);
-  padding: 0 var(--sp-2);
-  border-radius: var(--r-pill);
-  background: var(--c-accent-soft);
-  color: var(--c-accent-ink);
-  font-size: var(--fs-12);
-  font-weight: var(--fw-heavy);
-}
 .rn-onboarding__picture-choice { position: relative; }
 
-/* 6차: 체격 전신 두 장을 크게 나란히, 키 세 장을 바닥에 맞춰 */
+/* 한 체격의 대표 그림 두 장, 키 세 장은 바닥에 맞춰 그린다. */
+.rn-onboarding__build-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; width: 100%; }
+.rn-onboarding__build-pair .rn-onboarding__picture { min-width: 0; }
+.rn-onboarding__build-pair .rn-onboarding__picture canvas { object-fit: contain; }
+.rn-onboarding__body-examples[hidden] { display: none; }
 .rn-onboarding__build-grid .rn-onboarding__picture { border-radius: var(--r-lg); background: var(--c-surface-2); }
 .rn-onboarding__picture--height { height: calc(var(--picture-size) * 1.07); place-items: end center; }
 .rn-onboarding__picture--height canvas { max-width: none; }

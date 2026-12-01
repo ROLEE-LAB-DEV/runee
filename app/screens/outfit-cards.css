@@ -11,7 +11,7 @@
 .rn-outfits__state { font-weight: 700; margin: 0; }
 .rn-outfits__card--worn .rn-outfits__state { color: var(--accent, #3b82f6); }
 .rn-outfits__swatches { display: flex; flex-wrap: wrap; gap: 8px; }
-.rn-outfits__swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; background: var(--sw, #888); display: grid; place-items: center; color: #fff; padding: 0; position: relative; }
+.rn-outfits__swatch { width: 40px; height: 40px; border-radius: 50%; border: 2px solid transparent; background: var(--sw, #888); display: grid; place-items: center; color: #fff; padding: 0; position: relative; }
 .rn-outfits__swatch .rn-icon { width: 14px; height: 14px; }
 .rn-outfits__swatch[aria-pressed="true"] { outline: 2px solid var(--text, #222); outline-offset: 2px; }
 .rn-outfits__swatch--locked { opacity: .45; border-style: dashed; border-color: rgba(255, 255, 255, .8); }

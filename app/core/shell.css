@@ -35,9 +35,10 @@ body[data-route="onboarding"] #screen { padding-bottom: var(--sp-6); }
 .rn-footer-cta { position: sticky; bottom: 0; padding: var(--sp-3) 0 var(--sp-2); background: linear-gradient(transparent, var(--c-bg) 30%); }
 
 
-/* 폰(안드로이드 크롬·웹뷰): 위쪽·옆 안전 영역만 여기서 더한다(아래 안전 영역과 48px 누름 크기는 공통 스타일 v1.1이 처리) */
+/* 폰에서는 스크롤 영역의 윗선을 상태 표시줄 아래에 둔다. 인증 화면은 run.css의 여백을 쓴다. */
 @media (max-width: 430px) {
-  #screen { padding-top: calc(env(safe-area-inset-top, 0px) + var(--sp-5)); padding-left: calc(var(--page-x) + env(safe-area-inset-left, 0px)); padding-right: calc(var(--page-x) + env(safe-area-inset-right, 0px)); -webkit-overflow-scrolling: touch; }
+  body:not([data-route="share"]) #device > .rn-screen:has(> #screen) { top: var(--safe-top); }
+  #screen { padding-top: var(--sp-5); padding-left: calc(var(--page-x) + env(safe-area-inset-left, 0px)); padding-right: calc(var(--page-x) + env(safe-area-inset-right, 0px)); -webkit-overflow-scrolling: touch; }
 }
 /* S1: 몰입 화면(관전·성장 순간·인증 만들기)에서는 아래 탭을 숨긴다 */
 body[data-immersive="1"] #tabs { display: none; }

@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { RELEASE } from '../release-flag.js';
-import { LEGAL, moneyFree } from '../release.js';
+import { LEGAL, PAID_SHOP_OPEN, moneyFree } from '../release.js';
 import { SAMPLE_FRIEND_CODE, addSampleFriend } from '../review-sample.js';
 import { parseCode } from '../runner-code.js';
 import { read as readFriends } from '../friends.js';
@@ -16,15 +16,19 @@ const ROOT = join(APP, '..');
 const read = f => readFileSync(join(ROOT, f), 'utf8');
 const memory = () => { const data = new Map(); return { get: (k, f = null) => (data.has(k) ? structuredClone(data.get(k)) : f), set: (k, v) => (v === undefined ? data.delete(k) : data.set(k, structuredClone(v))), has: k => data.has(k) }; };
 
-test('웹·디버그 빌드는 출시 표시가 꺼져 있고, 출시 빌드만 잠정 원화 안내를 뗀다', () => {
+test('현재 모든 빌드에서 원화 안내를 감추고 한 곳에서 표시를 다시 켤 수 있다', () => {
   assert.equal(RELEASE, false);
-  assert.equal(moneyFree('땀방울 400 또는 상점(6,600원)'), '땀방울 400 또는 상점(6,600원)');
+  assert.equal(PAID_SHOP_OPEN, false);
+  assert.equal(moneyFree('땀방울 400 또는 상점(6,600원)'), '땀방울 400');
+  assert.equal(moneyFree('땀방울 400 또는 상점(6,600원)', false), '땀방울 400 또는 상점(6,600원)');
   assert.equal(moneyFree('땀방울 400 또는 상점(6,600원)', true), '땀방울 400');
   assert.equal(moneyFree('땀방울 400 또는 상점(4,400원)', true), '땀방울 400');
   assert.equal(moneyFree('한 번에 5km 이상 달림', true), '한 번에 5km 이상 달림');
   assert.equal(moneyFree(undefined, true), '');
   const shop = read('app/screens/shop.js');
-  assert.ok(shop.includes('!RELEASE && product.moneyPrice !== undefined'));   // 원화는 출시 빌드에서 숨기고 카드는 하나
+  assert.ok(shop.includes('PAID_SHOP_OPEN && product.moneyPrice !== undefined'));
+  assert.match(read('app/screens/outfit-cards.js'), /PAID_SHOP_OPEN && opts\.onSetTap/);
+  assert.match(shop, /h\('summary', \{\}, '곧 열려요'\)/);
   assert.ok(read('app/screens/wardrobe.js').includes('moneyFree(item.how)'));
 });
 

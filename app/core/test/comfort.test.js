@@ -23,15 +23,14 @@ test('상점: 한 옷에는 한 길(2026-11-26) — 원화 목록과 땀방울 �
   const both = [...keys.values()].filter(e => e.money && e.sweat).length;
   assert.equal(both, 0, `두 값을 함께 보이는 상품 ${both}개`);   // 예전 배색 러닝복 아홉 가지는 땀방울 250만 남겼다
   const shop = read('screens/shop.js');
-  assert.ok(shop.includes('mergedProducts()') && shop.includes("'가졌어요'") && shop.includes('!RELEASE && product.moneyPrice'));
+  assert.ok(shop.includes('mergedProducts()') && shop.includes("badge('가지고 있어요'") && shop.includes('PAID_SHOP_OPEN && product.moneyPrice'));
   assert.ok(!shop.includes('moneyGrid'));   // 원화 칸이 따로 없다
 });
 
 test('화면 자리 기억: 뒤로 가기와 같은 화면 다시 그리기는 스크롤을 돌려주고, 새로 들어간 화면은 맨 위에서 시작한다', () => {
   const app = read('core/app.js');
-  assert.ok(app.includes('scrollMemo') && app.includes('restoreScroll(el, wantScroll)'));
-  assert.ok(app.includes('key === lastKey ? scrollMemo.get(key) : viaBack ? scrollMemo.get(key) : 0'));
-  assert.ok(app.includes("typeof window !== 'undefined'"));   // 시험(node)에서도 불러올 수 있다
+  assert.ok(app.includes('scrollMemo') && app.includes('restoreScroll(el, wantScroll, token)'));
+  assert.ok(app.includes('!resetScroll && (key === lastKey || viaBack) ? scrollMemo.get(key) : 0'));
   assert.ok(app.includes('memo: { get:'));
 });
 
@@ -42,6 +41,9 @@ test('고른 탭을 기억한다: 대회 종류·내 기록 칸·꾸미기 칸',
 });
 
 test('아래에서 올라오는 창은 폰의 뒤로 가기로 닫힌다(기록 한 칸을 쌓고 popstate로 닫고, 단추로 닫으면 되돌린다)', () => {
+  const app = read('core/app.js');
   const ui = read('core/ui.js');
-  assert.ok(ui.includes('history.pushState(token') && ui.includes("window.addEventListener('popstate', onPop)") && ui.includes('history.state === token'));
+  assert.match(app, /layer: ui\.topLayer, closeLayer: ui\.closeLayer/);
+  assert.match(ui, /sheetClosers\.set\(box, close\)/);
+  assert.match(ui, /el\.requestClose\(\)/);
 });

@@ -2,6 +2,7 @@ import { SHARE } from '../../copy/share.js';
 import { routeSegments } from './geo.js';
 import { drawScene, fitView, project } from './mapdraw.js';
 import { frameAt } from './sprite.js';
+import { themes } from './theme.js';
 import { runPose, AMP } from '../../character/run-motion.js';
 
 const sans = '"runee Sans", "Noto Sans KR", "Malgun Gothic", sans-serif';
@@ -9,9 +10,11 @@ const serif = '"runee Serif", "Noto Serif KR", "Batang", serif';
 const sprites = new WeakMap();
 const mapPictures = new WeakMap();
 const photoSamples = new WeakMap();
+const softBackings = new WeakMap();
 const labelSize = 30;
 const labelGap = 14;
 let paperGrain;
+let photoTextContext;
 
 function surface(w, h) {
   w = Math.ceil(w);
@@ -86,16 +89,22 @@ function coverPhoto(ctx, { image, radius = 0, zoom = 1 }, w, h) {
   ctx.drawImage(image, x + cw * inset, y + ch * inset, cw / zoom, ch / zoom, 0, 0, w, h);
 }
 
+function photoBackground(ctx, background, w, h) {
+  ctx.fillStyle = '#252422';
+  ctx.fillRect(0, 0, w, h);
+  coverPhoto(ctx, background, w, h);
+}
+
 export function samplePhoto(image, height) {
   if (!usableImage(image) || (typeof OffscreenCanvas !== 'function' && typeof document === 'undefined')) return null;
   let sizes = photoSamples.get(image);
   if (!sizes) photoSamples.set(image, sizes = new Map());
-  const h = Math.round(height * 96 / 1080);
+  const width = 1080;
+  const h = Math.round(height);
   if (!sizes.has(h)) {
-    const ctx = surface(96, h).getContext('2d', { willReadFrequently: true });
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(image, ...coverCrop(image, 1080, height), 0, 0, 96, h);
-    sizes.set(h, { width: 96, height: h, data: ctx.getImageData(0, 0, 96, h).data });
+    const ctx = surface(width, h).getContext('2d', { willReadFrequently: true });
+    photoBackground(ctx, { image }, width, h);
+    sizes.set(h, { width, height: h, data: ctx.getImageData(0, 0, width, h).data });
   }
   return sizes.get(h);
 }
@@ -111,7 +120,16 @@ function bottomShade(ctx, w, h, opacity, start, stops = []) {
   ctx.fillRect(0, h * start, w, h * (1 - start));
 }
 
-function mapPicture(ctx, { map, view, theme, showPlace = false, paper = false, radius = 0 }, w, h) {
+function mapViewport(scene, w, h) {
+  const { x = 0, y = 0 } = scene.shift ?? {};
+  const side = Math.ceil(Math.abs(x));
+  const vertical = Math.ceil(Math.abs(y));
+  return { image: mapImage(scene, w + side * 2, h + vertical * 2),
+    x: x - side, y: y - vertical };
+}
+
+function mapPicture(ctx, scene, w, h) {
+  const { map, view, theme, paper = false, radius = 0, shift } = scene;
   if (!view) return;
   if (paper) {
     ctx.save();
@@ -137,12 +155,54 @@ function mapPicture(ctx, { map, view, theme, showPlace = false, paper = false, r
     ctx.restore();
     return;
   }
+  const viewport = mapViewport(scene, w, h);
+  if (shift) {
+    ctx.save();
+    windowClip(ctx, w, h, radius);
+  }
+  ctx.drawImage(viewport.image, viewport.x, viewport.y);
+  if (shift) ctx.restore();
+  if (paper && theme === 'light') {
+    ctx.save();
+    windowClip(ctx, w, h, radius);
+    ctx.fillStyle = ctx.createPattern(grainPattern(), 'repeat');
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+}
+
+function fadeMapCoverage(ctx, bbox, view, w, h) {
+  if (bbox?.length !== 4 || !bbox.every(Number.isFinite)) return;
+  const [south, west, north, east] = bbox;
+  const a = projectSharePoint(view, w, h, { lat: north, lon: west });
+  const b = projectSharePoint(view, w, h, { lat: south, lon: east });
+  const left = Math.min(a.x, b.x), right = Math.max(a.x, b.x);
+  const top = Math.min(a.y, b.y), bottom = Math.max(a.y, b.y);
+  const fade = Math.min(h * .065, (right - left) / 2, (bottom - top) / 2);
+  if (!(fade > 0)) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-in';
+  for (const edge of [[left, 0, left + fade, 0], [right, 0, right - fade, 0],
+    [0, top, 0, top + fade], [0, bottom, 0, bottom - fade]]) {
+    const mask = ctx.createLinearGradient(...edge);
+    mask.addColorStop(0, 'transparent');
+    mask.addColorStop(.35, '#00000045');
+    mask.addColorStop(.70, '#000000cc');
+    mask.addColorStop(1, '#000');
+    ctx.fillStyle = mask;
+    ctx.fillRect(0, 0, w, h);
+  }
+  ctx.restore();
+}
+
+function mapImage({ map, view, theme, showPlace, radius = 0, flatGround, featherCoverage }, w, h) {
   let pictures = mapPictures.get(map);
   if (!pictures) mapPictures.set(map, pictures = new Map());
-  const key = [w, h, view.lat, view.lon, view.mpp, view.turn, theme, showPlace, radius].join('/');
+  const key = [w, h, view.lat, view.lon, view.mpp, view.turn, theme, showPlace, radius, flatGround, featherCoverage].join('/');
   if (!pictures.has(key)) {
     const image = surface(w, h);
     const mapContext = image.getContext('2d');
+    mapContext.save();
     if (view.turn) {
       mapContext.translate(w, h);
       mapContext.rotate(Math.PI);
@@ -161,20 +221,19 @@ function mapPicture(ctx, { map, view, theme, showPlace = false, paper = false, r
         };
       }
     }
-    drawScene(mapContext, { w, h, view, map, theme, options: {
+    // 지도 자료가 닿지 않는 곳까지 같은 테마의 땅 색을 깐다.
+    const colors = themes[theme] ?? themes.game;
+    drawScene(mapContext, { w, h, view, map, theme: flatGround ? { ...colors, map_bg2: colors.osm.land } : theme, options: {
       frame: false, frameRadius: radius, compass: false, scaleBar: false, credit: false, names: showPlace,
+      grid: flatGround ? false : undefined,
     } });
+    mapContext.restore();
+    // 자료 경계에서 잘린 도로를 땅 색에 섞어, 화면 위아래가 띠처럼 갈리지 않게 한다.
+    if (featherCoverage) fadeMapCoverage(mapContext, map.bbox, view, w, h);
     if (pictures.size >= 8) pictures.delete(pictures.keys().next().value);
     pictures.set(key, image);
   }
-  ctx.drawImage(pictures.get(key), 0, 0);
-  if (paper && theme === 'light') {
-    ctx.save();
-    windowClip(ctx, w, h, radius);
-    ctx.fillStyle = ctx.createPattern(grainPattern(), 'repeat');
-    ctx.fillRect(0, 0, w, h);
-    ctx.restore();
-  }
+  return pictures.get(key);
 }
 
 function windowClip(ctx, w, h, radius, x = 0, y = 0) {
@@ -271,8 +330,23 @@ function outlinedSprite(image, crop, radius) {
   return finished;
 }
 
-function paintSprite(ctx, image, crop, left, height, outline, bottom = 0) {
+function spriteSilhouette(image, crop, color) {
+  crop.silhouettes ??= new Map();
+  if (!crop.silhouettes.has(color)) {
+    const canvas = surface(crop.w, crop.h);
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, crop.x, crop.y, crop.w, crop.h, 0, 0, crop.w, crop.h);
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, crop.w, crop.h);
+    crop.silhouettes.set(color, canvas);
+  }
+  return crop.silhouettes.get(color);
+}
+
+function paintSprite(ctx, image, crop, left, height, outline, bottom = 0, silhouette) {
   const k = height / crop.h;
+  if (silhouette) return ctx.drawImage(spriteSilhouette(image, crop, silhouette), left, bottom - height, crop.w * k, height);
   if (!outline) return ctx.drawImage(image, crop.x, crop.y, crop.w, crop.h, left, bottom - height, crop.w * k, height);
   const { canvas, pad } = outlinedSprite(image, crop, Math.max(1, Math.round(outline / k)));
   ctx.drawImage(canvas, left - pad * k, bottom - height - pad * k, canvas.width * k, canvas.height * k);
@@ -295,7 +369,7 @@ export function runnerPlacement(layer, assets = {}) {
   if (!usableImage(image)) return null;
   const crop = sprite(image);
   if (!(crop.w > 0 && crop.h > 0)) return null;
-  const pet = layer.pet === true ? assets.pet : layer.pet;
+  const pet = layer.silhouette ? null : layer.pet === true ? assets.pet : layer.pet;
   const petCrop = usableImage(pet) ? sprite(pet) : null;
   const anchor = layer.petAnchor && usableImage(layer.petAnchor) ? sprite(layer.petAnchor) : petCrop;
   const aspect = crop.w / crop.h;
@@ -307,8 +381,10 @@ export function runnerPlacement(layer, assets = {}) {
     const left = (crop.x - foot.x) * k;
     const bottom = (crop.y + crop.h - foot.y) * k;
     const petHeight = anchor?.h > 0 ? layer.petHeight ?? height * layer.petScale : 0;
-    const petLeft = left - (petHeight ? layer.petGap + petHeight * anchor.w / anchor.h : 0);
-    return { left, total: crop.w * k, bottom, height, petHeight, petLeft, image, crop, pet, petCrop,
+    const total = crop.w * k;
+    const petRight = layer.petAtHeel ? Math.min(-layer.petGap, left + total * .18) : left - layer.petGap;
+    const petLeft = petHeight ? petRight - petHeight * anchor.w / anchor.h : left;
+    return { left, total, bottom, height, petHeight, petLeft, image, crop, pet, petCrop,
       flipCenter: 0, runnerCenter: 0 };
   }
   const placement = characterPlacement(layer, aspect, anchor?.h > 0 ? anchor.w / anchor.h : 0);
@@ -337,13 +413,13 @@ export function layerBounds(boxes) {
   };
 }
 
-export function lockupBounds(layers) {
+export function lockupBounds(layers, boundsOfText = textBounds) {
   return layerBounds(layers.filter(layer => layer.record).flatMap(layer => {
     if (layer.kind === 'character') return runnerBox(layer) ?? [];
     if (['badge', 'route', 'image'].includes(layer.kind)) {
       return [{ left: layer.x, right: layer.x + (layer.w ?? layer.size), top: layer.y, bottom: layer.y + (layer.h ?? layer.size) }];
     }
-    return textBounds(layer);
+    return boundsOfText(layer);
   }));
 }
 
@@ -374,7 +450,7 @@ function character(ctx, layer, assets) {
     ctx.translate(2 * place.flipCenter, 0);
     ctx.scale(-1, 1);
   }
-  paintSprite(ctx, image, crop, left, height, layer.outline, bottom);
+  paintSprite(ctx, image, crop, left, height, layer.outline, bottom, layer.silhouette);
   if (petHeight && petCrop?.h > 0) paintSprite(ctx, pet, petCrop, petLeft, petHeight, layer.outline);
 }
 
@@ -397,8 +473,8 @@ function running(ctx, layer) {
   if (pose) ctx.rotate(pose.tilt * Math.PI / 180 * stride);
   if (crop?.h) {
     const foot = supportFoot(image) ?? { x: crop.x + w / 2, y: crop.y + h };
-    ctx.drawImage(image, crop.x, crop.y, w, h, (crop.x - foot.x) * height / h,
-      (crop.y - foot.y) * height / h, width, height);
+    paintSprite(ctx, image, crop, (crop.x - foot.x) * height / h, height, 0,
+      (crop.y + h - foot.y) * height / h, layer.silhouette);
   }
   else ctx.drawImage(image, -width / 2, -height, width, height);
 }
@@ -422,7 +498,95 @@ export function projectTrail(layer) {
   const { w, h } = layer;
   const inset = layer.inset ?? layer.width / 2 + 4;
   const view = layer.view ?? fitView(segments.flat(), w, h, inset);
-  return segments.map(part => part.map(pt => projectSharePoint(view, w, h, pt)));
+  const shift = layer.shift;
+  return segments.map(part => part.map(pt => {
+    const point = projectSharePoint(view, w, h, pt);
+    return shift ? { x: point.x + shift.x, y: point.y + shift.y } : point;
+  }));
+}
+
+// 가려져 끊긴 조각 사이의 거리는 세지 않는다.
+export function trailMotion(projected) {
+  const legs = [];
+  let length = 0;
+  for (const [part, points] of projected.entries()) {
+    for (let leg = 0; leg < points.length - 1; leg++) {
+      const a = points[leg], b = points[leg + 1];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const span = Math.hypot(dx, dy);
+      if (!span) continue;
+      legs.push({ part, leg, a, dx, dy, span, from: length });
+      length += span;
+    }
+  }
+  if (!legs.length) return null;
+  return {
+    projected,
+    at(progress) {
+      const distance = progress * length;
+      let lo = 0, hi = legs.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (distance >= legs[mid + 1].from) lo = mid + 1;
+        else hi = mid;
+      }
+      const { part, leg, a, dx, dy, from, span } = legs[lo];
+      const p = Math.min(1, (distance - from) / span);
+      return { part, leg, x: a.x + dx * p, y: a.y + dy * p, flip: dx < 0 };
+    },
+  };
+}
+
+function trailDensity(parts) {
+  let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity, length = 0;
+  for (const part of parts) {
+    let previous;
+    for (const point of part) {
+      left = Math.min(left, point.x);
+      right = Math.max(right, point.x);
+      top = Math.min(top, point.y);
+      bottom = Math.max(bottom, point.y);
+      if (previous) length += Math.hypot(point.x - previous.x, point.y - previous.y);
+      previous = point;
+    }
+  }
+  const diagonal = Math.hypot(right - left, bottom - top);
+  return diagonal > 0 ? length / diagonal : 0;
+}
+
+function simplifyTrail(part, tolerance) {
+  const last = part.length - 1;
+  const keep = new Set([0, last]);
+  const ranges = [[0, last]];
+  while (ranges.length) {
+    const [from, to] = ranges.pop();
+    const a = part[from], b = part[to];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const span = dx * dx + dy * dy;
+    let furthest = -1, distance = tolerance * tolerance;
+    for (let i = from + 1; i < to; i++) {
+      const x = part[i].x - a.x, y = part[i].y - a.y;
+      const t = span ? Math.max(0, Math.min(1, (x * dx + y * dy) / span)) : 0;
+      const gap = (x - t * dx) ** 2 + (y - t * dy) ** 2;
+      if (gap <= distance) continue;
+      distance = gap;
+      furthest = i;
+    }
+    if (furthest === -1) continue;
+    keep.add(furthest);
+    ranges.push([from, furthest], [furthest, to]);
+  }
+  return part.filter((_, i) => keep.has(i));
+}
+
+// 그림에 맞춘 좌표에서만 선을 줄인다. 가려진 구간을 건너뛰는 선은 만들지 않는다.
+export function tidyTrail(projected, width) {
+  const tangled = trailDensity(projected) > 3.2;
+  if (!tangled) return { projected, width };
+  const simplified = projected.map(part => simplifyTrail(part, width * 1.5));
+  const density = trailDensity(simplified);
+  if (density > 5) return null;
+  return { projected: simplified, width: density > 3.2 ? width * .55 : width, tangled };
 }
 
 function path(ctx, layer) {
@@ -441,6 +605,16 @@ function path(ctx, layer) {
     dy = h - inset - bottom;
   }
   if (!layer.record) windowClip(ctx, w, h, layer.radius ?? 0);
+  ctx.globalAlpha *= layer.opacity ?? 1;
+  ctx.save();
+  if (layer.runnerCutout) {
+    const box = layer.runnerCutout;
+    // 엉킨 선은 러너와 반려동물 뒤에서 비우고, 발이 닿는 점은 남긴다.
+    ctx.beginPath();
+    ctx.rect(-w, -h, 3 * w, 3 * h);
+    ctx.rect(box.left - layer.x - 2, box.top - layer.y - 2, box.right - box.left + 4, box.bottom - box.top + 4);
+    ctx.clip('evenodd');
+  }
   ctx.beginPath();
   let tip;
   const { tip: partial } = layer;
@@ -457,7 +631,11 @@ function path(ctx, layer) {
   }
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  ctx.globalAlpha *= layer.opacity ?? 1;
+  if (layer.edge) {
+    ctx.strokeStyle = layer.edge.color;
+    ctx.lineWidth = layer.width + 2 * layer.edge.width;
+    ctx.stroke();
+  }
   if (layer.shadow) shadow(ctx, layer.shadow);
   if (layer.glow) shadow(ctx, { color: layer.color, blur: layer.glow, offset: 0 });
   ctx.strokeStyle = layer.color;
@@ -469,6 +647,8 @@ function path(ctx, layer) {
     ctx.lineWidth = layer.width * .42;
     ctx.stroke();
   }
+  ctx.restore();
+  ctx.shadowColor = 'transparent';
   if (layer.dot && tip) {
     ctx.beginPath();
     if (layer.sticker && layer.shadow) shadow(ctx, layer.shadow);
@@ -476,9 +656,11 @@ function path(ctx, layer) {
     ctx.fillStyle = layer.core ?? layer.color;
     ctx.fill();
   }
-  if (layer.arrival && tip) {
+  const arrival = layer.arrival?.point ?? tip;
+  if (layer.arrival && arrival) {
     ctx.beginPath();
-    ctx.arc(tip.x + dx, tip.y + dy, layer.arrival.radius, 0, 2 * Math.PI);
+    if (layer.calendar && layer.shadow && layer.arrival.shadow !== false) shadow(ctx, layer.shadow);
+    ctx.arc(arrival.x + dx, arrival.y + dy, layer.arrival.radius, 0, 2 * Math.PI);
     ctx.fillStyle = layer.arrival.color;
     ctx.fill();
   }
@@ -505,7 +687,7 @@ function wrapped(measure, value, width, maxLines) {
   return [...lines.slice(0, maxLines - 1), lines.slice(maxLines - 1).join(' ')];
 }
 
-function text(ctx, layer) {
+function text(ctx, layer, _assets, write) {
   ctx.fillStyle = layer.color;
   ctx.textAlign = layer.align ?? 'left';
   ctx.textBaseline = 'alphabetic';
@@ -535,11 +717,20 @@ function text(ctx, layer) {
     ctx.fill();
     ctx.fillStyle = layer.color;
   }
+  const letter = write ?? ((value, x, y) => {
+    if (layer.outline) {
+      ctx.strokeStyle = layer.outline.color;
+      ctx.lineWidth = layer.outline.width * 2;
+      ctx.lineJoin = 'round';
+      ctx.strokeText(value, x, y);
+    }
+    ctx.fillText(value, x, y);
+  });
   lines.forEach((line, i) => {
     const y = baseline + i * size * (layer.lineHeight ?? 1.12);
     if (layer.tabular) {
-      for (const glyph of tabularNumber(line, char => ctx.measureText(char).width).glyphs) ctx.fillText(glyph.char, glyph.x, y);
-    } else ctx.fillText(line, layer.chip?.padding[1] ?? 0, y);
+      for (const glyph of tabularNumber(line, char => ctx.measureText(char).width).glyphs) letter(glyph.char, glyph.x, y);
+    } else letter(line, layer.chip?.padding[1] ?? 0, y);
   });
 }
 
@@ -556,45 +747,43 @@ export function tabularNumber(value, measure) {
   return { width, glyphs };
 }
 
-function metric(ctx, layer) {
+function metric(ctx, layer, _assets, write = (value, x, y) => ctx.fillText(value, x, y)) {
   const weight = layer.typeface === 'record' ? 900 : 700;
   let size = layer.size;
-  let unit = layer.unitSize;
   const gap = layer.unitGap ?? (layer.unit ? 10 : 0);
   const tracking = layer.tabular ? 0 : -.02;
-  if (layer.inkHeight) {
-    font(ctx, size, weight);
-    const digits = ctx.measureText('0123456789');
-    const ink = digits.actualBoundingBoxAscent + digits.actualBoundingBoxDescent;
-    if (ink) size *= layer.inkHeight / ink;
-  }
-  if (layer.unit && layer.unitInkHeight) {
-    font(ctx, unit, 700);
-    const glyph = ctx.measureText(layer.unit);
+  font(ctx, size, weight);
+  const digits = ctx.measureText('0123456789');
+  const digitInk = digits.actualBoundingBoxAscent + digits.actualBoundingBoxDescent;
+  if (layer.inkHeight && digitInk) size *= layer.inkHeight / digitInk;
+  const unitInk = layer.unitInkHeight ?? (layer.inkHeight ?? digitInk) * .38;
+  const unitSize = value => {
+    if (!value) return layer.unitSize;
+    font(ctx, layer.unitSize, 700);
+    const glyph = ctx.measureText(value);
     const ink = glyph.actualBoundingBoxAscent + glyph.actualBoundingBoxDescent;
-    if (ink) unit *= layer.unitInkHeight / ink;
-  }
-  const measure = (value = layer.value) => {
+    return ink > 0 ? layer.unitSize * unitInk / ink : layer.unitSize;
+  };
+  let unit = unitSize(layer.unit);
+  let reserveUnit = layer.reserveValue ? unitSize('km') : 0;
+  const measure = (value, suffix, suffixSize) => {
     font(ctx, size, weight, 'sans', tracking);
     const measured = ctx.measureText(value);
     const number = layer.tabular ? tabularNumber(value, char => ctx.measureText(char).width) : measured;
-    const digit = layer.unit && !layer.unitInkHeight && ctx.measureText('0123456789');
-    font(ctx, unit, 700);
-    if (digit) {
-      const glyph = ctx.measureText(layer.unit);
-      const ink = glyph.actualBoundingBoxAscent + glyph.actualBoundingBoxDescent;
-      if (ink > 0) unit *= (digit.actualBoundingBoxAscent + digit.actualBoundingBoxDescent) * .38 / ink;
-      font(ctx, unit, 700);
-    }
-    return { number, total: number.width + gap + ctx.measureText(layer.unit).width, ascent: measured.actualBoundingBoxAscent };
+    font(ctx, suffixSize, 700);
+    return { number, total: number.width + gap + ctx.measureText(suffix).width, ascent: measured.actualBoundingBoxAscent };
   };
-  let { number, total, ascent } = measure();
-  const limitWidth = Math.max(total, layer.reserveValue ? measure(layer.reserveValue).total : 0);
-  if (limitWidth > layer.maxWidth) {
+  const actual = () => measure(layer.value, layer.unit, unit);
+  const widthFor = total => Math.max(total, layer.reserveValue ? measure(layer.reserveValue, 'km', reserveUnit).total : 0);
+  let { number, total, ascent } = actual();
+  let limitWidth = widthFor(total);
+  for (let attempt = 0; limitWidth > layer.maxWidth && layer.maxWidth > gap && attempt < 3; attempt++) {
     const k = (layer.maxWidth - gap) / (limitWidth - gap);
     size *= k;
     unit *= k;
-    ({ number, total, ascent } = measure());
+    reserveUnit *= k;
+    ({ number, total, ascent } = actual());
+    limitWidth = widthFor(total);
   }
   const x = layer.align === 'right' ? -total : layer.align === 'center' ? -total / 2 : 0;
   const baseline = layer.topAligned ? ascent : 0;
@@ -604,16 +793,16 @@ function metric(ctx, layer) {
   if (layer.shadow) shadow(ctx, layer.shadow);
   font(ctx, size, weight, 'sans', tracking);
   if (layer.tabular) {
-    for (const glyph of number.glyphs) ctx.fillText(glyph.char, x + glyph.x, baseline);
+    for (const glyph of number.glyphs) write(glyph.char, x + glyph.x, baseline);
   } else {
-    ctx.fillText(layer.value, x, baseline);
+    write(layer.value, x, baseline);
   }
   font(ctx, unit, 700);
-  if (layer.unit) ctx.fillText(layer.unit, x + number.width + gap, baseline);
+  if (layer.unit) write(layer.unit, x + number.width + gap, baseline);
   if (layer.label) {
     ctx.fillStyle = layer.labelColor ?? layer.color;
     font(ctx, labelSize, 600);
-    ctx.fillText(layer.label, x + 2, baseline + (layer.labelOffset ?? -size * .8 - labelSize * .22 - labelGap));
+    write(layer.label, x + 2, baseline + (layer.labelOffset ?? -size * .8 - labelSize * .22 - labelGap));
   }
 }
 
@@ -665,7 +854,27 @@ export function textBounds(layer) {
   });
 }
 
+// 사진 배치의 각 줄은 그릴 때 쓰는 글꼴과 배율로 잰다.
+export function photoTextBounds(layer) {
+  if (typeof OffscreenCanvas !== 'function' && typeof document === 'undefined') return textBounds(layer);
+  const ctx = photoTextContext ??= surface(1, 1).getContext('2d');
+  if (!ctx?.measureText) return textBounds(layer);
+  const glyphs = [];
+  const draw = layer.kind === 'metric' ? metric : text;
+  draw(ctx, layer, null, (value, x, y) => {
+    const { actualBoundingBoxLeft: left, actualBoundingBoxRight: right,
+      actualBoundingBoxAscent: top, actualBoundingBoxDescent: bottom } = ctx.measureText(value);
+    if (left + right > 0 && top + bottom > 0) glyphs.push({
+      left: layer.x + (x - left) * layer.scale, right: layer.x + (x + right) * layer.scale,
+      top: layer.y + (y - top) * layer.scale, bottom: layer.y + (y + bottom) * layer.scale,
+    });
+  });
+  const box = layerBounds(glyphs);
+  return box ? [{ ...box, id: layer.id }] : textBounds(layer);
+}
+
 function badge(ctx, layer) {
+  if (layer.shadow) shadow(ctx, layer.shadow);
   ctx.fillStyle = layer.fill;
   ctx.beginPath();
   const inset = layer.stroke ? .5 : 0;
@@ -678,8 +887,129 @@ function badge(ctx, layer) {
   }
 }
 
+function inkStamp(ctx, { radius, innerRadius, value, caption, rim, color, seed, singleRing, shadow: stickerShadow }) {
+  const turn = Math.PI * 2;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+  const alpha = ctx.globalAlpha;
+  const ring = (r, width, opacity) => {
+    const segments = 52;
+    for (let i = 0; i < segments; i++) {
+      const pressure = random();
+      const start = i / segments * turn;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * radius, start, start + turn / segments * (pressure < .10 ? .46 : 1.015));
+      ctx.lineWidth = width * (.31 + pressure * .69) * radius;
+      ctx.globalAlpha = alpha * opacity * (.65 + pressure * .35);
+      ctx.stroke();
+    }
+  };
+  ctx.strokeStyle = ctx.fillStyle = color;
+  if (stickerShadow) shadow(ctx, stickerShadow);
+  ring(.93, singleRing ? .095 : .14, .97);
+  ctx.shadowColor = 'transparent';
+  if (!singleRing) ring(.803, .043, .82);
+  // 눌린 잉크의 옅은 얼룩은 같은 날에 같은 모양으로 남는다.
+  ctx.globalAlpha = alpha * .075;
+  ctx.beginPath();
+  for (let i = 0; i < 84; i++) {
+    const angle = random() * turn;
+    const r = Math.sqrt(random()) * innerRadius;
+    const x = Math.cos(angle) * r, y = Math.sin(angle) * r;
+    const size = (.006 + random() * .028) * radius;
+    ctx.moveTo(x + size, y);
+    ctx.arc(x, y, size, 0, turn);
+  }
+  ctx.fill();
+  if (stickerShadow) shadow(ctx, stickerShadow);
+  ctx.globalAlpha = alpha * .96;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  const limit = innerRadius * 2 * .8;
+  const line = (text, size, weight, y) => {
+    font(ctx, size, weight);
+    const { width, actualBoundingBoxLeft, actualBoundingBoxRight } = ctx.measureText(text);
+    const measured = Math.max(width, (actualBoundingBoxLeft ?? 0) + (actualBoundingBoxRight ?? 0));
+    if (measured > limit) font(ctx, size * limit / measured * .99, weight);
+    ctx.fillText(text, 0, y);
+  };
+  line(value, radius * .75, 850, radius * .075);
+  line(caption, radius * .27, 700, radius * (rim ? .34 : .45));
+  if (!rim) return;
+
+  // 아래쪽 호를 따라 글자 폭만큼씩 돌려 중심을 맞춘다.
+  const track = innerRadius * .86;
+  const glyphs = Array.from(rim);
+  const span = () => glyphs.map(glyph => ctx.measureText(glyph).width);
+  const size = radius * .14;
+  font(ctx, size, 700);
+  const width = span().reduce((sum, advance) => sum + advance, 0);
+  if (width > track * 2.08) font(ctx, size * track * 2.08 / width, 700);
+  const advances = span().map(advance => advance / track);
+  let start = -advances.reduce((sum, advance) => sum + advance, 0) / 2;
+  glyphs.forEach((glyph, i) => {
+    const angle = start + advances[i] / 2;
+    ctx.save();
+    ctx.translate(Math.sin(angle) * track, Math.cos(angle) * track);
+    ctx.rotate(-angle);
+    ctx.fillText(glyph, 0, 0);
+    ctx.restore();
+    start += advances[i];
+  });
+}
+
+function softBacking(ctx, layer) {
+  const step = 2;
+  let image = softBackings.get(layer);
+  if (!image) {
+    const { x, y, w, h, rows, padding, feather, color: [r, g, b] } = layer;
+    image = surface(w / step, h / step);
+    const mask = image.getContext('2d');
+    const pixels = mask.createImageData(image.width, image.height);
+    for (const row of rows) {
+      const left = row.left - x - padding, right = row.right - x + padding;
+      const top = row.top - y - padding, bottom = row.bottom - y + padding;
+      const endX = Math.min(image.width, Math.ceil((right + feather) / step));
+      const endY = Math.min(image.height, Math.ceil((bottom + feather) / step));
+      for (let py = Math.max(0, Math.floor((top - feather) / step)); py < endY; py++) {
+        const cy = (py + .5) * step;
+        const dy = Math.max(top - cy, cy - bottom, 0);
+        for (let px = Math.max(0, Math.floor((left - feather) / step)); px < endX; px++) {
+          const cx = (px + .5) * step;
+          const dx = Math.max(left - cx, cx - right, 0);
+          const t = Math.max(0, 1 - Math.hypot(dx, dy) / feather);
+          const alpha = Math.round(255 * t * t * (3 - 2 * t));
+          const at = (py * image.width + px) * 4;
+          // 가까운 글줄끼리 겹쳐도 받침의 불투명도는 높아지지 않는다.
+          if (alpha > pixels.data[at + 3]) pixels.data.set([r, g, b, alpha], at);
+        }
+      }
+    }
+    mask.putImageData(pixels, 0, 0);
+    softBackings.set(layer, image);
+  }
+  ctx.drawImage(image, 0, 0, image.width * step, image.height * step);
+}
+
 const painters = {
   route: path, character, running, metric, text, credit: text, brand: text, badge,
+  'ink-stamp': inkStamp,
+  'soft-backing': softBacking,
+  'day-dot': (ctx, layer) => {
+    if (layer.shadow) shadow(ctx, layer.shadow);
+    ctx.beginPath();
+    ctx.arc(0, 0, layer.radius, 0, Math.PI * 2);
+    if (layer.filled) {
+      ctx.fillStyle = layer.color;
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = layer.color;
+      ctx.lineWidth = layer.width;
+      ctx.stroke();
+    }
+  },
   'map-window': (ctx, layer) => mapPicture(ctx, layer, layer.w, layer.h),
   'photo-window': (ctx, layer) => coverPhoto(ctx, layer, layer.w, layer.h),
   image: (ctx, layer) => {
@@ -693,7 +1023,7 @@ const painters = {
 
 // 바탕 → 큰 숫자 → 길 선 → 러너와 반려동물 → 제목과 보조 줄 → 서명과 출처.
 export function shareLayerOrder(layer) {
-  if (layer.kind === 'badge' || layer.kind.endsWith('-window')) return 0;
+  if (layer.calendar || layer.kind === 'badge' || layer.kind === 'soft-backing' || layer.kind.endsWith('-window')) return 0;
   if (layer.id === 'distance') return 1;
   if (layer.kind === 'route') return 2;
   if (layer.kind === 'character' || layer.kind === 'running') return 3;
@@ -709,24 +1039,28 @@ export function renderDesign(ctx, { size: [width, height], background, layers, c
     if (clear) ctx.clearRect(0, 0, width, height);
     ctx.scale(k, k);
     if (background.kind === 'color') colorBackground(ctx, background, 1080, h);
-    if (background.kind === 'photo') {
-      ctx.fillStyle = '#252422';
-      ctx.fillRect(0, 0, 1080, h);
-      coverPhoto(ctx, background, 1080, h);
-    }
+    if (background.kind === 'photo') photoBackground(ctx, background, 1080, h);
     if (background.kind === 'map') {
+      if (background.flatGround) {
+        ctx.fillStyle = background.colors[0];
+        ctx.fillRect(0, 0, 1080, h);
+      }
+      ctx.save();
+      ctx.globalAlpha *= background.mapAlpha ?? 1;
       mapPicture(ctx, { map: assets.map, ...background }, 1080, h);
+      ctx.restore();
       if (background.shade) bottomShade(ctx, 1080, h, background.shade, .65);
     }
     for (const layer of [...layers].sort((a, b) => shareLayerOrder(a) - shareLayerOrder(b))) {
       if (!layer.visible) continue;
       ctx.save();
       try {
+        const cutout = layer.tangled && (layer.runnerCutout ?? runnerBox(layers.find(item => item.id === 'runner' && item.visible)));
         ctx.translate(layer.x, layer.y);
         ctx.rotate(layer.rotation);
         ctx.scale(layer.scale, layer.scale);
         ctx.globalAlpha *= layer.alpha ?? 1;
-        painters[layer.kind]?.(ctx, layer, assets);
+        painters[layer.kind]?.(ctx, cutout ? { ...layer, runnerCutout: cutout } : layer, assets);
       } finally {
         ctx.restore();
       }

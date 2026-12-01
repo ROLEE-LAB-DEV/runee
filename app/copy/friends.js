@@ -12,7 +12,7 @@ export const friends = {
     broken: '코드가 중간에 끊기거나 바뀐 것 같아요. 친구에게 다시 보내 달라고 해 주세요.',
     invalid: '이 코드는 읽을 수 없어요. 친구에게 다시 만들어 달라고 해 주세요.',
   },
-  shareLine: code => ['runee 러너 코드: ' + code, '(runee 앱 > 대회 > 친구 러너 친선전에서', '붙여 넣으면 상대로 추가돼요)'].join('\n'),
+  shareLine: code => ['러니 러너 코드: ' + code, '(러니 앱 > 대회 > 친구 러너 친선전에서', '붙여 넣으면 상대로 추가돼요)'].join('\n'),
   title: '친구 러너 친선전',
   sub: '친구의 러너 코드를 받아 내 폰에서 연습으로 겨뤄요',
   rule: '내 폰에서 친구 러너 사본과 한 연습이에요. 땀방울·성장·메달은 없고, 기록은 이 폰에만 남아요.',
@@ -58,7 +58,8 @@ export const friends = {
   copy: '코드 복사',
   copied: '복사했어요.',
   shareFail: '보내지 못했어요. 코드를 복사해서 직접 붙여 넣어 보내 주세요.',
-  shareTitle: 'runee 러너 코드',
+  shareTitle: '러니 러너 코드',
+  challengeBrand: '러니 · 내 러너 키우기',
 
   // 받기
   getTitle: '친구 코드 넣기',
@@ -78,7 +79,7 @@ export const friends = {
   weeksAgo: n => n === 0 ? '이번 주에 만든 코드' : `${n}주 전에 만든 코드`,
   oldNote: n => `${n}주 전 러너예요. 지금은 능력치가 달라졌을 수 있어요.`,
   askNew: '새 코드 부탁하기',
-  askText: '러너 코드를 새로 만들어 보내 줄래? (runee 앱 > 대회 > 친구 러너 친선전 > 내 러너 코드 보내기)',
+  askText: '러너 코드를 새로 만들어 보내 줄래? (러니 앱 > 대회 > 친구 러너 친선전 > 내 러너 코드 보내기)',
   play: '친선전',
   rename: '이름 바꾸기',
   renameTitle: '친구 이름',

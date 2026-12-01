@@ -44,7 +44,7 @@ test('성장 요약은 두 엔진의 이유와 한도를 읽고 설정에 따라
     batteryLine: '',
     capSaved: '',
     hasCap: false,
-    capMessage: '오늘 성장은 여기까지예요. 달린 기록과 인증은 그대로 저장돼요. 성장 배터리는 내일 다시 채워져요.',
+    capMessage: '오늘 성장은 여기까지예요. 달린 기록과 인증은 그대로 저장돼요. 성장 여유는 내일 다시 채워져요.',
     distanceLine: null,
     exclusionLine: null,
     bondLine: null,

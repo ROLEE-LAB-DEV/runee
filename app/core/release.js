@@ -1,14 +1,16 @@
 // 출시 준비 값 (2026-11-24). 처리방침·약관 주소와 문의 메일은 사용자가 정해서 게시한 뒤 아래 빈 값을 채운다(빈 값이면 화면에 "준비 중"으로 보인다).
-import { RELEASE } from './release-flag.js';
 import * as native from './native.js';
+
+// 출시 빌드가 release-flag.js를 교체해도 같은 값을 쓴다.
+export const PAID_SHOP_OPEN = false;
 
 export const LEGAL = { privacyUrl: '', termsUrl: '', contactEmail: '' };
 
 /** 폰 앱이면 "이 폰", 브라우저면 "이 브라우저" */
 export const whereLabel = () => (native.isNative() ? '이 폰' : '이 브라우저');
 
-/** 출시 빌드에서 "땀방울 400 또는 상점(6,600원)" 같은 잠정 원화 안내를 뗀다 */
-export const moneyFree = (text, release = RELEASE) => (release ? String(text ?? '').replace(/\s*또는 상점\([\d,]+원\)/g, '') : text);
+/** 결제를 열기 전에는 "땀방울 400 또는 상점(6,600원)" 같은 원화 안내를 뗀다. */
+export const moneyFree = (text, hidePrices = !PAID_SHOP_OPEN) => (hidePrices ? String(text ?? '').replace(/\s*또는 상점\([\d,]+원\)/g, '') : text);
 
 /** 주소 열기: 폰 앱은 시스템 브라우저, 웹은 새 창. 주소가 비어 있으면 false */
 export function openLink(url) {

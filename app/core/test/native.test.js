@@ -190,14 +190,69 @@ test('플랫폼 이름으로 갈라지는 것: 영상 형식·저장 안내·건
   assert.equal(native.healthReadsHidden(android), false);
 });
 
-test('저장: 감싸기 안이면 공유 창으로 보내고 플랫폼별 안내를 돌려준다, 밖이면 null', async () => {
-  const plugins = { Filesystem: { writeFile: async o => ({ uri: 'u/' + o.path }) }, Share: { share: async () => ({}) } };
-  const a = await native.saveFile({ name: 'a.png' }, { env: fakeCapacitor(plugins).env, toBase64: async () => '' });
-  assert.equal(a.ok, true);
-  assert.match(a.hint, /저장할 곳/);
-  const i = await native.saveFile({ name: 'a.png' }, { env: iosEnv(plugins).env, toBase64: async () => '' });
-  assert.match(i.hint, /이미지 저장/);
-  assert.equal(await native.saveFile({ name: 'a.png' }, { env: {} }), null);
+const saveSharePlugins = {
+  Filesystem: { writeFile: async ({ path }) => ({ uri: `file:///cache/${path}` }) },
+  Share: { share: async () => ({}) },
+};
+
+test('안드로이드 갤러리 저장: 이미지와 영상 한 파일씩 보내고 초까지 파일 이름에 넣는다', async () => {
+  const { env, calls } = fakeCapacitor({
+    ...saveSharePlugins,
+    RuneeGallery: { saveToGallery: async () => ({ ok: true, uri: 'content://media/1' }) },
+  });
+  for (const [ext, type, mimeType] of [
+    ['png', 'image/png', 'image/png'],
+    ['gif', 'image/gif', 'image/gif'],
+    ['mp4', 'video/mp4;codecs=avc1.42e01e', 'video/mp4'],
+    ['webm', 'video/webm;codecs=vp9', 'video/webm'],
+  ]) {
+    calls.length = 0;
+    const file = new File([Uint8Array.of(137, 80, 78, 71)], `인증.${ext}`, { type });
+    const saved = await native.saveFile(file, {
+      env, toBase64: async value => Buffer.from(await value.arrayBuffer()).toString('base64'),
+    });
+    assert.deepEqual(saved, { ok: true, method: 'gallery', hint: '갤러리에 저장했어요' });
+    assert.equal(calls.length, 1);
+    const [[plugin, method, args]] = calls;
+    assert.equal(plugin, 'RuneeGallery');
+    assert.equal(method, 'saveToGallery');
+    assert.equal(args.mimeType, mimeType);
+    assert.equal(args.data, 'iVBORw==');
+    assert.match(args.fileName, new RegExp(`^인증-\\d{8}-\\d{6}\\.${ext}$`));
+  }
+});
+
+test('안드로이드 갤러리가 없거나 지원하지 않거나 저장에 실패하면 공유 창을 연다', async t => {
+  const file = new File(['인증'], '인증.png', { type: 'image/png' });
+  for (const [label, gallery] of [
+    ['플러그인 없음', {}],
+    ['구형 안드로이드', { RuneeGallery: { saveToGallery: async () => ({ supported: false }) } }],
+    ['저장 오류', { RuneeGallery: { saveToGallery: async () => { throw new Error('쓰기 실패'); } } }],
+  ]) {
+    await t.test(label, async () => {
+      const { env, calls } = fakeCapacitor({ ...saveSharePlugins, ...gallery });
+      if (!gallery.RuneeGallery) env.Capacitor.isPluginAvailable = name => name !== 'RuneeGallery';
+      const saved = await native.saveFile(file, { env, toBase64: async () => 'QUJD' });
+      assert.deepEqual(saved, { ok: true, method: 'share', hint: '공유 창에서 저장할 곳을 골라 주세요.' });
+      const methods = [...(gallery.RuneeGallery ? ['saveToGallery'] : []), 'writeFile', 'share'];
+      assert.deepEqual(calls.map(call => call[1]), methods);
+      assert.equal(calls.at(-2)[2].data, 'QUJD');
+    });
+  }
+});
+
+test('아이폰과 안드로이드 백업은 공유 창으로 보내고 웹은 내려받기로 돌려보낸다', async () => {
+  const ios = iosEnv(saveSharePlugins);
+  const png = { name: 'a.png', type: 'image/png' };
+  const saved = await native.saveFile(png, { env: ios.env, toBase64: async () => 'QUJD' });
+  assert.equal(saved.method, 'share');
+  assert.match(saved.hint, /이미지 저장/);
+  assert.deepEqual(ios.calls.map(call => call[1]), ['writeFile', 'share']);
+  const android = fakeCapacitor(saveSharePlugins);
+  const backup = { name: 'a.json', type: 'application/json' };
+  assert.equal((await native.saveFile(backup, { env: android.env, toBase64: async () => 'QUJD' })).method, 'share');
+  assert.deepEqual(android.calls.map(call => call[1]), ['writeFile', 'share']);
+  assert.equal(await native.saveFile(png, { env: {} }), null);
 });
 
 test('아이폰 건강: 과거 접근을 요청하지 않고, 허용 여부를 알 수 없으면 required가 null', async () => {

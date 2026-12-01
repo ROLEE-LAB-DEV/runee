@@ -1,5 +1,5 @@
 // 임시 계산 모듈. 게임 방의 engine/index.js가 생기면 그쪽이 우선이고, 없을 때만 이걸 쓴다.
-// 규칙(능력치 = 10 + 숙련 + 단련, 외형 문턱 4·10·20·30)만 맞춘 단순판이다. 정확한 성장 값이 아니다.
+// 성장 계산은 단순판이지만, 저장된 몸의 화면 값은 엔진과 같은 항목을 더한다.
 import { STAT_KEYS, STAGE_THRESHOLDS } from './labels.js';
 
 export function masteryAvg(body) {
@@ -17,7 +17,10 @@ export function nextThreshold(body) {
 }
 export function displayStats(body) {
   const out = {};
-  for (const k of STAT_KEYS) out[k] = 10 + (body?.mastery?.[k] || 0) + (body?.training?.[k] || 0);
+  for (const k of STAT_KEYS) {
+    out[k] = Math.min(100, 10 + (body?.start?.[k] ?? 0)
+      + ((body?.base ?? body?.mastery)?.[k] ?? 0) + (body?.training?.[k] ?? 0));
+  }
   return out;
 }
 export function applyRun(body, run) {

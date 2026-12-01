@@ -2,17 +2,28 @@
   color: var(--c-text);
 }
 
-.j4-page:has(.j4-map),
+.j4-page:has(> .j4-map-slot),
 .j4-share {
   margin-inline: calc(-1 * var(--page-x));
 }
 
-#screen:has(.j4-map, .j4-share) {
-  padding-top: 0;
+.rn-device:has(> .j4-share-footer) {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--safe-top);
+  background: var(--c-bg);
+}
+
+.rn-device:has(> .j4-share-footer) > .rn-screen {
+  position: relative;
+  inset: auto;
+  flex: 1;
+  min-height: 0;
 }
 
 #screen:has(.j4-share) {
-  background: var(--ink-900);
+  padding-top: var(--sp-5);
+  scroll-padding-top: 55dvh;
 }
 
 .j4-stack,
@@ -29,6 +40,8 @@
 .j4-result:empty {
   display: none;
 }
+
+.j4-growth-ready { margin-bottom: var(--sp-3); }
 
 .j4-heading {
   display: grid;
@@ -121,13 +134,6 @@
   cursor: grabbing;
 }
 
-.j4-map .j4-heading {
-  position: absolute;
-  inset: 0 0 auto;
-  padding: var(--sp-3) var(--page-x);
-  background: linear-gradient(var(--c-bg), transparent);
-}
-
 .j4-map-expand,
 .j4-map-exit {
   position: absolute;
@@ -140,7 +146,7 @@
   right: var(--page-x);
 }
 
-.j4-map-fullscreen :is(.j4-heading, .j4-map-expand) {
+.j4-map-fullscreen .j4-map-expand {
   display: none;
 }
 
@@ -190,9 +196,39 @@
   box-shadow: var(--sh-2);
 }
 
-.j4-add {
+.j4-run-start > :empty,
+.j4-run-start :is(.j4-stack, .j4-notice-stack):empty {
+  display: none;
+}
+
+.j4-run-secondary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.j4-run-secondary > .j4-watch-action {
+  grid-area: 1 / 1;
+  align-self: start;
+  z-index: 1;
+}
+
+.j4-run-secondary > .j4-more {
+  grid-area: 1 / 1 / 2 / -1;
+}
+
+.j4-run-secondary summary {
   display: flex;
-  justify-content: flex-end;
+  margin-inline-start: calc(50% + var(--sp-2) / 2);
+}
+
+.j4-run-secondary summary::-webkit-details-marker { display: none; }
+.j4-run-secondary details[open] summary .rn-icon { rotate: 180deg; }
+.j4-more-body { margin-top: var(--sp-2); }
+
+.j4-training-title { margin-bottom: var(--sp-2); }
+.j4-page:has(> .j4-map-slot) > :is(.j4-training-title, .j4-growth-ready) {
+  padding-inline: var(--page-x);
 }
 
 .j4-record {
@@ -364,8 +400,8 @@
 
 .j4-share {
   min-height: 100%;
-  background: var(--grad-night);
-  padding: var(--sp-3) var(--page-x) calc(100px + var(--safe-bottom));
+  background: var(--c-bg);
+  padding-inline: var(--page-x);
 }
 
 .j4-option {
@@ -391,91 +427,129 @@
   border-radius: var(--r-sm);
 }
 
+/* 스크롤은 미리보기 아래에서 이어지고, 가리기 줄도 미리보기와 함께 남는다. */
 .j4-preview {
-  align-items: center;
+  --j4-preview-height: clamp(88px, calc(55dvh - 76px), 400px);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-1);
+  padding-block: 0 var(--sp-2);
+  background: var(--c-bg);
   text-align: center;
 }
 
-.j4-preview canvas {
+.j4-preview:has(.j4-playback:not([hidden])) {
+  --j4-preview-height: clamp(76px, calc(55dvh - 124px), 360px);
+}
+
+.j4-preview-stage {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.j4-preview-canvas {
+  --j4-ratio: .5625;
+  position: relative;
+  width: min(100%, calc(var(--j4-preview-height) * var(--j4-ratio)));
+}
+
+.j4-preview-canvas > canvas {
   display: block;
-  width: min(100%, 240px);
+  width: 100%;
   height: auto;
-  border-radius: var(--r-lg);
-  box-shadow: var(--sh-3);
+  aspect-ratio: var(--j4-ratio);
+  border-radius: var(--r-md);
+  box-shadow: var(--sh-2);
+  touch-action: pan-y pinch-zoom;
 }
 
-.j4-preview canvas[hidden],
-.j4-stickers[hidden] {
-  display: none;
-}
-
-.j4-preview > canvas {
+.j4-preview-drag {
+  position: absolute;
   touch-action: none;
   cursor: grab;
 }
 
-.j4-preview > canvas:active {
+.j4-preview-drag:active {
   cursor: grabbing;
 }
 
-.j4-edit-tools {
-  width: min(100%, 400px);
-}
-
-.j4-edit-history,
-.j4-edit-nudges {
+.j4-panel-rail,
+.j4-panel-dots {
   display: flex;
-  gap: 4px;
+  align-items: center;
 }
 
-.j4-edit-history {
-  width: min(100%, 240px);
-  justify-content: flex-end;
+.j4-panel-rail {
+  gap: var(--sp-2);
+  font-size: .75rem;
+  color: var(--c-text);
 }
 
-.j4-edit-tools .rn-chips,
-.j4-edit-nudges {
-  justify-content: center;
-}
-
-.j4-edit-nudges {
-  margin-top: 4px;
-}
-
-.j4-edit-nudges .rn-chip {
-  padding-inline: 6px;
+.j4-panel-rail > span {
   white-space: nowrap;
 }
 
-.j4-edit-nudges [aria-label] {
-  min-width: 34px;
+.j4-panel-dots > button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 24px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
 }
 
-.j4-lockup-tools > .rn-chip {
-  justify-self: start;
+.j4-panel-dots > button::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
 }
 
-.j4-share .j4-stack[hidden],
-.j4-share [data-number][hidden],
-.j4-edit-tools[hidden],
-.j4-edit-tools [hidden],
-.j4-sticker-tools [hidden],
-.j4-skins > [hidden] {
+.j4-panel-dots > button[aria-pressed="true"]::before {
+  background: currentColor;
+}
+
+.j4-undo {
+  position: absolute;
+  top: var(--sp-1);
+  right: var(--sp-1);
+  min-height: 36px;
+  padding-inline: var(--sp-2);
+  background: var(--c-surface);
+}
+
+.j4-share [hidden],
+.j4-share-footer [hidden] {
   display: none;
 }
 
 .j4-stickers {
   display: grid;
-  width: min(100%, 290px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
   gap: var(--sp-2);
+  padding-top: 42px;
 }
 
 .j4-sticker {
   display: grid;
-  justify-items: center;
-  gap: var(--sp-2);
+  grid-template-rows: minmax(0, 1fr) auto;
+  place-items: center;
+  min-width: 0;
+  height: clamp(82px, calc(55dvh - 158px), 214px);
+  gap: var(--sp-1);
   margin: 0;
-  padding: var(--sp-3);
+  padding: var(--sp-2);
   border: 2px solid transparent;
   border-radius: var(--r-md);
   color: #faf8f3;
@@ -493,66 +567,64 @@
   box-shadow: 0 0 0 2px #a8e7de;
 }
 
+.j4-sticker > span:first-child {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+
 .j4-sticker canvas {
+  position: absolute;
+  inset: 0;
+  margin: auto;
   width: auto;
+  height: auto;
   max-width: 100%;
-  max-height: 142px;
+  max-height: 100%;
   object-fit: contain;
-  border-radius: 0;
-  box-shadow: none;
 }
 
-.j4-sticker-hint {
-  text-align: center;
+.j4-share .rn-chips {
+  flex-wrap: wrap;
+  overflow: visible;
 }
 
-.j4-still-controls {
-  width: min(100%, 400px);
-  text-align: left;
+.j4-share .rn-chip {
+  max-width: 100%;
+  white-space: normal;
 }
 
-.j4-still-controls[hidden] {
-  display: none;
-}
-
-.j4-still-row,
-.j4-title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
-
-.j4-still-row {
+.j4-formats .rn-chip {
+  flex: 1;
   justify-content: center;
+  padding-inline: var(--sp-2);
 }
 
-.j4-still-row :is(.rn-chips, .rn-chip) {
-  flex-wrap: nowrap;
-  white-space: nowrap;
-}
-
-.j4-still-row .rn-chips {
-  padding-bottom: 0;
+.j4-share .rn-chip[aria-disabled="true"] {
+  opacity: .48;
 }
 
 .j4-title-input {
   display: grid;
-  flex: 1;
-  min-width: 0;
   gap: var(--sp-1);
   font-size: var(--fs-13);
+  font-weight: var(--fw-bold);
+}
+
+.j4-title-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
 }
 
 .j4-title-input input {
   width: 100%;
   max-width: 100%;
-}
-
-.j4-title-row .j4-option {
-  align-self: end;
-  gap: var(--sp-2);
-  white-space: nowrap;
-  font-size: var(--fs-13);
 }
 
 .j4-privacy-link {
@@ -568,8 +640,24 @@
   cursor: pointer;
 }
 
-.j4-privacy-link.is-muted {
-  color: var(--c-text-3);
+.j4-sticker-route {
+  line-height: 1.35;
+  color: var(--c-primary-ink);
+}
+
+.j4-suggest {
+  align-self: center;
+  max-width: 100%;
+  min-height: var(--tap-min);
+  padding-inline: var(--sp-2);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-primary-ink);
+  font: inherit;
+  font-size: var(--fs-sm, 13px);
+  line-height: 1.35;
+  cursor: pointer;
 }
 
 .j4-scene-bubble {
@@ -630,13 +718,7 @@
 }
 
 .j4-confirm {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  width: min(100%, 280px);
-  min-height: var(--tap-min);
   cursor: pointer;
-  text-align: left;
 }
 
 .j4-confirm input,
@@ -674,11 +756,7 @@ body[data-immersive="1"] .j4-dev-device .j4-dev-nav {
   padding-bottom: var(--sp-6);
 }
 
-.j4-import-list .rn-item {
-  padding-inline: 0;
-}
-
-.j4-import-list input[type="file"] {
+.j4-more input[type="file"] {
   max-width: 100%;
 }
 
@@ -686,17 +764,42 @@ body[data-immersive="1"] .j4-dev-device .j4-dev-nav {
   justify-content: center;
 }
 
-.j4-share-controls {
-  gap: var(--sp-2);
-}
-
-.j4-share-controls .j4-option {
-  padding-inline: var(--sp-3);
+.j4-share-more {
+  border: 1px solid var(--c-line-strong);
   border-radius: var(--r-md);
   background: var(--c-surface);
 }
 
-.j4-share-controls > .rn-btn {
+.j4-share-more > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--tap-min);
+  padding: var(--sp-2) var(--sp-3);
+  cursor: pointer;
+  font-weight: var(--fw-bold);
+  list-style: none;
+}
+
+.j4-share-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.j4-share-more > summary::after {
+  content: '▾' / '';
+}
+
+.j4-share-more[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.j4-share-controls {
+  gap: var(--sp-4);
+  padding: var(--sp-2) var(--sp-3) var(--sp-3);
+}
+
+.j4-share-controls > :is(.rn-btn, .rn-chip),
+.j4-lockup-tools > .rn-chip {
   align-self: flex-start;
 }
 
@@ -707,6 +810,7 @@ body[data-immersive="1"] .j4-dev-device .j4-dev-nav {
   max-width: none;
   margin: 0 auto;
   border: 0;
+  background: var(--c-surface);
   color: var(--c-text);
 }
 
@@ -715,14 +819,13 @@ body[data-immersive="1"] .j4-dev-device .j4-dev-nav {
 }
 
 .j4-share-footer {
-  position: absolute;
-  inset: auto 0 0;
-  z-index: var(--z-tabbar);
+  flex: none;
   background: var(--c-bg);
 }
 
 .j4-share-footer .rn-cta {
   position: static;
+  padding-bottom: calc(var(--sp-4) + var(--safe-bottom));
 }
 
 .j4-share-footer :is(.j4-working[hidden], p:empty) {
@@ -733,12 +836,8 @@ body[data-immersive="1"] .j4-dev-device .j4-dev-nav {
   padding: var(--sp-1) var(--page-x);
 }
 
-.j4-share-footer .j4-working + p:not(:empty) {
-  padding-bottom: var(--sp-2);
-}
-
-.rn-device:has(.j4-share-footer .j4-working:not([hidden])) .j4-share {
-  padding-bottom: calc(170px + var(--safe-bottom));
+.j4-share-footer p {
+  margin: 0;
 }
 
 .j4-share > .j4-share-footer {

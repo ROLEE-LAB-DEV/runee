@@ -32,12 +32,13 @@ export function resultText(result, onboarded) {
 }
 
 /** 카드 안쪽 내용(요소 배열). h·button은 ctx.ui의 것 */
-export function healthImportBody(ctx, { signal } = {}) {
+export function healthImportBody(ctx, { signal, actionLabel, actionClass = 'primary' } = {}) {
   const { h, button, soon } = ctx.ui;
   if (ageGate(ctx.store.get('profile')) === 'under') return [h('p', { class: 'rn-item__sub' }, AGE.underHealth)];
   if (!native.isNative()) return [h('p', { class: 'rn-item__sub' }, HEALTH_COPY.intro), soon(HEALTH_COPY.webSoon)];
   const status = h('p', { class: 'rn-item__sub', role: 'status', 'aria-live': 'polite' });
-  const go = button(ctx.store.get('app')?.onboarded ? HEALTH_COPY.button : HEALTH_COPY.buttonBaseline, async () => {
+  const label = actionLabel ?? (ctx.store.get('app')?.onboarded ? HEALTH_COPY.button : HEALTH_COPY.buttonBaseline);
+  const go = button(label, async () => {
     if (go.disabled) return;
     go.disabled = true;
     status.textContent = HEALTH_COPY.working;
@@ -51,6 +52,6 @@ export function healthImportBody(ctx, { signal } = {}) {
     } finally {
       go.disabled = false;
     }
-  }, 'primary');
+  }, actionClass);
   return [h('p', { class: 'rn-item__sub' }, HEALTH_COPY.intro), h('p', { class: 'rn-item__sub' }, HEALTH_COPY.baselineRule), go, status];
 }

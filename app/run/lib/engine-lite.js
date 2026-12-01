@@ -1,3 +1,4 @@
+import { displayStats as bodyStats } from '../../core/engine-lite.js';
 ﻿// 임시 계산, 게임 방 engine으로 교체
 const STATS = ['cardio', 'tempo', 'endurance', 'sprint', 'legs'];
 const DAY_LIMIT_SEC = 3600;
@@ -63,8 +64,8 @@ export function applyRun(body = { condition: 50 }, run, recentRuns = []) {
 }
 
 export function displayStats(body) {
-  const stats = Object.fromEntries(STATS.map((stat) => [stat, round(10 +
-    (body.mastery?.[stat] ?? 0) + (body.training?.[stat] ?? 0))]));
+  const values = bodyStats(body);
+  const stats = Object.fromEntries(STATS.map((stat) => [stat, round(values[stat])]));
   const average = STATS.reduce((sum, stat) => sum + stats[stat], 0) / STATS.length;
   return { ...stats, average: round(average) };
 }

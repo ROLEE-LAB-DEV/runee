@@ -8,16 +8,14 @@ import { track as TRACK } from '../../copy/track.js';
 const read = f => readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8');
 const index = read('../index.js');
 
-test('달리기 탭: "워치 기록 가져오기"와 "이 폰으로 기록하기"가 먼저, 견본·파일 가져오기는 "더 보기" 안에 있다', () => {
-  const layout = index.slice(index.indexOf("const samplePicker = card("));
-  const watch = layout.indexOf('TRACK.watchTitle'), phone = layout.indexOf('TRACK.phoneTitle'), more = layout.indexOf('TRACK.moreTitle');
-  assert.ok(watch > 0 && phone > watch, '워치 → 폰 순서');
-  assert.ok(layout.indexOf('<details') < 0 && layout.indexOf("h('details'") > 0);
-  const detailsAt = layout.indexOf("h('details'");
-  assert.ok(detailsAt < watch, 'details 정의가 있고');
-  // 견본·파일은 details 안(정의)에 들어 있고, 화면에는 details가 맨 끝에 놓인다
-  assert.ok(layout.includes("recovery, status,") && /\n    more\);\n\}/.test(layout));
-  assert.ok(layout.includes("h('h3', { class: 'rn-item__title' }, 'GPX 파일 불러오기')") && layout.includes('samplePicker,'));
+test('달리기 탭: 시작·워치 가져오기 아래의 더 보기에 견본과 파일을 둔다', () => {
+  const layout = index.slice(index.indexOf("const samplePicker = card("), index.indexOf('function routePrivacyMessage('));
+  const more = layout.slice(layout.indexOf("h('details'"), layout.indexOf('const startControls'));
+  assert.ok(more.includes('TRACK.moreTitle') && more.includes('TRACK.moreHint'));
+  assert.ok(more.includes('samplePicker,') && more.includes('TRACK.fileTitle'));
+  assert.match(TRACK.fileTitle, /GPX·CSV/);
+  assert.match(layout, /j4-run-secondary' \}, watch, more\)/);
+  assert.match(layout, /card\(\.\.\.startControls, hint\), status, watch, more\);/);
   assert.ok(TRACK.moreHint.includes('견본') && TRACK.moreHint.includes('GPX'));
 });
 

@@ -1,4 +1,6 @@
 // 앱의 뼈대: 화면 이동(navigate), 화면 끼우기(mount), 아래 탭, ctx 만들기.
+import * as native from './native.js';
+import { installNavigation } from './navigation.js';
 import { store } from './store.js';
 import { EMPTY_STATE } from './sample.js';
 import { ROUTES } from './labels.js';
@@ -34,7 +36,8 @@ import * as giftCopy from './gift-copy.js';
 import * as ladderSeen from './ladder-seen.js';
 import { openGifts as openGiftSheetUi, giftCard } from '../screens/gift-sheet.js';
 import * as growthProfile from './growth-profile.js';
-import { engineRuns } from './run-eligibility.js';
+import { weekCopy as copyWeekStamps, weekStamps } from './record-summary.js';
+import { engineRuns, isSampleRun, isWaitingRun } from './run-eligibility.js';
 import { engineOptions, cleanBody, isBodyV2, rebuildStoredBody, stageWithFloor } from './growth-profile.js';
 import { migrate as migrateStore } from './migrate.js';
 import { restoreBackup } from './backup.js';
@@ -56,7 +59,7 @@ export const TABS = [
   { id: 'character', label: '캐릭터', to: 'growth', routes: ['growth', 'wardrobe', 'goals', 'shop'], icon: 'user' },
   { id: 'run', label: '달리기', to: 'run', routes: ['run', 'share'], icon: 'run', center: true },
   { id: 'contests', label: '대회', to: 'contests', routes: ['contests', 'event', 'battle', 'friends'], icon: 'trophy' },
-  { id: 'records', label: '내 기록', to: 'records', routes: ['records', 'settings'], icon: 'records' },
+  { id: 'records', label: '내 기록', to: 'records', routes: ['records'], icon: 'records' },
 ];
 // 캐릭터 탭 안의 윗줄
 const CHAR_SUBNAV = [['growth', '성장'], ['wardrobe', '꾸미기'], ['goals', '목표'], ['shop', '상점']];
@@ -68,11 +71,10 @@ let renderToken = 0;
 const scrollMemo = new Map();
 const uiMemo = new Map();
 let lastKey = null;
-let viaBack = false;
-if (typeof window !== 'undefined') window.addEventListener('popstate', () => { viaBack = true; setTimeout(() => { viaBack = false; }, 400); });
-function restoreScroll(el, y) {
+let navigation;
+function restoreScroll(el, y, token) {
   if (!(y > 0)) return;
-  const apply = () => { el.scrollTop = y; };
+  const apply = () => { if (token === renderToken) el.scrollTop = y; };
   apply();
   requestAnimationFrame(() => { apply(); requestAnimationFrame(apply); });   // 그림·목록이 늦게 채워져도 같은 자리로
   setTimeout(apply, 250);
@@ -115,19 +117,32 @@ function parseHash() {
   for (const [k, v] of new URLSearchParams(query)) params[k] = v;
   return { route: route || 'home', params };
 }
-let enterNext = false;   // 다음 화면 그리기에 떠오르는 움직임을 붙일지
 function navigate(route, params = {}, opts = {}) {
-  enterNext = !opts.quiet;
   const q = new URLSearchParams(params).toString();
   const next = `#/${route}${q ? '?' + q : ''}`;
-  if (location.hash === next) { render(); return; }
-  location.hash = next;
+  if (route === 'settings' && ctx?.route !== 'settings') {
+    const parentTab = TABS.find(tab => tab.routes.includes(ctx?.route))?.id ?? null;
+    return navigation.navigate(next, { ...opts, parentTab });
+  }
+  return navigation.navigate(next, opts);
+}
+
+function back() {
+  navigation.back();
+}
+
+async function nativeBack() {
+  if (native.platform() !== 'android' || globalThis.Capacitor?.isPluginAvailable?.('App') === false) return;
+  try {
+    const { api } = await native.getPlugin('App');
+    await api?.addListener?.('backButton', () => navigation.back({ native: true }));
+  } catch { /* 현재 안드로이드의 MainActivity에서 WebView 뒤로 가기를 처리한다. */ }
 }
 
 // ───── ctx 만들기 ─────
 function buildCtx(route, params) {
   return {
-    store, navigate, route, params,
+    store, navigate, back, route, params,
     /** 고른 탭·필터를 이 화면에 기억한다: memo.get('tab', 기본값), memo.set('tab', 값) */
     memo: { get: (name, fallback) => uiMemo.get(route + ':' + name) ?? fallback, set: (name, value) => uiMemo.set(route + ':' + name, value) },
     character: shared.character,
@@ -241,7 +256,7 @@ function petItems() {
 function stageNow() { return stageWithFloor(shared.engine, store.get('body'), store.get('character')); }
 
 /** 반영을 기다리는 기록(계산이 실패한 것) */
-function pendingRuns() { return (store.get('runs', []) || []).filter(r => r.pending && !r.applied && !r.past); }
+function pendingRuns() { return (store.get('runs', []) || []).filter(r => r.pending && isWaitingRun(r)); }
 
 function isCollectionSkin(id) {
   return id === medalsLib.COLLECTION_SKIN.id && Boolean(store.get('medals')?.collection?.['10']);
@@ -355,10 +370,7 @@ function pickLine() {
 
 /** 이번 주 7칸을 글자로: 달린 날은 🟧, 안 달린 날은 ⬜(빨강·엑스 없음). 날짜·장소·거리는 넣지 않는다. */
 function weekCopy() {
-  const mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
-  const days = new Set((store.get('runs', []) || []).filter(r => r.source !== 'manual').map(r => new Date(r.startedAt).toDateString()));
-  const cells = Array.from({ length: 7 }, (_, i) => { const d = new Date(mon); d.setDate(d.getDate() + i); return days.has(d.toDateString()); });
-  return `${cells.map(x => (x ? '🟧' : '⬜')).join('')} runee ${cells.filter(Boolean).length}일`;
+  return copyWeekStamps(weekStamps(store.get('runs', []) || []));
 }
 
 function growthBattery() {
@@ -367,7 +379,7 @@ function growthBattery() {
 }
 /** 주 단위 이어 달리기: { current, best, totalWeeks, thisWeekRan } (엔진 우선, 없으면 간이 계산) */
 function weeklyStreak() {
-  const runs = store.get('runs', []) || [];
+  const runs = (store.get('runs', []) || []).filter(run => !isSampleRun(run));
   try { if (shared.status.engine === 'real' && shared.engine.weeklyStreak) return shared.engine.weeklyStreak(runs, { now: new Date().toISOString() }); } catch (e) { /* 아래 간이 계산 */ }
   const cur = labels.weeksStreak(runs); return { current: cur, best: cur, totalWeeks: cur, thisWeekRan: false };
 }
@@ -376,7 +388,7 @@ function weeklyStreak() {
 const $screen = () => document.getElementById('screen');
 const $tabs = () => document.getElementById('tabs');
 
-async function render() {
+async function render({ back: viaBack = false, resetScroll = false, quiet = true } = {}) {
   const token = ++renderToken;
   const { route: asked, params } = parseHash();
   let route = ROUTES[asked] ? asked : 'home';
@@ -385,14 +397,13 @@ async function render() {
   if (!onboarded && route !== 'onboarding' && route !== 'settings') route = 'onboarding';
   if (onboarded && route === 'onboarding' && params.redo !== '1') route = 'home';
 
+  ui.closeSheets();
   if (current?.unmount) { try { current.unmount(); } catch (e) { console.error(e); } }
   current = null;
-  document.querySelectorAll('#device .rn-sheet, #device .rn-scrim').forEach(n => n.remove()); // 열려 있던 시트 닫기
   const el = $screen();
   const key = location.hash || '#/home';
   if (lastKey) scrollMemo.set(lastKey, el.scrollTop);
-  const wantScroll = key === lastKey ? scrollMemo.get(key) : viaBack ? scrollMemo.get(key) : 0;   // 같은 화면 다시 그리기·뒤로 가기만 자리를 돌려준다
-  viaBack = false;
+  const wantScroll = !resetScroll && (key === lastKey || viaBack) ? scrollMemo.get(key) : 0;
   lastKey = key;
   el.innerHTML = '';
   el.scrollTop = 0;
@@ -409,8 +420,7 @@ async function render() {
     el.append(h('nav', { class: 'rn-seg rn-subnav', 'aria-label': '캐릭터 메뉴' },
       CHAR_SUBNAV.map(([r, label]) => h('button', { type: 'button', class: 'rn-seg__item', 'aria-selected': r === route ? 'true' : 'false', 'aria-current': r === route ? 'page' : null, onclick: () => navigate(r) }, label))));
   }
-  if (enterNext && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) holder.classList.add('rn-enter');
-  enterNext = false;
+  if (!quiet && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) holder.classList.add('rn-enter');
   el.append(holder);
 
   try {
@@ -426,7 +436,7 @@ async function render() {
       current = mod.mount(holder, ctx) || null;
     }
     afterMount(holder, route);
-    restoreScroll(el, wantScroll);
+    restoreScroll(el, wantScroll, token);
     // 기존 이용자: 나이(생년월일)를 다음 실행 때 한 번만 묻는다. 답하기 전까지는 러너 코드·친선전만 닫힌다.
     if (route === 'home') { try { askBirthOnce(ctx); } catch (e) { console.warn('[나이 확인]', e); } }
   } catch (e) {
@@ -439,7 +449,7 @@ async function render() {
 /** 접근성 마무리: 화면에 제목(h1)이 없으면 읽어 주기용 제목을 붙이고, 이름 없는 그림(canvas)은 장식으로 숨기고, 창 제목을 바꾼다. */
 function afterMount(holder, route) {
   try {
-    document.title = (ROUTES[route] ? ROUTES[route] + ' · ' : '') + 'runee';
+    document.title = (ROUTES[route] ? ROUTES[route] + ' · ' : '') + '러니';
     if (!holder.querySelector('h1') && ROUTES[route]) holder.prepend(h('h1', { class: 'rn-sr' }, ROUTES[route]));
     const mark = () => holder.querySelectorAll('canvas:not([role]):not([aria-hidden])').forEach(c => c.setAttribute('aria-hidden', 'true'));
     mark();
@@ -454,9 +464,9 @@ function drawTabs(route, onboarded) {
   bar.hidden = !onboarded || route === 'onboarding';
   bar.innerHTML = '';
   for (const t of TABS) {
-    const on = t.routes.includes(route);
+    const on = route === 'settings' ? t.id === navigation.tab() : t.routes.includes(route);
     const ico = h('i', { class: `rn-icon rn-i-${t.icon}`, 'aria-hidden': 'true' });
-    bar.append(h('button', { type: 'button', class: 'rn-tab' + (t.center ? ' rn-tab--center' : ''), 'aria-current': on ? 'page' : null, onclick: () => navigate(t.to, {}, { quiet: true }) },
+    bar.append(h('button', { type: 'button', class: 'rn-tab' + (t.center ? ' rn-tab--center' : ''), 'aria-current': on ? 'page' : null, onclick: () => navigate(t.to, {}, { tab: t.id }) },
       t.center ? h('span', { class: 'rn-tab__bubble' }, ico) : ico,
       h('span', {}, t.label)));
   }
@@ -513,7 +523,20 @@ export async function start() {
   try { walletLib.make(store).normalize(); retryPending(); settleOnStart(store, new Date(), shared.status.engine === 'real' ? shared.engine : null); } catch (e) { console.warn('[start] 정산 실패', e); }
   // 다른 방의 파일이 나중에 생겼는지도 슬롯 이동 때마다 다시 확인한다.
   // 달리기·대결 모듈은 그 화면을 열 때 불러온다(처음 열 때 받는 파일을 줄이려고 여기서 미리 받지 않는다). 설정의 연결 상태는 ctx.refreshModuleStatus가 그때 확인한다.
-  window.addEventListener('hashchange', render);
+  const platform = native.platform();
+  navigation = installNavigation({
+    browser: window, web: platform === 'web', render, layer: ui.topLayer, closeLayer: ui.closeLayer,
+    exit: () => native.getPlugin('App').then(({ api }) => api?.exitApp?.()).catch(() => {}),
+  });
+  const layerSelector = 'dialog[open], .rn-sheet[role="dialog"], .j4-more[open]';
+  const layerIn = node => node.matches?.(layerSelector) || node.querySelector?.(layerSelector);
+  const layers = new MutationObserver(records => {
+    const changed = records.some(record => record.type === 'attributes' ? record.target.matches('dialog, .j4-more')
+      : [...record.addedNodes, ...record.removedNodes].some(layerIn));
+    if (changed) navigation.syncLayer();
+  });
+  layers.observe(document.getElementById('device'), { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
+  void nativeBack();
   music.install(store);
   installSoundUnlock(document, music.unlock); // 첫 입력에서 효과음과 웹 배경음악을 깨운다
   installTapSounds(document, () => store.get('settings')); // 버튼 소리(효과음 설정을 따른다)

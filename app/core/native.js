@@ -11,6 +11,8 @@
 //   native.platform() / native.videoFormats() / native.saveFile()   (플랫폼 이름으로 갈라지는 코드는 이 파일에만 둔다)
 // 건강 기록 읽기는 core/health.js, 이 파일의 getPlugin을 써서 같은 방식으로 붙는다
 
+import { SAVE_HINT } from '../copy/share.js';
+
 const cache = new Map();
 
 function cap(env) { return env?.Capacitor ?? globalThis.Capacitor ?? null; }
@@ -167,14 +169,32 @@ export function healthStoreName(env) {
   return platform(env) === 'ios' ? '건강 앱' : '헬스 커넥트';
 }
 
-/**
- * 인증 파일 저장. 폰 앱의 웹뷰는 `<a download>`가 안 되므로 공유 창으로 보낸다(안드로이드: 공유 창의 "저장",
- * 아이폰: "이미지 저장"·"파일에 저장"). 반환: { ok, hint } | null(감싸기 밖이라 웹 방식으로 하라는 뜻)
- */
-export async function saveFile(file, { title, text, env, toBase64: encode } = {}) {
-  const out = await shareFiles([file], { title, text, env, ...(encode && { toBase64: encode }) });
+const galleryTypes = new Set(['image/png', 'image/gif', 'video/mp4', 'video/webm']);
+
+function galleryFileName(name) {
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
+  return safeName(name).replace(/(\.[^.]+)$|$/, `-${stamp}$1`);
+}
+
+/** 폰에서 파일을 저장한다. 반환: { ok, method: 'gallery' | 'share', hint } | null(웹 내려받기 안내) */
+export async function saveFile(file, { title, text, env, toBase64: encode = toBase64 } = {}) {
+  const os = platform(env);
+  const mimeType = file.type?.split(';')[0];
+  let data;
+  if (os === 'android' && galleryTypes.has(mimeType)) {
+    try {
+      const { api } = await getPlugin('RuneeGallery', env);
+      if (api && cap(env)?.isPluginAvailable?.('RuneeGallery') !== false) {
+        data = await encode(file);
+        const saved = await api.saveToGallery({ data, fileName: galleryFileName(file.name), mimeType });
+        if (saved?.ok === true && saved.supported !== false) return { ok: true, method: 'gallery', hint: SAVE_HINT.gallery };
+      }
+    } catch { /* 저장을 마치지 못하면 공유 창을 연다. */ }
+  }
+  // 아이폰은 나중에 사진 보관함 저장을 연결할 자리다. 지금은 공유 창을 연다.
+  const out = await shareFiles([file], { title, text, env, toBase64: value => data ?? encode(value) });
   if (!out) return null;
-  return { ok: out.ok, hint: platform(env) === 'ios' ? '공유 창에서 "이미지 저장"이나 "파일에 저장"을 골라 주세요.' : '공유 창에서 저장할 곳을 골라 주세요.' };
+  return { ok: out.ok, method: 'share', hint: os === 'ios' ? SAVE_HINT.iosShare : SAVE_HINT.share };
 }
 
 /**

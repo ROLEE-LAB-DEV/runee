@@ -1,12 +1,12 @@
 import * as features from '../core/features.js';
 import { isWearable, previewLook } from './look-preview.js';
 import { look as LOOK } from '../copy/look.js';
-import { RELEASE } from '../core/release-flag.js';
+import { PAID_SHOP_OPEN } from '../core/release.js';
 import { outfitCards } from './outfit-cards.js';
 import { noteSetTap, noteSweatBuy } from '../core/trial-stats.js';
 export function mount(container, ctx) {
-  const { catalog, labels, navigate, store, toast, ui, wallet } = ctx;
-  const { badge, button, card, h, icon, info, INFO, itemImg, loadCss, note, sheet, soon } = ui;
+  const { catalog, labels, store, toast, ui, wallet } = ctx;
+  const { badge, button, card, h, icon, info, INFO, itemImg, loadCss, sheet, soon } = ui;
   const { money, sweat, performance, notSold, later } = catalog.SHOP;
   loadCss(import.meta.url, 'shop.css');
 
@@ -114,7 +114,7 @@ export function mount(container, ctx) {
 
   /**
    * 같은 상품은 카드 하나: 원화 목록과 땀방울 목록에 같은 상품(같은 id, 또는 같은 이름·갈래)이 따로 있으면 하나로 합친다(사용자 편의 묶음, 2026-11-24).
-   * 값은 두 개를 함께 보인다("6,600원 · 땀방울 400"). 출시 빌드(RELEASE)에서는 원화를 숨기고 카드는 그대로 하나다. 살 수 있는 길은 땀방울뿐이다.
+   * 원화 안내는 결제를 열 때 표시한다. 땀방울 가격은 지금 살 수 있는 상품에만 보인다.
    */
   function mergedProducts() {
     const byKey = new Map();
@@ -135,8 +135,8 @@ export function mount(container, ctx) {
 
   function priceLine(product) {
     const parts = [];
-    if (!RELEASE && product.moneyPrice !== undefined) parts.push(h('span', { class: 'rn-num' }, labels.won(product.moneyPrice)));
-    if (product.sweatPrice !== undefined) parts.push(coin(product.sweatPrice));
+    if (PAID_SHOP_OPEN && product.moneyPrice !== undefined) parts.push(h('span', { class: 'rn-num' }, labels.won(product.moneyPrice)));
+    if (!product.later && product.sweatPrice !== undefined) parts.push(coin(product.sweatPrice));
     return h('div', { class: 'rn-shop__price' }, ...parts.flatMap((part, index) => (index ? [' / ', part] : [part])));
   }
 
@@ -144,9 +144,8 @@ export function mount(container, ctx) {
     const item = catalog.itemById(product.id) ?? product;
     const applyable = owned && SKIN_KIND(product.id) !== undefined && isSkinProduct(product.id);
     const buy = applyable ? button(LOOK.shape.applyLast, () => applyToLast(product), 'soft block')
-      : button(owned ? '가졌어요' : product.later ? '준비 중' : '사기', () => buyWithSweat(product), 'soft block');
-    buy.setAttribute('aria-label', `${product.name} ${buy.textContent}`);
-    buy.disabled = !applyable && (owned || Boolean(product.later));
+      : product.later || owned ? null : button(LOOK.buy, () => buyWithSweat(product), 'soft block');
+    if (buy) buy.setAttribute('aria-label', `${product.name} ${buy.textContent}`);
 
     return h('article', { class: 'rn-card rn-card--flat rn-shop__product' },
       h('div', { class: 'rn-slot rn-shop__art', 'aria-hidden': 'true' }, itemImg(item)),
@@ -154,7 +153,7 @@ export function mount(container, ctx) {
       priceLine(product),
       owned || product.later ? h('div', { class: 'rn-shop__badges' },
         owned ? badge('가지고 있어요', 'accent') : null,
-        product.later ? soon('나중에') : null) : null,
+        product.later && !owned ? soon() : null) : null,
       h('div', { class: 'rn-shop__product-action' },
         SKIN_KIND(product.id) ? button('미리보기', () => previewSkin(product, owned), 'ghost block') : null,
         isWearable(item) ? button(LOOK.previewButton, () => {
@@ -171,8 +170,9 @@ export function mount(container, ctx) {
   const balance = h('div', { 'aria-live': 'polite' });
   const fullNotice = h('p', { class: 'rn-sub rn-shop__full', role: 'status' });
   const sweatGrid = h('div', { class: 'rn-grid-2 rn-shop__grid' });
+  const laterGrid = h('div', { class: 'rn-grid-2 rn-shop__grid' });
   const productOf = item => mergedProducts().find(product => product.ids.includes(item.id));
-  const outfits = outfitCards(ctx, {
+  const outfitOptions = {
     mode: 'shop',
     priceNode: item => { const product = productOf(item); return product ? priceLine(product) : null; },
     onBuy: item => { const product = productOf(item); if (product) buyWithSweat({ ...product, id: item.id }); },
@@ -184,7 +184,11 @@ export function mount(container, ctx) {
         : [{ label: LOOK.close }] });
     },
     onSetTap: set => openSetSoon(set),
-  });
+  };
+  const comingOutfit = (item, owned) => !PAID_SHOP_OPEN && !owned && catalog.acquireOf(item).kind === 'set';
+  const outfits = outfitCards(ctx, { ...outfitOptions, visible: (item, owned) => !comingOutfit(item, owned) });
+  const laterOutfits = outfitCards(ctx, { ...outfitOptions, visible: comingOutfit });
+  const refreshOutfits = () => { outfits.refresh(); laterOutfits.refresh(); };
 
 
   function updateBalance() {
@@ -197,8 +201,11 @@ export function mount(container, ctx) {
     const ownedIds = new Set(inventory().map(item => item?.id));
     const phase2 = features.petsPhase2(store);   // 2차 상품(phase: 2)은 기능 스위치가 켜졌을 때만
     const list = mergedProducts().filter(product => !product.id.startsWith('outfit-') && (product.phase !== 2 || phase2) && !(product.hidden && !product.ids.some(id => ownedIds.has(id))));
-    outfits.refresh();
-    sweatGrid.replaceChildren(...list.map(product => productCard(product, product.ids.some(id => ownedIds.has(id)))));
+    refreshOutfits();
+    const isOwned = product => product.ids.some(id => ownedIds.has(id));
+    const isComing = product => product.later && !isOwned(product);
+    sweatGrid.replaceChildren(...list.filter(product => !isComing(product)).map(product => productCard(product, isOwned(product))));
+    laterGrid.replaceChildren(...list.filter(isComing).map(product => productCard(product, false)));
   }
 
   page.append(
@@ -214,24 +221,24 @@ export function mount(container, ctx) {
     h('section', {}, card(h('div', { class: 'rn-stack' },
       h('h2', { class: 'rn-h2' }, performance.name),
       h('p', { class: 'rn-sub' }, performance.note),
-      button('주간 목표 보기 ›', () => navigate('goals'), 'soft block')))),
+      h('p', { class: 'rn-sub' }, LOOK.shopGoalHint)))),
     section('팔지 않는 것', card(h('ul', { class: 'rn-list rn-shop__list' }, notSold.map(name =>
       h('li', { class: 'rn-item' },
         h('span', { class: 'rn-item__thumb' }, icon('lock')),
         h('div', { class: 'rn-item__body' },
           h('div', { class: 'rn-item__title' }, name),
           h('div', { class: 'rn-item__sub' }, '이건 팔지 않아요'))))))),
-    section('준비 중인 것', card(h('ul', { class: 'rn-list rn-shop__list' }, later.filter(name => !(name === '펫 러닝 조끼' && features.petsPhase2(store))).map(name =>
-      h('li', { class: 'rn-item' },
-        h('div', { class: 'rn-item__body' }, h('div', { class: 'rn-item__title' }, name)),
-        soon()))))),
-    ...(RELEASE ? [] : [note('돈으로 사는 상품은 준비 중이에요.')]));
+    h('details', { class: 'rn-card rn-card--flat rn-shop__later' },
+      h('summary', {}, '곧 열려요'),
+      h('div', { class: 'rn-stack' }, laterOutfits.el, laterGrid,
+        h('ul', { class: 'rn-list rn-shop__list' }, later.filter(name => !(name === '펫 러닝 조끼' && features.petsPhase2(store))).map(name =>
+          h('li', { class: 'rn-item' }, h('span', { class: 'rn-item__title' }, name)))))));
 
   updateBalance();
   updateProducts();
   const unsubscribeWallet = store.subscribe('wallet', updateBalance);
   const unsubscribeInventory = store.subscribe('inventory', updateProducts);
-  const unsubscribeCharacter = store.subscribe('character', () => outfits.refresh());
+  const unsubscribeCharacter = store.subscribe('character', refreshOutfits);
 
   return {
     unmount() {

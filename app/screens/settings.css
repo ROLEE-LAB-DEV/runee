@@ -141,13 +141,17 @@
 .rn-settings__data-table th { background: var(--c-surface-2); }
 .rn-settings__data-table td p + p { margin-top: var(--sp-2); }
 
-.rn-settings__data-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-1);
+.rn-settings__more {
+  padding-block: 0;
 }
 
-.rn-settings__data-actions .rn-btn { min-height: var(--tap-min); }
+.rn-settings__more > summary {
+  min-height: var(--tap-min);
+  padding-block: var(--sp-3);
+  cursor: pointer;
+}
+
+.rn-settings__more > div { padding-bottom: var(--sp-3); }
 
 .rn-settings__preference--info {
   display: flex;

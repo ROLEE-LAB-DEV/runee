@@ -1,4 +1,4 @@
-import { engineRuns } from './run-eligibility.js';
+import { engineRuns, growthCategory } from './run-eligibility.js';
 import { markPastRuns } from './past-runs.js';
 // 엔진 2.x에 넘기는 처음 설정의 시작 몫과, 기록으로 몸을 다시 만드는 일(개발 5차 가, 2026-11-20).
 // 순수 함수만 있어 node에서도 시험할 수 있다. 계산 규칙은 design/A4-성장모델.md 5장.
@@ -92,7 +92,22 @@ export function stageWithFloor(engine, body, character) {
 
 /** 성장에 반영한 기록(applied)으로 몸을 처음부터 다시 만든다. 기록이 없으면 시작 몫만 든 몸. */
 export function rebuildFromRuns(engine, runs, profile, now = new Date()) {
-  return cleanBody(engine.rebuildBody(engineRuns(runs), engineOptions(profile, now)));
+  const records = engineRuns(runs);
+  const options = engineOptions(profile, now);
+  // 날짜만 받은 경우 엔진은 한국 시간으로 그날 끝까지 센다.
+  const dateOnly = /^\d{4}-\d\d-\d\d$/.test(options.now);
+  const cutoff = Date.parse(dateOnly ? options.now + 'T23:59:59.999+09:00' : options.now);
+  const joined = Date.parse(options.profile.joinedAt);
+  let latestEnd = cutoff;
+  for (const run of records) {
+    if (growthCategory(run) !== 'applied' || !Number.isFinite(run.durationSec) || run.durationSec <= 0) continue;
+    if (Number.isFinite(run.runCadenceShare) && run.runCadenceShare < engine.RUN_CADENCE_MIN_SHARE) continue;
+    const start = Date.parse(run.startedAt);
+    const end = Math.ceil(start + run.durationSec * 1000);
+    if (start >= (Number.isFinite(joined) ? joined : -Infinity) && Number.isFinite(end) && end > latestEnd) latestEnd = end;
+  }
+  if (latestEnd > cutoff) options.now = new Date(latestEnd).toISOString();
+  return cleanBody(engine.rebuildBody(records, options));
 }
 
 /** 앱을 열거나 백업을 불러올 때 반영한 기록으로 몸과 단계를 다시 계산한다. */

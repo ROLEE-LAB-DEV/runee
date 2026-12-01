@@ -1,30 +1,63 @@
-import { RUNNER_SIZES, STICKER_COLORS } from './share-rules.js';
+import { RUNNER_SIZES, SHARE_PANELS, STICKER_COLORS } from './share-rules.js';
 
 const defaults = Object.freeze({
   runnerX: 0, runnerY: 0, runnerHeight: null, runnerHidden: false, runnerSize: null, flip: false,
-  petHidden: false, layout: 'large', lettering: 'auto', photoPlace: 0, lockupX: null, lockupY: null,
+  petHidden: false, silhouette: false, layout: 'large', lettering: 'auto', photoPlace: 0, lockupX: null, lockupY: null,
 });
 
+const sizeKeys = {
+  passing: 'passingRunnerSize', photo: 'photoRunnerSize', sticker: 'stickerRunnerSize',
+  route: 'routeRunnerSize', month: 'monthRunnerSize', 'then-now': 'stackRunnerSize',
+};
+const compactSizes = ['none', 'small'];
+const routeSizes = ['none', 'small', 'medium'];
+
 export function shareEditDefaults(template, style = {}) {
-  const runnerSize = Object.hasOwn(RUNNER_SIZES, style.runnerSize) ? style.runnerSize : null;
-  return { ...defaults, runnerSize, runnerHidden: runnerSize === 'none',
-    petHidden: style.petHidden ?? template === 'photo', lettering: style.lettering ?? defaults.lettering };
+  if (template === 'sticker') {
+    const sticker = stickerEdit(style, false);
+    return { ...defaults, ...sticker, runnerHidden: sticker.runnerSize === 'none' };
+  }
+  if (template === 'proof') return { ...defaults, runnerSize: 'none', runnerHidden: true, petHidden: true };
+  if (template === 'week') return { ...defaults, runnerSize: 'large', petHidden: style.petHidden ?? false };
+  if (template === 'route') {
+    const size = routeSizes.includes(style.routeRunnerSize) ? style.routeRunnerSize : 'medium';
+    return { ...defaults, runnerSize: size, runnerHidden: size === 'none', petHidden: style.petHidden ?? false,
+      silhouette: style.silhouette === true };
+  }
+  const remembered = sizeKeys[template] ? style[sizeKeys[template]] : style.runnerSize;
+  const size = template === 'photo' ? (remembered ?? style.runnerSize) === 'none' ? 'none' : 'small'
+    : Object.hasOwn(RUNNER_SIZES, remembered) ? remembered : sizeKeys[template] ? 'large' : null;
+  return { ...defaults, runnerSize: size, runnerHidden: size === 'none',
+    petHidden: style.petHidden ?? template === 'photo', silhouette: style.silhouette === true,
+    lettering: style.lettering ?? defaults.lettering };
 }
 
-export function rememberShareStyle(style, patch) {
+export function rememberShareStyle(style, patch, panel) {
   const next = { ...style };
-  if (['poster', 'diary'].includes(patch.template)) next.template = patch.template;
-  if (Object.hasOwn(RUNNER_SIZES, patch.runnerSize)) next.runnerSize = patch.runnerSize;
-  if (patch.runnerSize === null) delete next.runnerSize;
+  if (SHARE_PANELS.includes(patch.template)) next.template = patch.template;
+  const sizeKey = sizeKeys[panel];
+  const sizes = panel === 'route' ? routeSizes : ['photo', 'sticker'].includes(panel) ? compactSizes : Object.keys(RUNNER_SIZES);
+  if (sizeKey && sizes.includes(patch.runnerSize)) next[sizeKey] = patch.runnerSize;
   if (typeof patch.pace === 'boolean') next.pace = patch.pace;
+  if (typeof patch.proofPace === 'boolean') next.proofPace = patch.proofPace;
   if (['auto', 'white', 'ink'].includes(patch.lettering)) next.lettering = patch.lettering;
   if (Object.hasOwn(STICKER_COLORS, patch.stickerTone)) next.stickerTone = patch.stickerTone;
   if (typeof patch.petHidden === 'boolean') next.petHidden = patch.petHidden;
+  if (typeof patch.silhouette === 'boolean') next.silhouette = patch.silhouette;
   return next;
 }
 
+export function runnerSizePatch(size) {
+  return { runnerSize: size, runnerHidden: size === 'none', runnerHeight: null };
+}
+
+export function passingTap({ runnerSize, runnerHidden }, { elapsed, moved, multiple, largeOnly = false }) {
+  if (moved || multiple || elapsed > 350) return null;
+  return runnerSizePatch(runnerHidden || runnerSize === 'none' ? 'large' : largeOnly || runnerSize === 'small' ? 'none' : 'small');
+}
+
 export function stickerEdit(style, flip) {
-  const runnerSize = Object.hasOwn(RUNNER_SIZES, style.runnerSize) ? style.runnerSize : 'small';
+  const runnerSize = (style.stickerRunnerSize ?? style.runnerSize) === 'none' ? 'none' : 'small';
   return { runnerSize, petHidden: style.petHidden ?? true, flip };
 }
 

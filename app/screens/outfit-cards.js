@@ -1,5 +1,6 @@
 // 한 벌 한 카드 (2026-11-24 화면 방 필수 8): 같은 모양의 옷은 카드 하나에서 색을 고른다.
 // 상점과 내 옷장의 "러닝복" 고르기가 같은 카드를 쓴다. 가졌음·입는 중·없음은 글자만이 아니라 모양(그림 밝기·테두리·자물쇠)으로도 다르다.
+import { PAID_SHOP_OPEN } from '../core/release.js';
 import { look as LOOK } from '../copy/look.js';
 import { packs as PACK_TEXT } from '../copy/packs.js';
 
@@ -78,7 +79,8 @@ export function outfitCards(ctx, opts) {
       headItem ? h('span', { class: 'rn-outfits__head' }, itemImg(headItem, 'rn-outfits__head-img'), headItem.name) : null) : null;   // 소품은 작은 아이콘과 함께(검정 캡이 어두운 바탕에서 머리카락처럼 읽히는 것을 막는다)
     const setBox = way.kind === 'set' && way.set && state === 'locked' ? h('div', { class: 'rn-outfits__set' },
       h('p', { class: 'rn-outfits__mark' }, LOOK.shape.setTag),
-      button(LOOK.shape.won(way.set.price), () => opts.onSetTap?.(way.set, current), 'soft block')) : null;
+      PAID_SHOP_OPEN && opts.onSetTap ? button(LOOK.shape.won(way.set.price), () => opts.onSetTap(way.set, current), 'soft block')
+        : h('p', { class: 'rn-sub' }, LOOK.shape.setSoonTitle)) : null;
     return h('article', { class: `rn-card rn-card--flat rn-outfits__card rn-outfits__card--${state}`, 'data-shape': group.id, 'data-state': state, 'data-pack': needPack ? 'need' : null },
       art,
       h('h3', { class: 'rn-h3' }, group.name),
@@ -96,7 +98,7 @@ export function outfitCards(ctx, opts) {
 
   function refresh() {
     const owned = ownedSet();
-    const visible = item => catalog.visibleItem(item, phase2(), owned.has(item.id)) && (owned.has(item.id) || catalog.acquireOf(item).kind !== 'closed');
+    const visible = item => (opts.visible?.(item, owned.has(item.id)) ?? true) && catalog.visibleItem(item, phase2(), owned.has(item.id)) && (owned.has(item.id) || catalog.acquireOf(item).kind !== 'closed');
     list.replaceChildren(...shapeGroups(catalog, visible).map(group => cardFor(group, owned)));
   }
   refresh();

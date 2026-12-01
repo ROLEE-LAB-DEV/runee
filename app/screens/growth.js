@@ -45,7 +45,7 @@ export function mount(container, ctx) {
   // 능력치마다 { floor, start, base, toRegain, form }. 엔진이 없는(간이) 판이면 몸 값으로 같은 모양을 만든다.
   function partsOf(body) {
     return engine.statParts?.(body) ?? Object.fromEntries(STAT_KEYS.map(key => [key,
-      { floor: 10, start: 0, base: body?.base?.[key] ?? body?.mastery?.[key] ?? 0, toRegain: 0, form: body?.training?.[key] ?? 0 }]));
+      { floor: 10, start: body?.start?.[key] ?? 0, base: (body?.base ?? body?.mastery)?.[key] ?? 0, toRegain: 0, form: body?.training?.[key] ?? 0 }]));
   }
 
   function progress(label, value, min, max, gold = false) {
@@ -94,7 +94,7 @@ export function mount(container, ctx) {
         h('p', { class: 'rn-sub' }, stageLabel?.note)));
 
     const nextStep = h('section', { class: 'rn-card rn-stack' },
-      titleWithInfo(heading('다음 단계'), '기본기와 폼', INFO.mastery),
+      heading('다음 단계'),
       next == null
         ? h('p', { class: 'rn-body' }, '가장 높은 단계예요')
         : h('div', { class: 'rn-stack' },
@@ -123,7 +123,7 @@ export function mount(container, ctx) {
     const sameCell = (body.cell ?? mine.cell) === mine.cell;
     return h('section', { class: 'rn-card rn-stack', 'aria-label': '내 리그' },
       h('div', { class: 'rn-between' }, titleWithInfo(heading('내 리그'), '내 리그와 오늘의 상대', INFO.league), h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '8px' } }, ui.leagueEmblem(mine, 36), badge(labels.leagueLabel(mine), 'accent'))),
-      h('p', { class: 'rn-sub rn-num' }, mine.summit ? '가장 높은 리그에 올랐어요' : mine.toNextSeconds > 0 ? `다음 승급까지 강변 5km 약 ${Math.max(1, Math.round(mine.toNextSeconds))}초` : '다음 승급이 가까워요'),
+      h('p', { class: 'rn-sub rn-num' }, mine.summit ? '가장 높은 리그에 올랐어요' : mine.toNextSeconds > 0 ? `강변 5km 캐릭터 기록을 약 ${Math.max(1, Math.round(mine.toNextSeconds))}초 줄이면 승급해요` : '다음 승급이 가까워요'),
       h('p', { class: 'rn-sub' }, sameCell ? `오늘의 상대 · ${labels.leagueLabel(today)} 러너들` : `오늘은 ${labels.leagueLabel(today)} 러너들과 달려요`),
       restNote ? h('p', { class: 'rn-sub', 'data-rest': 'true' }, restNote) : null);
   }

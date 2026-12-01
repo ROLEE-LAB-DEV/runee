@@ -1,3 +1,4 @@
+import { displayStats as fallbackStats } from '../../core/engine-lite.js';
 import { badge, button, card, h, icon, note } from '../../core/ui.js';
 import { assetUrl } from '../../character/asset-url.js';
 import { STATS, STAT_BAR_MAX } from '../../core/labels.js';
@@ -80,6 +81,13 @@ function ownFigure(ctx) {
   try { return ctx.character?.figureSrc?.(ctx.shownCharacter ? ctx.shownCharacter(ctx.store.get('character')) : ctx.store.get('character'), 'stand', true) || null; } catch { return null; }
 }
 
+export function growthMomentValues(engine, body, gains) {
+  const stats = engine?.displayStats ? engine.displayStats(body) : fallbackStats(body);
+  return Object.fromEntries(Object.keys(STATS).map(stat => [stat, {
+    total: stats[stat], before: stats[stat] - (gains?.[stat] ?? 0),
+  }]));
+}
+
 export function showGrowthMoment({ ctx, result, summary, runId, signal, returnFocus, onClose }) {
   const stats = ctx.labels?.STATS ?? STATS;
   const max = ctx.labels?.STAT_BAR_MAX ?? STAT_BAR_MAX;
@@ -88,13 +96,13 @@ export function showGrowthMoment({ ctx, result, summary, runId, signal, returnFo
   const { stage, biggest, title } = growthMoment(result, { stats, stages: ctx.labels?.STAGES, bodyChangeVisible: lookChanges });
   const heading = !stage && !biggest && summary.exclusionLine ? '이번 달리기 성장 요약' : title;
   ctx.ui?.sound?.(result.ladder?.leagueUp ? 'promotion' : stage ? 'stage' : 'growth', ctx.store.get('settings'));
-  const body = ctx.store.get('body');
+  const values = growthMomentValues(ctx.engine, ctx.store.get('body'), result.gains);
   const stand = h('div', { class: 'j4-moment-character rn-anim-pop' },
     h('img', { src: ownFigure(ctx) || standUrl.href, alt: '내 캐릭터' }));
   const bars = summary.gains.map(({ stat, label, value }, index) => {
     const gain = result.gains[stat];
-    const total = 10 + (body?.mastery?.[stat] ?? 0) + (body?.training?.[stat] ?? 0);
-    const before = Math.min(1, Math.max(0, (total - gain) / max));
+    const { total, before: previous } = values[stat];
+    const before = Math.min(1, Math.max(0, previous / max));
     return h('div', { class: 'rn-stat', 'data-stat': stat,
       style: { '--val': before, '--gain': Math.min(1 - before, gain / max), '--delay': `${700 + index * 60}ms` } },
       h('span', { class: 'rn-stat__icon' }, icon('stat-' + stat)), h('span', { class: 'rn-stat__name' }, label),

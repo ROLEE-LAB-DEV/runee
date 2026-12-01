@@ -2,6 +2,9 @@
 const KST_MS = 9 * 3600000;
 const DAY = 86400000;
 
+/** 한국 날짜 키를 달력에서 days일 옮긴다. */
+export const shiftDay = (key, days) => new Date(Date.parse(key + 'T00:00:00Z') + days * DAY).toISOString().slice(0, 10);
+
 export function recordClock(at, offsetMinutes) {
   const t = at instanceof Date ? at.getTime() : Date.parse(at);
   const offset = Number.isInteger(offsetMinutes) && offsetMinutes >= -720 && offsetMinutes <= 840
@@ -12,6 +15,14 @@ export function recordClock(at, offsetMinutes) {
 export function recordDay(record) {
   const date = recordClock(record?.startedAt, record?.utcOffsetMinutes);
   return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : null;
+}
+
+/** 기록에 적힌 현지 날짜의 달·일·요일을 표시한다. */
+export function recordDateText(record, fallback = '날짜 알 수 없음') {
+  const date = recordClock(record?.startedAt, record?.utcOffsetMinutes);
+  if (!Number.isFinite(date.getTime())) return fallback;
+  const weekday = '일월화수목금토'[date.getUTCDay()];
+  return `${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 (${weekday})`;
 }
 
 /** ISO 시각(또는 Date) → 한국 날짜 'YYYY-MM-DD'. 읽을 수 없으면 null. */

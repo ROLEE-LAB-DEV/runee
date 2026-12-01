@@ -5,13 +5,26 @@ import { josa } from './josa.js';
 // ── 성장 한도(6장 "한도" 표준 문장). 한도 화면에는 상점·결제 안내를 두지 않는다(원칙 9-1). ──
 export const SAVED = '달린 기록과 인증은 그대로 저장돼요.';
 export const LIMITS = {
-  day: `오늘 성장은 여기까지예요. ${SAVED} 성장 배터리는 내일 다시 채워져요.`,
+  day: `오늘 성장은 여기까지예요. ${SAVED} 성장 여유는 내일 다시 채워져요.`,
   week: `이번 주 성장은 여기까지예요. ${SAVED} 다음 주 월요일부터 다시 성장해요.`,
   stat: statName => `오늘 ${statName} 성장은 여기까지예요.`,
   manual: '직접 입력한 기록은 성장에 반영하지 않아요.',
 };
 
 // ── 성장 반영·단계 오름·능력치 오름 ──
+export const HOME_GROWTH = {
+  viewGrowth: '성장 자세히 보기',
+  nextLook: points => `다음 모습까지 기본기 ${points.toFixed(1)}점`,
+  topLook: '가장 높은 단계예요',
+  room: percent => `오늘 성장 여유 ${Math.round(percent)}%`,
+  roomHint: '오늘 달린 기록을 반영하면 여유가 줄어요.',
+  roomTitle: '오늘 성장 여유',
+  roomInfo: ['하루에 더해지는 성장에는 한도가 있어요.', '한도에 닿아도 달린 기록은 저장돼요.'],
+  roomChange: (before, after) => `성장 여유 ${Math.round(before)}% → ${Math.round(after)}%`,
+  promotion: seconds => `강변 5km 캐릭터 기록을 약 ${Math.max(1, Math.round(seconds))}초 줄이면 승급해요`,
+  promotionClose: '다음 승급이 가까워요',
+};
+
 export const GROWTH = {
   applied: '달리기를 성장에 반영했어요',
   stageUp: (n, name) => (name ? `${n}단계로 성장했어요 · ${name}` : `${n}단계로 성장했어요`),
@@ -20,7 +33,7 @@ export const GROWTH = {
   /** 달린 시간이 보상으로 들어간 것을 한 줄로(결과 화면). 달리라고 권하지 않고 받은 것만 말한다. */
   // 땀방울은 화면의 "땀방울 +N" 칸에 따로 있어서 여기서는 빼고 한 번만 보인다("+28" 중복 표시, 2026-11-24)
   timeReward: (minutes, sweat, growth) => `${minutes}분 · 성장 +${growth}`,
-  battery: (before, after) => (before === after ? `성장 배터리 ${after}%` : `성장 배터리 ${before}% → ${after}%`),
+  battery: (before, after) => (before === after ? `성장 여유 ${after}%` : `성장 여유 ${before}% → ${after}%`),
 };
 
 // ── 쉼·복귀(6장 "쉼·복귀"). 쉰 날수를 숫자로 쓰지 않는다. ──
@@ -59,6 +72,7 @@ export const INFO = {
 };
 
 // ── 처음 켜면 보이는 소개 3장(옛 core/catalog.js INTRO) ──
+export const INTRO_SKIP = '소개 건너뛰기';
 export const INTRO = [
   { title: '달린 만큼 캐릭터가 성장해요', body: '실제로 달린 기록만 능력치로 쌓여요.' },
   { title: '오늘 달린 길을 인증해요', body: '캐릭터가 지도 위에서 오늘 길을 달려요. 이미지·영상으로 바로 공유해요.' },

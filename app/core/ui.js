@@ -161,25 +161,49 @@ export function toast(text) {
   toastTimer = setTimeout(() => t.remove(), 2600);
 }
 
+const sheetClosers = new WeakMap();
+
+function topDialog() {
+  const dialogs = [...document.querySelectorAll('#device dialog[open]')];
+  const modals = dialogs.filter(dialog => dialog.matches(':modal'));
+  return modals.find(dialog => dialog.contains(document.activeElement)) ?? modals.at(-1) ?? dialogs.at(-1);
+}
+
+export function topLayer() {
+  const dialog = topDialog();
+  const sheets = [...(dialog ?? document).querySelectorAll('.rn-sheet[role="dialog"]')];
+  return sheets.at(-1) ?? dialog ?? document.querySelector('#screen .j4-more[open]');
+}
+
+export function closeLayer(el) {
+  if (sheetClosers.has(el)) sheetClosers.get(el)();
+  else if (el?.matches('dialog[open]')) {
+    if (el.requestClose) el.requestClose();
+    else el.close();
+  } else if (el?.matches('details[open]')) el.open = false;
+}
+
+export function closeSheets() {
+  [...document.querySelectorAll('#device .rn-sheet[role="dialog"]')].reverse().forEach(closeLayer);
+}
+
 /** 아래에서 올라오는 창(design .rn-sheet). 닫는 함수를 돌려준다. Esc로도 닫히고, 닫으면 눌렀던 단추로 돌아간다. */
 export function sheet({ title, body, actions = [] }) {
   const device = document.getElementById('device');
   const opener = document.activeElement;
-  const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
+  const onKey = e => {
+    if (e.key !== 'Escape' || topLayer() !== box) return;
+    e.preventDefault();
+    close();
+  };
   let host = null;
-  // 폰의 뒤로 가기가 창만 닫게: 창을 열 때 기록 한 칸을 쌓고, 뒤로 가기(popstate)가 오면 창을 닫는다(사용자 편의 묶음, 2026-11-24)
-  const token = { rnSheet: Math.random() };
   let closed = false;
-  try { history.pushState(token, ''); } catch { /* 기록을 못 쌓아도 창은 열린다 */ }
-  // 창 위에 창(옷 그림 받기 창 등, 2026-11-28)이 떠 있다가 위의 창만 닫혀 내 기록 칸으로 돌아온 것이면 나는 닫지 않는다
-  const onPop = () => { if (history.state?.rnSheet === token.rnSheet) return; close(true); };
-  window.addEventListener('popstate', onPop);
-  const close = (fromPop = false) => {
+  const close = () => {
     if (closed) return;
     closed = true;
-    document.removeEventListener('keydown', onKey); window.removeEventListener('popstate', onPop);
-    scrim.remove(); box.remove(); host?.remove(); if (opener && opener.isConnected) opener.focus?.();
-    if (fromPop !== true && history.state === token) { try { history.back(); } catch { /* 무시 */ } }   // 단추로 닫았으면 쌓았던 기록 한 칸을 되돌린다
+    document.removeEventListener('keydown', onKey);
+    sheetClosers.delete(box);
+    scrim.remove(); box.remove(); host?.remove(); if (opener?.isConnected) opener.focus?.({ preventScroll: true });
   };
   const scrim = h('div', { class: 'rn-scrim', onclick: () => close() });
   const box = h('div', { class: 'rn-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title || '안내', tabindex: '-1' },
@@ -189,7 +213,8 @@ export function sheet({ title, body, actions = [] }) {
       ...actions.map(a => h('button', { type: 'button', class: 'rn-btn rn-btn--block ' + (a.cls ? a.cls.split(/\s+/).map(m => 'rn-btn--' + m).join(' ') : ''), onclick: () => { if (a.onclick?.() !== false) close(); } }, a.label)),
       actions.length ? null : h('button', { type: 'button', class: 'rn-btn rn-btn--block', onclick: () => close() }, '닫기')));
   // 달리기 결과 같은 전체 화면 창(<dialog> 모달)이 열려 있으면 그 안에 띄워야 보이고 눌린다(바깥은 눌리지 않고 창 아래에 깔린다).
-  const modal = [...document.querySelectorAll('dialog[open]')].find(d => { try { return d.matches(':modal'); } catch { return false; } });
+  const modal = topDialog();
+  sheetClosers.set(box, close);
   if (modal) { host = h('div', { class: 'rn-sheet-host' }, scrim, box); modal.append(host); } else device.append(scrim, box);
   document.addEventListener('keydown', onKey);
   box.focus();

@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(RuneeMusicPlugin.class);
         registerPlugin(RuneeTrackPlugin.class);
+        registerPlugin(RuneeGalleryPlugin.class);
         super.onCreate(savedInstanceState);
         // 앱이 화면에 떠 있는 동안에는 화면이 저절로 꺼지거나 잠기지 않게 한다(2026-11-29 사용자 요청).
         // 다른 앱으로 가거나 전원 단추를 누르면 평소대로 꺼진다. 권한은 필요 없다.

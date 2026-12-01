@@ -46,6 +46,16 @@ async function runnerFrames(character, look, withPet = false, pet = {}) {
   return image ? [image] : [];
 }
 
+// 카메라는 앞선 주자와 나·라이벌을 비춘다. 실시간 순위에는 같은 경기의 모든 주자가 나온다.
+export function cameraRunners(order, meId, rivalId) {
+  const focus = new Set([order[0], meId, rivalId].filter(id => order.includes(id)));
+  for (const id of order) {
+    if (focus.size === depths.length) break;
+    focus.add(id);
+  }
+  return order.filter(id => focus.has(id));
+}
+
 export function watch(ctx, draft, result, onFinish, onClose) {
   const { replay, course } = result;
   const { entrants } = draft;
@@ -86,7 +96,7 @@ export function watch(ctx, draft, result, onFinish, onClose) {
   const scene = el('div', { className: 'rg-scene rg-scene--' + (course.kind || 'flat') }, worldCanvas, track, speech, closeCaption);
   const world = createWorld(worldCanvas, course);
   let lastSize = '';
-  const rows = Array.from({ length: 3 }, () => {
+  const rows = Array.from({ length: entrants.length }, () => {
     const rank = el('strong', { className: 'rg-live-rank rn-num' });
     const name = el('span', { className: 'rg-live-name' });
     const gap = el('span', { className: 'rg-live-gap rn-num' });
@@ -105,7 +115,7 @@ export function watch(ctx, draft, result, onFinish, onClose) {
     el('section', { className: 'rg-watch-stage', 'aria-label': '대결 진행' },
       el('div', { className: 'rn-between rg-watch-hud' },
         el('div', {}, el('p', { className: 'rn-cap' }, '내 남은 거리'), remaining),
-        el('span', { className: 'rn-cap' }, course.name)),
+        el('span', { className: 'rn-cap' }, `${course.name} · 참가 ${entrants.length}명`)),
       progress, scene),
     card(el('div', { className: 'rn-between' }, title('실시간 순위'), tank), ranking),
     el('div', { className: 'rg-watch-actions' },
@@ -139,8 +149,7 @@ export function watch(ctx, draft, result, onFinish, onClose) {
 
   function drawOrder(order, zoom = false) {
     if (lastZoom === zoom && lastOrder && order.every((id, index) => id === lastOrder[index])) return '';
-    const myRank = order.indexOf(meId);
-    visible = zoom ? closeFinish.ids : myRank < 4 ? order.slice(0, 4) : [...order.slice(0, 3), meId];
+    visible = zoom ? closeFinish.ids : cameraRunners(order, meId, draft.rival?.id);
     order.forEach((id, index) => {
       const runner = runners.get(id);
       const depthIndex = visible.indexOf(id);
@@ -153,16 +162,9 @@ export function watch(ctx, draft, result, onFinish, onClose) {
       const depth = depths[zoom ? 1 + 2 * depthIndex : depthIndex];
       runner.node.style.setProperty('--rg-runner-height', depth.height + 'px');
       runner.node.style.zIndex = depthIndex + 1;
-      const label = (index + 1) + ' ' + runner.name;
-      const suffix = id === meId ? ' (나)' : '';
-      const fullLabel = label + suffix;
-      if (runner.tag.title !== fullLabel) {
-        runner.tag.title = fullLabel;
-        runner.tag.classList.toggle('is-master', id === meId && myMedal?.kind === 'course' && myMedal.course === course.id);
-        const medal = medalMarkOf(id) ? el('span', { className: 'rg-medal-mark', role: 'img', 'aria-label': id === meId ? myMedal.name : copy.medal },
-          id === meId && myMedalSrc ? el('img', { src: myMedalSrc, alt: '' }) : icon('medal')) : null;
-        runner.tag.replaceChildren(...[medal, el('span', { className: 'rg-runner-name' }, label), suffix].filter(Boolean));
-      }
+      runner.tag.title = runner.name;
+      runner.tag.textContent = String(index + 1);
+      runner.tag.classList.toggle('is-master', id === meId && myMedal?.kind === 'course' && myMedal.course === course.id);
       if (!runner.loading && ctx.character && runner.look) {
         runner.loading = true;
         const cycle = !!ctx.character.hasRunCycle?.(runner.look);
@@ -183,18 +185,18 @@ export function watch(ctx, draft, result, onFinish, onClose) {
         ], { duration: 300, easing: 'ease-out' });
       }
     });
-    const top = myRank < 3 ? order.slice(0, 3) : [...order.slice(0, 2), meId];
     rows.forEach((item, index) => {
       const { row, rank, name } = item;
-      const id = top[index];
+      const id = order[index];
       row.hidden = !id;
       item.entrantIndex = entrantIndexes.get(id);
       if (!id) return;
-      const rankText = (order.indexOf(id) + 1) + '위';
+      rank.textContent = (index + 1) + '위';
       const runner = runners.get(id);
-      if (rank.textContent !== rankText) rank.textContent = rankText;
-      const displayName = id === meId ? runner.name + ' (나)' : runner.name;
-      if (name.textContent !== displayName) name.textContent = displayName;
+      const displayName = runner.name + (id === meId ? ' (나)' : id === draft.rival?.id ? ` · ${copy.rivalTag}` : '');
+      const medal = medalMarkOf(id) ? el('span', { className: 'rg-medal-mark', role: 'img', 'aria-label': id === meId ? myMedal.name : copy.medal },
+        id === meId && myMedalSrc ? el('img', { src: myMedalSrc, alt: '' }) : icon('medal')) : null;
+      name.replaceChildren(el('span', { className: 'rg-live-name-text' }, displayName), ...(medal ? [medal] : []));
       row.classList.toggle('is-me', id === meId);
     });
     const changed = lastOrder ? order.findIndex((id, index) => id !== lastOrder[index]) : -1;
@@ -244,7 +246,7 @@ export function watch(ctx, draft, result, onFinish, onClose) {
       const depthIndex = visible.indexOf(id);
       const depth = depths[zoom ? 1 + 2 * depthIndex : depthIndex];
       if (!depth) return;
-      const behind = !zoom && id === meId && lastOrder.indexOf(id) >= 4;
+      const behind = !zoom && lastOrder.indexOf(id) >= depths.length;
       const position = behind ? Math.min(x(meter), 18) : x(meter);
       const shown = clamp(position + depth.offset, 0, 100);
       runner.node.style.left = shown + '%';

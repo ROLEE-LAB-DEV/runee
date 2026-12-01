@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canvasPoint, editFor, hitBox, limitRunnerHeight, lockupMove, moveBox, reduceShareEdit, rememberShareStyle, snapRunner, stickerEdit } from '../lib/share-edit.js';
+import { canvasPoint, editFor, hitBox, limitRunnerHeight, lockupMove, moveBox, passingTap, reduceShareEdit, rememberShareStyle, runnerSizePatch, snapRunner, stickerEdit } from '../lib/share-edit.js';
 import { stickerTone } from '../lib/share-rules.js';
 
 test('옛 설정에서는 흰 글씨와 작은 러너를 쓰고 고른 벌과 설정을 기억한다', () => {
   assert.equal(stickerTone(), 'white');
   assert.deepEqual(stickerEdit({}, false), { runnerSize: 'small', petHidden: true, flip: false });
-  const style = rememberShareStyle({ lettering: 'white' }, { stickerTone: 'ink', runnerSize: 'none', petHidden: false });
+  const style = rememberShareStyle({ lettering: 'white' }, { stickerTone: 'ink', runnerSize: 'none', petHidden: false }, 'sticker');
   assert.equal(stickerTone(style.stickerTone), 'ink');
   assert.equal(style.lettering, 'white');
   assert.deepEqual(stickerEdit(style, true), { runnerSize: 'none', petHidden: false, flip: true });
@@ -27,6 +27,57 @@ test('판마다 편집을 따로 기억하고 같은 값은 기록하지 않는�
   assert.equal(editFor(home, 'diary').value.runnerHeight, null);
   assert.equal(editFor(home, 'diary').value.flip, true);
   assert.equal(editFor(home, 'photo'), editFor(both, 'photo'));
+});
+
+test('지나감은 짧게 한 손가락으로 톡 했을 때만 작게, 없음, 크게로 돌고 크기를 기억한다', () => {
+  const tap = { elapsed: 110, moved: false, multiple: false };
+  let panels = {}, style = {};
+  for (const size of ['small', 'none', 'large']) {
+    const { value } = editFor(panels, 'passing', style);
+    assert.equal(passingTap(value, { ...tap, elapsed: 400 }), null);
+    assert.equal(passingTap(value, { ...tap, moved: true }), null);
+    assert.equal(passingTap(value, { ...tap, multiple: true }), null);
+    const patch = passingTap(value, tap);
+    assert.deepEqual(patch, runnerSizePatch(size));
+    panels = reduceShareEdit(panels, 'passing', { type: 'change', patch }, style);
+    style = rememberShareStyle(style, patch, 'passing');
+    assert.equal(editFor({}, 'passing', style).value.runnerSize, size);
+  }
+  style = rememberShareStyle(style, { ...runnerSizePatch('medium'), template: 'passing', silhouette: true }, 'passing');
+  assert.equal(editFor({}, 'passing', style).value.runnerSize, 'medium');
+  assert.equal(editFor({}, 'passing', style).value.silhouette, true);
+  assert.equal(editFor({}, 'sticker', style).value.silhouette, false);
+  assert.equal(rememberShareStyle(style, { template: 'poster' }).template, 'passing');
+});
+
+test('러너 크기는 판마다 기억하고 지나감은 옛 공용 크기에 영향을 받지 않는다', () => {
+  const sizeOf = (panel, style) => editFor({}, panel, style).value.runnerSize;
+  let style = { runnerSize: 'small' };
+  assert.equal(sizeOf('passing', style), 'large');
+  assert.equal(sizeOf('passing', { runnerSize: 'none' }), 'large');
+  for (const panel of ['photo', 'sticker', 'route', 'then-now']) {
+    style = rememberShareStyle(style, runnerSizePatch('none'), panel);
+    assert.equal(sizeOf('passing', style), 'large');
+    assert.equal(sizeOf(panel, style), 'none');
+  }
+  style = rememberShareStyle(style, runnerSizePatch('small'), 'passing');
+  assert.equal(sizeOf('passing', style), 'small');
+  assert.equal(sizeOf('photo', style), 'none');
+  assert.equal(sizeOf('sticker', style), 'none');
+  assert.equal(sizeOf('route', style), 'none');
+  style = rememberShareStyle(style, runnerSizePatch('small'), 'photo');
+  assert.equal(sizeOf('sticker', style), 'none');
+  style = rememberShareStyle(style, runnerSizePatch('small'), 'sticker');
+  assert.equal(sizeOf('photo', style), 'small');
+});
+
+test('길 없는 지나감에서 짧게 톡 하면 작게 기억한 경우에도 없음과 크게만 오간다', () => {
+  const tap = { elapsed: 100, largeOnly: true };
+  const hidden = passingTap({ runnerSize: 'small' }, tap);
+  assert.deepEqual(hidden, runnerSizePatch('none'));
+  const large = passingTap(hidden, tap);
+  assert.deepEqual(large, runnerSizePatch('large'));
+  assert.deepEqual(passingTap(large, tap), hidden);
 });
 
 test('최근 열 번만 되돌리고 처음으로 돌린 동작도 되돌릴 수 있다', () => {
@@ -76,8 +127,8 @@ test('다음 기록에는 고른 스타일만 두고 제목과 사진, 손으로
   const style = rememberShareStyle({ template: 'diary' }, {
     template: 'photo', runnerSize: 'small', pace: true, lettering: 'ink', petHidden: false,
     title: '오늘 길', photo: {}, lockupX: .25, lockupY: .45,
-  });
-  assert.deepEqual(style, { template: 'diary', runnerSize: 'small', pace: true, lettering: 'ink', petHidden: false });
+  }, 'photo');
+  assert.deepEqual(style, { template: 'diary', photoRunnerSize: 'small', pace: true, lettering: 'ink', petHidden: false });
   const base = editFor({}, 'photo', style).value;
   assert.equal(base.petHidden, false);
   assert.equal(base.lettering, 'ink');
