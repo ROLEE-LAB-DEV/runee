@@ -23,8 +23,32 @@ export function mount(container, ctx) {
       h('span', { class: 'rn-sr' }, ' 땀방울'));
   }
 
+  function buyState(product) {
+    const missing = product.price - wallet.total();
+    return missing > 0
+      ? { label: LOOK.shopSweatMissing(missing), disabled: true }
+      : { label: LOOK.buy, disabled: false };
+  }
+
+  function buyButton(product) {
+    const { label, disabled } = buyState(product);
+    const node = button(label, () => buyWithSweat(product), 'soft block');
+    node.disabled = disabled;
+    node.setAttribute('aria-label', `${product.name} ${label}`);
+    return node;
+  }
+
+  function previewActions(product, owned) {
+    const close = { label: LOOK.close };
+    if (!product || product.later || owned) return [close];
+    return [{
+      ...buyState(product), cls: 'primary',
+      onclick: () => { setTimeout(() => buyWithSweat(product), 0); },
+    }, close];
+  }
+
   function buyWithSweat(product) {
-    if (product.later || inventory().some(item => item?.id === product.id)) return;
+    if (product.later || inventory().some(item => item?.id === product.id) || product.price > wallet.total()) return;
 
     closeSheet?.();
     closeSheet = sheet({
@@ -100,7 +124,7 @@ export function mount(container, ctx) {
       title: `${product.name} 미리보기`,
       body: h('div', { class: 'rn-stack rn-shop__preview' }, canvas, caption, toggle,
         h('p', { class: 'rn-sub' }, kind === 'frame' ? '산 틀은 인증 만들기에서 고를 수 있어요.' : '산 지도 테마는 인증 만들기와 오늘의 훈련 지도에서 고를 수 있어요.')),
-      actions: owned || product.later ? [{ label: '닫기' }] : [{ label: '사기', cls: 'primary', onclick: () => { setTimeout(() => buyWithSweat(product), 0); } }, { label: '닫기' }],
+      actions: previewActions(product, owned),
     });
     draw();
   }
@@ -144,8 +168,8 @@ export function mount(container, ctx) {
     const item = catalog.itemById(product.id) ?? product;
     const applyable = owned && SKIN_KIND(product.id) !== undefined && isSkinProduct(product.id);
     const buy = applyable ? button(LOOK.shape.applyLast, () => applyToLast(product), 'soft block')
-      : product.later || owned ? null : button(LOOK.buy, () => buyWithSweat(product), 'soft block');
-    if (buy) buy.setAttribute('aria-label', `${product.name} ${buy.textContent}`);
+      : product.later || owned ? null : buyButton(product);
+    if (applyable) buy.setAttribute('aria-label', `${product.name} ${buy.textContent}`);
 
     return h('article', { class: 'rn-card rn-card--flat rn-shop__product' },
       h('div', { class: 'rn-slot rn-shop__art', 'aria-hidden': 'true' }, itemImg(item)),
@@ -158,8 +182,7 @@ export function mount(container, ctx) {
         SKIN_KIND(product.id) ? button('미리보기', () => previewSkin(product, owned), 'ghost block') : null,
         isWearable(item) ? button(LOOK.previewButton, () => {
           closeSheet?.();
-          closeSheet = previewLook(ctx, item, { actions: owned || product.later ? [{ label: LOOK.close }]
-            : [{ label: LOOK.buy, cls: 'primary', onclick: () => { setTimeout(() => buyWithSweat(product), 0); } }, { label: LOOK.close }] });
+          closeSheet = previewLook(ctx, item, { actions: previewActions(product, owned) });
         }, 'ghost block') : null, buy));
   }
 
@@ -175,13 +198,15 @@ export function mount(container, ctx) {
   const outfitOptions = {
     mode: 'shop',
     priceNode: item => { const product = productOf(item); return product ? priceLine(product) : null; },
-    onBuy: item => { const product = productOf(item); if (product) buyWithSweat({ ...product, id: item.id }); },
+    buyNode: item => {
+      const product = productOf(item);
+      return product && !product.later ? buyButton({ ...product, id: item.id }) : null;
+    },
     onPreview: item => {
       closeSheet?.();
       const product = productOf(item);
-      closeSheet = previewLook(ctx, item, { actions: product && !product.later && !inventory().some(own => own?.id === item.id)
-        ? [{ label: LOOK.buy, cls: 'primary', onclick: () => { setTimeout(() => buyWithSweat({ ...product, id: item.id }), 0); } }, { label: LOOK.close }]
-        : [{ label: LOOK.close }] });
+      const owned = inventory().some(own => own?.id === item.id);
+      closeSheet = previewLook(ctx, item, { actions: previewActions(product && { ...product, id: item.id }, owned) });
     },
     onSetTap: set => openSetSoon(set),
   };
@@ -212,6 +237,7 @@ export function mount(container, ctx) {
     h('div', { class: 'rn-stack' },
       h('div', { class: 'rn-between' }, h('h1', { class: 'rn-h2' }, '상점'), balance),
       h('p', { class: 'rn-sub' }, `땀방울은 ${wallet.cap}까지 모여요`),
+      h('p', { class: 'rn-sub' }, LOOK.shopSweatHint),
       fullNotice),
     h('div', { class: 'rn-card rn-card--tinted rn-card--tight rn-row' },
       h('p', { style: { flex: '1', minWidth: '0' } }, '능력치는 달리기로만 올라요. 상점에서는 꾸미기 아이템만 팔아요.'),
@@ -236,7 +262,10 @@ export function mount(container, ctx) {
 
   updateBalance();
   updateProducts();
-  const unsubscribeWallet = store.subscribe('wallet', updateBalance);
+  const unsubscribeWallet = store.subscribe('wallet', () => {
+    updateBalance();
+    updateProducts();
+  });
   const unsubscribeInventory = store.subscribe('inventory', updateProducts);
   const unsubscribeCharacter = store.subscribe('character', refreshOutfits);
 

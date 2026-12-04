@@ -3,6 +3,12 @@
   flex: none;
 }
 
+.home-sweat {
+  border: 0;
+  min-height: var(--tap-min);
+  white-space: nowrap;
+}
+
 .home-page .rn-pagehead > :first-child {
   min-width: 0;
 }

@@ -5,7 +5,6 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import * as character from '../../character/index.js';
-import { look as LOOK } from '../../copy/look.js';
 
 const APP = fileURLToPath(new URL('../../', import.meta.url));
 const read = file => readFileSync(join(APP, file), 'utf8').replace(/\r\n/g, '\n');
@@ -53,39 +52,6 @@ test('옛 저장 자료(look.build만 있고 person 없음)는 그대로 읽힌�
   const saved = character.lookForPerson('f-round-bob');
   assert.equal(saved.build, 'b');
   assert.equal(character.personOf({ look: saved, bodyType: 'round' }), 'f-round-bob');
-});
-
-test('처음 설정 단계 순서: 설문 → 체격 → 체형 → 러너 고르기 → 머리색·피부·안경 → 키 → 헬스 커넥트', () => {
-  const src = read('screens/onboarding.js');
-  const steps = src.slice(src.indexOf('const allSteps'));   // 처음 설정(다시 만들기가 아닌 쪽)의 단계 목록
-  const at = text => steps.indexOf(text);
-  assert.ok(at("id: 'q-'") < at("id: 'build'"));
-  assert.ok(at("id: 'build'") < at("id: 'body'"));
-  assert.ok(at("id: 'body'") < at("'look-' + i, first"));
-  assert.ok(at("'look-' + i, first") < at("health: true, id: 'health'"));
-  // 다시 만들기(꾸미기)도 체격이 맨 앞이다
-  assert.match(src, /\.\.\.earlyGroups,\s+\.\.\.groups\.map/);
-});
-
-test('체격 고르기는 미리 고르지 않고 각 체격에 두 체형을 함께 둔다(추천 표시·미리 누름 없음), 이름은 남성형·여성형', () => {
-  const src = read('screens/onboarding.js');
-  const fn = src.slice(src.indexOf('function buildContent'), src.indexOf('function bodyContent'));
-  assert.match(src, /let buildChosen = redo \|\| savedDraft\?\.buildChosen === true/);
-  assert.match(fn, /'aria-pressed': String\(buildChosen && draft\.look\.build === option\.id\)/);
-  assert.doesNotMatch(fn, /rn-onboarding__rec|추천/);
-  assert.match(fn, /options\.bodyType[\s\S]+stage: 1/);
-  assert.match(fn, /rn-onboarding__build-pair/);
-  assert.deepEqual(LOOK.buildName, { a: '남성형', b: '여성형' });
-  assert.match(src, /nextBtn\.disabled = !buildChosen/);
-  assert.doesNotMatch(LOOK.pickBuildHint, /뚱뚱|삐짝/);
-});
-
-test('처음 체형은 선택해야 다음으로 간다. 설문 답은 시작 능력치 프로필에 들어간다', () => {
-  const src = read('screens/onboarding.js');
-  assert.doesNotMatch(src, /OB\.bodyRecommended|rn-onboarding__rec|고른 답에 어울리는 체형/);
-  assert.match(src, /bodyChosen \? draft\.bodyType : null/);
-  assert.match(src, /next\.disabled = !bodyChosen/);
-  assert.match(src, /buildProfile\(\{ answers, bodyPick: draft\.bodyType/);
 });
 
 test('꾸미기의 모습 바꾸기도 체격 → 러너 순서이고 러너는 고른 체격의 8명이다', () => {

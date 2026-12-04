@@ -3,7 +3,14 @@ import test from 'node:test';
 import { applyRunToStore } from '../../core/app.js';
 import { engineOptions } from '../../core/growth-profile.js';
 import * as engine from '../../../engine/index.js';
-import { battleField, resultComparison, rivalTrend, takePromotion } from '../lib/data.js';
+import { battleField, comparisonRuns, resultComparison, rivalTrend, takePromotion } from '../lib/data.js';
+
+test('4주 전 비교는 가입한 날 한국 0시부터 가능하다', () => {
+  const values = { profile: { joinedAt: '2026-11-01T12:00:00+09:00' }, runs: [] };
+  const store = { get: key => values[key] };
+  assert.equal(comparisonRuns(store, '2026-11-29T10:00:00+09:00').hadRunner, true);
+  assert.equal(comparisonRuns(store, '2026-11-28T23:50:00+09:00').hadRunner, false);
+});
 import * as contestLog from '../../core/contest-log.js';
 import * as medals from '../../core/medals.js';
 

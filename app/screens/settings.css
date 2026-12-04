@@ -169,3 +169,5 @@
 /* 화면 스타일 고르기(2026-11-22) */
 .rn-settings__style { display: grid; gap: var(--sp-2); padding: var(--sp-2) 0; }
 .rn-settings__style .rn-seg { width: 100%; }
+.rn-settings__style:has([data-ui-style]) { flex: 1; min-width: 0; }
+.rn-settings__style [data-ui-style] { white-space: nowrap; }

@@ -1,8 +1,11 @@
 import { stageBg } from '../core/stage-bg.js';
+import { growthInputs } from '../core/growth-profile.js';
 import { equippedBonuses } from './wardrobe.js';
 import { moneyFree } from '../core/release.js';
 import { josa } from '../copy/josa.js';
 import { look as LOOK } from '../copy/look.js';
+import { BADGE_BOARD, HOME_GROWTH } from '../copy/ko.js';
+import { ALL_REWARDS } from '../copy/rewards.js';
 import { reasonText } from '../copy/engine-text.js';
 import { competition as copy } from '../copy/competition.js';
 import { comparisonRuns } from '../game/lib/data.js';
@@ -70,7 +73,7 @@ export function mount(container, ctx) {
     return controller;
   }
 
-  function renderOverview(character, shown, { average, next }, body) {
+  function renderOverview(character, shown, { average, next, toNext }, body) {
     heroController?.destroy();
     heroController = null;
     const stageLabel = STAGES.find(entry => entry.n === shown);
@@ -96,9 +99,9 @@ export function mount(container, ctx) {
     const nextStep = h('section', { class: 'rn-card rn-stack' },
       heading('다음 단계'),
       next == null
-        ? h('p', { class: 'rn-body' }, '가장 높은 단계예요')
+        ? h('p', { class: 'rn-body' }, HOME_GROWTH.topLook)
         : h('div', { class: 'rn-stack' },
-          h('p', { class: 'rn-sub rn-num' }, `기본기 평균 ${average.toFixed(1)} / 다음 단계 ${next}`),
+          h('p', { class: 'rn-sub rn-num' }, HOME_GROWTH.nextLook(toNext)),
           progress('다음 단계까지', average, 0, next)),
       null);
 
@@ -189,7 +192,8 @@ export function mount(container, ctx) {
         STAT_KEYS.reduce((total, key) => total + stats[key], 0) / STAT_KEYS.length,
         ctx.badges.stampDates(window).length];
     }
-    const past = snapshot(engine.rebuildBody(pastRuns, { ...ctx.engineOptions(pastAt), now: pastAt }), pastRuns, pastAt);
+    const input = growthInputs(pastRuns, { ...ctx.engineOptions(pastAt), now: pastAt });
+    const past = snapshot(engine.rebuildBody(input.runs, input.options), pastRuns, pastAt);
     const present = snapshot(readBody(), runs, at);
     const metrics = [[copy.expectedRiver, formatTime], [copy.meanStats, n => n.toFixed(1)], [copy.runDays, copy.days]];
     comparisonSection.replaceChildren(heading(copy.growthTitle), h('table', { style: { width: '100%' } },
@@ -298,28 +302,32 @@ export function mount(container, ctx) {
     const item = ctx.catalog.itemById(b.id);
     const secret = b.hidden && !got;
     const looks = h('span', { class: 'rn-growth__badgeart', 'aria-hidden': 'true' }, badgeImage(secret ? 'hidden-locked' : b.id));
-    const sub = got ? labels.dateKo(got.at) : secret ? b.hint[0] : `${Math.min(b.now, b.goal).toLocaleString('ko-KR')}${b.unit} / ${b.goal.toLocaleString('ko-KR')}${b.unit}`;
+    const sub = got ? labels.dateKo(got.at) : secret ? b.hint[0] : BADGE_BOARD.progress(b.now, b.goal, b.unit);
     const tile = h('button', {
       type: 'button', class: 'rn-growth__badge' + (got ? ' is-earned' : ''), 'aria-haspopup': 'dialog',
       'aria-label': secret ? `숨은 배지, 힌트 ${b.hint[0]}` : `${b.name}${got ? ', 받았어요' : ''}`,
       onclick: () => {
         const lines = secret ? [`힌트 · ${b.hint[0]}`, b.hint[1], '받으면 조건이 공개돼요.']
-          : [b.how, got ? `받은 날 · ${labels.dateKo(got.at)}` : `지금까지 ${Math.min(b.now, b.goal)}${b.unit} / ${b.goal}${b.unit}`, b.reward ? `보상 · ${b.reward}` : null];
+          : [b.how, got ? `받은 날 · ${labels.dateKo(got.at)}` : `지금까지 ${sub}`, b.reward ? `보상 · ${b.reward}` : null];
         sheet({ title: secret ? '숨은 배지' : b.name, body: lines.filter(Boolean).map(t => h('p', { class: 'rn-info__line' }, t)) });
       },
     }, looks, h('strong', {}, secret ? '숨은 배지' : b.name), h('span', { class: 'rn-cap' }, sub));
     return tile;
   }
 
-  // 배지 수집 보상(3·6·10개): 지금 몇 개인지, 다음 보상까지 몇 개 남았는지, 단계 셋의 보상 미리 보기. 재촉하는 말은 없다.
+  // 다음 수집 보상을 먼저 보여 주고, 받은 보상과 그 뒤 보상은 접어 둔다.
   function collectionBlock() {
     const info = ctx.medals.collection();
     const st = store.get('medals')?.collection ?? {};
-    const rewardText = tier => [`칭호 「${tier.title}」`, tier.frame ? (tier.frame === 'silver' ? '은 테두리' : '동 테두리') : null,
+    const rewardText = tier => [`${st[String(tier.count)] ? '✓ ' : ''}배지 ${tier.count}개`, `칭호 「${tier.title}」`,
+      tier.frame ? (tier.frame === 'silver' ? '은 테두리' : '동 테두리') : null,
       '수집 선물', tier.count === 10 ? copy.collectionSkin(ctx.medals.lib.COLLECTION_SKIN.name) : null].filter(Boolean).join(' · ');
+    const otherTiers = ctx.engine.BADGE_COLLECTION.filter(tier => tier.count !== info.next?.count);
     return h('div', { class: 'rn-stack' },
       h('p', { class: 'rn-body rn-num' }, `배지 ${info.count}개${info.next ? ` · 다음 보상까지 ${info.left}개` : ' · 모든 보상을 받았어요'}`),
-      h('ul', { class: 'rn-growth__tiers' }, ctx.engine.BADGE_COLLECTION.map(tier => h('li', { class: 'rn-sub' }, `${st[String(tier.count)] ? '✓ ' : ''}배지 ${tier.count}개 · ${rewardText(tier)}`))),
+      info.next ? h('p', { class: 'rn-sub' }, rewardText(info.next)) : null,
+      h('details', {}, h('summary', { class: 'rn-sub' }, ALL_REWARDS),
+        h('ul', { class: 'rn-growth__tiers' }, otherTiers.map(tier => h('li', { class: 'rn-sub' }, rewardText(tier))))),
       h('p', { class: 'rn-cap' }, '배지를 모으면 칭호·테두리·선물을 받아요(능력치 없음).'));
   }
 

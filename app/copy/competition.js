@@ -3,7 +3,7 @@ export const competition = {
   viewGuide: '안내 보기',
   viewContestGuide: name => `${name} 안내 보기`,
   standing: ({ ahead, of }) => `예상 기록이 같은 리그 ${of}명 중 ${ahead}명보다 빨라요.`,
-  aheadCount: ({ ahead, of }) => `예상 기록 · ${of}명 중 ${ahead}명 앞섬`,
+  aheadCount: ({ ahead, of }) => `내 리그 ${of}명 기준 · ${ahead}명보다 빠른 예상 기록`,
   gap: (seconds) => {
     const gap = Math.round(Math.abs(seconds) * 10) / 10;
     return gap === 0 ? '같은 기록' : `${gap}초 ${seconds > 0 ? '뒤' : '앞'}`;

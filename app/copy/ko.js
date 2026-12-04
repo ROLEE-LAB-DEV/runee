@@ -14,10 +14,12 @@ export const LIMITS = {
 // ── 성장 반영·단계 오름·능력치 오름 ──
 export const HOME_GROWTH = {
   viewGrowth: '성장 자세히 보기',
+  shareToday: '오늘 인증 만들기',
   nextLook: points => `다음 모습까지 기본기 ${points.toFixed(1)}점`,
   topLook: '가장 높은 단계예요',
   room: percent => `오늘 성장 여유 ${Math.round(percent)}%`,
   roomHint: '오늘 달린 기록을 반영하면 여유가 줄어요.',
+  roomAfterRun: '오늘 달린 만큼 성장했어요. 여유는 아직 넉넉해요.',
   roomTitle: '오늘 성장 여유',
   roomInfo: ['하루에 더해지는 성장에는 한도가 있어요.', '한도에 닿아도 달린 기록은 저장돼요.'],
   roomChange: (before, after) => `성장 여유 ${Math.round(before)}% → ${Math.round(after)}%`,
@@ -26,14 +28,30 @@ export const HOME_GROWTH = {
 };
 
 export const GROWTH = {
+  pastTitle: '내 평소 달리기를 알려 준 기록',
+  pastBaseline: '이 기록은 내 평소 달리기를 아는 데 썼어요. 다음 달리기부터 캐릭터가 자라요.',
   applied: '달리기를 성장에 반영했어요',
+  runTitle: (km, firstRecord) => `${firstRecord ? '첫 기록 ' : ''}${km}km, 잘 달렸어요`,
+  biggestGain: (statName, value) => `가장 많이 오른 능력치 · ${statName} +${value.toFixed(1)}`,
   stageUp: (n, name) => (name ? `${n}단계로 성장했어요 · ${name}` : `${n}단계로 성장했어요`),
   stageUpCheer: n => `${n}단계로 성장했어요!`,
   statUp: (statName, value) => `${josa(statName, '이/가')} ${Number(value).toFixed(1)} 올랐어요`,
+  gearBonus: value => `장비 +${value.toFixed(1)}`,
   /** 달린 시간이 보상으로 들어간 것을 한 줄로(결과 화면). 달리라고 권하지 않고 받은 것만 말한다. */
   // 땀방울은 화면의 "땀방울 +N" 칸에 따로 있어서 여기서는 빼고 한 번만 보인다("+28" 중복 표시, 2026-11-24)
-  timeReward: (minutes, sweat, growth) => `${minutes}분 · 성장 +${growth}`,
-  battery: (before, after) => (before === after ? `성장 여유 ${after}%` : `성장 여유 ${before}% → ${after}%`),
+  timeReward: (minutes, sweat, growth) => `${minutes}분 · 능력치 합계 +${growth}`,
+  battery: (before, after) => {
+    if (before !== after) return `성장 여유 ${before}% → ${after}%`;
+    return after === 100 ? '성장 여유 100% · 아직 넉넉해요' : `성장 여유 ${after}%`;
+  },
+};
+
+export const BADGE_BOARD = {
+  progress: (now, goal, unit) => {
+    const current = Math.min(now, goal).toLocaleString('ko-KR');
+    const target = goal.toLocaleString('ko-KR');
+    return unit === '땀방울' ? `땀방울 ${current} / ${target}` : `${current}${unit} / ${target}${unit}`;
+  },
 };
 
 // ── 쉼·복귀(6장 "쉼·복귀"). 쉰 날수를 숫자로 쓰지 않는다. ──
@@ -126,4 +144,10 @@ export const BACKGROUND_MUSIC = {
   label: '배경음악',
   volume: '배경음악 크기',
   info: ['앱을 쓰는 동안 배경음악이 나와요.', '달리기 기록 중에는 꺼져요.'],
+};
+
+export const RECORD_SHARE = {
+  week: '이번 주 인증 만들기',
+  month: '이번 달 인증 만들기',
+  copyWeek: '글로 복사',
 };

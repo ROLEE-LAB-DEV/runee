@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { INTRO_SKIP } from '../../copy/ko.js';
+import { track as TRACK } from '../../copy/track.js';
 import { release as REL } from '../../copy/release.js';
 
 const screen = name => readFileSync(new URL(`../../screens/${name}.js`, import.meta.url), 'utf8');
@@ -10,6 +11,16 @@ test('홈 바로가기에는 꾸미기와 상점만 두고 내 기록에서 선�
   const shortcuts = screen('home').split("class: 'rn-grid-3 home-shortcuts'")[1].split('if (character)')[0];
   assert.deepEqual([...shortcuts.matchAll(/navigate\('([^']+)'/g)].map(([, route]) => route), ['wardrobe', 'shop']);
   assert.match(screen('records'), /navigate\('run', \{ runId: run.id \}\)/);
+});
+
+test('내 기록의 지난 달리기 창은 지도에서 자세히 보기로 같은 기록을 연다', () => {
+  assert.equal(TRACK.viewMap, '지도에서 자세히 보기');
+  assert.match(screen('records'), /label: TRACK\.viewMap, onclick: \(\) => navigate\('run', \{ runId: run\.id \}\)/);
+});
+
+test('처음 설정의 헬스 커넥트 설명은 아이폰을 제외하고 갤럭시 워치 안내를 쓴다', () => {
+  const healthStep = screen('onboarding').split('function healthContent()')[1].split('function importContent()')[0];
+  assert.match(healthStep, /!native\.healthReadsHidden\(\) && h\('p', \{ class: 'rn-sub' \}, HEALTH_COPY\.galaxyWatch\)/);
 });
 
 test('홈 추천과 주간 목표·능력치·대결 요약은 같은 목적지의 단추를 함께 표시하지 않는다', () => {
@@ -51,7 +62,7 @@ test('준비 중인 대회는 접힌 목록의 안내를 열 수 있고 참가 �
 test('상점은 가진 상품을 상태로 표시하며 적용과 미리보기를 남기고 목표 이동은 위 메뉴에 둔다', () => {
   const shop = screen('shop');
   assert.match(shop, /applyable \? button\(LOOK.shape.applyLast/);
-  assert.match(shop, /product.later \|\| owned \? null : button\(LOOK.buy/);
+  assert.match(shop, /product.later \|\| owned \? null : buyButton\(product\)/);
   assert.match(shop, /owned \? badge\('가지고 있어요'/);
   assert.match(shop, /button\(LOOK.previewButton/);
   assert.match(shop, /class: 'rn-card rn-card--flat rn-shop__later'/);

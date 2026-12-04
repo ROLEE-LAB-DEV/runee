@@ -24,7 +24,21 @@ const activeSec = (ts, start, pauses) => {
   return Math.max(0, (ts - start - paused) / 1000);
 };
 
-export function processTrack(raw, { pauses = [], startTs: fixedStart = null } = {}) {
+export function fastTrackPoints(raw, startTs = null, pauses = []) {
+  const points = [];
+  let lastTs = -Infinity;
+  for (const { lat, lon, acc, ts, gapBreak, segBreak, est } of raw) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180 ||
+        !Number.isFinite(acc) || acc < 0 || acc > MAX_ACCURACY_M || !Number.isFinite(ts) || ts - lastTs < MIN_GAP_MS) continue;
+    startTs ??= ts;
+    points.push({ lat, lon, t: activeSec(ts, startTs, pauses), ...(gapBreak && { pauseBreak: true }),
+      ...(segBreak && { segBreak: true }), ...(est && { est: true }) });
+    lastTs = ts;
+  }
+  return points;
+}
+
+export function processTrack(raw, { pauses = [], startTs: fixedStart = null, keepPauseBreak = false } = {}) {
   const kept = [];            // 규칙을 통과한 점(매끄럽게 하기 전)
   let rejected = 0;
   let rejectRun = 0;
@@ -42,7 +56,14 @@ export function processTrack(raw, { pauses = [], startTs: fixedStart = null } = 
     const gap = ts - last.ts;
     if (gap < MIN_GAP_MS) continue;
     const fresh = p.gapBreak;   // 일시 정지 뒤 첫 점: 이전과 잇지 않는다
-    if (fresh) { kept.push({ ...point, segBreak: true }); last = point; rejectRun = 0; continue; }
+    if (fresh) {
+      const pause = keepPauseBreak && pauses.find(({ from }) => from >= last.ts && from < ts);
+      const boundary = keepPauseBreak && { pauseBreak: true, pauseAt: pause ? activeSec(pause.from, startTs, pauses) : last.t };
+      kept.push({ ...point, segBreak: true, ...boundary });
+      last = point;
+      rejectRun = 0;
+      continue;
+    }
     const move = haversineM(last, point);
     const speed = move / (gap / 1000);
     if (gap > GAP_MS) {
@@ -66,7 +87,7 @@ export function processTrack(raw, { pauses = [], startTs: fixedStart = null } = 
 
 /** 같은 구간(끊기거나 추정으로 이어지지 않은 곳) 안에서 이웃 점과 섞고, 3m 안 움직임은 제자리로 둔다 */
 function smooth(kept) {
-  const out = kept.map(({ lat, lon, t, ele, segBreak, est }) => ({ lat, lon, t, ...(ele !== undefined && { ele }), ...(segBreak && { segBreak: true }), ...(est && { est: true }) }));
+  const out = kept.map(({ lat, lon, t, ele, segBreak, est, pauseBreak, pauseAt }) => ({ lat, lon, t, ...(ele !== undefined && { ele }), ...(segBreak && { segBreak: true }), ...(est && { est: true }), ...(pauseBreak && { pauseBreak: true, pauseAt }) }));
   const edge = i => out[i].segBreak || out[i].est;   // i번째 점이 앞과 이어지지 않으면 true
   const mixed = out.map(p => ({ ...p }));
   for (let i = 1; i < out.length - 1; i++) {

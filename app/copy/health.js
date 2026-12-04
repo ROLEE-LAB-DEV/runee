@@ -21,6 +21,7 @@ export const healthCopy = storeName => ({
   mergedNote: n => `겹치는 기록 ${n}개는 하나로 합쳤어요.`,
   routesDropped: n => `기록은 저장됐어요. 공간이 모자라 달린 길 ${n}개는 빠졌어요. 공간을 비운 뒤 다시 가져오면 길이 채워져요.`,
   applyDeferred: '기록은 저장됐어요. 공간을 비운 뒤 홈에서 성장에 반영할 수 있어요.',
+  galaxyWatch: '갤럭시 워치는 삼성 헬스 앱에서 헬스 커넥트 연결을 켜 두면 기록이 넘어와요.',
   webSoon: '폰 앱에서 쓸 수 있어요.',
 });
 

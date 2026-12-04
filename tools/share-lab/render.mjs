@@ -223,6 +223,15 @@ export function jobs() {
   fullMap('riverside-4x5', river, 'feed');
   fullMap('riverside-1x1', river, 'square');
   list.push({ file: '3단계/견줌판-기록크게-길.png', method: 'board', args: ['proof-route'] });
+  for (const [label, durationSec] of [['20분', 1204], ['1시간8분', 4081]]) {
+    for (const [board, template, variant] of [
+      ['지나감', 'passing', {}], ['기록크게', 'proof', {}], ['사진', 'photo', {}],
+      ['스티커', 'photo', { sticker: 'ink' }], ['영상', 'passing', { t: .5 }],
+    ]) {
+      png(`3단계/9-time-${board}-${label}.png`, 'park-loop-3km', template, 'story',
+        { stageThree: true, durationSec, avgPaceSecPerKm: 362, pace: true, ...variant });
+    }
+  }
   for (const history of Object.keys(HISTORY_SAMPLES)) {
     png(`3단계/7-week-${history}.png`, river, 'week', 'story', { history });
     png(`3단계/${stackPrefix}-${history}.png`, river, 'then-now', 'story', { history });

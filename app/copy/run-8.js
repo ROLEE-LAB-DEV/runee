@@ -1,7 +1,9 @@
 export const RUN_NOTICE = {
-  setting: '1단계 달리기 알림',
-  info: ['내 최근 기록을 기준으로 알려 줘요.', '2·3단계 알림은 계속 보여요.'],
+  setting: '평소보다 조금 많이 달린 날 알림',
+  info: ['내 최근 기록보다 조금 많이 달린 날 알려 줘요.', '훨씬 많이 달린 날의 알림은 늘 보여요.'],
 };
+
+export const BACKUP_TITLE = '백업·자료 옮기기';
 
 export const CERT_EXPORT = {
   noRoute: '달린 길 기록 없음',

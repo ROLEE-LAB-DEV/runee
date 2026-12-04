@@ -8,6 +8,7 @@
 // 옛 한 마리 자료(kind·name·role·companionSince·togetherSweat)는 읽을 때 v2로 바꿔 보이고(normalize), 처음 쓸 때 저장한다.
 // 자라는 값은 달리기 땀방울뿐이다. 앱을 여는 것·쓰다듬기·인증·대결은 표정·말풍선만 바꾸고 값을 늘리지 않는다. 쉬어도 줄지 않고 떠나지 않는다.
 import { isRecordedRun } from './run-eligibility.js';
+import { growthRun } from './run-growth-replay.js';
 import { kstDay, kstMonday, recordDay } from './kst.js';
 import { firstGoalWeek } from './goals.js';
 
@@ -188,7 +189,7 @@ export function progressOf(store, engine, deps, now = new Date()) {
   return {
     stampDays: stampDates(runs).length,
     goalsMet: store.get('goals')?.achieved || Number(Boolean(firstGoalWeek(store.get('goals'), counted))),
-    certDays: shareDays(store.get('certs', []) || []),
+    certDays: shareDays(store.get('certs', []) || [], runs, store.get('settings')),
     officialRaces: (store.get('contestLog', []) || []).filter(e => e && e.rewardEligible).length,
     streakWeeks: longestWeekStreak(runs),
     totalKm: Math.round(totalKm * 10) / 10,
@@ -255,13 +256,15 @@ function companionWeek(engine, counts, records, start) {
   const cutoff = week.reduce((end, run) => Math.max(end, Date.parse(run.startedAt) + Math.max(0, run.durationSec) * 1000), start);
   const options = { now: new Date(cutoff).toISOString() };
   let sweat = 0, legacy = 0, load = 0, together = 0;
-  const complete = [...prior, ...week];
+  const complete = [...prior, ...week].map(growthRun);
+  const priorInputs = complete.slice(0, prior.length);
   for (const run of week) {
-    const full = engine.applyRun(null, run, complete.filter(record => record.id !== run.id), options);
+    const input = growthRun(run);
+    const full = engine.applyRun(null, input, complete.filter(record => record.id !== run.id), options);
     if (full.capped.duplicate) continue;
     // 한 주를 날짜순으로 정산한 뒤, 주간 한도가 적용된 부하를 비율로 쓴다.
-    const earned = engine.applyRun(null, run, prior, options).rewards.sweat;
-    prior.push(run);
+    const earned = engine.applyRun(null, input, priorInputs, options).rewards.sweat;
+    priorInputs.push(input);
     sweat += earned;
     load += full.recognized.load;
     if (counts(run)) {

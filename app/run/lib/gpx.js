@@ -54,14 +54,20 @@ function zoneOffsetMinutes(value) {
  * 한쪽 발만 세는 기기(가민 등, 값이 분당 걸음의 절반)는 값이 낮은데 빠르게 움직인 기록으로 가려 두 배로 본다.
  * speedMps: 평균 속도(없으면 한쪽 발 판정을 하지 않는다).
  */
-export function runCadenceShare(points, speedMps) {
+export function runCadenceShare(points, speedMps, excluded = []) {
   const samples = [];
+  let segment = 0, next = 1;
   for (let i = 0; i < points.length; i++) {
     const { cad, t } = points[i];
     if (!Number.isFinite(cad) || !Number.isFinite(t)) continue;
-    const next = points.slice(i + 1).find(point => Number.isFinite(point.t));
-    const dt = next ? next.t - t : 0;
-    if (dt > 0 && dt <= 60) samples.push({ cad, dt });
+    next = Math.max(next, i + 1);
+    while (next < points.length && !Number.isFinite(points[next].t)) next++;
+    const nextT = points[next]?.t;
+    const dt = nextT - t;
+    if (!(dt > 0 && dt <= 60)) continue;
+    while (excluded[segment]?.to <= t) segment++;
+    if (excluded[segment]?.from <= t && nextT <= excluded[segment].to) continue;
+    samples.push({ cad, dt });
   }
   const total = samples.reduce((sum, item) => sum + item.dt, 0);
   if (!total) return undefined;

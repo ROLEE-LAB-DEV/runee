@@ -1,4 +1,6 @@
 import * as ladderSeen from '../../core/ladder-seen.js';
+import { growthInputs, runHistoryForGrowth } from '../../core/growth-profile.js';
+import { joinDayStart } from '../../core/past-runs.js';
 import { make as makeWallet, SWEAT_CAP } from '../../core/wallet.js';
 import { competition as copy } from '../../copy/competition.js';
 
@@ -106,12 +108,12 @@ const FOUR_WEEKS = 28 * 86_400_000;
 
 export function comparisonRuns(store, at) {
   // 가입 전 기록(past)도 함께 넘긴다: 계산 모듈이 성장에서는 빼고 내 기준으로만 쓴다
-  const runs = (store.get('runs') ?? []).filter(run => run?.applied || run?.past === true);
+  const runs = runHistoryForGrowth(store).filter(run => run?.applied || run?.past === true);
   const now = new Date(Date.parse(at) - FOUR_WEEKS).toISOString();
   const cutoff = Date.parse(now);
   const pastRuns = runs.filter(run => Date.parse(run.startedAt) + run.durationSec * 1000 <= cutoff);
-  const joinedAt = Date.parse(store.get('profile')?.joinedAt);
-  const hadRunner = Number.isFinite(joinedAt) ? joinedAt <= cutoff : pastRuns.length > 0;
+  const joinStart = Date.parse(joinDayStart(store.get('profile')?.joinedAt));
+  const hadRunner = Number.isFinite(joinStart) ? joinStart <= cutoff : pastRuns.length > 0;
   return { runs, pastRuns, now, hadRunner };
 }
 
@@ -120,7 +122,8 @@ export function resultComparison(ctx, input, me, at) {
   const { rank, timeSec } = me;
   const { pastRuns, now, hadRunner } = comparisonRuns(store, at);
   if (hadRunner) {
-    const past = engine.rebuildBody(pastRuns, { ...ctx.engineOptions?.(now), now });
+    const inputAtPast = growthInputs(pastRuns, { ...ctx.engineOptions?.(now), now });
+    const past = engine.rebuildBody(inputAtPast.runs, inputAtPast.options);
     const prior = engine.battleWhatIf(input, { stats: engine.displayStats(past) });
     if (prior.rank > rank) return copy.pastRank(prior.rank);
     const seconds = Math.round((prior.timeSec - timeSec) * 10) / 10;

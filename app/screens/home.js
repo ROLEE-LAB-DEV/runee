@@ -7,17 +7,24 @@ import { josa } from '../copy/josa.js';
 import { reasonText } from '../copy/engine-text.js';
 import { recentLevelThree, selectNotices } from '../run/lib/notices.js';
 import { legacyRepickChoices, repickLegacy, resting } from '../core/pet.js';
-import { weekOf } from '../core/record-summary.js';
+import { hasDayStamp, weekOf } from '../core/record-summary.js';
 import { kstDay, recordDateText, recordDay } from '../core/kst.js';
-import { isRecordedRun, isSampleRun, isWaitingRun } from '../core/run-eligibility.js';
+import { isAppliedRun, isRecordedRun, isSampleRun, isWaitingRun } from '../core/run-eligibility.js';
 import { PET_REPICK } from '../copy/run-8.js';
 import { competition as COMPETITION } from '../copy/competition.js';
+import { HOME_SWEAT } from '../copy/rewards.js';
+import { recordDuration, track as TRACK } from '../copy/track.js';
+import { runTiming } from '../run/lib/auto-pause.js';
 
 const AVATAR_SIZE = 260;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const VISIT_KEY = 'runee.home.visits';
 const CAP_COPY = LIMITS.day;
 const DAILY_BATTLE = { contestId: 'daily', gear: '1' };
+
+function hasCertification(certs, runId) {
+  return certs.some(cert => cert?.runId === runId);
+}
 
 function calendarDay(date) {
   return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY_MS;
@@ -33,11 +40,11 @@ function reopenedToday(now) {
   return false;
 }
 
-function greeting(now, runs) {
+function greeting(now, runs, settings) {
   const today = Date.parse(kstDay(now)) / DAY_MS;
   let latest = -Infinity;
   for (const run of runs) {
-    if (!isRecordedRun(run) || isSampleRun(run)) continue;
+    if (!isRecordedRun(run, settings) || isSampleRun(run)) continue;
     const day = Date.parse(recordDay(run)) / DAY_MS;
     if (day <= today) latest = Math.max(latest, day);
   }
@@ -50,11 +57,11 @@ function greeting(now, runs) {
 }
 
 /** 마지막 달리기(직접 입력 제외) 뒤로 며칠이 지났는지. 기록이 없으면 null. */
-function restDaysOf(now, runs) {
+function restDaysOf(now, runs, settings) {
   const today = Date.parse(kstDay(now)) / DAY_MS;
   let latest = -Infinity;
   for (const run of runs) {
-    if (!isRecordedRun(run) || isSampleRun(run)) continue;
+    if (!isRecordedRun(run, settings) || isSampleRun(run)) continue;
     const day = Date.parse(recordDay(run)) / DAY_MS;
     if (day <= today) latest = Math.max(latest, day);
   }
@@ -93,7 +100,7 @@ export function mount(container, ctx) {
     let result;
     const beforeParts = ctx.engine.statParts?.(store.get('body'));
     const regainBefore = beforeParts ? sumOf(Object.fromEntries(labels.STAT_KEYS.map(key => [key, beforeParts[key].toRegain]))) : 0;
-    const gapBefore = restDaysOf(new Date(), (store.get('runs') ?? []).filter(run => run.id !== runId));
+    const gapBefore = restDaysOf(new Date(), (store.get('runs') ?? []).filter(run => run.id !== runId), store.get('settings'));
     const firstGoalBefore = store.get('goals')?.firstMetWeek;
     try { result = ctx.applyRun(runId); }
     catch { result = { pending: true }; }
@@ -249,8 +256,10 @@ export function mount(container, ctx) {
     const itemNames = newItems.map(id => ctx.catalog.itemById(id)?.name).filter(Boolean);
     const compact = notice?.level >= 2;
     const appliedRun = (store.get('runs') ?? []).find(run => run.id === runId);
-    const timeLine = appliedRun && Number.isFinite(appliedRun.durationSec)
-      ? labels.timeRewardLine({ durationSec: appliedRun.durationSec, sweat: result.sweat, gains: result.gains }) : null;
+    const timing = appliedRun && runTiming(appliedRun, store.get('settings'));
+    const timeLine = Number.isFinite(timing?.growthSec)
+      ? labels.timeRewardLine({ durationSec: timing.growthSec, sweat: result.sweat, gains: result.gains }) : null;
+    const showRecalculated = timing?.recomputed && timing.stoppedSec > 0;
 
     return h('div', { class: 'rn-stack home-result' },
       notice ? loadNotice(h, notice) : null,
@@ -273,6 +282,8 @@ export function mount(container, ctx) {
               }, `+${gain.toFixed(1)}`) : null));
         })),
         h('p', { class: 'rn-row' }, icon('sweat'), h('strong', {}, `땀방울 +${result.sweat ?? 0}`)),
+        showRecalculated ? h('p', { class: 'rn-sub' }, TRACK.movingTime(recordDuration(timing.movingSec))) : null,
+        showRecalculated ? h('p', { class: 'rn-cap' }, TRACK.recalculatedTime) : null,
         timeLine ? h('p', { class: 'rn-sub', 'data-time-reward': 'true' }, timeLine) : null),
       (result.reasons ?? []).map(reason => h('p', { class: 'rn-sub', 'data-reason': 'true' }, reasonText(reason))),
       restText ? h('p', { class: 'rn-sub', 'data-rest': 'true' }, restText) : null,
@@ -317,14 +328,15 @@ export function mount(container, ctx) {
     }, Array.from({ length: 4 }, (_, i) => h('i', { class: i < step ? 'is-filled' : null })));
   }
 
-  function batteryCard(battery) {
+  function batteryCard(battery, appliedToday) {
     const { percent, step, dayCapHit } = battery;
+    const hint = appliedToday && Math.round(percent) === 100 ? HOME_GROWTH.roomAfterRun : HOME_GROWTH.roomHint;
     return h('section', { class: 'rn-card rn-stack home-battery' },
       h('div', { class: 'rn-between' },
         ui.titleWithInfo(h('strong', {}, HOME_GROWTH.room(percent)), HOME_GROWTH.roomTitle, HOME_GROWTH.roomInfo),
         batteryCells(step)),
       dayCapHit ? h('p', { class: 'rn-sub' }, CAP_COPY)
-        : h('p', { class: 'rn-sub' }, HOME_GROWTH.roomHint));
+        : h('p', { class: 'rn-sub' }, hint));
   }
 
   function goalRow(runs, showLink) {
@@ -347,7 +359,7 @@ export function mount(container, ctx) {
 
   function weekCard(days, runs, madeAt, showGoalLink) {
     const total = days.reduce((sum, day) => sum + day.meters, 0);
-    const count = days.filter(day => day.count > 0).length;
+    const count = days.filter(hasDayStamp).length;
     const scale = Math.max(1, ...days.map(day => day.meters));
     const { current: streak } = ctx.weeklyStreak();
     const madeDay = kstDay(madeAt);
@@ -356,15 +368,17 @@ export function mount(container, ctx) {
     return h('section', { class: 'rn-card rn-stack' },
       h('div', { class: 'rn-between' }, h('h2', { class: 'rn-h2' }, '이번 주'), h('span', { class: 'rn-cap' }, 'km')),
       h('ul', { class: 'home-week', 'aria-label': '요일별 달리기' },
-        days.map(({ date, count: runCount, meters }, index) => {
+        days.map((day, index) => {
+          const { date, count: runCount, meters } = day;
           const today = date === todayKey;
           const ran = runCount > 0;
+          const stamped = hasDayStamp(day);
           const made = date === madeDay;
           return h('li', { class: 'home-week-day', 'aria-current': today ? 'date' : null },
             h('span', { class: 'rn-sr' }, `${recordDateText({ startedAt: date + 'T00:00:00Z', utcOffsetMinutes: 0 })}${ran ? `, 달리기 ${labels.km(meters)}` : ''}${made ? ', 캐릭터를 만든 날' : ''}`),
             h('span', { class: 'home-week-marks', 'aria-hidden': 'true' },
-              h('span', { class: ran ? 'home-week-stamp home-week-stamp--ran home-week-stamp--art' : 'home-week-stamp' },
-                ran ? h('img', { class: 'rn-stamp-art', src: 'assets/badges/stamp-ran-s.webp', alt: '', width: 24, height: 24, onerror: stampFallback }) : null),   // 달린 날에만 도장(원칙 9-1). 그림이 안 불러와지면 예전 체크 도형
+              h('span', { class: stamped ? 'home-week-stamp home-week-stamp--ran home-week-stamp--art' : 'home-week-stamp' },
+                stamped ? h('img', { class: 'rn-stamp-art', src: 'assets/badges/stamp-ran-s.webp', alt: '', width: 24, height: 24, onerror: stampFallback }) : null),   // 달린 날에만 도장(원칙 9-1). 그림이 안 불러와지면 예전 체크 도형
               made ? h('img', { class: 'rn-stamp-art home-week-star', src: 'assets/badges/stamp-special-s.webp', alt: '', width: 20, height: 20, onerror: stampFallback }) : null),
             h('span', { class: 'home-week-track', 'aria-hidden': 'true' },
               ran ? h('i', { style: { height: `${meters / scale * 100}%` } }) : null),
@@ -386,7 +400,7 @@ export function mount(container, ctx) {
     img.replaceWith(icon(star ? 'star' : 'check', star ? 'home-week-star' : ''));
   }
 
-  function nextStep(newRun, battleAvailable, nextStage, weeklyDays) {
+  function nextStep(newRun, battleAvailable, nextStage, weeklyDays, todayRuns) {
     let step;
     let destination;
     const go = (route, label, params) => {
@@ -396,21 +410,28 @@ export function mount(container, ctx) {
     // 처음 설정의 "가장 해 보고 싶은 것" 답을 순서에 쓴다(새 기록 반영이 늘 먼저). 답이 없으면 아래 기본 순서.
     const aim = store.get('profile')?.onboarding?.answers?.aim;
     const runs = store.get('runs') ?? [];
-    const lastRun = runs.filter(run => run?.startedAt).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt)).at(-1);
+    const datedRuns = runs.filter(run => run?.startedAt).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
+    const lastRun = datedRuns.at(-1);
+    const certs = store.get('certs') ?? [];
+    const toShare = datedRuns.findLast(run => todayRuns.some(today => today.id === run.id) && isAppliedRun(run) && !hasCertification(certs, run.id));
     if (newRun) {
-      const waiting = runs.filter(run => isWaitingRun(run) && !run.pending && run.startedAt)
+      const waiting = runs.filter(run => isWaitingRun(run, store.get('settings')) && !run.pending && run.startedAt)
         .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt)).map(run => run.id);
       step = waiting.length > 1
         ? button(growthBatch.BATCH_COPY.button(waiting.length), () => applyBatch(waiting), 'primary lg block')
         : button('성장에 반영하기', () => apply(newRun.id), 'primary lg block');
-    } else if (!runs.some(run => isRecordedRun(run) && !isSampleRun(run))) {
+    } else if (!runs.some(run => isRecordedRun(run, store.get('settings')) && !isSampleRun(run))) {
       step = go('run', '달리기 시작');
+    } else if (toShare) {
+      step = go('share', HOME_GROWTH.shareToday, { runId: toShare.id });
     } else if (aim === 'share' && lastRun) {
       step = go('share', '인증 만들기', { runId: lastRun.id });
     } else if (aim === 'habit' && !ctx.goals.status(store.get('runs') ?? []).target) {
       step = go('goals', '주간 목표 정하기');
     } else if (aim === 'character' && nextStage) {
       step = go('growth', HOME_GROWTH.viewGrowth);
+    } else if (!todayRuns.length) {
+      step = go('run', '달리기 시작');
     } else if (battleAvailable) {
       step = go('battle', COMPETITION.viewBattle, DAILY_BATTLE);
     } else if (nextStage) {
@@ -455,16 +476,18 @@ export function mount(container, ctx) {
     const now = new Date();
     const character = store.get('character');
     const petId = character?.equipped?.pet;
-    const ranToday = (store.get('runs') ?? []).some(run => isRecordedRun(run) && !isSampleRun(run) && recordDay(run) === kstDay(now));
+    const ranToday = (store.get('runs') ?? []).some(run => isRecordedRun(run, store.get('settings')) && !isSampleRun(run) && recordDay(run) === kstDay(now));
     const napPet = resting(store).find(pet => ctx.character.petNapSrc?.(pet.id));
     const characterData = ctx.shownCharacter(character);
     const repick = legacyRepickChoices(store, ctx.engine, ctx.pets.isOpen);
     const body = store.get('body') ?? ctx.engine.newBody?.();
     const runs = store.get('runs') ?? [];
+    const day = kstDay(now);
+    const todayRuns = runs.filter(run => isRecordedRun(run, store.get('settings')) && !isSampleRun(run) && kstDay(run.startedAt) === day);
     const battery = ctx.growthBattery?.();
-    const week = weekOf(now, runs);
+    const week = weekOf(now, runs, store.get('settings'));
     const pendingCount = ctx.pendingRuns().length;
-    const newRun = runs.filter(run => isWaitingRun(run) && !run.pending)
+    const newRun = runs.filter(run => isWaitingRun(run, store.get('settings')) && !run.pending)
       .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))[0];
     const { stage, average, next, toNext } = ctx.engine.stageProgress(body);
     const shown = Math.max(1, Math.min(5, Math.round(character?.stage ?? stage))); // 이름·단계는 진짜 단계(그림만 고정할 수 있다)
@@ -476,7 +499,7 @@ export function mount(container, ctx) {
     const stats = ctx.engine.displayStats(body);
     const parts = ctx.engine.statParts?.(body) ?? null;
     const toRegainTotal = parts ? labels.STAT_KEYS.reduce((sum, key) => sum + parts[key].toRegain, 0) : 0;
-    const restDays = restDaysOf(now, runs);
+    const restDays = restDaysOf(now, runs, store.get('settings'));
     const league = leagueCard(body, restDays, toRegainTotal);
     const todayBattles = (store.get('battles') ?? [])
       .filter(battle => battle.contestId === 'daily' && labels.isToday(battle.at))
@@ -484,20 +507,27 @@ export function mount(container, ctx) {
     const battleAvailable = todayBattles.length < 3;
     const openBattle = () => navigate('battle', DAILY_BATTLE);
     const nextStage = next != null && toNext <= 1 ? labels.STAGES.find(item => item.n === stage + 1) : null;
-    const recommended = nextStep(newRun, battleAvailable, nextStage, week.filter(day => day.count > 0).length);
+    const recommended = nextStep(newRun, battleAvailable, nextStage, week.filter(hasDayStamp).length, todayRuns);
     const today = calendarDay(now);
     if (today !== speechDay) {
       speechDay = today;
       reopened = reopenedToday(now);
       monologue = undefined;
     }
-    const speech = (reopened ? null : greeting(now, runs)) ?? (monologue ??= ctx.line());
+    const speech = (reopened ? null : greeting(now, runs, store.get('settings'))) ?? (monologue ??= ctx.line());
 
     const settings = button(icon('settings'), () => navigate('settings'), 'icon circle');
     settings.setAttribute('aria-label', '설정');
-    const coin = h('span', { class: 'rn-coin' },
-      h('span', { class: 'rn-coin__dot' }, icon('sweat')),
-      h('span', { class: 'rn-sr' }, '땀방울 '), store.get('wallet')?.sweat ?? 0);
+    const sweat = store.get('wallet')?.sweat ?? 0;
+    const balance = HOME_SWEAT.balance(sweat);
+    const coin = h('button', {
+      class: 'rn-coin home-sweat', type: 'button', 'aria-haspopup': 'dialog', 'aria-label': balance, title: balance,
+      onclick: () => ui.sheet({
+        title: HOME_SWEAT.label,
+        body: h('p', { class: 'rn-info__line' }, HOME_SWEAT.info),
+      }),
+    }, h('span', { class: 'rn-coin__dot', 'aria-hidden': 'true' }, icon('sweat')),
+      h('span', { class: 'rn-cap' }, HOME_SWEAT.label), ' ', sweat);
     const figure = h('div', { class: 'rn-stage__char home-avatar', role: 'img', 'aria-label': '서 있는 내 캐릭터' });
 
     const ratingLine = ratingText();   // 게임 접속 화면의 등급 표시(값이 비어 있으면 숨김)
@@ -535,7 +565,7 @@ export function mount(container, ctx) {
       pendingCount > 0 ? h('section', { class: 'rn-card rn-between home-pending' },
         h('strong', {}, `성장에 반영하지 못한 기록 ${pendingCount}개`),
         button('다시 시도', retryPending, 'ghost')) : null,
-      battery ? batteryCard(battery) : null,
+      battery ? batteryCard(battery, todayRuns.some(isAppliedRun)) : null,
       h('section', { class: 'rn-card rn-stack' },
         h('h2', { class: 'rn-h2' }, '능력치 요약'),
         h('div', {}, labels.STAT_KEYS.map(key => {
@@ -555,7 +585,7 @@ export function mount(container, ctx) {
         todayBattles.length ? h('p', { class: 'rn-body' }, `오늘의 결과 · ${todayBattles[0].place}위`) : null,
         recommended.destination === 'battle' ? null
           : !battleAvailable ? button('연습 대결 보기', openBattle, 'block')
-            : newRun ? button(COMPETITION.viewBattle, openBattle, 'block') : null),
+            : button(COMPETITION.viewBattle, openBattle, 'block')),
       h('nav', { class: 'rn-grid-3 home-shortcuts', 'aria-label': '바로가기' },
         button([icon('shirt'), '꾸미기'], () => navigate('wardrobe'), 'sm'),
         battery?.dayCapHit ? null : button([icon('bag'), '상점'], () => navigate('shop'), 'sm'))));
@@ -579,7 +609,7 @@ export function mount(container, ctx) {
 
   draw();
   ctx.badges.revealPending(ctx);
-  const unsubscribe = ['character', 'body', 'runs', 'wallet', 'battles', 'settings', 'app', 'goals', 'appearance', 'gifts']   // 선물을 열면 홈의 받을 선물 숫자가 바로 줄어든다
+  const unsubscribe = ['character', 'body', 'runs', 'wallet', 'battles', 'settings', 'app', 'goals', 'appearance', 'gifts', 'certs']   // 선물을 열면 홈의 받을 선물 숫자가 바로 줄어든다
     .map(key => store.subscribe(key, scheduleDraw));
   return {
     unmount() {

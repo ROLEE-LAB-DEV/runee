@@ -39,6 +39,8 @@ export const look = {
   close: '닫기',
   buy: '사기',
   toShop: '상점에서 보기',
+  shopSweatHint: '성장에 반영한 기록, 대결 보상, 주간 목표 달성, 완주 선물로 땀방울을 모아요.',
+  shopSweatMissing: n => `땀방울 ${n.toLocaleString('ko-KR')}개 더 필요`,
   shopGoalHint: '위 메뉴의 목표에서 주간 목표와 받을 장비를 볼 수 있어요.',
   bibTitle: '가슴 번호표',
   patchOn: '달고 있어요',
@@ -47,11 +49,12 @@ export const look = {
   bibOn: no => `달고 있어요 · ${no}번`,
   bibOff: '대회 날처럼 가슴에 번호표를 달아요',
   gearShow: '신발은 색으로 모습에 나타나요. 나머지 장비는 아이콘과 색으로 보여요.',
+  photoSoon: '사진으로 만들기는 준비 중이에요.',
+  introPermission: '기록을 가져오기 전에 권한을 물어요',
   pickRunner: '러너 고르기',
-  // 체격 고르기(2026-11-29): 체형 앞 단계. 캐릭터의 체격(전신 모습)을 고르는 것이고 이용자의 성별 정보는 받지 않는다.
+  // 캐릭터의 전신 체격을 고르는 항목이다.
   pickBuild: '체격을 골라요',
-  pickBuildHint: '캐릭터의 체격이에요. 내 성별을 묻는 게 아니에요. 다음에 헤어·몸 모양을 이 체격 안에서 골라요.',
+  pickBuildHint: '캐릭터의 체격을 골라요. 고른 체격에 맞춰 체형과 러너 그림이 바뀌어요.',
   buildName: { a: '남성형', b: '여성형' },
-  buildNext: '다음',
-  pickRunnerHint: '그림을 보고 마음에 드는 러너를 골라요. 머리색과 안경은 다음에 골라요.',
+  pickRunnerHint: '그림을 보고 마음에 드는 러너를 골라요. 머리색과 안경은 머리색 탭에서 골라요.',
 };

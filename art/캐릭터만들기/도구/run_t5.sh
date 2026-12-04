@@ -4,7 +4,7 @@ export PYTHONIOENCODING=utf-8 PYTHONUTF8=1
 t5run(){
   L=art/캐릭터만들기/로그-T5; mkdir -p "$L"; start=$(date +%s)
   for j in "$@"; do k=${j//:/_}
-    ( python art/캐릭터만들기/도구/t5_jobs.py prompt "$j" | codex exec -p write -m gpt-6.1-terra -c model_reasoning_effort=medium -C "$PWD" --skip-git-repo-check -s workspace-write --color never -o "$L/$k-답.txt" - > "$L/$k-log.txt" 2>&1 ) &
+    ( python art/캐릭터만들기/도구/t5_jobs.py prompt "$j" | codex exec --ephemeral -p write -m gpt-6.1-terra -c model_reasoning_effort=medium -C "$PWD" --skip-git-repo-check -s workspace-write --color never -o "$L/$k-답.txt" - > "$L/$k-log.txt" 2>&1 ) &
   done; wait
   echo "걸린 시간 $(( $(date +%s)-start ))초"
   for j in "$@"; do python art/캐릭터만들기/도구/t5_fix.py "$j"; done

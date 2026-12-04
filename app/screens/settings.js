@@ -1,6 +1,6 @@
 import { UI_STYLE } from '../copy/ui-style.js';
 import { UI_STYLES, styleOf, saveStyle } from '../core/ui-style.js';
-import { RUN_NOTICE } from '../copy/run-8.js';
+import { BACKUP_TITLE, RUN_NOTICE } from '../copy/run-8.js';
 import { BACKGROUND_MUSIC } from '../copy/ko.js';
 import { musicVolume } from '../core/music.js';
 import { levelOneEnabled } from '../run/lib/notices.js';
@@ -16,7 +16,8 @@ import * as health from '../core/health.js';
 import { BACKUP_WARNING, backupImporter } from './backup-transfer.js';
 import { release as REL } from '../copy/release.js';
 import { track as TRACK } from '../copy/track.js';
-import { nativeGeo } from '../core/native-track.js';
+import { LIVE_RUN } from '../copy/live-run.js';
+import { nativeGeo, testKmVibrate } from '../core/native-track.js';
 import { RELEASE } from '../core/release-flag.js';
 import { LEGAL, openLink, whereLabel } from '../core/release.js';
 import { addSampleFriend } from '../core/review-sample.js';
@@ -24,16 +25,13 @@ import { friendsCode } from '../core/features.js';
 import { openRunStages } from './run-stages.js';
 import { mapDownloadsOn, setMapPolicy, shownMapPolicy } from '../run/lib/map-consent.js';
 import { gate as ageGate } from '../core/friends.js';
+import { SETTINGS_PERMISSIONS as PERMISSION_COPY } from '../copy/permission-text.js';
 
-// 지금 앱에서 쓰는 선택 권한(경로·사진)과 폰 앱에서 열릴 것(심박·알림). 쓰는 곳이 없는 권한은 묻지 않는다.
-const COMING = [
-  ['heartRate', '심박', '달리기 강도를 추정할 때 써요. 폰 앱에서 쓸 수 있어요.'],
-  ['notifications', '알림', '앱 소식 알림이에요. 폰 앱에서 쓸 수 있어요.'],
-];
+const PHONE_PERMISSIONS = [PERMISSION_COPY.heartRate, PERMISSION_COPY.notifications];
 const ASKED_TEXT = { granted: '허락했어요', denied: '허락하지 않았어요', informed: '안내를 봤어요' };
 const EXPLAIN = {
-  route: '달리는 동안 위치를 받아 달린 길을 기록해요. 처음 시작할 때 물어요.',
-  photo: '인증 이미지·영상을 저장하거나 보낼 때 써요. 처음 저장할 때 물어요.',
+  route: PERMISSION_COPY.locationNeeded,
+  photo: PERMISSION_COPY.photo,
 };
 
 const EXPORT_KEYS = ['app', 'character', 'body', 'runs', 'inventory', 'wallet', 'goals', 'pets', 'certs', 'battles', 'history', 'settings', 'skins'];
@@ -125,7 +123,7 @@ export function mount(container, ctx) {
   function showPermissions() {
     optionalPermissions.replaceChildren(
       ...Object.keys(ASKABLE).map(key => permissionRow(ASKABLE[key].title, EXPLAIN[key], permissionStatus(key))),
-      ...COMING.map(([, title, description]) => permissionRow(title, description, ui.soon('폰 앱에서 쓸 수 있어요'))));
+      ...PHONE_PERMISSIONS.map(([title, description]) => permissionRow(title, description, ui.soon('폰 앱에서 쓸 수 있어요'))));
   }
   browserState('route').then(state => { routeBrowser = state; if (mounted) showPermissions(); });
 
@@ -143,6 +141,10 @@ export function mount(container, ctx) {
     });
     function sync(prefs) {
       input.checked = read(prefs);
+      if (key === 'kmVibrate') {
+        input.disabled = prefs?.vibration === false;
+        description.textContent = input.disabled ? `${LIVE_RUN.kmHint} ${LIVE_RUN.kmMuted}` : LIVE_RUN.kmHint;
+      }
       if (!description) return;
       if (key === 'hideRouteEnds') description.hidden = input.checked;
       if (description.hidden) input.removeAttribute('aria-describedby');
@@ -233,7 +235,7 @@ export function mount(container, ctx) {
       title,
       body: h('p', {}, body),
       actions: [
-        { label: '취소', onclick: () => trigger.focus() },
+        { label: '취소', cls: cls === 'danger' ? 'primary' : undefined, onclick: () => trigger.focus() },
         { label, cls, onclick: action },
       ],
     });
@@ -310,7 +312,7 @@ export function mount(container, ctx) {
         } catch (e) { /* 지울 수 없으면 건너뜀 */ }
       })();
       done.then(() => { location.hash = '#/onboarding'; location.reload(); });
-    }, event.currentTarget);
+    }, event.currentTarget, 'danger');
   }, 'block soft');
 
   const dataUse = section('내 자료는 어디에 있나요',
@@ -414,18 +416,22 @@ export function mount(container, ctx) {
 
   const page = h('div', { class: 'rn-page rn-settings' },
     h('div', { class: 'rn-settings__header' }, back, ui.header('설정')),
-    section('권한 안내',
-      h('h3', { class: 'rn-settings__subhead' }, '필수'),
+    section(PERMISSION_COPY.heading,
+      h('h3', { class: 'rn-settings__subhead' }, PERMISSION_COPY.required),
       h('ul', { class: 'rn-settings__permissions' },
-        permissionRow('달린 기록 읽기', '헬스 커넥트에서 달린 기록을 읽어요(폰 앱).', requiredStatus)),
-      h('h3', { class: 'rn-settings__subhead' }, '선택'),
+        permissionRow(PERMISSION_COPY.healthTitle, PERMISSION_COPY.healthNeeded, requiredStatus)),
+      h('h3', { class: 'rn-settings__subhead' }, PERMISSION_COPY.optional),
       optionalPermissions,
-      h('div', { class: 'rn-info-row' }, sub('선택 권한을 거부해도 앱을 계속 쓸 수 있어요.'),
-        ui.info('권한 안내', ['위치는 처음 위치 기록 때, 사진은 처음 인증 저장 때 물어요.', '심박·알림은 폰 앱에서 물어요.', '필수 권한은 달린 기록 읽기 하나예요. 폰 앱에서 물어요.'])),
+      h('div', { class: 'rn-info-row' }, sub(PERMISSION_COPY.keepUsing),
+        ui.info(PERMISSION_COPY.heading, PERMISSION_COPY.details)),
       null),
     section('알림·성장 안내',
       settingSwitch('loadNotices', RUN_NOTICE.setting, true, null, RUN_NOTICE.info),
+      settingSwitch('autoPause', TRACK.autoPauseSetting, true,
+        h('p', { id: 'rn-setting-auto-pause-hint', class: 'rn-cap' }, TRACK.autoPauseHint)),
       settingSwitch('vibration', '진동', true, null, VIBRATION_INFO),
+      settingSwitch('kmVibrate', LIVE_RUN.kmVibrate, true,
+        h('p', { id: 'rn-setting-km-hint', class: 'rn-item__sub' }, LIVE_RUN.kmHint)),
       settingSwitch('sound', '효과음', true, null, SOUND_INFO),
       settingSwitch('music', BACKGROUND_MUSIC.label, true, null, BACKGROUND_MUSIC.info),
       musicVolumeSetting()),
@@ -449,11 +455,11 @@ export function mount(container, ctx) {
       h('summary', { class: 'rn-h3' }, REL.dataMore, ' ', h('span', { class: 'rn-sub' }, REL.dataMoreHint)),
       h('div', { class: 'rn-stack-4' },
         section(REL.downloadSummary,
-          sub('읽기 쉽게 정리한 기록 파일이에요. 전체를 옮기려면 "자료 옮기기"를 써요.'),
+          sub(`읽기 쉽게 정리한 기록 파일이에요. 전체를 옮기려면 "${BACKUP_TITLE}"를 써요.`),
           h('label', { class: 'rn-settings__export-option' }, includeRoute, '달린 길(위치 좌표)도 넣기'),
           downloadButton, exportStatus,
           sub('달린 길은 이 기기에만 저장돼요.')),
-        section('자료 옮기기',
+        section(BACKUP_TITLE,
           sub(BACKUP_WARNING),
           h('label', { class: 'rn-settings__export-option' }, backupRoute, '달린 길도 넣기'),
           backupButton, backupStatus, importer.element),
@@ -469,9 +475,10 @@ export function mount(container, ctx) {
       h('summary', { class: 'rn-h3' }, '개발용', ' ', h('span', { class: 'rn-sub' }, '개발·시험할 때만 보여요')),
       h('div', { class: 'rn-stack-4' },
         section('견본 자료(시연용)', sampleStatus, sampleButton('empty'), sampleButton('active')),
-        section('시험판 안내', sub('개발 중인 시험판이에요. 결제·온라인 대회·알림·계정은 준비 중이에요.')),
+        section('시험판 안내', sub('개발 중인 시험판이에요. 결제·온라인 대회·계정은 준비 중이에요.')),
         section('개발 연결 상태', status, buildLine),
         locationModeSection(),
+        button(LIVE_RUN.kmTest, async () => { if (!await testKmVibrate() && mounted) toast(LIVE_RUN.kmTestUnavailable); }, 'block'),
         ctx.character?.render ? section('단계별 달리기 비교',
           sub('내 러너 모습 그대로 1·3·5단계 달리기를 나란히 봐요.'),
           button('나란히 보기', () => { closeStages?.(); closeStages = openRunStages(ctx); }, 'block')) : null)));

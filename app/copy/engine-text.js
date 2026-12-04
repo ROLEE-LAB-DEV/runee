@@ -1,7 +1,7 @@
 // 엔진 문장을 이유 코드로 바꿔 읽는 얇은 층(D1 본기지 결정 5).
 // 엔진(engine/)은 아직 {code, text, values}를 돌려준다. 앱은 code로 이 파일의 문장을 고르고,
 // 모르는 code(엔진이 새로 더한 것)는 엔진 text를 그대로 쓴다. 엔진이 code만 돌려주게 바뀌어도 이 층은 그대로 쓴다.
-import { LIMITS, SAVED } from './ko.js';
+import { GROWTH, LIMITS, SAVED } from './ko.js';
 import { josa } from './josa.js';
 
 const STAT_NAMES = { cardio: '심폐력', tempo: '지속력', endurance: '지구력', sprint: '스퍼트', legs: '각력' };
@@ -29,6 +29,7 @@ const NOTICE_KEY = { 'growth-enough': 'daily_time_soft', 'over-usual': 'time_spi
 
 // 성장 이유(engine growthReasons)
 const REASON = {
+  'before-join': GROWTH.pastBaseline,
   'empty-duration': '기록 시간이 비어 있어서 반영하지 않았어요.',
   manual: LIMITS.manual,
   overlap: '겹치는 기록 가운데 더 긴 달리기를 반영했어요.',

@@ -2,6 +2,7 @@ import { leagueLabel } from '../core/labels.js';
 import { battleField, courseFor, DAILY_LIMIT, dayOf, officialCount, playerData, reconcileBattleRewards,
   recordBattle, resultComparison, rewardHistory, rivalTrend, seedOf, takePromotion } from './lib/data.js';
 import { competition as copy } from '../copy/competition.js';
+import { GROWTH } from '../copy/ko.js';
 import { badge, button, card, el, formatTime, hint, icon, localNotice, points, portrait, profile, runnerName, title, titleWithMatchInfo } from './lib/ui.js';
 import { watch } from './lib/watch.js';
 import { resultScreen } from './lib/result.js';
@@ -133,7 +134,7 @@ export function mount(container, ctx) {
         el('dt', {}, icon('stat-' + key), engine.STAT_LABELS[key]),
         el('dd', { className: 'rn-num' }, points(me.stats[key]),
           el('span', { className: 'rg-bonus', 'aria-label': '장비 효과 ' + points(bonus.total[key]) },
-            '+' + points(bonus.total[key]))))));
+            GROWTH.gearBonus(bonus.total[key]))))));
     const myExpected = standing.timeSec;
     const opponents = draft.entrants.slice(1).map((opponent) => {
       const gear = engine.gearBonus(opponent.gear);

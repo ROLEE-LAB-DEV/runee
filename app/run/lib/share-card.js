@@ -35,10 +35,10 @@ export function loadShareFonts() {
   return fontsReady;
 }
 
-export function pickTemplate({ route, photo, remembered, monthSummary, stack }) {
+export function pickTemplate({ route, photo, remembered, weekSummary, monthSummary, stack }) {
   if (photo) return 'photo';
   const panel = remembered === 'diary' ? 'route' : remembered;
-  return sharePanels({ route, monthSummary, stack }).includes(panel) ? panel : 'passing';
+  return sharePanels({ route, weekSummary, monthSummary, stack }).includes(panel) ? panel : 'passing';
 }
 
 export function buildShareData(spec) {

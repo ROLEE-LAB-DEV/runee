@@ -43,6 +43,11 @@ export const VOICE = {
 };
 
 /** 지금 화면 스타일('sport' | 'cozy'). */
+export const GOAL_HISTORY = {
+  empty: '아직 지난주 기록이 없어요.',
+  average: (weeks, value, unit) => `지난 ${weeks}주 평균 주 ${value}${unit}`,
+};
+
 export function voiceStyle(doc = globalThis.document) {
   return doc?.documentElement?.dataset?.style === 'cozy' ? 'cozy' : 'sport';
 }

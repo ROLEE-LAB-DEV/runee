@@ -121,6 +121,7 @@
 .rn-btn:disabled, .rn-btn[aria-disabled="true"] { opacity: .45; pointer-events: none; }
 .rn-btn--primary { --btn-bg: var(--grad-sun); --btn-fg: var(--c-on-primary); --btn-bd: transparent; box-shadow: var(--sh-primary); font-weight: var(--fw-heavy); text-shadow: var(--c-btn-primary-text-shadow); }
 .rn-btn--primary:active { box-shadow: 0 3px 10px rgba(255, 90, 50, .3); }
+.rn-btn--danger { --btn-fg: color-mix(in srgb, var(--c-danger) 75%, var(--c-text)); --btn-bd: var(--c-danger); }
 .rn-btn--accent  { --btn-bg: var(--grad-mint); --btn-fg: var(--c-btn-accent-fg, #fff); --btn-bd: transparent; box-shadow: 0 8px 20px rgba(18, 176, 127, .3); }
 .rn-btn--dark    { --btn-bg: var(--ink-900); --btn-fg: #fff; --btn-bd: transparent; }
 .rn-btn--soft    { --btn-bg: var(--c-primary-soft); --btn-fg: var(--c-primary-ink); --btn-bd: transparent; }
@@ -305,7 +306,7 @@
   animation: rn-glow 1.6s var(--ease-in-out) infinite;
 }
 .rn-stat__val { min-width: 54px; text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: var(--fw-heavy); font-size: var(--fs-15); }
-.rn-stat__val small { display: block; font-size: var(--fs-11); line-height: 1; color: var(--s-ink); font-weight: var(--fw-heavy); }
+.rn-stat__val small { display: block; font-size: var(--fs-11); line-height: 1; white-space: nowrap; color: var(--s-ink); font-weight: var(--fw-heavy); }
 /* 두 겹 막대(개발 5차 나): 옅은 칸 = 폼까지 합친 값, 진한 칸 = 기본기(바닥·시작 몫 포함), 점선 칸 = 되찾을 몫(빨강 아님) */
 .rn-stat--parts .rn-stat__bar::before { background: color-mix(in srgb, var(--s) 38%, var(--c-surface-2)); }
 .rn-stat__base { position: absolute; inset: 0 auto 0 0; width: calc(var(--base, 0) * 100%); border-radius: inherit; background: var(--s); transition: width var(--dur-4) var(--ease-out); }

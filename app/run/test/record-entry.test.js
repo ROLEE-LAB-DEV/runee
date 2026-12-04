@@ -25,14 +25,15 @@ test('경로가 없는 기록 문구는 추측하지 않는다("이 기록에는
   assert.ok(!/실내 달리기/.test(index));
 });
 
-test('끝내기는 두 번 눌러야 하고(오터치 방지), 정지·종료 전에 마지막 점을 가져온다', () => {
-  assert.ok(index.includes('TRACK.stopAsk') && index.includes('Date.now() - stopArmed > 3000'));
-  assert.ok(index.includes('await recorder.flush();'));
-  assert.equal(TRACK.stopAsk, '한 번 더 누르면 끝내요');
+test('기록 화면의 일시 정지와 종료가 마지막 점을 가져온 뒤 기록기를 멈춘다', () => {
+  const stop = index.slice(index.indexOf('async function stop()'), index.indexOf('  const recovery ='));
+  assert.match(stop, /await recorder\.flush\(\);[\s\S]*?recorder\.stop\(\)/);
+  assert.match(stop, /mountLiveScreen\(ctx, signal, liveRun, \{[\s\S]*?await recorder\.flush\(\); recorder\.pause\(\);/);
+  assert.doesNotMatch(index, /stopArmed|stopAsk/);
 });
 
 test('폰 앱은 화면이 꺼져도 멈추지 않고, 화면을 옮겨도 기록이 이어진다', () => {
-  assert.ok(index.includes('if (geo?.background) return;'));
+  assert.match(read('../lib/live-screen.js'), /if \(!native && document\.hidden && state\.status === 'recording'\)/);
   assert.ok(index.includes("if (!['recording', 'paused'].includes(recorder.state.status) && !savable) { recorder.stop({ check: false });"));
   assert.ok(index.includes('sharedRecorder ??= createRecorder('));
 });

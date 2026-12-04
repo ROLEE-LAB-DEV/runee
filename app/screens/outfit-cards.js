@@ -15,7 +15,7 @@ export function shapeGroups(catalog, visible = () => true) {
 }
 
 /**
- * opts: { mode: 'shop'|'wardrobe', priceNode(item), onBuy(item), onWear(item), onPreview(item), onSetTap(set, item), needsPack(item), onFetch(item) }
+ * opts: { mode: 'shop'|'wardrobe', priceNode(item), buyNode(item), onWear(item), onPreview(item), onSetTap(set, item), needsPack(item), onFetch(item) }
  * 2026-11-28 내 인물 꾸러미: 가졌지만 이 폰에 그림이 없는 옷(needsPack)은 "받아야 보여요"로 보이고, 입는 중이면 "그림 받기"(onFetch) 단추를 둔다.
  * 2026-11-26 코디: 한 벌에 맞춘 신발·밑창·양말 색과 세트 머리 소품을 카드에 "함께 입는 것"으로 보인다.
  *   완성 코디 세트(돈으로만)는 값표 단추를 두고, 누르면 onSetTap(결제가 아직 없어 "곧 열려요" + 기기에 셈).
@@ -67,7 +67,8 @@ export function outfitCards(ctx, opts) {
     const acts = [];
     if (opts.onPreview && state !== 'worn') acts.push(button(LOOK.previewButton, () => opts.onPreview(current), 'ghost block'));
     if (state === 'owned' && opts.onWear) acts.push(button(LOOK.shape.wear, () => { opts.onWear(current); refresh(); }, 'soft block'));
-    if (state === 'locked' && opts.mode === 'shop' && way.kind === 'shop' && opts.onBuy) acts.push(button(LOOK.shape.buy, () => opts.onBuy(current), 'soft block'));
+    const buy = state === 'locked' && opts.mode === 'shop' && way.kind === 'shop' ? opts.buyNode?.(current) : null;
+    if (buy) acts.push(buy);
     const needPack = state !== 'locked' && !!opts.needsPack?.(current);
     if (needPack && state === 'worn' && opts.onFetch) acts.push(button(PACK_TEXT.fetch, () => opts.onFetch(current), 'soft block'));
     const status = needPack ? `${state === 'worn' ? LOOK.shape.state.worn + ' · ' : ''}${PACK_TEXT.needTag}` : state === 'worn' ? LOOK.shape.state.worn : state === 'owned' ? LOOK.shape.state.owned : null;

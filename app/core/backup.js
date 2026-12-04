@@ -3,7 +3,7 @@ import { rebuildStoredBody } from './growth-profile.js';
 
 export const APP_VERSION = 'v0';
 const FORMAT = 'runee-backup';
-const LIST_KEYS = ['runs', 'inventory', 'battles', 'certs', 'cards', 'history', 'entries', 'contestLog'];
+const LIST_KEYS = ['runs', 'deletedRuns', 'inventory', 'battles', 'certs', 'cards', 'history', 'entries', 'contestLog'];
 const OBJECT_KEYS = ['character', 'body', 'profile', 'wallet', 'goals', 'pets', 'settings', 'appearance',
   'onboardingDraft', 'badges', 'ladder', 'dev', 'scenes', 'skins', 'trialStats'];
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -18,6 +18,20 @@ function isRun(run) {
     validDuration && Number.isFinite(run.distanceM) && run.distanceM >= 0 &&
     (run.route == null || (isList(run.route) &&
       run.route.every(point => Number.isFinite(point.lat) && Number.isFinite(point.lon))));
+}
+
+function isReplayPace(pace, durationSec) {
+  return Array.isArray(pace) && pace.length >= 2 && pace.every((pair, i) =>
+    Array.isArray(pair) && pair.length === 2 && pair.every(n => Number.isFinite(n) && n >= 0) &&
+    pair[0] <= durationSec && (!i || pair[0] >= pace[i - 1][0]));
+}
+
+function isDeletedRunEntry(run) {
+  if (run.deleted !== true || typeof run.id !== 'string' || !run.id || !isDate(run.deletedAt) || run.route != null) return false;
+  if (run.aliases !== undefined && (!Array.isArray(run.aliases) || !run.aliases.every(id => typeof id === 'string' && !!id))) return false;
+  if (!run.applied && run.past !== true) return true;
+  return isRun(run) && Number.isFinite(run.durationSec) &&
+    (run.pace === undefined || isReplayPace(run.pace, run.durationSec));
 }
 
 export function makeBackup(store, { includeRoute = false, now = new Date() } = {}) {
@@ -40,6 +54,7 @@ function validate(backup) {
   if (data.app.onboarded && (!isObject(data.character) || typeof data.character.name !== 'string' || !data.character.name.trim())) throw invalid();
   if (!isList(data.runs) || !data.runs.every(isRun) ||
       LIST_KEYS.some(key => Object.hasOwn(data, key) && !isList(data[key])) ||
+      (data.deletedRuns && !data.deletedRuns.every(isDeletedRunEntry)) ||
       OBJECT_KEYS.some(key => data[key] != null && !isObject(data[key]))) throw invalid();
   if (data.gifts != null && !(storeVersion === 1 && isList(data.gifts)) &&
       (!isObject(data.gifts) || !isDate(data.gifts.since) || !isList(data.gifts.entries))) throw invalid();

@@ -6,6 +6,7 @@
 //   - 장비 → 보관함(inventory, 같은 칸 장비와 바꿔 낀다), 겉모습 조각 → 보관함(꾸미기에서 입힘), 땀방울 → 지갑(상한 800)
 // 모두 부른 쪽의 store(또는 transaction의 draft)에 쓴다. ctx.applyRun은 성장 반영과 같은 transaction 안에서 부른다.
 import * as gifts from './gifts.js';
+import { recordDay } from './kst.js';
 import * as walletLib from './wallet.js';
 import { ITEMS, GIFT_LOOKS, giftGearTemplate } from './catalog.js';
 import { weekStats, met } from './goals.js';
@@ -104,6 +105,19 @@ function deliver(s, gift, item, index, userId, now) {
   return { ...item };
 }
 
+// 기록이 지워져도 이미 받은 선물은 그 주의 한도에 든다.
+function dailyGiftKeys(keys, ledger, start, cap) {
+  const countByWeek = new Map();
+  const add = week => countByWeek.set(week, (countByWeek.get(week) ?? 0) + 1);
+  for (const entry of ledger) if (entry.kind === 'daily') add(mondayKey(entry.key));
+  return gifts.pendingKeys(keys, ledger, start, 'daily').filter(key => {
+    const week = mondayKey(key);
+    if ((countByWeek.get(week) ?? 0) >= cap) return false;
+    add(week);
+    return true;
+  });
+}
+
 /**
  * 받을 선물을 모두 굴려 원장에 잠그고 받은 것을 넣는다. 새로 잠근 원장 줄의 목록을 돌려준다(없으면 []).
  * @param s store 또는 transaction의 draft
@@ -119,7 +133,8 @@ export function grantGifts(s, engine, { now = new Date() } = {}) {
   const userId = ensureUserId(s);
   const runs = (s.get('runs', []) || []).filter(r => r && r.applied);
   const ledger = gifts.read(s);
-  const daily = gifts.pendingKeys(engine.giftDays(runs, { now: iso(now) }), ledger, start, 'daily').map(key => ({ kind: 'daily', key, order: key }));
+  const daily = dailyGiftKeys(engine.giftDays(runs, { now: iso(now) }), ledger, start, engine.GIFT?.dailyPerWeek ?? 3)
+    .map(key => ({ kind: 'daily', key, order: key }));
   const weekly = goalWeeks(s.get('goals'), runs, { fromKey: gifts.dayKey(start), now })
     .filter(key => !gifts.has(ledger, 'weekly', key)).map(key => ({ kind: 'weekly', key, order: addDays(key, 6) + '~' }));
   const todo = [...daily, ...weekly].sort((a, b) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0));
@@ -140,8 +155,12 @@ export function weekFullFor(s, engine, run, now = new Date()) {
   if (!engine?.giftDays || !run?.startedAt) return false;
   const runs = (s.get('runs', []) || []).filter(r => r && r.applied);
   const days = engine.giftDays(runs, { now: iso(now) });
-  const day = gifts.dayKey(run.startedAt);
-  if (!day || days.includes(day)) return false;
+  const day = recordDay(run);
+  if (!day) return false;
   const monday = mondayKey(day);
-  return days.filter(d => mondayKey(d) === monday).length >= (engine.GIFT?.dailyPerWeek ?? 3);
+  const cap = engine.GIFT?.dailyPerWeek ?? 3;
+  const received = gifts.read(s).filter(entry => entry.kind === 'daily' && mondayKey(entry.key) === monday);
+  if (received.some(entry => entry.key === day)) return false;
+  if (received.length >= cap) return true;
+  return !days.includes(day) && days.filter(d => mondayKey(d) === monday).length >= cap;
 }

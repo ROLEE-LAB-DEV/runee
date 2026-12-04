@@ -1,6 +1,16 @@
 import { voice } from '../../copy/voice.js';
 import { kstMonday, recordClock, recordDay } from '../../core/kst.js';
 import { isSampleRun } from '../../core/run-eligibility.js';
+
+export function formatShareDuration(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return '–';
+  const total = Math.round(seconds);
+  const minutes = Math.floor(total / 60);
+  const twoDigits = value => String(value).padStart(2, '0');
+  if (minutes < 60) return `${minutes}분 ${twoDigits(total % 60)}초`;
+  return `${Math.floor(minutes / 60)}시간 ${twoDigits(minutes % 60)}분`;
+}
+
 export function stepForProgress(kind, p) {
   const progress = typeof p === 'number' ? p : p?.value ?? 0;
   if (p?.stage === 'finish' || (kind === 'png' ? progress >= 1 : progress >= 0.9 && p?.stage !== 'frames')) {

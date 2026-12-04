@@ -49,7 +49,7 @@
 .rg-stat--endurance { --rg-stat: var(--stat-endurance); }
 .rg-stat--sprint { --rg-stat: var(--stat-sprint); }
 .rg-stat--legs { --rg-stat: var(--stat-legs); }
-.rg-bonus { color: var(--c-accent-ink); font-size: var(--fs-12); }
+.rg-bonus { color: var(--c-accent-ink); font-size: var(--fs-11); white-space: nowrap; }
 .rg-card, .rg-section { display: grid; gap: var(--sp-2); }
 .rg-gear {
   display: flex;

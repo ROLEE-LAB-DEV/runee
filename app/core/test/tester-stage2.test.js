@@ -21,7 +21,7 @@ test('견본은 반영 대기, 홈 주간 집계, 내 기록 합계와 복사 �
   assert.deepEqual(cells, [true, false, false, false, false, false, false]);
   assert.equal(weekCopy(cells), '🟧⬜⬜⬜⬜⬜⬜ 러니 1일');
   assert.match(read('../../screens/records.js'), /sample: '견본'/);
-  assert.match(read('../app.js'), /r\.pending && isWaitingRun\(r\)/);
+  assert.match(read('../app.js'), /r\.pending && isWaitingRun\(r, store\.get\('settings'\)\)/);
 });
 
 test('UTC 기록의 현지 날짜와 요일은 저장 오프셋으로, 없으면 한국 시간으로 읽는다', () => {

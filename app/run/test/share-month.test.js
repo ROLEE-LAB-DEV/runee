@@ -74,9 +74,9 @@ test('판 목록에서 한 달은 한 주 다음이고 견본을 빼고 한 번�
   const monthSummary = monthForRun(storeOf([sample, real]), sample);
   const empty = monthForRun(storeOf([sample]), sample);
   assert.equal(monthSummary.count, 1);
-  assert.deepEqual(sharePanels({ route, monthSummary, stack: { count: 2 } }),
+  assert.deepEqual(sharePanels({ route, weekSummary: { count: 1 }, monthSummary, stack: { count: 2 } }),
     ['passing', 'route', 'week', 'month', 'then-now']);
-  assert.deepEqual(sharePanels({ monthSummary: empty }), ['passing', 'week']);
+  assert.deepEqual(sharePanels({ monthSummary: empty, stack: { count: 1 } }), ['passing']);
   assert.equal(pickTemplate({ remembered: 'month', monthSummary }), 'month');
   assert.equal(pickTemplate({ remembered: 'month', monthSummary: empty }), 'passing');
   assert.equal(buildShareData({ template: 'month', monthSummary: empty }).template, 'passing');

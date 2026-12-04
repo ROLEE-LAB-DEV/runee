@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { nativeGeo } from '../native-track.js';
+import { nativeGeo, recoverUnstoredTrack, testKmVibrate } from '../native-track.js';
 import { createRecorder } from '../../run/lib/recorder.js';
 import { prepareRoute } from '../../run/lib/geo.js';
 
@@ -16,7 +16,7 @@ function fakeEnv({ plugin = true, platform = 'android' } = {}) {
   const buffer = [];
   const api = {
     async start(o) { calls.push('start'); calls.start = o; },
-    async continueRun() { calls.push('continue'); },
+    async continueRun(o) { calls.push('continue'); calls.continued = o; },
     async recover() { calls.push('recover'); return { exists: true, id: 'gps-1', points: [{ lat: 37, lon: 127, acc: 5, t: 1 }, { lat: 37.0001, lon: 127, acc: 5, t: 2 }], events: [] }; },
     async discard() { calls.push('discard'); },
     async stop() { calls.push('stop'); },
@@ -33,6 +33,27 @@ function fakeEnv({ plugin = true, platform = 'android' } = {}) {
 const wait = () => new Promise(r => setTimeout(r, 5));
 const startFailure = '위치 기록을 시작하지 못했어요. 다시 시작해 주세요. 지금까지 저장된 기록은 그대로예요.';
 const unresolvedFailure = '지난 달리기 기록이 남아 있어요. 이 화면을 다시 열어 저장하거나 버린 뒤 시작해 주세요.';
+
+test('합쳐지거나 지운 달리기는 복구로 되살리지 않고, 파일 정리에 실패하면 다시 확인할 수 있다', async () => {
+  const f = fakeEnv();
+  const discarded = [];
+  let fail = true;
+  f.api.discard = async ({ id }) => {
+    if (fail) throw new Error('failed');
+    discarded.push(id);
+  };
+  const geo = nativeGeo(f.env);
+  const db = { runs: [{ id: 'keeper' }], mergedRuns: [{ id: 'gps-1', into: 'keeper' }] };
+  const store = { get: key => db[key] };
+  assert.equal(await recoverUnstoredTrack(store, geo), null);
+  assert.deepEqual(await recoverUnstoredTrack(store, geo, { clearStored: true }), { failed: true, cleanupFailed: true });
+  fail = false;
+  assert.equal(await recoverUnstoredTrack(store, geo, { clearStored: true }), null);
+  delete db.mergedRuns;
+  db.deletedRuns = [{ id: 'keeper', deleted: true, aliases: ['gps-1'] }];
+  assert.equal(await recoverUnstoredTrack(store, geo, { clearStored: true }), null);
+  assert.deepEqual(discarded, ['gps-1', 'gps-1']);
+});
 
 test('안드로이드 폰 앱이 아니면 쓰지 않는다(웹·아이폰은 브라우저 위치 읽기)', () => {
   assert.equal(nativeGeo({ Capacitor: { isNativePlatform: () => false, getPlatform: () => 'web' } }), null);
@@ -90,6 +111,22 @@ test('묶음 받기를 요청하면 가져온 점을 한 번에 넘기고 빈 �
     { coords: { latitude: 37.00004, longitude: 127, accuracy: 6 }, timestamp: 2000 },
   ]]);
   geo.clearWatch(id);
+});
+
+test('진동을 끈 설정은 서비스 시작과 이어 달리기에 함께 전달한다', async () => {
+  const f = fakeEnv();
+  const geo = nativeGeo(f.env);
+  let settings = { vibration: false };
+  const recorder = createRecorder({ geo, ctx: { store: { get: () => settings } } });
+  recorder.start();
+  await wait();
+  assert.equal(f.calls.start.kmVibrate, false);
+  recorder.pause();
+  settings = { kmVibrate: false };
+  recorder.resume();
+  await wait();
+  assert.equal(f.calls.continued.kmVibrate, false);
+  recorder.stop();
 });
 
 test('서비스 플러그인이 없는 환경(점검용 가짜 폰)은 브라우저 위치 읽기로 그대로 기록한다', async () => {
@@ -185,7 +222,7 @@ test('이어서 기록 요청이 거절되면 시작을 눌러도 모은 두 점
   recorder.resume();
   await wait();
   assert.equal(recorder.state.status, 'error');
-  assert.match(recorder.state.error, /종료를 눌러 지금까지 기록을 저장할 수 있어요\./);
+  assert.match(recorder.state.error, /종료를 길게 누르면 지금까지 기록을 저장해요\./);
   assert.equal(points.length, 2);
   recorder.start();
   assert.equal(recorder.state.status, 'error');
@@ -194,7 +231,7 @@ test('이어서 기록 요청이 거절되면 시작을 눌러도 모은 두 점
   now += 10_000;
   await recorder.flush();
   const stopped = recorder.stop();
-  assert.deepEqual(stopped, { points, durationSec });
+  assert.deepEqual(stopped, { points, durationSec, elapsedSec: durationSec, autoPauses: [] });
   assert.ok(prepareRoute(stopped.points).totalM > 4);
 });
 
@@ -232,7 +269,7 @@ test('새 달리기는 달리기 번호와 시작 시각을 서비스에 넘기�
   const got = [];
   const id = geo.watchPosition(p => got.push(p), () => {}, { runId: 'gps-9', startedAt: '2026-11-24T07:00:00+09:00' });
   await wait();
-  assert.deepEqual(f.calls.start, { id: 'gps-9', startedAt: '2026-11-24T07:00:00+09:00', provider: 'auto' });
+  assert.deepEqual(f.calls.start, { id: 'gps-9', startedAt: '2026-11-24T07:00:00+09:00', provider: 'auto', kmVibrate: true });
   f.buffer.push({ lat: 37, lon: 127, acc: 5, t: 10 });
   await geo.flush(id);
   assert.equal(got.length, 1);
@@ -334,7 +371,7 @@ test('서비스 복구는 종료도 정지로 읽고 정지 시작보다 뒤인 
   const restore = sourceBetween(service, 'private void restoreFromFile()', 'private void openWriter()');
   assert.match(restore, /type\.equals\("pause"\) \|\| type\.equals\("end"\)\) \{\s*if \(from == 0\) from = e\.optLong\("ts"\);/);
   assert.match(restore, /type\.equals\("resume"\)\) \{[\s\S]*?if \(from == 0\) continue;\s*pauseStarts\.add\(from\);\s*pausedAccumMs \+= e\.optLong\("ts"\) - from;\s*from = 0;/);
-  assert.match(restore, /row\[3\] > pauseStarts\.get\(pauseIndex\)\) \{\s*lastAccepted = null;\s*pauseIndex\+\+;\s*\}\s*countDistance\(row\);/);
+  assert.match(restore, /row\[3\] > pauseStarts\.get\(pauseIndex\)\) \{\s*lastAccepted = null;\s*pauseIndex\+\+;\s*\}\s*countDistance\(row, false\);/);
 });
 
 test('서비스는 새 파일에 시작 줄을 못 쓰면 시작 실패를 보낸다', () => {
@@ -356,4 +393,22 @@ test('이어 달리기: 정지 표시 없이 꺼진 기록은 마지막 점과 �
 test('기록 화면을 떠나도 저장할 점이 남은 오류 상태는 지우지 않는다', () => {
   const run = read('app/run/index.js');
   assert.ok(/const savable = recorder\.state\.status === 'error' && recorder\.hasPoints;\s*if \(!\['recording', 'paused'\]\.includes\(recorder\.state\.status\) && !savable\)/.test(run));
+});
+
+test('km 시험은 안드로이드 플러그인 또는 웹의 같은 두 번 패턴을 쓴다', async () => {
+  const patterns = [];
+  assert.equal(await testKmVibrate({ navigator: { vibrate: pattern => { patterns.push(pattern); return true; } } }), true);
+  assert.deepEqual(patterns, [[150, 120, 150]]);
+  const calls = [];
+  const Capacitor = {
+    isNativePlatform: () => true, getPlatform: () => 'android',
+    registerPlugin: name => ({ async testKmVibrate() { calls.push(name); return { requested: true }; } }),
+  };
+  assert.equal(await testKmVibrate({ Capacitor }), true);
+  assert.deepEqual(calls, ['RuneeTrack']);
+  const plugin = read('mobile/android/app/src/main/java/app/runee/game/RuneeTrackPlugin.java');
+  const service = read('mobile/android/app/src/main/java/app/runee/game/RuneeTrackService.java');
+  assert.match(plugin, /void testKmVibrate\(PluginCall call\) [\s\S]*?RuneeTrackService\.vibrateKm\(getContext\(\)\)/);
+  assert.match(service, /if \(kmVibrate && !paused && stoppedAt == 0\) vibrateKm\(this\)/);
+  assert.match(service, /VibrationAttributes\.createForUsage\(VibrationAttributes\.USAGE_MEDIA\)/);
 });

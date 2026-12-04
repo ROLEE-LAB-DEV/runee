@@ -42,7 +42,7 @@
 
 .rn-growth__stages {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--sp-1);
 }
 
@@ -126,6 +126,10 @@
   font-size: var(--fs-12);
 }
 
+.rn-growth__lookchoice strong { white-space: nowrap; }
+.rn-growth__lookchoice[data-control="look-auto"][aria-pressed="true"]::after {
+  position: static;
+}
 .rn-growth__lookchoice::after { inset: var(--sp-1) var(--sp-1) auto auto; }
 
 .rn-growth__badges {

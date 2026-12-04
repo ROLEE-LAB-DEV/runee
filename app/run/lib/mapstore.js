@@ -398,5 +398,13 @@ export function createMapStore({ baseUrl = './mapdata/', fetchFn = globalThis.fe
     return old || areas.length ? [...(old ?? []), ...areas] : null;
   }
 
-  return { getMapFor, getBundledBboxes: getAllBboxes, canDownload };
+  // 이미 화면에서 불러온 지도는 달리는 중 다시 읽을 필요가 없다.
+  function peekLocalMap(point) {
+    const bounds = routeBounds([point]);
+    if (!bounds) return null;
+    return cachedMap(bounds) ??
+      [...merged.values(), ...samples.values()].find(map => contains(map.bbox, bounds)) ?? null;
+  }
+
+  return { getMapFor, getBundledBboxes: getAllBboxes, canDownload, peekLocalMap };
 }

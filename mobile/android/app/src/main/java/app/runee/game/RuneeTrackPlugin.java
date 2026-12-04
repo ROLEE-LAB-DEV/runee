@@ -78,7 +78,8 @@ public class RuneeTrackPlugin extends Plugin {
             .putExtra("id", call.getString("id", ""))
             .putExtra("startedAt", call.getString("startedAt", ""))
             .putExtra("requestedAt", System.currentTimeMillis())
-            .putExtra("provider", call.getString("provider", "auto"));
+            .putExtra("provider", call.getString("provider", "auto"))
+            .putExtra(RuneeTrackService.EXTRA_KM_VIBRATE, Boolean.TRUE.equals(call.getBoolean("kmVibrate", true)));
         if (!send(intent, call)) return;
         String status = RuneeTrackService.await(done, START_WAIT_MS) ? result.get() : null;
         if ("start-failed".equals(status) || "denied".equals(status) || "unresolved".equals(status)) call.reject(status);
@@ -99,6 +100,13 @@ public class RuneeTrackPlugin extends Plugin {
         if (!locationGranted()) { call.reject("denied"); return; }
         askNotificationsOnce();
         sendStart(RuneeTrackService.ACTION_CONTINUE, call);
+    }
+
+    @PluginMethod
+    public void testKmVibrate(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("requested", RuneeTrackService.vibrateKm(getContext()));
+        call.resolve(result);
     }
 
     @PluginMethod

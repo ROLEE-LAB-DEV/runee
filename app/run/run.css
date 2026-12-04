@@ -479,44 +479,20 @@
   cursor: grabbing;
 }
 
-.j4-panel-rail,
-.j4-panel-dots {
+.j4-panel-rail {
   display: flex;
   align-items: center;
-}
-
-.j4-panel-rail {
+  width: 100%;
+  min-width: 0;
   gap: var(--sp-2);
-  font-size: .75rem;
-  color: var(--c-text);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 3px;
 }
 
-.j4-panel-rail > span {
+.j4-share .j4-panel-rail > .rn-chip {
+  flex: none;
   white-space: nowrap;
-}
-
-.j4-panel-dots > button {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 24px;
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-.j4-panel-dots > button::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-}
-
-.j4-panel-dots > button[aria-pressed="true"]::before {
-  background: currentColor;
 }
 
 .j4-undo {
@@ -828,16 +804,37 @@ body[data-immersive="1"] .j4-dev-device .j4-dev-nav {
   padding-bottom: calc(var(--sp-4) + var(--safe-bottom));
 }
 
-.j4-share-footer :is(.j4-working[hidden], p:empty) {
-  display: none;
-}
-
 .j4-share-footer :is(.j4-working, p) {
   padding: var(--sp-1) var(--page-x);
 }
 
-.j4-share-footer p {
+.j4-share-message p {
   margin: 0;
+  color: var(--c-text-3);
+  font-size: var(--fs-12);
+}
+
+.j4-share-message p:empty {
+  padding: 0;
+}
+
+.j4-share-message:has(button:not([hidden])) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+  margin: var(--sp-1) var(--page-x);
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--r-sm);
+  background: var(--c-surface-2);
+}
+
+.j4-share-message:has(button:not([hidden])) p {
+  padding: 0;
+  color: var(--c-text);
+  font-weight: var(--fw-bold);
 }
 
 .j4-share > .j4-share-footer {

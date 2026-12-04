@@ -1,0 +1,128 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { mount } from '../../screens/home.js';
+import { BADGE_BOARD } from '../../copy/ko.js';
+import * as labels from '../labels.js';
+import { evaluate } from '../badges.js';
+import { statBar } from '../ui.js';
+
+const now = new Date('2026-12-01T01:00:00+09:00');
+const yesterday = { id: 'yesterday', startedAt: '2026-11-30T14:59:00Z', applied: true };
+const today = { id: 'today', startedAt: '2026-11-30T15:00:00Z', utcOffsetMinutes: 0, applied: true };
+const latest = { ...today, id: 'latest', startedAt: '2026-11-30T15:30:00Z' };
+const sample = { ...latest, id: 'sample', source: 'sample' };
+const pending = { ...latest, id: 'pending', applied: false, pending: true };
+
+function home(runs, { certs = [], aim, percent = 100, dayCapHit = false } = {}) {
+  const state = { runs, certs, profile: { onboarding: { answers: { aim } } } };
+  const h = (tag, attrs, ...kids) => ({ tag, attrs, kids: kids.flat().filter(Boolean), setAttribute() {} });
+  const calls = [];
+  const container = { replaceChildren(page) { this.page = page; } };
+  const screen = mount(container, {
+    store: { get: key => (key === 'runs' ? structuredClone(state[key]) : state[key]) /* 실제 저장소처럼 매번 새 사본 */, subscribe: () => () => {} },
+    navigate: (...args) => calls.push(args),
+    labels,
+    ui: {
+      h, loadCss() {}, header() {}, icon() {}, statBar() {}, INFO: {},
+      titleWithInfo: node => node,
+      button: (label, click) => ({ label, click, setAttribute() {} }),
+    },
+    engine: { stageProgress: () => ({ stage: 1, average: 0.4, next: 4, toNext: 3.6 }), displayStats: () => ({}) },
+    shownCharacter() {}, character: {}, pets: { card() {} }, badges: { revealPending() {} },
+    line: () => '', weeklyStreak: () => ({}), goals: { status: () => ({}) },
+    pendingRuns: () => [], growthBattery: () => ({ percent, step: 4, dayCapHit }),
+  });
+  const recommendation = container.page.kids.find(node => node.attrs?.['aria-label'] === '추천').kids[1];
+  const battery = container.page.kids.find(node => node.attrs?.class?.includes('home-battery')).kids.at(-1).kids[0];
+  const battleCard = container.page.kids.find(node => node.kids?.[0]?.kids?.[0]?.kids?.includes('오늘의 대결'));
+  screen.unmount();
+  return { recommendation, battery, battleCard, calls };
+}
+
+test('홈은 오늘의 미인증 반영 기록을 추천하고 대결 카드도 그린다', t => {
+  t.mock.timers.enable({ apis: ['Date'], now });
+  const certs = [{ runId: latest.id, at: latest.startedAt, kind: 'png' }];
+  const { recommendation, calls, battleCard } = home([latest, yesterday, today, sample], { certs, aim: 'habit' });
+  assert.equal(recommendation.label, '오늘 인증 만들기');
+  recommendation.click();
+  assert.deepEqual(calls, [['share', { runId: today.id }]]);
+  assert.ok(battleCard);
+  const battle = battleCard.kids.at(-1);
+  assert.equal(battle.label, '대결 보기');
+  battle.click();
+  assert.deepEqual(calls.at(-1), ['battle', { contestId: 'daily', gear: '1' }]);
+});
+
+test('홈 추천은 미반영 기록과 처음 설정 답을 우선하고, 오늘 달린 날에 대결을 권한다', t => {
+  t.mock.timers.enable({ apis: ['Date'], now });
+  assert.equal(home([today, { ...pending, pending: false }]).recommendation.label, '성장에 반영하기');
+  assert.equal(home([sample]).recommendation.label, '달리기 시작');
+  assert.equal(home([yesterday, sample]).recommendation.label, '달리기 시작');
+  assert.equal(home([yesterday], { aim: 'habit' }).recommendation.label, '주간 목표 정하기');
+  assert.equal(home([yesterday], { aim: 'share' }).recommendation.label, '인증 만들기');
+  assert.equal(home([pending]).recommendation.label, '대결 보기');
+  const done = home([today], { certs: [{ runId: today.id, kind: 'video' }] });
+  assert.equal(done.recommendation.label, '대결 보기');
+  assert.equal(done.battleCard.kids.some(node => node.label === '대결 보기'), false);
+  done.recommendation.click();
+  assert.deepEqual(done.calls, [['battle', { contestId: 'daily', gear: '1' }]]);
+});
+
+test('홈 성장 여유 안내는 오늘 기록의 반영 여부와 남은 여유를 따른다', t => {
+  t.mock.timers.enable({ apis: ['Date'], now });
+  assert.equal(home([today]).battery, '오늘 달린 만큼 성장했어요. 여유는 아직 넉넉해요.');
+  for (const run of [yesterday, pending, sample]) {
+    assert.equal(home([run]).battery, '오늘 달린 기록을 반영하면 여유가 줄어요.');
+  }
+  assert.equal(home([today], { percent: 72 }).battery, '오늘 달린 기록을 반영하면 여유가 줄어요.');
+  assert.match(home([today], { percent: 0, dayCapHit: true }).battery, /^오늘 성장은 여기까지예요/);
+});
+
+test('능력치 막대는 장비 효과를 소수 한 자리로 표시하고 읽기용 설명을 유지한다', t => {
+  const previous = globalThis.document;
+  t.after(() => { globalThis.document = previous; });
+  globalThis.document = {
+    createElement: tag => ({
+      tag, nodeType: 1, kids: [], attrs: {}, style: { setProperty() {} },
+      append(node) { this.kids.push(node); },
+      setAttribute(key, value) { this.attrs[key] = value; },
+    }),
+    createTextNode: text => text,
+  };
+  const bar = statBar('endurance', 12.3, 0.12);
+  assert.deepEqual(bar.kids.at(-1).kids.at(-1).kids, ['장비 +0.1']);
+  assert.match(bar.attrs['aria-label'], /장비 효과 0\.12$/);
+  assert.deepEqual(statBar('endurance', 12.3).kids.at(-1).kids, ['12.3']);
+});
+
+test('대결 출전의 능력치도 같은 장비 문구를 쓰고 읽기용 설명을 유지한다', () => {
+  const source = readFileSync(new URL('../../game/index.js', import.meta.url), 'utf8');
+  assert.match(source, /'aria-label': '장비 효과 ' \+ points\(bonus\.total\[key\]\)\s*},\s*GROWTH\.gearBonus\(bonus\.total\[key\]\)/);
+});
+
+test('홈과 성장 화면은 같은 단계 계산 결과와 문구를 쓴다', () => {
+  for (const file of ['home', 'growth']) {
+    const source = readFileSync(new URL(`../../screens/${file}.js`, import.meta.url), 'utf8');
+    assert.match(source, /stageProgress\(body\)/);
+    assert.match(source, /HOME_GROWTH\.nextLook\(toNext\)/);
+    assert.match(source, /HOME_GROWTH\.topLook/);
+    assert.doesNotMatch(source, /기본기 평균 \$\{/);
+  }
+});
+
+test('배지 진행은 실제로 세는 단위를 붙이고 기존 목표를 유지한다', () => {
+  const state = { wallet: { runSweatEarned: 37 }, runs: [] };
+  const badges = evaluate({ get: key => state[key] });
+  const progress = id => {
+    const { now, goal, unit } = badges.find(b => b.id === id);
+    return BADGE_BOARD.progress(now, goal, unit);
+  };
+  assert.equal(progress('badge-volume-1'), '땀방울 37 / 360');
+  assert.equal(progress('badge-volume-2'), '땀방울 37 / 1,100');
+  assert.equal(progress('badge-steady-1'), '0일 / 12일');
+  assert.equal(progress('badge-km-50'), '0km / 50km');
+  assert.equal(progress('badge-week-4'), '0주 / 4주');
+  assert.equal(progress('hidden-first-goal'), '0번 / 1번');
+  assert.equal(BADGE_BOARD.progress(51, 50, 'km'), '50km / 50km');
+});

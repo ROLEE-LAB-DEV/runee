@@ -1,5 +1,7 @@
 // 앱의 뼈대: 화면 이동(navigate), 화면 끼우기(mount), 아래 탭, ctx 만들기.
 import * as native from './native.js';
+import { recoverUnstoredTrack } from './native-track.js';
+import { gate as ageGate } from './friends.js';
 import { installNavigation } from './navigation.js';
 import { store } from './store.js';
 import { EMPTY_STATE } from './sample.js';
@@ -36,9 +38,11 @@ import * as giftCopy from './gift-copy.js';
 import * as ladderSeen from './ladder-seen.js';
 import { openGifts as openGiftSheetUi, giftCard } from '../screens/gift-sheet.js';
 import * as growthProfile from './growth-profile.js';
+import { growthRun } from './run-growth-replay.js';
 import { weekCopy as copyWeekStamps, weekStamps } from './record-summary.js';
-import { engineRuns, isSampleRun, isWaitingRun } from './run-eligibility.js';
-import { engineOptions, cleanBody, isBodyV2, rebuildStoredBody, stageWithFloor } from './growth-profile.js';
+import { engineRuns, growthCategory, isAppliedRun, isDeletedRun, isSampleRun, isVisibleRun, isWaitingRun } from './run-eligibility.js';
+import { engineOptions, growthInputs, cleanBody, isBodyV2, rebuildStoredBody, runHistoryForGrowth, stageWithFloor } from './growth-profile.js';
+import { startedBeforeJoin } from './past-runs.js';
 import { migrate as migrateStore } from './migrate.js';
 import { restoreBackup } from './backup.js';
 import { installErrorLog, logError } from './error-log.js';
@@ -143,6 +147,7 @@ async function nativeBack() {
 function buildCtx(route, params) {
   return {
     store, navigate, back, route, params,
+    ...(route === 'share' ? { previousHash: navigation.previousHash() } : {}),
     /** 고른 탭·필터를 이 화면에 기억한다: memo.get('tab', 기본값), memo.set('tab', 값) */
     memo: { get: (name, fallback) => uiMemo.get(route + ':' + name) ?? fallback, set: (name, value) => uiMemo.set(route + ':' + name, value) },
     character: shared.character,
@@ -256,7 +261,7 @@ function petItems() {
 function stageNow() { return stageWithFloor(shared.engine, store.get('body'), store.get('character')); }
 
 /** 반영을 기다리는 기록(계산이 실패한 것) */
-function pendingRuns() { return (store.get('runs', []) || []).filter(r => r.pending && isWaitingRun(r)); }
+function pendingRuns() { return (store.get('runs', []) || []).filter(r => r.pending && isWaitingRun(r, store.get('settings'))); }
 
 function isCollectionSkin(id) {
   return id === medalsLib.COLLECTION_SKIN.id && Boolean(store.get('medals')?.collection?.['10']);
@@ -278,13 +283,17 @@ export function applyRunToStore(store, engine, runId) {
 function applyRunDraft(store, engine, runId) {
   const runs = store.get('runs', []);
   const run = runs.find(r => r.id === runId);
-  if (!run || run.applied || run.past || run.source === 'sample') return null; // 가입 전 기록(기준으로만)과 견본 기록은 성장에 반영하지 않는다
+  const profile = store.get('profile');
+  if (!isWaitingRun(run, store.get('settings')) || startedBeforeJoin(run, profile?.joinedAt)) return null;
   const saved = store.get('body');
   const body = isBodyV2(saved) ? saved : null; // 옛 모양의 몸은 비교 기준으로 쓰지 않는다
-  const recent = engineRuns(runs).filter(r => r.id !== runId); // 이번 기록은 빼고 넘긴다(이번 몫의 변화를 알려고)
+  const recent = engineRuns(runHistoryForGrowth(store, runs), store.get('settings')).filter(r => r.id !== runId); // 이번 기록은 빼고 넘긴다(이번 몫의 변화를 알려고)
   let result = null;
   if (engine) {
-    try { result = engine.applyRun(body, run, recent, engineOptions(store.get('profile'))); }
+    try {
+      const input = growthInputs(recent, engineOptions(profile), run);
+      result = engine.applyRun(body, growthRun(run), input.runs, input.options);
+    }
     catch (e) { console.warn('[engine] 계산 실패, 반영을 미뤄요', e); result = null; }
   }
   if (!result || !result.body) {
@@ -299,19 +308,29 @@ function applyRunDraft(store, engine, runId) {
   const after = stageWithFloor(engine, result.body, ch);
   if (ch) { ch.stage = after; store.set('character', ch); }
   store.set('runs', runs.map(r => { if (r.id !== runId) return r; const { pending, ...rest } = r; return { ...rest, applied: true }; }));
-  const sweat = run.source === 'manual' ? 0 : (Number.isFinite(result.rewards?.sweat) ? result.rewards.sweat : 0);
-  const gained = sweat ? walletLib.make(store).earnRun(sweat) : 0; // 상한 800: 넘는 양은 쌓이지 않는다
+  const hist = store.get('history', []);
+  const wallet = walletLib.make(store);
+  const runIds = [runId, ...(run.mergedFrom ?? []).map(record => record.id)];
+  const inHistory = hist.some(entry => runIds.includes(entry.runId));
+  const alreadyRewarded = wallet.hasRunReward(runIds);
+  if (inHistory && !alreadyRewarded) wallet.rememberRunRewards([runId]);
+  const sweat = run.source === 'manual' || inHistory || alreadyRewarded ? 0 : (Number.isFinite(result.rewards?.sweat) ? result.rewards.sweat : 0);
+  const gained = sweat ? wallet.earnRun(sweat, runId) : 0; // 상한 800: 넘는 양은 쌓이지 않는다
   const bondBefore = petBondOf(store, engine);
   petLib.addTogether(store, run, sweat, engine);
   const bondUp = bondChange(bondBefore, petBondOf(store, engine));
-  const hist = store.get('history', []);
+  const history = hist.filter(entry => !runIds.includes(entry.runId));
   const stageUp = after > before ? { from: before, to: after } : null;
-  hist.push({ at: run.startedAt, runId, gains: result.gains || {}, stageUp, km: (run.distanceM || 0) / 1000 });
-  store.set('history', hist);
+  history.push({ at: run.startedAt, runId, gains: result.gains || {}, stageUp, km: (run.distanceM || 0) / 1000 });
+  store.set('history', history);
   // 엔진 문장은 이유 코드로 앱 문장(app/copy/engine-text.js)을 골라 바꿔 둔다(D1 본기지 결정 5)
-  const notices = withNoticeText(Array.isArray(result.notices) ? result.notices : []);
+  let notices = withNoticeText(result.notices);
+  if (result.recognized?.load > 0 && recent.some(r => r.past === true) && !recent.some(r => isAppliedRun(r) || (isDeletedRun(r) && growthCategory(r) === 'applied'))
+      && !notices.some(n => n.code === 'first-record')) {
+    notices = [...withNoticeText([{ level: 1, code: 'first-record' }]), ...notices.filter(n => n.code !== 'welcome-back')];
+  }
   const reasons = withReasonText(result.reasons || []);
-  if (notices.length) { const a = store.get('app', {}) || {}; store.set('app', { ...a, lastNotice: { at: new Date().toISOString(), items: notices } }); }
+  if (notices.length) { const a = store.get('app', {}) || {}; store.set('app', { ...a, lastNotice: { at: new Date().toISOString(), runId, items: notices } }); }
   { const a = store.get('app', {}) || {}; store.set('app', { ...a, lastRun: { at: new Date().toISOString(), runId, curve: result.curve || null, reasons } }); }
   const newItems = milestones.grant(store, { stage: after });
   badges.sync(store);
@@ -370,17 +389,29 @@ function pickLine() {
 
 /** 이번 주 7칸을 글자로: 달린 날은 🟧, 안 달린 날은 ⬜(빨강·엑스 없음). 날짜·장소·거리는 넣지 않는다. */
 function weekCopy() {
-  return copyWeekStamps(weekStamps(store.get('runs', []) || []));
+  return copyWeekStamps(weekStamps(store.get('runs', []) || [], new Date(), store.get('settings')));
 }
 
 function growthBattery() {
-  try { return shared.status.engine === 'real' && shared.engine.growthBattery ? shared.engine.growthBattery(store.get('runs', []) || [], { now: new Date().toISOString() }) : null; }
+  try {
+    if (shared.status.engine !== 'real' || !shared.engine.growthBattery) return null;
+    const settings = store.get('settings');
+    const runs = runHistoryForGrowth(store).filter(run => growthCategory(run, settings) !== 'short');
+    const input = growthInputs(runs, engineOptions(store.get('profile'), new Date()));
+    return shared.engine.growthBattery(input.runs, input.options);
+  }
   catch (e) { return null; }
 }
 /** 주 단위 이어 달리기: { current, best, totalWeeks, thisWeekRan } (엔진 우선, 없으면 간이 계산) */
 function weeklyStreak() {
-  const runs = (store.get('runs', []) || []).filter(run => !isSampleRun(run));
-  try { if (shared.status.engine === 'real' && shared.engine.weeklyStreak) return shared.engine.weeklyStreak(runs, { now: new Date().toISOString() }); } catch (e) { /* 아래 간이 계산 */ }
+  const settings = store.get('settings');
+  const runs = (store.get('runs', []) || []).filter(run => isVisibleRun(run) && !isSampleRun(run) && growthCategory(run, settings) !== 'short');
+  try {
+    if (shared.status.engine === 'real' && shared.engine.weeklyStreak) {
+      const input = growthInputs(runs, engineOptions(store.get('profile'), new Date()));
+      return shared.engine.weeklyStreak(input.runs, input.options);
+    }
+  } catch (e) { /* 아래 간이 계산 */ }
   const cur = labels.weeksStreak(runs); return { current: cur, best: cur, totalWeeks: cur, thisWeekRan: false };
 }
 
@@ -524,6 +555,14 @@ export async function start() {
   // 다른 방의 파일이 나중에 생겼는지도 슬롯 이동 때마다 다시 확인한다.
   // 달리기·대결 모듈은 그 화면을 열 때 불러온다(처음 열 때 받는 파일을 줄이려고 여기서 미리 받지 않는다). 설정의 연결 상태는 ctx.refreshModuleStatus가 그때 확인한다.
   const platform = native.platform();
+  if (platform === 'android' && store.get('app')?.onboarded && store.get('character') && ageGate(store.get('profile')) !== 'under') {
+    try {
+      const pendingTrack = await recoverUnstoredTrack(store, undefined, { clearStored: true });
+      if ((pendingTrack?.state === 'ended' || pendingTrack?.points?.length) && window.location.hash !== '#/run') {
+        window.history.replaceState(null, '', '#/run');
+      }
+    } catch (e) { console.warn('[track] 남은 기록을 확인하지 못했어요', e); }
+  }
   navigation = installNavigation({
     browser: window, web: platform === 'web', render, layer: ui.topLayer, closeLayer: ui.closeLayer,
     exit: () => native.getPlugin('App').then(({ api }) => api?.exitApp?.()).catch(() => {}),

@@ -11,7 +11,7 @@ run ()
             echo;
             echo "---";
             cat briefs/codex-캐릭터-$n.md
-        } | codex exec -p write --skip-git-repo-check -s workspace-write --color never -o $L/$n-답.txt - > $L/$n-log.txt 2>&1 ) &
+        } | codex exec --ephemeral -p write --skip-git-repo-check -s workspace-write --color never -o $L/$n-답.txt - > $L/$n-log.txt 2>&1 ) &
     done;
     wait;
     echo "걸린 시간 $(( $(date +%s)-start ))초";

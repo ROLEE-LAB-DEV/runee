@@ -3,7 +3,7 @@ export PYTHONIOENCODING=utf-8 PYTHONUTF8=1
 D=art/캐릭터만들기/동작시험; mkdir -p $D/칸
 start=$(date +%s)
 for b in "$@"; do
- ( python $D/로그/make_prompts.py body $D/칸/$b.png $b | codex exec -p write -m gpt-6.1-terra -c model_reasoning_effort=medium -C "$PWD" --skip-git-repo-check -s workspace-write --color never -o "$D/로그/$b-답.txt" - > "$D/로그/$b-log.txt" 2>&1 ) &
+ ( python $D/로그/make_prompts.py body $D/칸/$b.png $b | codex exec --ephemeral -p write -m gpt-6.1-terra -c model_reasoning_effort=medium -C "$PWD" --skip-git-repo-check -s workspace-write --color never -o "$D/로그/$b-답.txt" - > "$D/로그/$b-log.txt" 2>&1 ) &
 done; wait; echo "걸린 시간 $(( $(date +%s)-start ))초"
 for b in "$@"; do
  if [ ! -f $D/칸/$b.png ] || [ $(( $(date +%s) - $(stat -c %Y $D/칸/$b.png) )) -gt 1800 ]; then

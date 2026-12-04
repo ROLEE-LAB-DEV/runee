@@ -1,5 +1,8 @@
 import { engineRuns, growthCategory } from './run-eligibility.js';
-import { markPastRuns } from './past-runs.js';
+import { FAST_RULE } from '../run/lib/fast-segments.js';
+import { replayGrowthRun, runHistoryForGrowth } from './run-growth-replay.js';
+import { joinDayStart, markPastRuns } from './past-runs.js';
+import { kstDay, recordDay } from './kst.js';
 // 엔진 2.x에 넘기는 처음 설정의 시작 몫과, 기록으로 몸을 다시 만드는 일(개발 5차 가, 2026-11-20).
 // 순수 함수만 있어 node에서도 시험할 수 있다. 계산 규칙은 design/A4-성장모델.md 5장.
 //   시작 능력치 = 10 + 5 × (lean − 0.15) / 0.25, 0.1점 단위, 남은 몫은 lean이 큰 칸부터. 합계 5.
@@ -48,7 +51,7 @@ export function withGrowthStart(profile) {
 /** 엔진의 options.profile에 넣을 값. 누구나 시작 몫이 있다. */
 export function engineProfile(profile) {
   const out = { growth: { start: withGrowthStart(profile).growth.start } };
-  // 가입 시각: 그 앞에 시작한 달리기는 계산 모듈이 성장에서 빼고 내 기준으로만 쓴다(엔진 2.9)
+  // 가입한 날 0시: 그 앞에 시작한 달리기는 계산 모듈이 성장에서 빼고 내 기준으로만 쓴다.
   const joined = engineJoinedAt(profile?.joinedAt);
   if (joined) out.joinedAt = joined;
   return out;
@@ -56,8 +59,7 @@ export function engineProfile(profile) {
 
 /** 계산 모듈이 받는 모양(시간대가 붙은 ISO 시각)으로. 쓸 수 없으면 null */
 export function engineJoinedAt(joinedAt) {
-  const time = Date.parse(joinedAt);
-  return typeof joinedAt === 'string' && Number.isFinite(time) ? new Date(time).toISOString() : null;
+  return joinDayStart(joinedAt);
 }
 
 /** 엔진 옵션 { now?, profile } */
@@ -67,6 +69,39 @@ export function engineOptions(profile, now) {
   const p = engineProfile(profile);
   if (p) opts.profile = p;
   return opts;
+}
+
+/**
+ * 엔진은 시작 시각 하나로 가입 전 기록을 가른다. 기록에 남은 날짜가 가입일인 달리기에 맞춰
+ * 경계를 앞당기고, 그 경계로는 가입 전으로 표시할 수 없는 기준용 기록은 계산에서 뺀다.
+ */
+export function growthInputs(runs, options, current) {
+  const boundary = Date.parse(options?.profile?.joinedAt);
+  if (!Number.isFinite(boundary)) {
+    const hasRouteAdjustments = runs.some(run => run.deleted || (run.fastRule === FAST_RULE && run.fastSegments?.length));
+    return { runs: hasRouteAdjustments ? runs.map(replayGrowthRun) : runs, options };
+  }
+  const day = kstDay(options.profile.joinedAt);
+  if (current && options.now === undefined) {
+    const end = Date.parse(current.startedAt) + current.durationSec * 1000;
+    const lastDay = kstDay(new Date(Math.ceil(end) - 1));
+    const currentDay = recordDay(current);
+    // 엔진의 한국 날짜 계산 창에 현지 날짜의 달리기도 들어가게 한다.
+    if (currentDay && lastDay && currentDay > lastDay) options = { ...options, now: currentDay };
+  }
+  const cutoff = (current ? [...runs, current] : runs).reduce((time, run) => {
+    const date = recordDay(run);
+    return date && date >= day ? Math.min(time, Date.parse(run.startedAt)) : time;
+  }, boundary);
+  return {
+    runs: runs.filter(run => {
+      const date = recordDay(run);
+      return !date || date >= day || Date.parse(run.startedAt) < cutoff;
+    }).map(replayGrowthRun),
+    options: cutoff === boundary ? options : {
+      ...options, profile: { ...options.profile, joinedAt: new Date(cutoff).toISOString() },
+    },
+  };
 }
 
 /** 저장·화면에 내보내는 몸: 컨디션은 엔진 2.x에서 늘 50이라 뺀다. */
@@ -90,31 +125,37 @@ export function stageWithFloor(engine, body, character) {
   return Math.min(5, Math.max(engine.stageOf(body), floor));
 }
 
+/** 화면용 기록과 따로 저장한 성장 입력을 함께 읽는다. */
+export { runHistoryForGrowth };
+
 /** 성장에 반영한 기록(applied)으로 몸을 처음부터 다시 만든다. 기록이 없으면 시작 몫만 든 몸. */
 export function rebuildFromRuns(engine, runs, profile, now = new Date()) {
-  const records = engineRuns(runs);
-  const options = engineOptions(profile, now);
+  const { runs: records, options } = growthInputs(engineRuns(runs), engineOptions(profile, now));
   // 날짜만 받은 경우 엔진은 한국 시간으로 그날 끝까지 센다.
   const dateOnly = /^\d{4}-\d\d-\d\d$/.test(options.now);
   const cutoff = Date.parse(dateOnly ? options.now + 'T23:59:59.999+09:00' : options.now);
-  const joined = Date.parse(options.profile.joinedAt);
-  let latestEnd = cutoff;
+  let latestEnd = cutoff, latestDay = '';
   for (const run of records) {
     if (growthCategory(run) !== 'applied' || !Number.isFinite(run.durationSec) || run.durationSec <= 0) continue;
     if (Number.isFinite(run.runCadenceShare) && run.runCadenceShare < engine.RUN_CADENCE_MIN_SHARE) continue;
     const start = Date.parse(run.startedAt);
     const end = Math.ceil(start + run.durationSec * 1000);
-    if (start >= (Number.isFinite(joined) ? joined : -Infinity) && Number.isFinite(end) && end > latestEnd) latestEnd = end;
+    if (!Number.isFinite(end)) continue;
+    if (end > latestEnd) latestEnd = end;
+    const day = recordDay(run);
+    if (day && day > latestDay) latestDay = day;
   }
-  if (latestEnd > cutoff) options.now = new Date(latestEnd).toISOString();
-  return cleanBody(engine.rebuildBody(records, options));
+  const lastDay = kstDay(new Date(latestEnd - 1));
+  const clock = lastDay && latestDay > lastDay ? latestDay
+    : latestEnd > cutoff ? new Date(latestEnd).toISOString() : options.now;
+  return cleanBody(engine.rebuildBody(records, { ...options, now: clock }));
 }
 
 /** 앱을 열거나 백업을 불러올 때 반영한 기록으로 몸과 단계를 다시 계산한다. */
 export function rebuildStoredBody(store, engine, now = new Date()) {
   if (!store.get('app')?.onboarded) return;
   markPastRuns(store); // 가입 전 기록이 성장에 들어가 있던 자료를 바로잡는다(이미 준 땀방울·선물은 그대로)
-  const body = rebuildFromRuns(engine, store.get('runs', []) || [], store.get('profile'), now);
+  const body = rebuildFromRuns(engine, runHistoryForGrowth(store), store.get('profile'), now);
   store.set('body', body);
   const character = store.get('character');
   if (character) {

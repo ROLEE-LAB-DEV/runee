@@ -33,9 +33,9 @@ export function installNavigation({ browser, web, render, layer, closeLayer, exi
     return show(routeState(target, home ? 0 : 1, tab), { replace: home, quiet: true, resetScroll: true });
   }
 
-  function navigate(target, { tab, parentTab = state.tab, quiet = false, resetScroll = false } = {}) {
+  function navigate(target, { tab, parentTab = state.tab, quiet = false, resetScroll = false, replace = false } = {}) {
     if (dismissingLayer) {
-      afterDismiss = () => navigate(target, { tab, parentTab, quiet, resetScroll });
+      afterDismiss = () => navigate(target, { tab, parentTab, quiet, resetScroll, replace });
       return;
     }
     if (tab || target === HOME) {
@@ -52,7 +52,10 @@ export function installNavigation({ browser, web, render, layer, closeLayer, exi
       return openTab(dest);
     }
     if (target === state.hash) return render({ quiet, resetScroll });
-    return show(routeState(target, state.depth + 1, parentTab), { replace: state.layer, quiet, resetScroll });
+    const replacesScreen = replace && !state.layer;
+    const next = { ...routeState(target, state.depth + (replacesScreen ? 0 : 1), parentTab),
+      previousHash: replacesScreen ? state.previousHash : state.hash };
+    return show(next, { replace: replace || state.layer, quiet, resetScroll });
   }
 
   // dialog, 공통 시트, 달리기 가져오기 영역이 열려 있는 동안 뒤로 갈 자리 하나를 둔다.
@@ -97,7 +100,7 @@ export function installNavigation({ browser, web, render, layer, closeLayer, exi
     }
     if (!destination || destination.hash !== hash()) {
       // 주소창·링크가 직접 바꾼 해시도 앱 안에서 뒤로 갈 수 있게 한다.
-      state = routeState(hash(), state.depth + 1, state.tab);
+      state = { ...routeState(hash(), state.depth + 1, state.tab), previousHash: state.hash };
       write('replaceState', state);
       render({ quiet: true });
       return;
@@ -116,5 +119,5 @@ export function installNavigation({ browser, web, render, layer, closeLayer, exi
   start();
   browser.addEventListener('popstate', pop);
   browser.addEventListener('hashchange', pop);
-  return { navigate, back, syncLayer, tab: () => state.tab };
+  return { navigate, back, syncLayer, tab: () => state.tab, previousHash: () => state.previousHash };
 }

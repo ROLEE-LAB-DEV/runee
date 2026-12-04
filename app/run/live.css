@@ -1,0 +1,133 @@
+/* 달리며 흘끗 읽는 화면과 다른 탭에서 돌아오는 띠 */
+.j4-live {
+  --live-scale: 1;
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--z-tabbar) + 1);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 14px clamp(16px, 5cqw, 24px) calc(14px + var(--safe-bottom));
+  background: #11131c;
+  color: #fff;
+  font-size: calc(1rem * var(--live-scale));
+}
+body[data-large="1"] .j4-live { --live-scale: 1.15; }
+body[data-large="1"] .j4-live-banner { font-size: 1.15rem; }
+.j4-live [hidden] { display: none !important; }
+.j4-live-top, .j4-live-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.j4-live h1 { margin: 0; font-size: 0.98em; font-weight: 800; }
+.j4-live .rn-btn {
+  flex-shrink: 0;
+  border: 1px solid #6f7387;
+  background: #252938;
+  color: #fff;
+  font-size: 1em;
+  font-weight: 800;
+  min-height: 48px;
+}
+.j4-live .rn-btn:focus-visible, .j4-live-banner:focus-visible { outline: 3px solid #ffad85; outline-offset: -4px; }
+.j4-live-status {
+  margin: 0;
+  min-height: 1.6em;
+  padding: 7px 10px;
+  border-inline-start: 3px solid #ffad85;
+  border-radius: 6px;
+  background: #242838;
+  color: #fff;
+  font-size: .82em;
+  line-height: 1.4;
+}
+.j4-live-long-stop {
+  padding: 10px;
+  border-radius: 8px;
+  background: #242838;
+}
+.j4-live-long-stop p { margin: 0 0 8px; font-size: .9em; }
+.j4-live-long-stop > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.j4-live-metrics { flex: 1; display: grid; min-height: 290px; container-type: inline-size; }
+.j4-live-numbers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: center;
+  align-items: end;
+  gap: clamp(8px, 3dvh, 28px) 10px;
+}
+.j4-live-metric { display: grid; gap: 2px; }
+.j4-live-metric > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+.j4-live-distance, .j4-live-metric:nth-child(2) { grid-column: 1 / -1; }
+.j4-live-distance { border-bottom: 1px solid #4d5164; padding-bottom: 10px; }
+.j4-live-label, .j4-live-unit { color: #e3e5ee; font-size: .83em; font-weight: 700; }
+.j4-live-value {
+  font-size: min(2.25em, calc(12cqw * var(--live-scale)));
+  line-height: 1;
+  font-weight: 850;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.045em;
+}
+.j4-live-distance .j4-live-value { font-size: min(5.5em, calc(22.5cqw * var(--live-scale))); }
+.j4-live-distance .j4-live-unit { font-size: 1.15em; }
+.j4-live-metric:nth-child(2) .j4-live-value { font-size: min(3em, calc(16cqw * var(--live-scale))); }
+.j4-live-controls { display: grid; gap: 8px; }
+.j4-live-controls > .rn-btn {
+  min-height: 54px;
+  color: #11131c;
+  background: #ffad85;
+  border-color: #ffad85;
+}
+.j4-live-actions .rn-btn { flex: 1; min-height: 54px; touch-action: none; user-select: none; }
+.j4-live-hint { margin: 0; text-align: center; font-size: .8em; color: #e3e5ee; }
+.j4-live-map { position: relative; min-height: 290px; overflow: hidden; border-radius: 14px; background: #1f2331; }
+.j4-live-map canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.j4-live-map-metrics, .j4-live-map > button { position: absolute; }
+.j4-live-map-metrics {
+  top: 8px;
+  left: 8px;
+  border-radius: 6px;
+  padding: 7px 9px;
+  background: #11131c;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+.j4-live-map > button { top: 8px; right: 8px; }
+
+@property --j4-hold-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes j4-fill-hold { to { --j4-hold-angle: 360deg; } }
+.j4-live-hold { position: relative; }
+.j4-live-hold::after {
+  position: absolute;
+  inset: 0;
+  padding: 4px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(#ffad85 var(--j4-hold-angle), transparent 0);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.j4-live-hold[data-holding="1"]::after {
+  content: '';
+  animation: j4-fill-hold var(--j4-hold-time) linear forwards;
+}
+.j4-live-banner.rn-btn {
+  flex: none;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  min-height: 48px;
+  background: #252938;
+  color: #fff;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 430px) {
+  body[data-route="share"] .j4-live-banner { padding-top: calc(8px + var(--safe-top)); }
+}

@@ -28,7 +28,9 @@ export const BANNED = [
 ];
 
 // 예외: { file(app/ 아래 상대 경로), text(그 글에 들어 있는 조각), reason }
-export const ALLOW = [];
+export const ALLOW = [
+  { file: 'copy/share.js', text: '저장 중…', reason: '사용자 검수 S2에서 요청한 저장 중 단추 글' },
+];
 
 const SKIP_DIRS = new Set(['test', 'assets', 'vendor', 'design', 'packs', 'legacy-ts', 's4', 's25']);
 const SKIP_FILE = /(^|\/)(dev|check-[^/]*|.*\.dev)\.js$/;

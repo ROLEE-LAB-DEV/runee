@@ -227,7 +227,8 @@ function renderer({ records, loop, pictures, histories }) {
       if (opts.stageThree && id !== loop.run.id) {
         const sample = LOCKUP_PHOTOS[id];
         run = { ...run, distanceM: sample?.distanceM ?? 680,
-          durationSec: opts.durationSec ?? sample?.durationSec ?? (template === 'passing' ? 240 : run.durationSec) };
+          durationSec: opts.durationSec ?? sample?.durationSec ?? (template === 'passing' ? 240 : run.durationSec),
+          avgPaceSecPerKm: opts.avgPaceSecPerKm ?? run.avgPaceSecPerKm };
       }
       const spec = { ...record, run, photo, numbers, character, size, template, theme: opts.theme,
         title: opts.title, runNth: opts.runNth,
@@ -388,14 +389,15 @@ function renderer({ records, loop, pictures, histories }) {
 
   function lockupBoard() {
     return compareBoard(Object.entries(LOCKUP_PHOTOS).map(([id, { name }]) => ({
-      name, sketch: `01-사진락업-${name}.png`, args: [id, 'photo', 'story', { stageThree: true }],
+      name: `${SHARE.templates.find(({ id }) => id === 'photo').name} · ${name}`,
+      sketch: `01-사진락업-${name}.png`, args: [id, 'photo', 'story', { stageThree: true }],
     })));
   }
 
   function passingBoard() {
     return compareBoard(['밤', '낮', '짧은길'].map(name => {
       const short = name === '짧은길';
-      return { name, sketch: `02-지나감-${name}.png`, args: [short ? 'short' : 'riverside-5km', 'passing', 'story', {
+      return { name: `${SHARE.chips.passing} · ${name}`, sketch: `02-지나감-${name}.png`, args: [short ? 'short' : 'riverside-5km', 'passing', 'story', {
         stageThree: true, sampleStartedAt: PASSING_MOMENTS[short ? '밤' : name],
         title: short ? '금요일 저녁' : '금요일 퇴근런 5k', runNth: short ? 2 : 12, edit: { petHidden: short },
       }] };
@@ -405,10 +407,10 @@ function renderer({ records, loop, pictures, histories }) {
   function proofRouteBoard() {
     const river = 'riverside-5km';
     return compareBoard([
-      { name: '기록 크게', sketch: '04-증명-4x5.png', args: [river, 'proof', 'feed',
+      { name: SHARE.chips.proof, sketch: '04-증명-4x5.png', args: [river, 'proof', 'feed',
         { stageThree: true, sampleStartedAt: '2026-11-27T19:42:00+09:00' }] },
       ...[['낮', 'light'], ['밤', 'night']].map(([name, theme]) => ({
-        name: `길 · ${name}`, sketch: `03-길-${name}.png`, args: [river, 'route', 'story',
+        name: `${SHARE.chips.route} · ${name}`, sketch: `03-길-${name}.png`, args: [river, 'route', 'story',
           { stageThree: true, theme, runNth: 12 }],
       })),
     ]);

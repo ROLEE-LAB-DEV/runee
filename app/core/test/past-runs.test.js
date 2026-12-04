@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as engine from '../../../engine/index.js';
-import { markPastRuns, startedBeforeJoin, baselineOf } from '../past-runs.js';
+import { joinDayStart, markPastRuns, startedBeforeJoin, baselineOf } from '../past-runs.js';
 import { engineRuns, isRecordedRun, isWaitingRun } from '../run-eligibility.js';
 import { engineOptions, engineProfile, rebuildStoredBody } from '../growth-profile.js';
 import { applyRunToStore } from '../app.js';
@@ -10,6 +10,7 @@ import { mergeRuns, importWeeks } from '../health-import.js';
 import { baselineText, resultText, HEALTH_COPY } from '../health-ui.js';
 import * as badges from '../badges.js';
 import * as milestones from '../milestones.js';
+import * as gifts from '../gifts.js';
 
 const memStore = (init = {}) => {
   const values = JSON.parse(JSON.stringify(init));
@@ -38,6 +39,7 @@ test('가입 전 기록은 past가 되고, 반영 표시와 변화 기록이 걷
   assert.ok(runs.slice(0, 12).every(r => r.past === true && !r.applied && !r.pending));
   assert.deepEqual([runs[12].applied, runs[12].past, runs[13].past], [true, undefined, undefined]);
   assert.deepEqual(store.get('history').map(h => h.runId), ['new-1']);
+  assert.ok(store.get('wallet').runRewardIds.includes('old-0'));
   assert.equal(markPastRuns(store), 0);
   assert.equal(startedBeforeJoin(run('x', 0, { startedAt: JOIN }), JOIN), false);   // 가입한 그 순간부터는 가입 뒤
   // 가입 시각을 모르면 아무것도 바꾸지 않는다
@@ -66,7 +68,8 @@ test('이미 지난 기록이 성장에 들어가 있던 자료는 앱을 열 �
   assert.deepEqual(body.start, profile.growth.start);              // 시작 몫만 든 몸
   assert.equal(store.get('wallet').sweat, 120);
   assert.ok(store.get('runs').every(r => r.past === true));
-  assert.equal(engineProfile(profile).joinedAt, new Date(JOIN).toISOString());
+  assert.equal(engineProfile(profile).joinedAt, at(0, 0));
+  assert.equal(store.get('profile').joinedAt, JOIN);
 });
 
 test('가입 뒤 기록은 전처럼 성장에 반영되고, 지난 기록이 강도의 기준이 된다', () => {
@@ -85,7 +88,7 @@ test('가입 뒤 기록은 전처럼 성장에 반영되고, 지난 기록이 �
 test('가져오기: 가입 전 기록은 past로, 가입 뒤 기록만 반영 대상으로 들어온다', () => {
   const store = memStore({ app: { onboarded: true }, profile });
   const item = (id, days) => ({ platformId: id, workoutType: 'running', startedAt: at(days), durationSec: 1800, distanceM: 3600, sourceName: '달리기 앱', sourceId: 'app.example.run', device: '폰 이름', recordingMethod: 'active' });
-  const out = mergeRuns(store, [item('a', -10), item('b', -3), item('c', 2)], { now: new Date(at(5)) });
+  const out = mergeRuns(store, [item('a', -10), item('b', -3), item('c', 0)], { now: new Date(at(5)) });
   assert.deepEqual([out.added, out.past, out.ids.length], [3, 2, 1]);
   const runs = store.get('runs');
   assert.deepEqual(runs.map(r => Boolean(r.past)), [true, true, false]);
@@ -93,7 +96,102 @@ test('가져오기: 가입 전 기록은 past로, 가입 뒤 기록만 반영 �
   // 읽을 범위: 처음 설정 중이면 지난 8주, 가입 뒤에는 가입한 뒤 전부 + 그 앞 8주
   assert.equal(importWeeks(null, Date.parse(at(5))), 8);
   assert.equal(importWeeks(profile, Date.parse(JOIN) + 15 * DAY), 3 + 8);
+  assert.equal(importWeeks(profile, Date.parse(at(7, 5))), 2 + 8);
   assert.equal(importWeeks(profile, Date.parse(JOIN) + 3 * 365 * DAY), 104);
+});
+
+test('가입한 날 한국 0시부터 성장에 들어가고, 자정 전 시작한 기록은 기준용으로 남는다', () => {
+  const today = run('today', 0, { startedAt: at(0, 9.5) }); // 10시에 끝나고 12시에 가입
+  const yesterday = run('yesterday', -1);
+  const crossing = run('crossing', -1, { startedAt: '2026-10-31T23:50:00+09:00' });
+  const store = memStore({
+    app: { onboarded: true }, profile, runs: [yesterday, crossing, today], gifts: { since: at(-2), entries: [] },
+  });
+  assert.equal(joinDayStart(JOIN), at(0, 0));
+  assert.equal(startedBeforeJoin(run('midnight', 0, { startedAt: at(0, 0) }), JOIN), false);
+  assert.equal(markPastRuns(store), 2);
+  assert.deepEqual(store.get('runs').map(isWaitingRun), [false, false, true]);
+  assert.equal(applyRunToStore(store, engine, yesterday.id), null);
+  assert.equal(applyRunToStore(store, engine, crossing.id), null);
+  const result = applyRunToStore(store, engine, today.id);
+  assert.ok(result.gains.endurance > 0);
+  assert.ok(result.notices.some(n => n.code === 'first-record'));
+  assert.ok(result.sweat > 0);
+  assert.deepEqual(result.gifts.map(g => [g.kind, g.key]), [['daily', '2026-11-01']]);
+  assert.equal(badges.totalKm(store.get('runs')), today.distanceM / 1000);
+  assert.equal(baselineOf(store, engine).count, 2);
+});
+
+test('기록이 남긴 날짜로 판정하고 다른 시간대의 가입일 기록도 반영하고 다시 센다', () => {
+  const early = run('local-today', 0, { startedAt: '2026-11-01T00:05:00+14:00', utcOffsetMinutes: 840 });
+  const late = run('local-yesterday', -1, { startedAt: '2026-10-31T23:45:00-05:00', utcOffsetMinutes: -300 });
+  assert.ok(Date.parse(early.startedAt) < Date.parse(joinDayStart(JOIN)));
+  assert.ok(Date.parse(late.startedAt) > Date.parse(joinDayStart(JOIN)));
+  const store = memStore({ app: { onboarded: true }, profile, runs: [early, late] });
+  assert.deepEqual([early, late].map(r => startedBeforeJoin(r, JOIN)), [false, true]);
+  assert.equal(markPastRuns(store), 1);
+  assert.equal(baselineOf(store, engine).count, 1);
+  assert.equal(applyRunToStore(store, engine, late.id), null);
+  assert.ok(applyRunToStore(store, engine, early.id).gains.endurance > 0);
+  const mastery = store.get('body').mastery;
+  rebuildStoredBody(store, engine, new Date(at(-1, 21))); // 아직 한국은 전날이지만 기록의 날짜는 가입일
+  assert.deepEqual(store.get('body').mastery, mastery);
+  assert.equal(store.get('runs').find(r => r.id === late.id).past, true);
+});
+
+test('업데이트로 열린 기록은 한 번 반영하고, 이미 반영한 기록과 그날 받은 선물은 그대로다', t => {
+  const already = run('already', 0, { startedAt: at(0, 13) });
+  const old = run('old-past', 0, { past: true });
+  const store = memStore({
+    app: { onboarded: true }, profile, runs: [already, old],
+    gifts: { since: at(-2), entries: [] },
+  });
+  const rollGift = t.mock.fn(input => ({ ...engine.rollGift(input), items: [{ type: 'sweat', amount: 5 }] }));
+  const en = { ...engine, rollGift };
+  assert.ok(applyRunToStore(store, en, already.id).sweat > 0);
+  const awarded = gifts.read(store);
+  const originalWallet = store.get('wallet');
+  const applied = store.get('runs')[0];
+  assert.deepEqual(awarded.map(({ kind, key }) => [kind, key]), [['daily', '2026-11-01']]);
+  assert.equal(originalWallet.sweatBattle, 5);
+
+  rebuildStoredBody(store, engine, new Date(at(0, 18)));
+  assert.equal(isWaitingRun(store.get('runs')[1]), true);
+  assert.deepEqual(store.get('runs')[0], applied);
+  assert.equal(applyRunToStore(store, en, already.id), null);
+  const result = applyRunToStore(store, en, old.id);
+  assert.ok(result.gains.endurance > 0);
+  assert.ok(result.sweat > 0);
+  assert.deepEqual(result.gifts, []);
+  assert.equal(rollGift.mock.callCount(), 1);
+  assert.deepEqual(gifts.read(store), awarded);
+
+  const after = store.get('wallet');
+  assert.equal(after.sweatBattle, originalWallet.sweatBattle);
+  assert.equal(after.runSweatEarned, originalWallet.runSweatEarned + result.sweat);
+  assert.equal(markPastRuns(store), 0);
+  assert.equal(applyRunToStore(store, en, old.id), null);
+  assert.deepEqual(store.get('wallet'), after);
+  assert.deepEqual(store.get('history').map(h => h.runId), [already.id, old.id]);
+});
+
+test('업데이트 전에 정산한 땀방울은 지갑 키나 옛 반영 이력으로 찾아 다시 주지 않는다', () => {
+  const old = run('already-paid', 0, { past: true });
+  for (const hasKey of [true, false]) {
+    const store = memStore({
+      app: { onboarded: true }, profile, runs: [old],
+      wallet: { sweat: 12, sweatRun: 12, sweatBattle: 0, runSweatEarned: 12, ...(hasKey && { runRewardIds: [old.id] }) },
+      history: hasKey ? [] : [{ runId: old.id, gains: { endurance: 1 } }],
+    });
+    assert.equal(markPastRuns(store), 1);
+    const result = applyRunToStore(store, engine, old.id);
+    assert.ok(result.gains.endurance > 0);
+    assert.equal(result.sweat, 0);
+    assert.equal(store.get('wallet').sweat, 12);
+    assert.equal(store.get('wallet').runSweatEarned, 12);
+    assert.deepEqual(store.get('wallet').runRewardIds, [old.id]);
+    assert.deepEqual(store.get('history').map(h => h.runId), [old.id]);
+  }
 });
 
 test('평소 달리기 요약과 알림 글', () => {

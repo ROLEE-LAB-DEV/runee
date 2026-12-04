@@ -2,7 +2,7 @@
 //   1(또는 없음): 엔진 1.x의 몸(mastery·training·condition)을 저장하던 판
 //   2: 엔진 2.x — 몸은 기록으로 다시 만들고(runee-body/2), 컨디션 없음, profile.growth.start·profile.joinedAt, store 'gifts' 원장
 // 옮기기는 진짜 계산 모듈(engine/)이 있을 때만 한다. 임시 계산만 있으면 옛 자료를 그대로 두고 다음에 연다.
-import { withGrowthStart, rebuildFromRuns, stageWithFloor } from './growth-profile.js';
+import { withGrowthStart, rebuildFromRuns, runHistoryForGrowth, stageWithFloor } from './growth-profile.js';
 import * as gifts from './gifts.js';
 import { markPastRuns } from './past-runs.js';
 
@@ -38,7 +38,7 @@ export function migrateDraft(draft, engine, now) {
   gifts.ensureSince(draft, now); // 선물은 이 앱에서 원장을 처음 만든 날부터
   markPastRuns(draft); // 가입 전 기록은 기준으로만(2026-11-22)
   // 저장된 옛 몸은 버리고, 반영한 기록으로 처음부터 다시 만든다.
-  const body = rebuildFromRuns(engine, draft.get('runs', []), profile, now);
+  const body = rebuildFromRuns(engine, runHistoryForGrowth(draft), profile, now);
   draft.set('body', body);
   const ch = draft.get('character');
   if (ch && engine.stageOf) {

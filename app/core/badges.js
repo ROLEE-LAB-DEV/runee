@@ -5,7 +5,7 @@
 // store 'badges' = { earned: { <id>: { at } }, revealed: [<숨은 배지 id>] } — 한 번 받으면 보드에 남는다(다시 셈해 내려가도 지우지 않는다).
 import { kstMonday, kstWeekday, recordClock, recordDay } from './kst.js';
 import { firstGoalWeek } from './goals.js';
-import { isAppliedRun } from './run-eligibility.js';
+import { growthCategory, isAppliedRun } from './run-eligibility.js';
 import { ITEMS } from './catalog.js';
 import { petsPhase2 } from './features.js';
 import { normalize as normalizePets, petAt } from './pet.js';
@@ -51,7 +51,11 @@ export function newYearDays(runs) {
 /** 펫과 함께한 도장 날(같은 날 여러 번 달려도 하루) */
 export const petStampDays = (runs, pets) => { const p = normalizePets(pets); return stampDates((runs || []).filter(r => petAt(p, r.startedAt))).length; };   // 어느 펫이든 데리고 달린 도장 날(7차)
 /** 인증 그림·영상을 서로 다른 날 저장한 횟수 */
-export const shareDays = certs => new Set((certs || []).map(c => recordDay({ startedAt: c.at, utcOffsetMinutes: c.utcOffsetMinutes })).filter(Boolean)).size;
+export function shareDays(certs, runs, settings) {
+  const shortIds = new Set((runs || []).filter(run => growthCategory(run, settings) === 'short').map(run => run.id));
+  return new Set((certs || []).filter(c => !shortIds.has(c.runId))
+    .map(c => recordDay({ startedAt: c.at, utcOffsetMinutes: c.utcOffsetMinutes })).filter(Boolean)).size;
+}
 
 // kind: 'item' = 성능이 붙은 배지(아이템과 같은 id, 조건은 아이템 unlock) / 'plain' = 칭호·기록만
 // hint: 숨은 배지 화면 힌트 [첫 줄, 더 보기]
@@ -71,17 +75,17 @@ export const BADGES = [
     measure: runs => ({ now: weekdaysCovered(runs), goal: 7, unit: '요일' }) },
   { id: 'hidden-first-goal', name: '약속한 한 주', hidden: true, group: '숨은 배지', kind: 'plain', phase: 1, how: '주간 목표를 처음 달성했어요', reward: '칭호 "약속 지킨 러너"',
     hint: ['약속한 한 주', '주간 목표와 관련 있어요.'],
-    measure: (runs, store) => ({ now: (store?.get('goals')?.achieved || firstGoalWeek(store?.get('goals'), real(runs))) ? 1 : 0, goal: 1, unit: '' }) },
+    measure: (runs, store) => ({ now: (store?.get('goals')?.achieved || firstGoalWeek(store?.get('goals'), real(runs))) ? 1 : 0, goal: 1, unit: '번' }) },
 ];
 export const PHASE2 = [
   { id: 'hidden-morning', name: '해가 뜬 뒤의 길', hidden: true, group: '숨은 배지', kind: 'plain', phase: 2, how: '해가 뜬 뒤 오전 10시 전에 시작한 10분 이상 달리기', reward: '한정 스킨 "새벽빛 러닝 캡"', rewardItem: 'acc-dawn-cap',
-    hint: ['해가 뜬 뒤의 길', '아침 달리기와 관련 있어요.'], measure: runs => ({ now: Math.min(1, morningRuns(runs)), goal: 1, unit: '' }) },
+    hint: ['해가 뜬 뒤의 길', '아침 달리기와 관련 있어요.'], measure: runs => ({ now: Math.min(1, morningRuns(runs)), goal: 1, unit: '번' }) },
   { id: 'hidden-pet-30', name: '늘 곁에 있던 친구', hidden: true, group: '숨은 배지', kind: 'plain', phase: 2, how: '펫과 함께 달린 날 30일', reward: '한정 펫 꾸미기 "단짝 반다나"', rewardItem: 'pet-bandana-buddy',
     hint: ['늘 곁에 있던 친구', '함께 지낸 날이 쌓이면 열려요.'], measure: (runs, store) => ({ now: petStampDays(runs, store?.get('pets')), goal: 30, unit: '일' }) },
   { id: 'hidden-share-10', name: '열 장의 길', hidden: true, group: '숨은 배지', kind: 'plain', phase: 2, how: '인증 이미지·영상을 서로 다른 날 10번 저장', reward: '한정 인증 틀 "새벽빛 틀"', rewardItem: 'frame-dawn',
-    hint: ['열 장의 길', '인증과 관련 있어요.'], measure: (runs, store) => ({ now: shareDays(store?.get('certs')), goal: 10, unit: '번' }) },
+    hint: ['열 장의 길', '인증과 관련 있어요.'], measure: (runs, store) => ({ now: shareDays(store?.get('certs'), runs, store?.get('settings')), goal: 10, unit: '번' }) },
   { id: 'hidden-new-year', name: '새해 첫 발', hidden: true, group: '숨은 배지', kind: 'plain', phase: 2, how: '1월 1~7일에 달린 날이 있어요', reward: '한정 스킨 "새해 머리띠"', rewardItem: 'acc-newyear-band',
-    hint: ['새해 첫 발', '새해와 관련 있어요.'], measure: runs => ({ now: Math.min(1, newYearDays(runs)), goal: 1, unit: '' }) },
+    hint: ['새해 첫 발', '새해와 관련 있어요.'], measure: runs => ({ now: Math.min(1, newYearDays(runs)), goal: 1, unit: '일' }) },
 ];
 export const PHASE1 = BADGES.filter(b => b.phase === 1);
 // 2차에서 일곱 요일 배지도 보상을 실제로 준다(한정 겉모습 "일곱 요일 손목 밴드" 아이콘, 몸에는 그리지 않는다)
@@ -105,7 +109,7 @@ export function evaluate(store, ownedIds) {
     let m;
     if (b.kind === 'item') {
       const u = ITEMS.find(i => i.id === b.id)?.unlock ?? {};
-      m = u.stampDays ? { now: days, goal: u.stampDays, unit: '일' } : { now: Math.round(sweat), goal: u.runSweat ?? 1, unit: '' };
+      m = u.stampDays ? { now: days, goal: u.stampDays, unit: '일' } : { now: Math.round(sweat), goal: u.runSweat ?? 1, unit: '땀방울' };
     } else m = b.measure(runs, store);
     return { ...b, ...m, met: m.now >= m.goal || owned.has(b.id) };
   });

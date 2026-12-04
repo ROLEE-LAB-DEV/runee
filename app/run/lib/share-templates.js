@@ -4,9 +4,9 @@ import { cardCopy } from '../../copy/card.js';
 import { kstWeekday, recordClock, recordDay, shiftDay } from '../../core/kst.js';
 import { isPastRun } from '../../core/run-eligibility.js';
 import { creditOf, numbersOf, shareRoute } from './card.js';
-import { formatDuration, formatKm, formatPace, prepareRoute, routeSegments } from './geo.js';
+import { formatKm, formatPace, prepareRoute, routeSegments } from './geo.js';
 import { fitView, panView, project } from './mapdraw.js';
-import { timeOfDay } from './share-details.js';
+import { formatShareDuration, timeOfDay } from './share-details.js';
 import { layerBounds, lockupBounds, photoTextBounds, projectSharePoint, projectTrail, runnerBox, samplePhoto, tidyTrail, trailMotion } from './share-design.js';
 import { frameAt } from './sprite.js';
 import { ACCENT, INK, PAPER_TEXT, RUNNER_SIZES, SAFE, SHARE_PAPER } from './share-rules.js';
@@ -62,7 +62,7 @@ export function numberText(data) {
   const day = recordDay(run);
   return {
     distance: flags.distance ? formatDistance(run.distanceM) : '',
-    time: flags.time ? formatDuration(seconds) : '',
+    time: flags.time ? formatShareDuration(seconds) : '',
     pace: flags.pace ? formatPace(pace) : '',
     date: flags.date !== false && day ? koreanDate.format(dayTime(day)) : '',
   };
@@ -381,7 +381,7 @@ function week(data, size) {
       unitSize: h * .042, unitInkHeight: h * .042, unitGap: h * .007,
     }),
     copy('runs', SHARE.weekRuns(count), left, h * .310, h * .019, color, text),
-    copy('streak', SHARE.weekStreak(streak), right, h * .310, h * .019, color,
+    streak > 0 && copy('streak', SHARE.weekStreak(streak), right, h * .310, h * .019, color,
       { ...text, maxWidth: 1080 * .18, align: 'right', weight: 600 }),
     ...SHARE.weekdays.flatMap((label, i) => {
       const x = left + radius + i * stride;
@@ -393,7 +393,7 @@ function week(data, size) {
     }),
   ];
   const headMinY = Math.max(row + radius, ...records
-    .filter(item => item.value || item.text).flatMap(photoTextBounds).map(box => box.bottom)) + h * .02;
+    .filter(item => item && (item.value || item.text)).flatMap(photoTextBounds).map(box => box.bottom)) + h * .02;
   const { layers } = passingScene(data, h, color, { strength: RUNNER_SIZES.large, shown: true,
     headMinY, top: .55, bottom: .78, exactEnd: true });
   return design(paper([SHARE_PAPER]), ...records, ...layers,
@@ -1475,8 +1475,9 @@ function split(data, size) {
     date(n, x, dateY, muted, { topAligned: true }),
     copy('headline', title, x, titleY, 38, ink, { topAligned: true, maxWidth: stats.w - 2 * (x - stats.x), maxLines: 1 }),
     metric('distance', n.distance, x, distanceY, story ? 137 : 104, ink, { maxWidth: stats.w - 2 * (x - stats.x) }),
-    metric('time', n.time, x, timeY, timeSize, ink),
-    metric('pace', n.pace, story ? x + 248 : x, timeY + (story ? 0 : 42), 32, muted),
+    metric('time', n.time, x, timeY, timeSize, ink, { maxWidth: story && n.pace ? 226 : stats.w - 2 * (x - stats.x) }),
+    metric('pace', n.pace, story ? x + 248 : x, timeY + (story ? 0 : 42), 32, muted,
+      { maxWidth: story ? stats.w - 2 * (x - stats.x) - 248 : stats.w - 2 * (x - stats.x) }),
     data.photo && visibleSegments(data).length > 0 && layer('outline-route', 'route', x, routeY,
       { route: data.route, w: 140, h: routeH, color: ink, width: 6,
         sticker: true }),

@@ -1,37 +1,41 @@
 import { kstDay, kstMonday, recordDay, shiftDay } from './kst.js';
-import { isRecordedRun, isSampleRun } from './run-eligibility.js';
+import { isRecordedRun, isSampleRun, isVisibleRun } from './run-eligibility.js';
+import { runTiming } from '../run/lib/auto-pause.js';
 
-export function weekOf(now, runs) {
+export function weekOf(now, runs, settings) {
   const monday = kstMonday(kstDay(now));
-  const days = Array.from({ length: 7 }, (_, i) => ({ date: shiftDay(monday, i), count: 0, meters: 0 }));
+  const days = Array.from({ length: 7 }, (_, i) => ({ date: shiftDay(monday, i), count: 0, meters: 0, seconds: 0 }));
   const byDate = new Map(days.map(day => [day.date, day]));
   for (const run of runs) {
-    if (!isRecordedRun(run) || isSampleRun(run)) continue;
+    if (!isRecordedRun(run, settings) || isSampleRun(run)) continue;
     const day = byDate.get(recordDay(run));
     if (day) {
       day.count++;
       day.meters += run.distanceM ?? 0;
+      day.seconds += run.durationSec ?? 0;
     }
   }
   return days;
 }
 
-export function weekStamps(runs, now = new Date()) {
-  return weekOf(now, runs).map(day => day.count > 0);
+export const hasDayStamp = day => day.seconds >= 600;
+
+export function weekStamps(runs, now = new Date(), settings) {
+  return weekOf(now, runs, settings).map(hasDayStamp);
 }
 
 export function weekCopy(cells) {
   return `${cells.map(ran => ran ? '🟧' : '⬜').join('')} 러니 ${cells.filter(Boolean).length}일`;
 }
 
-export function runTotals(runs, now = new Date()) {
+export function runTotals(runs, now = new Date(), settings) {
   const month = kstDay(now).slice(0, 7);
   let monthDistance = 0, monthCount = 0, totalDistance = 0, totalSeconds = 0;
   for (const run of runs) {
-    if (isSampleRun(run)) continue;
+    if (!isVisibleRun(run) || isSampleRun(run)) continue;
     const distance = run.distanceM ?? 0;
     totalDistance += distance;
-    totalSeconds += run.durationSec ?? 0;
+    totalSeconds += runTiming(run, settings).movingSec ?? 0;
     if (recordDay(run)?.slice(0, 7) === month) {
       monthDistance += distance;
       monthCount++;

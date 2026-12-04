@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { figureSrc } from '../../character/index.js';
+import { runTotals } from '../../core/record-summary.js';
 import { historySample } from '../../../tools/share-lab/render.mjs';
-import { lookAfterPromotion, seenShareSuggestions, shareSuggestions,
+import { lookAfterPromotion, monthForRun, seenShareSuggestions, shareSuggestions,
   shareWeek, stackForRun, stageDates, weekForRun } from '../lib/share-history.js';
-import { runOrdinal } from '../lib/share-rules.js';
+import { runOrdinal, sharePanels } from '../lib/share-rules.js';
 
 const storeOf = state => ({ get: key => state[key] });
 
@@ -78,7 +79,7 @@ test('쌓인 기록은 현지 달린 날을 한 번씩 세고 비어 있는 주�
   });
 });
 
-test('8주 견본의 거리, 요일별 도장, 그 주까지 이어 달린 주를 기존 집계로 읽는다', () => {
+test('한 주의 거리와 달린 날은 기록에서 세고 이어 달린 주는 성장 기록으로 센다', () => {
   const state = historySample();
   const last = state.runs.at(-1);
   state.runs.push(
@@ -88,8 +89,8 @@ test('8주 견본의 거리, 요일별 도장, 그 주까지 이어 달린 주�
   );
   const store = storeOf(state);
   assert.deepEqual(shareWeek(store, new Date('2026-11-29T21:00:00+09:00')), {
-    week: '2026-11-23', days: ['2026-11-23', '2026-11-25', '2026-11-28'], weekdays: [1, 3, 6], km: 16, streak: 8,
-    count: 4, runDays: [1, 3, 6],
+    week: '2026-11-23', days: ['2026-11-23', '2026-11-25', '2026-11-27', '2026-11-28'], weekdays: [1, 3, 5, 6],
+    km: 28, streak: 8, count: 6, runDays: [1, 3, 5, 6],
   });
   const mid = shareWeek(store, new Date('2026-10-25T21:00:00+09:00'));
   assert.equal(mid.km, 15);
@@ -109,13 +110,17 @@ test('한 주 판은 각 기록의 현지 월~일과 한국 시간 기본값으�
   state.runs.push(sunday, monday, mondayKst, sample);
   const through = new Date('2026-11-30T19:00:00+09:00');
   const summary = weekForRun(storeOf(state), last, through);
-  assert.equal(summary.km, 16);
+  assert.equal(summary.km, 15);
   assert.equal(summary.streak, 8);
-  assert.equal(summary.count, 4);
+  assert.equal(summary.count, 3);
   assert.deepEqual(summary.weekdays, [1, 3, 6]);
-  assert.deepEqual(summary.runDays, [1, 3, 6, 0]);
-  assert.equal(weekForRun(storeOf(state), sunday, through).week, '2026-11-23');
-  assert.equal(weekForRun(storeOf(state), monday, through).km, 2);
+  assert.deepEqual(summary.runDays, [1, 3, 6]);
+  const sundaySummary = weekForRun(storeOf(state), sunday, through);
+  assert.equal(sundaySummary.week, '2026-11-23');
+  assert.deepEqual(sundaySummary.runDays, [1, 3, 6, 0]);
+  assert.equal(sundaySummary.km, 16);
+  assert.equal(weekForRun(storeOf(state), monday, through).km, 1);
+  assert.equal(weekForRun(storeOf(state), mondayKst, through).km, 2);
   assert.equal(weekForRun(storeOf(state), mondayKst, through).week, '2026-11-30');
 });
 
@@ -150,6 +155,7 @@ test('쌓인 기록은 단계가 오른 날 한 번 권하고 추천을 끄면 �
   assert.equal(stackForRun(store, last).count, state.runs.length);
   assert.deepEqual(shareSuggestions(store, last, stackForRun(store, last), today), []);
   state.appearance = { lockStage: 1 };
+  promotion.applied = false;
   const stack = stackForRun(store, promotion);
   const suggestions = shareSuggestions(store, promotion, stack, today);
   assert.deepEqual(suggestions, [{ template: 'then-now', key: promotion.id, run: promotion }]);
@@ -157,4 +163,95 @@ test('쌓인 기록은 단계가 오른 날 한 번 권하고 추천을 끄면 �
   assert.deepEqual(shareSuggestions(store, promotion, stack, today), []);
   state.settings = { shareSuggest: false };
   assert.deepEqual(shareSuggestions(store, promotion, stack, today), []);
+});
+
+const recentRun = { id: '방금 저장한 기록', startedAt: '2026-11-29T18:00:00+09:00',
+  distanceM: 800, durationSec: 300, source: 'gps', applied: false };
+const novemberSunday = new Date('2026-11-29T19:00:00+09:00');
+
+test('반영 전 첫 기록은 한 주와 한 달에 들어가고 쌓인 기록은 아직 열리지 않는다', () => {
+  const runs = [recentRun];
+  const store = storeOf({ runs });
+  const weekSummary = weekForRun(store, recentRun, novemberSunday);
+  const monthSummary = monthForRun(store, recentRun);
+  const stack = stackForRun(store, recentRun);
+  assert.deepEqual([weekSummary.count, weekSummary.km, weekSummary.runDays, weekSummary.streak], [1, .8, [0], 0]);
+  assert.deepEqual([monthSummary.count, monthSummary.meters], [1, 800]);
+  assert.deepEqual(monthSummary.days.filter(day => day.count).map(day => day.day), [29]);
+  assert.equal(runOrdinal(runs, recentRun.id), 1);
+  assert.equal(stack, null);
+  assert.deepEqual(sharePanels({ weekSummary, monthSummary, stack }), ['passing', 'week', 'month']);
+});
+
+test('가입 전 두 기록과 반영 전 기록으로 한 주와 한 달을 권하고 세 번을 센다', () => {
+  const pastRuns = [
+    { id: '가입 전 첫 달리기', startedAt: '2026-11-23T18:00:00+09:00', distanceM: 8100, past: true },
+    { id: '가입 전 두 번째 달리기', startedAt: '2026-11-24T18:00:00+09:00', distanceM: 10900, past: true },
+  ];
+  const runs = [...pastRuns, recentRun];
+  const profile = { joinedAt: '2026-11-25T18:00:00+09:00' };
+  const store = storeOf({ runs, profile });
+  const week = weekForRun(store, recentRun, novemberSunday);
+  const month = monthForRun(store, recentRun);
+  const totals = runTotals(runs, novemberSunday);
+  assert.deepEqual([week.count, week.km, week.runDays], [3, 19.8, [1, 2, 0]]);
+  assert.deepEqual([month.count, month.meters, month.days.filter(day => day.count).map(day => day.day)], [3, 19800, [23, 24, 29]]);
+  assert.deepEqual([month.count, month.meters], [totals.monthCount, totals.monthDistance]);
+  assert.equal(runOrdinal(runs, recentRun.id, profile.joinedAt), 1);
+  assert.equal(stackForRun(store, recentRun), null);
+  assert.deepEqual(shareSuggestions(store, recentRun, null, novemberSunday),
+    [{ template: 'week', key: '2026-11-23', run: recentRun }]);
+  assert.deepEqual(shareSuggestions(store, recentRun, null, new Date('2026-11-30T17:00:00+09:00')),
+    [{ template: 'month', key: '2026-11', run: recentRun }]);
+  const monday = { ...recentRun, id: '월요일 기록', startedAt: '2026-11-30T07:00:00+09:00' };
+  const mondayStore = storeOf({ runs: [...pastRuns, monday], profile });
+  assert.deepEqual(shareSuggestions(mondayStore, monday, null, new Date('2026-11-30T08:00:00+09:00')),
+    [{ template: 'week', key: '2026-11-23', run: pastRuns[1] }]);
+});
+
+test('반영 여부가 섞여도 한 주와 한 달은 내 기록과, 쌓인 횟수는 러닝 순번과 같다', () => {
+  const early = { id: '가입 시각 전 옛 기록', startedAt: '2026-11-23T18:00:00+09:00', distanceM: 1500 };
+  const applied = { id: '반영한 기록', startedAt: '2026-11-25T18:00:00+09:00', distanceM: 4200, applied: true, durationSec: 1500 };
+  const later = { ...recentRun, id: '같은 날 나중 기록', startedAt: '2026-11-29T18:30:00+09:00' };
+  const sample = { ...applied, id: '견본', source: 'sample' };
+  const runs = [later, recentRun, applied, early, sample];
+  const profile = { joinedAt: '2026-11-24T18:00:00+09:00' };
+  const store = storeOf({ runs, profile });
+  const { monthDistance, monthCount } = runTotals(runs.filter(run => run !== later), novemberSunday);
+  const week = weekForRun(store, recentRun, novemberSunday);
+  const month = monthForRun(store, recentRun);
+  const stack = stackForRun(store, recentRun);
+  assert.deepEqual([week.count, week.km, week.streak], [monthCount, monthDistance / 1000, 1]);
+  assert.deepEqual([month.count, month.meters], [monthCount, monthDistance]);
+  assert.deepEqual([stack.count, stack.km], [2, 5]);
+  assert.equal(stack.count, runOrdinal(runs, recentRun.id, profile.joinedAt));
+  assert.equal(runOrdinal(runs, early.id, profile.joinedAt), null);
+});
+
+test('견본뿐인 주에는 한 주 판과 권하기가 없다', () => {
+  const sample = { ...recentRun, source: 'sample' };
+  const store = storeOf({ runs: [sample] });
+  const weekSummary = weekForRun(store, sample, novemberSunday);
+  assert.equal(weekSummary.count, 0);
+  assert.deepEqual(sharePanels({ weekSummary }), ['passing']);
+  assert.deepEqual(shareSuggestions(store, sample, null, novemberSunday), []);
+  assert.deepEqual(shareSuggestions(store, recentRun, null, novemberSunday), []);
+});
+
+test('가입한 날 0시 뒤의 기록은 가입 전에 끝났어도 n번째 러닝·쌓인 기록에 든다(2026-12-02 결정)', () => {
+  const joinedAt = '2026-12-02T10:00:00+09:00';
+  const run = (id, startedAt, extra = {}) => ({ id, startedAt, utcOffsetMinutes: 540, distanceM: 5000, durationSec: 1800, source: 'gps', ...extra });
+  const yesterday = run('yesterday', '2026-12-01T20:00:00+09:00', { past: true });
+  const morning = run('morning', '2026-12-02T07:30:00+09:00'); // 가입 2시간 전에 끝남
+  const evening = run('evening', '2026-12-02T19:00:00+09:00');
+  const runs = [yesterday, morning, evening];
+  assert.equal(runOrdinal(runs, 'morning', joinedAt), 1);
+  assert.equal(runOrdinal(runs, 'evening', joinedAt), 2);
+  assert.equal(runOrdinal(runs, 'yesterday', joinedAt), null);
+  const store = storeOf({ runs, profile: { joinedAt }, runLooks: {}, history: [] });
+  const stack = stackForRun(store, evening);
+  assert.equal(stack.count, 2);
+  assert.equal(stack.firstDay, '2026-12-02');
+  // 한 주·한 달은 가입 전 기록도 세므로 그대로 세 번이다.
+  assert.equal(monthForRun(store, evening).count, 3);
 });

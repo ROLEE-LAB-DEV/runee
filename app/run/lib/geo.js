@@ -1,6 +1,10 @@
 ﻿import { slimRoute } from './route-slim.js';
+import { joinStops, movingSeconds } from './auto-pause.js';
+import { FAST_RULE, scanFastSegments } from './fast-segments.js';
+import { runCadenceShare as cadenceFromPoints } from './gpx.js';
 export const SLIM_FROM_POINTS = 200;
-import { consolidateInto, transact } from '../../core/run-merge.js';
+import { markPastRuns } from '../../core/past-runs.js';
+import { consolidateInto, deletedRunMatcher, transact } from '../../core/run-merge.js';
 
 const EARTH_M = 6371008.8;
 const RAD = Math.PI / 180;
@@ -25,7 +29,7 @@ export function bearingDeg(a, b) {
 
 const invalidRoute = (message) => ({ pts: [], totalM: 0, durationSec: null, ok: false, message });
 
-export function prepareRoute(points) {
+export function prepareRoute(points, { stops = [], useMovingDistance = false, omitStoppedElevation = false } = {}) {
   if (!Array.isArray(points) || points.length < 2) {
     return invalidRoute('기록된 위치가 너무 적어요.');
   }
@@ -33,6 +37,8 @@ export function prepareRoute(points) {
   const pts = [];
   let lastTime = -Infinity;
   let totalM = 0;
+  let stoppedM = 0;
+  let stopIndex = 0;
   let elevationGain = 0;
   let hasElevation = false;
   let lastElevation = null;
@@ -56,19 +62,33 @@ export function prepareRoute(points) {
     const est = Boolean(previous && points[i].est);
     let segBreak = Boolean(previous && (points[i].segBreak || breaks.has(i) || est));
     const step = previous && (!segBreak || est) ? haversineM(previous, { lat, lon }) : 0;
-    if (step > 300 && next && !next.segBreak && !breaks.has(i + 1)) {
+    if (!useMovingDistance && step > 300 && next && !next.segBreak && !breaks.has(i + 1)) {
       const onward = haversineM({ lat, lon }, next);
       if (onward > 300 && haversineM(previous, next) < 0.3 * Math.min(step, onward)) continue;
     }
     // Keep an isolated spike out as above, and break any remaining implausibly long leg.
     if (step > 50_000) segBreak = true;
-    if (!segBreak || est) totalM += step;
-    if (!segBreak && Number.isFinite(ele) && Number.isFinite(lastElevation)) {
+    let stopped = false;
+    if (useMovingDistance) totalM = points[i].movingM;
+    else if (!segBreak || est) {
+      // 멈춤 경계를 건너는 선분은 이동 거리로 센다. 같은 멈춤 안의 떠돎만 뺀다.
+      const start = previous?.t;
+      if (stops.length && Number.isFinite(start) && Number.isFinite(t)) {
+        while (stops[stopIndex]?.to < start) stopIndex++;
+        const stop = stops[stopIndex];
+        stopped = stop?.from <= start && t <= stop.to;
+        if (stopped) stoppedM += step;
+        else totalM += step;
+      } else {
+        totalM += step;
+      }
+    }
+    if (!segBreak && !(omitStoppedElevation && stopped) && Number.isFinite(ele) && Number.isFinite(lastElevation)) {
       elevationGain += Math.max(0, ele - lastElevation);
       hasElevation = true;
     }
     lastElevation = ele;
-    pts.push({ lat, lon, t, d: totalM, ...(Number.isFinite(ele) && { ele }), ...(segBreak && { segBreak: true }), ...(est && { est: true }) });
+    pts.push({ lat, lon, t, d: totalM, ...(Number.isFinite(ele) && { ele }), ...(segBreak && { segBreak: true }), ...(est && { est: true }), ...(points[i].pauseBreak && { pauseBreak: true, pauseAt: points[i].pauseAt }) });
   }
 
   const timed = pts.filter((point) => point.t !== null).map(({ t, d }) => ({ t, d }));
@@ -94,7 +114,7 @@ export function prepareRoute(points) {
   } else {
     for (const point of pts) point.t = null;
   }
-  return { pts, totalM, durationSec, ok: true, ...(hasElevation && { elevGainM: elevationGain }) };
+  return { pts, totalM, durationSec, ok: true, ...(stoppedM > 0 && { stoppedM }), ...(hasElevation && { elevGainM: elevationGain }) };
 }
 
 export function timeAt(pts, distance) {
@@ -405,6 +425,16 @@ function untimedRouteKey(route, distance) {
   return `route-${hash.toString(16)}`;
 }
 
+// 이전 판에서 만든 파일 id도 같은 파일로 볼 수 있게 좌표 없이 비교할 키.
+export function fileRunKeys(run, fingerprint) {
+  if (run.source !== 'gpx') return [];
+  const fp = fingerprint ?? routeFingerprint(run.route);
+  if (!fp) return [];
+  const keys = ['file-' + String(run.startedAt).slice(0, 16) + '-' + fp];
+  if (run.route.every(point => point.t == null)) keys.push(makeRunId('gpx', untimedRouteKey(run.route, run.distanceM)));
+  return keys;
+}
+
 function offsetOfIso(value) {
   const match = /[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?([+-])(\d{2}):?(\d{2})$/.exec(String(value ?? ''));
   if (!match) return undefined;
@@ -412,40 +442,86 @@ function offsetOfIso(value) {
   return match[1] === '-' ? -minutes : minutes;
 }
 
-export function buildRun({ source, title, place, startedAt, points, durationSec, distanceM, key, activity, recordingMethod, runCadenceShare, utcOffsetMinutes }) {
-  const prepared = points?.length ? prepareRoute(points) : null;
+export function buildRun({ source, title, place, startedAt, points, durationSec, elapsedSec, autoPauses, autoPauseRule,
+  distanceM, key, activity, recordingMethod, runCadenceShare, utcOffsetMinutes, fastLimit, fastScan, filterFast = true }) {
+  const gps = source === 'gps' && recordingMethod === 'active';
+  const stops = gps ? autoPauses ?? [] : [];
+  const prepared = points?.length ? prepareRoute(points, { stops }) : null;
   if (prepared && !prepared.ok) throw new Error(prepared.message);
   const gpsOffset = source === 'gps' && Number.isFinite(points?.[0]?.t) ? points[0].t : 0;
-  const route = prepared?.pts.map(({ lat, lon, t, ele, segBreak, est }) =>
-    ({ lat, lon, t: t === null ? null : t + gpsOffset, ...(Number.isFinite(ele) && { ele }), ...(segBreak && { segBreak: true }), ...(est && { est: true }) })) ?? null;
+  const recordedDuration = source === 'gps' || source === 'health' ? durationSec : undefined;
+  const duration = recordedDuration ?? prepared?.durationSec ?? durationSec ?? null;
+  const stopEnd = stops.at(-1)?.to ?? 0;
+  const elapsed = elapsedSec ?? (gps && Number.isFinite(duration) ? duration + stopEnd - movingSeconds(stopEnd, stops) : duration);
+  const timedImport = (source === 'gpx' || source === 'health') && prepared?.durationSec > 0 &&
+    points.filter(point => Number.isFinite(point.t)).length >= 2;
+  const offset = timedImport ? points.find(point => Number.isFinite(point.t)).t : 0;
+  const timedPoints = offset ? points.map(point => point.t == null ? point : { ...point, t: point.t - offset }) : points;
+  const scan = filterFast && (gps || timedImport) ? fastScan ?? scanFastSegments(timedPoints ?? [], fastLimit) : null;
+  // 외부 앱의 운동 시간이 경로 시간보다 짧을 수 있다. 경계는 경로의 초로 남기고, 차감 시간은 기록의 시간에 맞춘다.
+  const routeSpan = gps ? elapsed : prepared?.durationSec;
+  const fastSegments = scan ? joinStops(scan.segments, routeSpan ?? Infinity) : [];
+  const exclusions = joinStops([...stops, ...fastSegments], routeSpan ?? Infinity);
+  const measured = fastSegments.length && prepared ? prepareRoute(timedPoints, { stops: exclusions }) : prepared;
   const distance = distanceM ?? prepared?.totalM ?? 0;
+  const fastDistanceM = fastSegments.length ? (source === 'gpx' ? Math.max(0, distance - measured.totalM)
+    : Math.min(distanceM ?? Infinity, scan.distanceM)) : 0;
+  const fastRouteSec = fastSegments.reduce((sum, { from, to }) => sum + to - from, 0);
+  const fastSec = !fastRouteSec || gps ? fastRouteSec : fastRouteSec * Math.min(1, duration / routeSpan);
+  const keptM = fastSegments.length ? (gps ? measured?.totalM ?? 0 : Math.max(0, distance - fastDistanceM)) : distance;
+  const route = measured?.pts.map(({ lat, lon, t, d, ele, segBreak, est, pauseBreak, pauseAt }) =>
+    ({ lat, lon, t: t === null ? null : t + gpsOffset, ...(Number.isFinite(ele) && { ele }), ...(segBreak && { segBreak: true }), ...(est && { est: true }), ...(source === 'gps' && pauseBreak && { pauseBreak: true, pauseAt }), ...(exclusions.length && { movingM: d }) })) ?? null;
   const sampleSlug = title?.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
   const untimedFile = source === 'gpx' && route?.length && !points.some(point => Number.isFinite(point.t));
   const idKey = key ?? (source === 'sample' ? sampleSlug :
     (untimedFile ? untimedRouteKey(route, distance) : {
       startedAt, distanceM: distance, route: route?.map(({ ele, ...point }) => point) ?? null,
     }));
-  // 폰 GPS와 헬스 커넥트 기록은 기록한 쪽의 공식 시간을 쓴다(헬스 기록의 경로는 지도 재생에만 쓰고 시간·거리를 바꾸지 않는다, 2026-11-25 코드 검수 8)
-  const recordedDuration = source === 'gps' || source === 'health' ? durationSec : undefined;
-  const duration = recordedDuration ?? prepared?.durationSec ?? durationSec ?? null;
+  const keptSec = fastSegments.length ? (gps ? movingSeconds(elapsed, exclusions) : Math.max(0, duration - fastSec)) : duration;
+  const cadenceShare = source === 'gpx' && fastSegments.length
+    ? cadenceFromPoints(timedPoints, keptM / keptSec, fastSegments) : runCadenceShare;
+  // GPS 지도에서 이미 끊긴 탈것 선분은 원본 거리 합계에만 되살린다.
+  const fastMap = fastSegments.length && prepared ? prepareRoute(timedPoints, { stops: fastSegments, omitStoppedElevation: true }) : prepared;
+  const discardedMapM = fastSegments.length ? fastMap?.stoppedM ?? 0 : 0;
+  const rawDistanceM = gps ? keptM + (measured?.stoppedM ?? 0) - discardedMapM + fastDistanceM : distance;
   // 아는 값만 싣는다. 시간대는 시작 시각에 적힌 것(앱이 지역 시각으로 만든 기록)을 쓴다.
   const zone = utcOffsetMinutes ?? offsetOfIso(startedAt);
   return {
     id: makeRunId(source, idKey),
-    startedAt, durationSec: duration, distanceM: distance,
+    startedAt, durationSec: keptSec, distanceM: keptM,
+    ...(gps && Number.isFinite(elapsed) && Array.isArray(autoPauses) && { elapsedSec: elapsed, autoPauses, autoPauseRule }),
+    ...(scan && { fastRule: FAST_RULE, fastSegments, fastDistanceM, fastSec,
+      ...(fastSegments.length && { elapsedSec: elapsed }), rawDistanceM }),
     source, route, zones: null, ...(activity != null && { activity }), applied: false, title,
     ...(place != null && { place }),
     ...(recordingMethod && { recordingMethod }),
-    ...(Number.isFinite(runCadenceShare) && { runCadenceShare }),
+    ...(Number.isFinite(cadenceShare) && { runCadenceShare: cadenceShare }),
     ...(Number.isFinite(zone) && { utcOffsetMinutes: zone }),
-    ...(prepared?.elevGainM != null && { climbM: prepared.elevGainM, elevGainM: prepared.elevGainM }),
+    ...(fastMap?.elevGainM != null && { climbM: fastMap.elevGainM, elevGainM: fastMap.elevGainM }),
   };
+}
+
+export function routeForStorage(run) {
+  if (!(run.route?.length > SLIM_FROM_POINTS)) return run.route;
+  const preserveTimes = [...(run.autoPauses ?? []), ...(run.fastSegments ?? [])].flatMap(({ from, to }) => [from, to]);
+  if (run.route[0].movingM === 0 && run.route.at(-1).movingM > 0 && run.distanceM > 0) {
+    const scale = run.distanceM / run.route.at(-1).movingM;
+    for (let km = 1000, i = 1; i < run.route.length; i++) {
+      const distance = run.route[i].movingM * scale;
+      if (distance < km) continue;
+      preserveTimes.push(run.route[i - 1].t, run.route[i].t);
+      km = (Math.floor(distance / 1000) + 1) * 1000;
+    }
+  }
+  preserveTimes.sort((a, b) => a - b);
+  return slimRoute(run.route, { preserveTimes, roundTime: !preserveTimes.length && !Array.isArray(run.autoPauses) });
 }
 
 export function addRunOnce(store, run) {
   const runs = store.get('runs') || [];
   const fp = run.route?.length ? routeFingerprint(run.route) : '';
   const minute = value => String(value).slice(0, 16);
+  if (deletedRunMatcher(store)(run, fileRunKeys(run, fp))) return { added: false, deleted: true };
   const existing = runs.find(record => record.id === run.id || (
     // 예전 id(지문 없음)로 저장된 같은 기록: 같은 출발 분 + 같은 경로 지문이면 같은 기록
     fp && record.source === run.source && record.route?.length && minute(record.startedAt) === minute(run.startedAt) &&
@@ -455,11 +531,12 @@ export function addRunOnce(store, run) {
     makeRunId('gpx', untimedRouteKey(record.route, record.distanceM)) === run.id));
   if (existing) return { added: false, run: existing };
   try {
-    // 저장 한도를 아끼려고 달린 길을 줄여 저장한다(run/lib/route-slim.js). 같은 시간대의 기록(GPS ↔ 헬스 커넥트)은 하나로 합친다(core/run-merge.js).
-    const stored = run.route?.length > SLIM_FROM_POINTS ? { ...run, route: slimRoute(run.route) } : run; // 짧은 길은 그대로(몇 KB)
+    const stored = run.route?.length > SLIM_FROM_POINTS ? { ...run, route: routeForStorage(run) } : run;
     const { merged } = transact(store, draft => {
       draft.set('runs', [...runs, stored]);
-      return consolidateInto(draft);
+      const result = consolidateInto(draft);
+      markPastRuns(draft);
+      return result;
     });
     const now = store.get('runs') ?? [];
     const saved = now.find(({ id }) => id === run.id);

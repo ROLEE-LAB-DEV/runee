@@ -8,12 +8,15 @@
 //   진 쪽이 이미 성장에 반영된 기록이면 남긴 쪽이 "반영됨"을 이어받는다(같은 달리기라서 다시 반영하지 않는다).
 //   남긴 기록에는 mergedFrom: [{ id, source, sourceName, recordingMethod }]이 붙고, 기록장이 "같은 달리기로 합쳤어요"라고 보여 준다.
 // 순수 함수라 node에서 시험한다. store를 다루는 것은 consolidateStore 하나.
+import { isDeletedRun, isSampleRun } from './run-eligibility.js';
+
 export const OVERLAP_SHARE = 0.5;
 const METHOD_RANK = { active: 3, auto: 2, unknown: 1, manual: 0 };
 
 const startMs = run => Date.parse(run?.startedAt);
-const durationMs = run => (Number(run?.durationSec) || 0) * 1000;
-const hasRoute = run => Array.isArray(run?.route) && run.route.length >= 2;
+// 위치 기록의 겹침은 예전과 같은 활동 시간 범위로 비교한다.
+const durationMs = run => (Number(run?.elapsedSec ?? run?.durationSec) || 0) * 1000;
+const hasRoute = run => run?.hadRoute === true || (Array.isArray(run?.route) && run.route.length >= 2);
 const methodRank = run => METHOD_RANK[run?.recordingMethod ?? 'unknown'] ?? 1;
 
 /** 두 기록이 겹친 시간 ÷ 짧은 쪽 시간 (0~1) */
@@ -24,13 +27,16 @@ export function overlapShare(a, b) {
   return overlap > 0 ? overlap / Math.min(da, db) : 0;
 }
 
-const isSample = run => run?.source === 'sample';
 const isHealth = run => run?.source === 'health';
 /** 두 기록의 거리가 비슷한가(짧은 쪽 ÷ 긴 쪽). 거리를 모르면 비슷하다고 본다 */
 const similarDistance = (a, b) => {
   const da = Number(a?.distanceM), db = Number(b?.distanceM);
   if (!(da > 0) || !(db > 0)) return true;
-  return Math.min(da, db) / Math.max(da, db) >= 0.7;
+  if (Math.min(da, db) / Math.max(da, db) >= 0.7) return true;
+  // 한쪽만 빠른 이동을 뺀 경우에도 같은 원본 운동인지 비교한다.
+  const rawA = a.fastSegments?.length ? a.rawDistanceM ?? da : da;
+  const rawB = b.fastSegments?.length ? b.rawDistanceM ?? db : db;
+  return Math.min(rawA, rawB) / Math.max(rawA, rawB) >= 0.7;
 };
 
 /**
@@ -40,7 +46,7 @@ const similarDistance = (a, b) => {
  * 앱 GPS끼리·GPX 파일끼리처럼 둘 다 헬스 기록이 아닌데 길이 둘 다 있으면 따로 기록한 것이라 합치지 않는다.
  */
 export const isSameRun = (a, b) => {
-  if (isSample(a) || isSample(b)) return false;
+  if (isSampleRun(a) || isSampleRun(b)) return false;
   if (hasRoute(a) && hasRoute(b) && !(isHealth(a) || isHealth(b))) return false;
   if (!similarDistance(a, b) && (hasRoute(a) && hasRoute(b))) return false;
   return overlapShare(a, b) >= OVERLAP_SHARE;
@@ -87,6 +93,16 @@ export function consolidate(runs) {
   }
   if (!merged.length) return { runs: list, merged: [], changed: false };
   return { runs: list.map((run, i) => replace.get(i) ?? run).filter((_, i) => !drop.has(i)), merged, changed: true };
+}
+
+/** 지웠던 원본·합쳐진 원본·같은 달리기는 다시 들이지 않는다. */
+export function deletedRunMatcher(store) {
+  const saved = store.get('deletedRuns');
+  const deleted = Array.isArray(saved) ? saved.filter(isDeletedRun) : [];
+  const ids = new Set(deleted.flatMap(run => [run.id, ...(run.aliases ?? [])]));
+  const applied = deleted.filter(run => run.applied);
+  return (run, aliases = []) => !isSampleRun(run) && (
+    ids.has(run.id) || aliases.some(id => ids.has(id)) || applied.some(old => isSameRun(old, run)));
 }
 
 /** 이미 합쳐서 치운 기록의 id 모음(다시 가져와도 되살아나지 않게) */

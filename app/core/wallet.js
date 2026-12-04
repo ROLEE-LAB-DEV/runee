@@ -25,10 +25,25 @@ export function normalize(w) {
 export function make(store) {
   const read = () => normalize(store.get('wallet'));
   const write = w => { w.sweat = w.sweatRun + w.sweatBattle; store.set('wallet', w); return w; };
+  const runRewards = w => Array.isArray(w.runRewardIds) ? w.runRewardIds : [];
   return {
     total: () => read().sweat,
     /** 달리기 땀방울을 더한다. 돌려주는 값: 실제로 쌓인 양(상한 때문에 줄 수 있음) */
-    earnRun(n) { const w = read(); const add = credit(w, n); w.sweatRun += add; w.runSweatEarned += Math.max(0, n); write(w); return add; },
+    earnRun(n, runId) {
+      const w = read();
+      if (runId && runRewards(w).includes(runId)) return 0;
+      const add = credit(w, n);
+      w.sweatRun += add;
+      w.runSweatEarned += Math.max(0, n);
+      if (runId) w.runRewardIds = [...runRewards(w), runId];
+      write(w);
+      return add;
+    },
+    hasRunReward(ids) { return runRewards(read()).some(id => ids.includes(id)); },
+    rememberRunRewards(ids) {
+      const w = store.get('wallet') ?? {};
+      store.set('wallet', { ...w, runRewardIds: [...new Set([...runRewards(w), ...ids.filter(Boolean)])] });
+    },
     earnBattle(n, rewardIds = []) {
       const w = read();
       const add = credit(w, n);

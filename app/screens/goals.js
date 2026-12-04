@@ -1,6 +1,7 @@
 const REWARD_COUNTS = [1, 2, 3, 4, 6, 8];
 import { josa } from '../copy/josa.js';
-import { voice } from '../copy/voice.js';
+import { GOAL_HISTORY, voice } from '../copy/voice.js';
+import { ALL_REWARDS } from '../copy/rewards.js';
 
 const EXAMPLE = { days: '하루 10분 넘게 달리면 1회', minutes: '그 주에 달린 시간을 모두 더해요' };
 
@@ -50,8 +51,11 @@ export function mount(container, ctx) {
         h('div', { class: 'rn-row' }, h('span', { class: 'rn-cap' }, '기록을 세는 법'), info('목표 기록을 세는 법', INFO[target.type === 'days' ? 'goalCount' : 'goalMinutes']))));
     }
 
-    const avg = recentAverage(runs());
-    const hint = avg ? null : ctx.onboardingLib?.goalHint?.(store.get('profile')?.onboarding?.answers ?? {});
+    const history = runs();
+    const now = new Date();
+    const profile = store.get('profile');
+    const avg = recentAverage(history, now, undefined, profile?.joinedAt, store.get('settings'));
+    const hint = avg ? null : ctx.onboardingLib?.goalHint?.(profile?.onboarding?.answers ?? {});
     const effective = nextTarget ?? target;
     const shown = picked ?? effective;
     const pick = choice => {
@@ -61,11 +65,11 @@ export function mount(container, ctx) {
     };
     const group = (type, question, avgText) => {
       const hinted = hint?.type === type ? TARGET_CHOICES.find(choice => sameChoice(choice, hint)) : null;
-      const recommended = recommendedChoice(runs(), type) ?? hinted;
+      const recommended = recommendedChoice(history, type, now, profile?.joinedAt, store.get('settings')) ?? hinted;
       return h('section', { class: 'rn-stack rn-goals__group', 'aria-label': question },
         h('div', { class: 'rn-info-row' }, h('h3', { class: 'rn-body rn-goals__question' }, question), info(question, INFO[type === 'days' ? 'goalCount' : 'goalMinutes'])),
         sub(EXAMPLE[type]),
-        avg ? sub(avgText) : hinted ? sub('처음 설정 답으로 추천했어요.') : sub('4주 기록이 쌓이면 추천해요.'),
+        avg ? sub(avgText) : hinted ? sub('처음 설정 답으로 추천했어요.') : null,
         h('div', { class: 'rn-grid-3 rn-goals__choices' }, TARGET_CHOICES.filter(choice => choice.type === type).map(choice => {
           const isRec = recommended && recommended.n === choice.n;
           const isNow = sameChoice(choice, target);
@@ -99,8 +103,9 @@ export function mount(container, ctx) {
         }, 'ghost') : null),
       scheduled,
       sub((target ? (changeNow ? '이번 주 안에는 바로 바뀌어요. ' : '바꾸면 다음 주 월요일부터 적용돼요. ') : '이번 주부터 적용돼요. ') + '어떤 목표든 보상은 같아요.'),
-      group('days', '횟수로 정하기', avg ? `지난 4주 평균 주 ${fmt(avg.days)}회` : ''),
-      group('minutes', '시간으로 정하기', avg ? `지난 4주 평균 주 ${fmt(avg.minutes)}분` : ''),
+      avg ? null : sub(GOAL_HISTORY.empty),
+      group('days', '횟수로 정하기', avg && GOAL_HISTORY.average(avg.weeks, fmt(avg.days), '회')),
+      group('minutes', '시간으로 정하기', avg && GOAL_HISTORY.average(avg.weeks, fmt(avg.minutes), '분')),
       h('p', { class: 'rn-sub', role: 'status' }, picked ? `고른 목표 · ${picked.label}` : target ? '바꿀 목표를 골라 주세요.' : '목표를 하나 골라 주세요.'),
       commit));
   }
@@ -119,15 +124,17 @@ export function mount(container, ctx) {
   }
 
   function rewardsCard(achieved) {
-    const upcoming = REWARD_COUNTS.filter(no => no > achieved);
+    const [next, ...later] = REWARD_COUNTS.filter(no => no > achieved);
+    const gearReward = no => rewardLabel({ no, grade: gradeForAchievement(no) });
     return card(h('div', { class: 'rn-stack' },
       heading(`지금까지 ${achieved}번 달성`),
       sub('쉬는 주가 있어도 달성 횟수는 그대로예요'),
-      upcoming.length ? h('div', { class: 'rn-stack' },
+      next ? h('div', { class: 'rn-stack' },
         h('h3', { class: 'rn-body' }, '앞으로 받을 장비'),
-        h('ul', { class: 'rn-goals__rewards rn-sub' }, upcoming.map(no =>
-          h('li', {}, rewardLabel({ no, grade: gradeForAchievement(no) })))),
-        sub(`다음 장비 보상까지 ${upcoming[0] - achieved}번 남았어요.`))
+        sub(gearReward(next)),
+        sub(`다음 장비 보상까지 ${next - achieved}번 남았어요.`),
+        later.length ? h('details', {}, h('summary', { class: 'rn-sub' }, ALL_REWARDS),
+          h('ul', { class: 'rn-goals__rewards rn-sub' }, later.map(no => h('li', {}, gearReward(no))))) : null)
         : sub(`달성할 때마다 땀방울 +${GOAL_SWEAT}`)));
   }
 

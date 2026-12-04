@@ -79,7 +79,7 @@ test('기록 크게는 날짜와 실제 수치, 가린 길, 지도 출처를 4:5
   assert.deepEqual([distance.value, distance.unit, distance.inkHeight, distance.reserveValue, distance.tabular],
     ['5.01', 'km', .145 * h, '10.09', true]);
   assert(distance.maxWidth <= .86 * 1080 + 1e-8);
-  assert.equal(byId(full, 'time').value, '30:12');
+  assert.equal(byId(full, 'time').value, '30분 12초');
   assert.equal(byId(full, 'pace').text, "6'02\"/km");
   const window = byId(full, 'window');
   assert.deepEqual([window.y / h, window.h / h, window.theme], [.657, .25, 'night']);
@@ -95,7 +95,7 @@ test('기록 크게는 날짜와 실제 수치, 가린 길, 지도 출처를 4:5
   assert.equal(byId(withRunner, 'runner').height, .09 * h);
   const withoutPace = renderShareStill(canvasContext(), { ...spec, numbers: { pace: false } });
   assert.equal(byId(withoutPace, 'pace'), undefined);
-  assert.equal(byId(renderShareStill(canvasContext(), { ...spec, template: 'passing' }), 'time').text, '30:12');
+  assert.equal(byId(renderShareStill(canvasContext(), { ...spec, template: 'passing' }), 'time').text, '30분 12초');
   const utc = renderShareStill(canvasContext(), { ...spec, run: {
     ...spec.run, startedAt: '2026-11-26T18:42:00Z', utcOffsetMinutes: 720,
   } });
@@ -313,9 +313,9 @@ test('인증 판과 세 비율의 배치·틀·메달·제목·영상 교차표'
     numbers: { pace: true }, title: '금요일 저녁런 5k',
   };
   const table = [
-    ['사진 락업', 'photo', true, false],
-    ['지나감', 'passing', true, true],
-    ['길', 'route', true, false],
+    ['사진 인증', 'photo', true, false],
+    ['오늘 기록', 'passing', true, true],
+    ['지도', 'route', true, false],
     ['한 주', 'week', true, true],
     ['쌓인 기록', 'then-now', false, true],
     ['기록 크게', 'proof', true, false],
@@ -372,10 +372,14 @@ test('인증 판과 세 비율의 배치·틀·메달·제목·영상 교차표'
     }
   }
   assert.deepEqual(sharePanels(common), table.slice(0, -1).map(([, id]) => id));
-  assert.deepEqual(sharePanels({ route: null, photo, stack: null }), ['photo', 'passing', 'week']);
+  assert.deepEqual(sharePanels({ route: null, photo, stack: null }), ['photo', 'passing']);
   assert.equal(pickTemplate({ remembered: 'then-now', stack }), 'then-now');
   assert.equal(pickTemplate({ remembered: 'then-now', stack: null }), 'passing');
-  assert.equal(pickTemplate({ remembered: 'week' }), 'week');
+  assert.equal(pickTemplate({ remembered: 'week', weekSummary: common.weekSummary }), 'week');
+  assert.equal(pickTemplate({ remembered: 'week', weekSummary: { count: 0 } }), 'passing');
+  for (const streak of [0, undefined]) {
+    assert.equal(byId(designOf({ template: 'week', weekSummary: { ...common.weekSummary, streak } }), 'streak'), undefined);
+  }
   const sticker = shareStickerDesign(buildShareData(common), story, 'white');
   assert.equal(byId(sticker, 'title'), undefined);
   assert.equal(byId(sticker, 'date').text, '11.27 금 · ' + common.title);
@@ -1491,7 +1495,7 @@ test('GPS 없음과 길 전체 가림은 선과 점을 비우고 1km 미만과 �
     assert.equal(byId(design, 'window'), undefined);
     const distance = byId(design, 'distance');
     assert.deepEqual([distance.value, distance.unit], ['680', 'm']);
-    assert.equal(byId(design, 'time').text, "1:08:01 · 10'15\"/km");
+    assert.equal(byId(design, 'time').text, "1시간 08분 · 10'15\"/km");
     assert.equal(byId(design, 'runner').height, story[1] * RUNNER_SIZES.small);
     const hidden = renderShareStill(ctx, { ...spec, route: visible, edit: { runnerHidden: true } });
     assert.equal(byId(hidden, 'runner'), undefined);

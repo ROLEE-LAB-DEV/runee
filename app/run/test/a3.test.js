@@ -34,6 +34,7 @@ test('growth uses the preview battery and applied notices first, and adds the sa
   assert.equal(growthFeedback({}, quietCap).batteryLine, capText);
   assert.equal(growthFeedback({}, quietCap, { hideLevel1Notices: true }).batteryLine, '성장 여유 100% → 72%');
   assert.equal(growthFeedback({ notices: [{ ...cap, text: cap.text + ' ' + saved }] }, preview).capSaved, '');
+  assert.equal(growthFeedback({}, { curve: { battery: { before: 100, after: 100 } } }).batteryLine, '성장 여유 100% · 아직 넉넉해요');
   assert.equal(growthFeedback({}, { curve: { battery: { before: 72, after: 72 } } }).batteryLine, '성장 여유 72%');
   assert.equal(growthFeedback({}, undefined).batteryLine, '');
   assert.equal(checkRunQuietly({}, {}, []), undefined);

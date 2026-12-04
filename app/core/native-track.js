@@ -4,6 +4,32 @@
 // 가져와 기록기(run/lib/recorder.js)에 브라우저 위치 읽기(watchPosition)와 같은 모양으로 넘긴다. 폰 앱이 아니면 null(= 브라우저 위치 읽기를 그대로 쓴다).
 // 서버로 보내는 것은 없다. 점은 이 기기 안에서만 쓴다.
 import * as native from './native.js';
+import { deletedRunMatcher, mergedIds } from './run-merge.js';
+
+export function vibrateWebKm(navigator = globalThis.navigator) {
+  try { return navigator?.vibrate?.([150, 120, 150]) === true; } catch { return false; }
+}
+
+export async function testKmVibrate(env) {
+  if (!native.isNative(env) || native.platform(env) !== 'android') return vibrateWebKm(env?.navigator);
+  try {
+    const { api } = await native.getPlugin('RuneeTrack', env);
+    return (await api?.testKmVibrate())?.requested === true;
+  } catch { return false; }
+}
+
+// The service file and the saved GPS run use the same id. A same-session screen
+// visit may see a run that WebView has yet to write to disk, so only hide it then.
+export async function recoverUnstoredTrack(store, geo = nativeGeo(), { clearStored = false } = {}) {
+  const found = await geo?.recover();
+  if (!found?.id) return found;
+  const { id } = found;
+  const stored = (store.get('runs') ?? []).some(run => run.id === id) ||
+    mergedIds(store).has(id) || deletedRunMatcher(store)({ id, source: 'gps' });
+  if (!stored) return found;
+  if (clearStored && !await geo.discard(id)) return { failed: true, cleanupFailed: true };
+  return null;
+}
 
 export function nativeGeo(env) {
   if (!native.isNative(env) || native.platform(env) !== 'android') return null;
@@ -12,6 +38,7 @@ export function nativeGeo(env) {
   const sessions = new Map();
   let counter = 0;
   let nextIndex = 0;   // 서비스 점 목록에서 이미 가져간 곳(이어 달릴 때 이어서 읽는다)
+  let finishing;
   // 플러그인 프록시를 async 함수가 그대로 돌려주면 await 가 .then 을 조회해 영영 기다린다(실제 Capacitor 프록시). 그래서 항상 { api } 로 감싸 넘긴다.
   const plugin = async () => ({ api: (await native.getPlugin('RuneeTrack', env)).api });
   const toPosition = p => ({ coords: { latitude: p.lat, longitude: p.lon, accuracy: p.acc, ...(Number.isFinite(p.ele) && { altitude: p.ele }) }, timestamp: p.t });
@@ -64,9 +91,10 @@ export function nativeGeo(env) {
             return;
           }
           const provider = opts.provider ?? self.provider ?? 'auto';
-          if (opts.continueRun) await api.continueRun({ provider });
+          const kmVibrate = opts.kmVibrate !== false;
+          if (opts.continueRun) await api.continueRun({ provider, kmVibrate });
           else {
-            await api.start({ id: opts.runId ?? '', startedAt: opts.startedAt ?? '', provider });
+            await api.start({ id: opts.runId ?? '', startedAt: opts.startedAt ?? '', provider, kmVibrate });
             nextIndex = 0;
           }
         } catch (e) {
@@ -99,11 +127,12 @@ export function nativeGeo(env) {
       if (session.timer) timers.clearInterval(session.timer);
       if (session.onVisible) doc?.removeEventListener?.('visibilitychange', session.onVisible);
       // 시작 요청이 거절됐다면 서비스에 남아 있는 이전 달리기에 손대지 않는다.
-      if (session.started) plugin().then(({ api }) => api?.stop()).catch(() => {});   // 서비스는 끝내고 점 파일은 남긴다(저장을 마친 뒤 discard)
+      if (session.started) finishing = plugin().then(({ api }) => api?.stop()).catch(() => {});   // 서비스는 끝내고 점 파일은 남긴다
     },
     /** 앱을 다시 열었을 때 남아 있는 달리기. 없으면 null */
     async recover() {
       try {
+        await finishing;
         const { api } = await plugin();
         const r = await api?.recover();
         if (!r?.exists) return null;
@@ -111,9 +140,14 @@ export function nativeGeo(env) {
         return r;
       } catch { return { failed: true }; }   // 읽지 못한 것과 남은 기록이 없는 것은 다르다(읽기 실패면 시작을 막고 다시 시도하게 한다)
     },
-    /** 저장을 마친 뒤(또는 버리기) 점 파일을 지운다 */
+    /** 다시 읽은 저장 기록을 확인했거나 명시적으로 버릴 때 점 파일을 지운다 */
     async discard(id) {
-      try { await (await plugin()).api?.discard(id ? { id } : {}); nextIndex = 0; return true; } catch { return false; }
+      try {
+        await finishing;
+        await (await plugin()).api?.discard(id ? { id } : {});
+        nextIndex = 0;
+        return true;
+      } catch { return false; }
     },
     toPosition,
     /** 배터리 최적화 예외 여부와 제조사: { ignoring, manufacturer } */

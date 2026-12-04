@@ -1,16 +1,40 @@
 // 달리기 기록 화면 문구 (2026-11-24, 기록 방 필수 1·2·3·5)
+import { josa } from './josa.js';
+
+export function recordDuration(sec) {
+  if (!Number.isFinite(sec) || sec < 0) return '–';
+  const rounded = Math.round(sec);
+  const hours = Math.floor(rounded / 3600);
+  const minutes = Math.floor(rounded / 60) % 60;
+  const seconds = rounded % 60;
+  if (hours) return minutes ? `${hours}시간 ${minutes}분` : `${hours}시간`;
+  if (!minutes) return `${seconds}초`;
+  return seconds ? `${minutes}분 ${seconds}초` : `${minutes}분`;
+}
+
+export function fastRemovalText(timing) {
+  if (!(timing.fastSec > 0)) return '';
+  const km = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 }).format(timing.fastDistanceM / 1000);
+  return `빠르게 이동한 구간 ${recordDuration(timing.fastSec)} · ${km}km는 뺐어요`;
+}
+
 export const track = {
   phoneTitle: '이 폰으로 기록하기',
   phoneHint: '화면이 꺼져도 기록돼요. 기록 중에는 알림에 시간과 거리가 보여요.',
   phoneHintWeb: '화면을 켜 둔 동안만 기록돼요.',
   watchTitle: '워치 기록 가져오기',
   moreTitle: '더 보기',
-  moreHint: '견본 기록과 GPX·CSV 파일 가져오기',
+  moreHint: '다른 앱 기록 파일(GPX·CSV) 넣기 · 견본으로 해 보기',
   fileTitle: 'GPX·CSV 파일 가져오기',
   waiting: '위치 신호를 잡는 중이에요. 하늘이 보이는 곳에서 잠시 기다려 주세요.',
   tracking: '위치를 기록하고 있어요.',
+  autoPaused: '잠깐 멈췄어요 · 다시 달리면 이어져요',
+  autoPauseSetting: '멈추면 시간도 멈추기',
+  autoPauseHint: '신호등이나 물 마시며 서 있던 시간은 달린 시간에서 빼요. 워치·헬스 커넥트에서 가져온 기록의 멈춘 시간은 다시 계산하지 않아요.',
+  stoppedTime: (elapsed, stopped) => `전체 ${elapsed} · 멈춘 시간 ${josa(stopped, '은/는')} 뺐어요`,
+  recalculatedTime: '이 기록의 성장은 전체 시간으로 계산돼요.',
+  movingTime: time => `시간 ${time}`,
   weak: '위치 신호가 잠시 약해요.',
-  stopAsk: '한 번 더 누르면 끝내요',
   recoverTitle: '기록 중이던 달리기가 있어요',
   recoverBody: (time, km) => `${time} · ${km}km까지 기록돼 있어요.`,
   recoverContinue: '이어 달리기',
@@ -21,6 +45,16 @@ export const track = {
   discardNo: '그대로 둘게요',
   recoverSaved: '기록 중이던 달리기를 저장했어요.',
   recoverShort: '저장하기엔 달린 거리가 짧아요. 버릴까요?',
+  shortAsk: (meters, seconds) => `기록이 아주 짧아요(${Math.round(meters)}m · ${recordDuration(seconds)}). 저장할까요?`,
+  shortDiscard: '저장하지 않기',
+  shortSave: '그래도 저장',
+  shortNoGrowth: '아주 짧아서 성장에는 넣지 않았어요',
+  discardFailed: '기록을 지우지 못했어요. 다시 시도해 주세요.',
+  today: '오늘',
+  runDate: (month, day) => `${month}월 ${day}일`,
+  growthRun: (day, km, time) => `${day} ${km}km · ${time}`,
+  shareRun: '인증 만들기',
+  viewMap: '지도에서 자세히 보기',
   growthReady: '달린 기록을 캐릭터 성장에 더해요. 누르기 전까지는 기록만 저장돼 있어요.',
   noRoute: '이 기록에는 경로가 없어요.',
   // 배터리 안내(처음 기록할 때 한 번)

@@ -15,12 +15,17 @@ import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.location.LocationRequest;
+import android.media.AudioAttributes;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.ResultReceiver;
+import android.os.VibrationAttributes;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.util.Log;
 import android.util.SparseArray;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -53,6 +58,9 @@ public class RuneeTrackService extends Service implements LocationListener {
     static final String ACTION_RESUME = "app.runee.game.TRACK_RESUME";
     static final String ACTION_STOP = "app.runee.game.TRACK_STOP";
     static final String EXTRA_START_RESULT = "startResult";
+    static final String EXTRA_KM_VIBRATE = "kmVibrate";
+    private static final String PREF_KM_RUN = "kmRun";
+    private static final String PREF_LAST_KM = "lastKm";
     static final long WAIT_MS = 3000L;
     private static final String CHANNEL = "runee_track";
     private static final int NOTIFICATION_ID = 7001;
@@ -70,7 +78,10 @@ public class RuneeTrackService extends Service implements LocationListener {
     private static long pausedSince = 0;
     private static long lastResumeTs = 0;   // 파일에서 읽은 마지막 재개 시각(정지 표시 없이 꺼진 기록을 이을 때 쓴다)
     private static double distanceM = 0;
+    private static int lastKm;
+    private boolean kmVibrate = true;
     private static double[] lastAccepted = null;
+    private static double[] distanceAnchor = null;
 
     // 위치 방식(2026-11-24 GPS 2차): auto = 안드로이드 12+ 퓨즈드(GPS·와이파이·기지국·센서 합침, 첫 신호가 빠르고 도심에서 덜 튐), 없으면 GPS. gps = GPS만(같은 코스 비교용 시험 스위치)
     static final String PREFS = "runee_track";
@@ -201,6 +212,7 @@ public class RuneeTrackService extends Service implements LocationListener {
         pausedSince = 0;
         paused = false;
         distanceM = 0;
+        lastKm = 0;
         lastAccepted = null;
     }
 
@@ -212,7 +224,9 @@ public class RuneeTrackService extends Service implements LocationListener {
             runId = null;
             startedAt = null;
             distanceM = 0;
+            lastKm = 0;
             lastAccepted = null;
+            context.getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(PREF_KM_RUN).remove(PREF_LAST_KM).apply();
         }
     }
 
@@ -271,6 +285,7 @@ public class RuneeTrackService extends Service implements LocationListener {
                 stopSelf();
                 return START_NOT_STICKY;
             }
+            kmVibrate = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(EXTRA_KM_VIBRATE, true);
             restoreFromFile();
             openWriter();
             if (!paused) {
@@ -305,6 +320,12 @@ public class RuneeTrackService extends Service implements LocationListener {
             return false;
         }
         setMode(this, intent.getStringExtra("provider"));
+        kmVibrate = intent.getBooleanExtra(EXTRA_KM_VIBRATE, true);
+        SharedPreferences.Editor vibrationPrefs = getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putBoolean(EXTRA_KM_VIBRATE, kmVibrate);
+        if (fresh) vibrationPrefs.remove(PREF_KM_RUN).remove(PREF_LAST_KM);
+        vibrationPrefs.apply();
+        Log.i("RuneeTrack", "km enabled=" + kmVibrate + " fresh=" + fresh);
         if (!fresh && running && !paused) {
             // 이미 기록 중이면 화면만 다시 붙인다. 달리던 구간을 끊지 않는다.
             sendStartResult(intent, "started");
@@ -423,6 +444,7 @@ public class RuneeTrackService extends Service implements LocationListener {
         synchronized (RuneeTrackService.class) {
             POINTS.clear();
             distanceM = 0;
+            lastKm = 0;
             lastAccepted = null;
             pausedAccumMs = 0;
             pausedSince = 0;
@@ -460,10 +482,15 @@ public class RuneeTrackService extends Service implements LocationListener {
                         lastAccepted = null;
                         pauseIndex++;
                     }
-                    countDistance(row);
+                    countDistance(row, false);
                 }
                 if (pauseIndex < pauseStarts.size()) lastAccepted = null;
             } catch (JSONException ignored) { }
+            SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+            // 이전에 울린 경계와, 복구한 점으로 이미 지난 경계를 모두 건너뛴다.
+            int remembered = prefs.getString(PREF_KM_RUN, "").equals(runId) ? prefs.getInt(PREF_LAST_KM, 0) : 0;
+            lastKm = Math.max(remembered, (int) (distanceM / 1000));
+            Log.i("RuneeTrack", "km restore m=" + (int) distanceM + " lastKm=" + lastKm + " enabled=" + kmVibrate);
         }
     }
 
@@ -661,17 +688,64 @@ public class RuneeTrackService extends Service implements LocationListener {
         writeLine("{\"type\":\"resume\",\"ts\":" + now + "}");
     }
 
-    private static void countDistance(double[] p) {
+    private void countDistance(double[] p, boolean live) {
         if (p[2] > 50) return;
+        int previousQuarter = (int) (distanceM / 250);
         if (lastAccepted != null) {
             double dt = (p[3] - lastAccepted[3]) / 1000.0;
             if (dt < 0.5) return;
             double move = haversine(lastAccepted[0], lastAccepted[1], p[0], p[1]);
             if (dt <= 30 && move / dt > MAX_SPEED_MS) return;   // 튄 점
-            if (move >= 3 && dt <= 30) distanceM += move;
-            else if (move >= 3) distanceM += move;              // 긴 끊김은 화면 쪽 규칙이 최종이고, 알림용 거리만 이어 센다
+            double fromAnchor = haversine(distanceAnchor[0], distanceAnchor[1], p[0], p[1]);
+            if (fromAnchor >= 8.0) {   // 제자리 떠돎은 덜 세고 달리기(초당 2~4m)는 2~4초마다 센다. 정확도 값에 묶지 않는다(정확도가 크면 거리가 0이 되던 문제)
+                distanceM += fromAnchor;
+                distanceAnchor = p;
+            }
+        } else {
+            distanceAnchor = p;
         }
         lastAccepted = p;
+        int km = (int) (distanceM / 1000);
+        if (live && (int) (distanceM / 250) > previousQuarter) {
+            Log.i("RuneeTrack", "km progress m=" + (int) distanceM + " lastKm=" + lastKm + " provider=" + activeProvider);
+        }
+        if (live && km > lastKm) {
+            Log.i("RuneeTrack", "km crossed=" + km + " m=" + (int) distanceM);
+            lastKm = km;
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putString(PREF_KM_RUN, runId).putInt(PREF_LAST_KM, lastKm).apply();
+            if (kmVibrate && !paused && stoppedAt == 0) vibrateKm(this);
+            else Log.i("RuneeTrack", "km skipped: enabled=" + kmVibrate + " paused=" + paused + " stopping=" + (stoppedAt > 0));
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    static boolean vibrateKm(Context context) {
+        try {
+            NotificationManager notifications = context.getSystemService(NotificationManager.class);
+            int filter = notifications.getCurrentInterruptionFilter();
+            if (filter != NotificationManager.INTERRUPTION_FILTER_ALL && filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN) {
+                Log.i("RuneeTrack", "km skipped: do not disturb");
+                return false;
+            }
+            Vibrator vibrator = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
+            if (vibrator == null || !vibrator.hasVibrator()) {
+                Log.i("RuneeTrack", "km skipped: no vibrator");
+                return false;
+            }
+            long[] timings = {0, 150, 120, 150};
+            Log.i("RuneeTrack", "km vibrate: media");
+            if (Build.VERSION.SDK_INT >= 33) {
+                vibrator.vibrate(VibrationEffect.createWaveform(timings, -1), VibrationAttributes.createForUsage(VibrationAttributes.USAGE_MEDIA));
+            } else {
+                AudioAttributes usage = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build();
+                vibrator.vibrate(VibrationEffect.createWaveform(timings, -1), usage);
+            }
+            return true;
+        } catch (RuntimeException e) {
+            Log.i("RuneeTrack", "km skipped: " + e.getClass().getSimpleName());
+            return false;
+        }
     }
 
     private static double haversine(double lat1, double lon1, double lat2, double lon2) {
@@ -696,7 +770,7 @@ public class RuneeTrackService extends Service implements LocationListener {
         synchronized (RuneeTrackService.class) {
             index = POINTS.size();
             POINTS.add(row);
-            countDistance(row);
+            countDistance(row, true);
         }
         StringBuilder line = new StringBuilder();
         line.append("{\"n\":").append(index).append(",\"lat\":").append(row[0]).append(",\"lon\":").append(row[1])

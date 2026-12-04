@@ -98,10 +98,25 @@ test('거리는 미터를 올리지 않고, 날짜는 기록에 적힌 날짜만
   assert.deepEqual([formatDistance(680.9), formatDistance(680.9, true), formatDistance(999.99)], ['680 m', '680m', '999 m']);
   assert.deepEqual([formatDistance(1000), formatDistance(5010), ...[5010, 10090, 4680, 4949, 4950].map(m => formatDistance(m, true))],
     ['1.00 km', '5.01 km', '5k', '10k', '4.6k', '4.9k', '4.9k']);
-  assert.deepEqual(numberText({ run }), { distance: '5.01 km', time: '31:31', pace: '', date: '11월 27일' });
+  assert.deepEqual(numberText({ run }), { distance: '5.01 km', time: '31분 31초', pace: '', date: '11월 27일' });
   assert.deepEqual(numberText({ run, numbers: { distance: false, time: false, pace: true, date: false } }),
     { distance: '', time: '', pace: "6'17\"", date: '' });
   assert.equal(numberText({ run: { ...run, startedAt: '2026-11-27T15:30:00Z' } }).date, '11월 28일');
+});
+
+test('인증에서 달린 시간은 1시간부터 분까지 적고 같은 줄의 페이스와 구별한다', () => {
+  const passing = TEMPLATES.find(item => item.id === 'passing');
+  const proof = TEMPLATES.find(item => item.id === 'proof');
+  for (const [durationSec, expected] of [[1204, '20분 04초'], [3599, '59분 59초'], [3600, '1시간 00분'], [4081, '1시간 08분']]) {
+    const spec = { ...data, run: { ...run, durationSec, avgPaceSecPerKm: 362 }, numbers: { pace: true } };
+    for (const template of [passing, photo]) {
+      assert.equal(byId(template.make(spec, story), 'time').text, expected + ' · 6\'02"/km');
+    }
+    assert.equal(byId(proof.make(spec, story), 'time').value, expected);
+  }
+  const samples = jobs().filter(({ file }) => file.startsWith('3단계/9-time-'));
+  assert.equal(samples.length, 10);
+  assert(samples.every(({ args: [, , , options] }) => options.pace && options.avgPaceSecPerKm === 362));
 });
 
 test('자동 제목과 포스터 바탕은 기록의 요일과 시간대를 따른다', () => {
@@ -261,7 +276,7 @@ test('지도·사진·경로와 짧은 길의 대체 배치를 시안별로 고�
   assert(shortDate.y < shortDistance.y && shortDistance.y < shortTime.y);
   assert.equal(shortDistance.x, shortTime.x);
   assert.equal(shortDistance.x, shortDate.x);
-  assert.deepEqual([shortDistance.value, shortDistance.unit, shortTime.value], ['680', 'm', '4:00']);
+  assert.deepEqual([shortDistance.value, shortDistance.unit, shortTime.value], ['680', 'm', '4분 00초']);
   const shortTitle = byId(splitShort, 'headline');
   assert.equal(shortTitle.text, '금요일 저녁런 680m');
   assert(shortDate.y < shortTitle.y && shortTitle.y < shortDistance.y);

@@ -4,6 +4,7 @@ import { assetUrl } from '../../character/asset-url.js';
 import { STATS, STAT_BAR_MAX } from '../../core/labels.js';
 import { GROWTH } from '../../copy/ko.js';
 import { stageBg } from '../../core/stage-bg.js';
+import { formatKm } from './geo.js';
 
 const standUrl = { href: assetUrl('whole/w-1-stand.webp') };   // 캐릭터 그림 주소를 못 받을 때 대신 쓰는 전신 그림(옛 preset/p01 대체)
 
@@ -17,7 +18,8 @@ export function biggestGain(gains, stats = STATS) {
   return biggest;
 }
 
-export function growthMoment(result, { stats = STATS, stages, bodyChangeVisible = true } = {}) {
+export function growthMoment(result, { stats = STATS, stages, bodyChangeVisible = true, distanceM, firstRecord = false } = {}) {
+  if (result.capped?.past) return { stage: null, biggest: null, title: GROWTH.pastTitle };
   const biggest = biggestGain(result.gains, stats);
   const stage = bodyChangeVisible ? result.stageUp?.to : null;
   const stageName = stages?.find(entry => entry.n === stage)?.name;
@@ -25,7 +27,7 @@ export function growthMoment(result, { stats = STATS, stages, bodyChangeVisible 
     stage, biggest, title: GROWTH.stageUp(stage, stageName),
   };
   return {
-    stage: null, biggest, title: biggest ? GROWTH.statUp(biggest.label, biggest.value) : GROWTH.applied,
+    stage: null, biggest, title: Number.isFinite(distanceM) ? GROWTH.runTitle(formatKm(distanceM), firstRecord) : GROWTH.applied,
   };
 }
 
@@ -88,18 +90,21 @@ export function growthMomentValues(engine, body, gains) {
   }]));
 }
 
-export function showGrowthMoment({ ctx, result, summary, runId, signal, returnFocus, onClose }) {
+export function showGrowthMoment({ ctx, result, summary, runId, distanceM, signal, returnFocus, onClose }) {
   const stats = ctx.labels?.STATS ?? STATS;
   const max = ctx.labels?.STAT_BAR_MAX ?? STAT_BAR_MAX;
   const bodyChangeVisible = ctx.store.get('settings')?.bodyChangeVisible !== false;
   const lookChanges = bodyChangeVisible && !ctx.store.get('appearance')?.lockStage;
-  const { stage, biggest, title } = growthMoment(result, { stats, stages: ctx.labels?.STAGES, bodyChangeVisible: lookChanges });
-  const heading = !stage && !biggest && summary.exclusionLine ? '이번 달리기 성장 요약' : title;
-  ctx.ui?.sound?.(result.ladder?.leagueUp ? 'promotion' : stage ? 'stage' : 'growth', ctx.store.get('settings'));
-  const values = growthMomentValues(ctx.engine, ctx.store.get('body'), result.gains);
+  const baselineOnly = summary.baselineOnly || result.capped?.past;
+  const { stage, biggest, title } = growthMoment(result, {
+    stats, stages: ctx.labels?.STAGES, bodyChangeVisible: lookChanges, distanceM,
+    firstRecord: !baselineOnly && summary.notices.some(({ code }) => code === 'first-record'),
+  });
+  if (!baselineOnly) ctx.ui?.sound?.(result.ladder?.leagueUp ? 'promotion' : stage ? 'stage' : 'growth', ctx.store.get('settings'));
+  const values = baselineOnly ? null : growthMomentValues(ctx.engine, ctx.store.get('body'), result.gains);
   const stand = h('div', { class: 'j4-moment-character rn-anim-pop' },
     h('img', { src: ownFigure(ctx) || standUrl.href, alt: '내 캐릭터' }));
-  const bars = summary.gains.map(({ stat, label, value }, index) => {
+  const bars = baselineOnly ? [] : summary.gains.map(({ stat, label, value }, index) => {
     const gain = result.gains[stat];
     const { total, before: previous } = values[stat];
     const before = Math.min(1, Math.max(0, previous / max));
@@ -109,8 +114,8 @@ export function showGrowthMoment({ ctx, result, summary, runId, signal, returnFo
       h('span', { class: 'rn-stat__bar' }), h('span', { class: 'rn-stat__val' }, total.toFixed(1), h('small', {}, value)));
   });
   const reward = badge([icon('sweat'), `땀방울 +${summary.sweat}`], 'accent');
-  const reasons = summary.reasons.map(reason => /[.!?…]$/.test(reason) ? reason : reason + '.').join(' ');
-  const sequence = createGrowthSequence(summary.notices);
+  const reasons = (summary.reasons ?? []).map(reason => /[.!?…]$/.test(reason) ? reason : reason + '.').join(' ');
+  const sequence = createGrowthSequence(baselineOnly ? [] : summary.notices);
   let leave;
   const cleanup = () => {
     dialog.remove();
@@ -136,8 +141,17 @@ export function showGrowthMoment({ ctx, result, summary, runId, signal, returnFo
   }
 
   function celebrate() {
+    if (baselineOnly) {
+      dialog.replaceChildren(h('div', { class: 'j4-moment-inner' },
+        h('h1', { class: 'rn-h2', id: 'j4-moment-title', tabindex: '-1' }, GROWTH.pastTitle),
+        h('p', { class: 'j4-caption' }, GROWTH.pastBaseline),
+        button('닫기', close, 'primary lg block')));
+      dialog.querySelector('h1').focus();
+      return;
+    }
     dialog.replaceChildren(h('div', { class: 'j4-moment-inner' },
-      h('h1', { class: 'rn-h1', id: 'j4-moment-title', tabindex: '-1' }, heading),
+      h('h1', { class: 'rn-h1', id: 'j4-moment-title', tabindex: '-1' }, title),
+      biggest && h('p', { class: 'j4-caption' }, GROWTH.biggestGain(biggest.label, biggest.value)),
       summary.distanceLine && h('p', { class: 'j4-caption' }, summary.distanceLine),
       summary.timeLine && h('p', { class: 'j4-caption', 'data-time-reward': 'true' }, summary.timeLine),
       summary.collectionLine && h('p', { class: 'j4-caption', 'data-collection': 'true' }, summary.collectionLine),
@@ -147,9 +161,6 @@ export function showGrowthMoment({ ctx, result, summary, runId, signal, returnFo
       h('div', { class: 'j4-moment-stage' },
         stage && h('div', { class: 'j4-moment-rays', 'aria-hidden': 'true' }),
         h('div', { class: 'rn-stage__floor', 'aria-hidden': 'true' }), stand),
-      biggest && h('div', { class: 'j4-moment-biggest rn-anim-pop', 'data-stat': biggest.stat },
-        h('span', { class: 'rn-stat__icon' }, icon('stat-' + biggest.stat)),
-        h('b', {}, biggest.label), h('strong', { class: 'rn-num' }, `▲ ${biggest.value.toFixed(1)}`)),
       card(bars, reasons && h('p', { class: 'j4-caption' }, reasons),
         summary.capMessage && note(summary.capMessage),
         summary.exclusionLine && h('p', { class: 'j4-caption' }, summary.exclusionLine),
@@ -200,7 +211,7 @@ export function showGrowthMoment({ ctx, result, summary, runId, signal, returnFo
     throw error;
   }
 
-  if (character && ctx.character?.image) {
+  if (!baselineOnly && character && ctx.character?.image) {
     const look = ctx.shownCharacter?.(character) ?? { ...character, ...(stage && { stage }), bodyChangeVisible };
     Promise.resolve().then(() => ctx.character.image(look, 'stand', { scale: ctx.character.pixelScale?.() ?? 1 })).then(image => {
       if (!image?.nodeType || !dialog.open || !dialog.isConnected) return;

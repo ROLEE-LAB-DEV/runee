@@ -1,7 +1,14 @@
-import { recordDateText } from '../core/kst.js';
-import { isSampleRun } from '../core/run-eligibility.js';
+import { kstDay, kstMonday, recordDateText, recordDay } from '../core/kst.js';
+import { growthCategory, isSampleRun, isTooShortRun, isVisibleRun, isWaitingRun } from '../core/run-eligibility.js';
+import { confirmRunDeletion } from '../core/run-delete.js';
+import { RUN_DELETE } from '../copy/run-delete.js';
 import { runTotals, weekStamps } from '../core/record-summary.js';
 import { voice } from '../copy/voice.js';
+import { RECORD_SHARE } from '../copy/ko.js';
+import { orderedShareRuns } from '../run/lib/share-rules.js';
+import { fastRemovalText, recordDuration, track as TRACK } from '../copy/track.js';
+import { runDisplayDistanceM } from '../run/lib/auto-pause.js';
+import { displayRunTiming } from '../core/fast-baseline.js';
 const PAGE_SIZE = 10;
 const SECTIONS = [
   ['runs', '달린 기록'],
@@ -34,17 +41,15 @@ export function mount(container, ctx) {
 
   let selected = ctx.memo.get('tab', 'runs');
   let limit = PAGE_SIZE;
-  let closeDetail;
+  let closeDetail, closeDelete;
   let copying = false;
   const read = key => store.get(key) ?? [];
   const sourceName = run => SOURCES[run.source] ?? '출처 알 수 없음';
   const summary = h('section', { class: 'rn-card rn-card--tight rn-stack', 'aria-label': '달리기 요약' });
   const weekPreview = h('div', { class: 'records-week-preview' });
   const copyStatus = h('div', { class: 'records-copy-status' });
-  const copyButton = button('이번 주 기록 복사', copyWeek, 'soft');
-  const weekSummary = h('section', { class: 'rn-stack', 'aria-label': '이번 주' },
-    h('div', { class: 'records-week' }, h('h2', { class: 'rn-h3' }, '이번 주'), weekPreview, copyButton),
-    copyStatus);
+  const copyButton = button(RECORD_SHARE.copyWeek, copyWeek, 'sm');
+  const weekHeading = h('div', { class: 'records-week' }, h('h2', { class: 'rn-h3' }, '이번 주'), weekPreview, copyButton);
   const panel = h('section', { id: 'records-panel', class: 'rn-stack', 'aria-label': SECTIONS[0][1] });
   const settings = button(icon('settings'), () => navigate('settings'), 'icon circle');
   settings.setAttribute('aria-label', '설정');
@@ -68,11 +73,19 @@ export function mount(container, ctx) {
     return value && Number.isFinite(Date.parse(value)) ? labels.dateKo(value) : '날짜 알 수 없음';
   }
 
-  function runMetrics(run) {
-    const distance = run.distanceM ?? 0;
-    const seconds = run.durationSec ?? 0;
-    const pace = distance ? ` · 페이스 ${labels.pace(seconds, distance)}/km` : '';
-    return `${labels.km(distance)} · ${labels.dur(seconds)}${pace}`;
+  function runMetrics(run, settings, timing) {
+    const distance = runDisplayDistanceM(run, timing);
+    const seconds = timing.movingSec ?? 0;
+    const short = isTooShortRun(run, settings);
+    const pace = short ? ' · 페이스 —' : distance ? ` · 페이스 ${labels.pace(seconds, distance)}/km` : '';
+    const time = timing.stoppedSec > 0 || timing.fastSec > 0 ? recordDuration(seconds) : labels.dur(seconds);
+    const length = short && distance < 1000 ? `${Math.round(distance)}m` : labels.km(distance);
+    return `${length} · ${time}${pace}`;
+  }
+
+  // 목록에는 덧말을 두지 않는다(기록 창에서만 보인다, 12-02 본기지).
+  function timingNote() {
+    return null;
   }
 
   function metric(label, value) {
@@ -124,8 +137,20 @@ export function mount(container, ctx) {
     }
   }
 
+  function shareButton(run, board, style) {
+    return run && button(RECORD_SHARE[board], () => navigate('share', { runId: run.id, board, from: 'records' }), style);
+  }
+
   function drawSummary(runs) {
-    const cells = weekStamps(runs);
+    const now = new Date();
+    const today = kstDay(now);
+    const monday = kstMonday(today);
+    const month = today.slice(0, 7);
+    const ordered = orderedShareRuns(runs, { includePast: true });
+    const weekRun = ordered.findLast(run => Date.parse(run.startedAt) <= +now && kstMonday(recordDay(run)) === monday);
+    const monthRun = ordered.findLast(run => recordDay(run)?.slice(0, 7) === month);
+    const monthShare = shareButton(monthRun, 'month', 'block');
+    const cells = weekStamps(runs, now, store.get('settings'));
     const count = cells.filter(Boolean).length;
     weekPreview.replaceChildren(
       h('ul', { class: 'records-stamps', 'aria-label': '요일별 도장' }, cells.map((ran, index) =>
@@ -134,23 +159,30 @@ export function mount(container, ctx) {
             ran ? icon('check') : null),
           h('span', { 'aria-hidden': 'true' }, '월화수목금토일'[index])))),
       h('p', { class: 'rn-sub' }, `달린 날 ${count}일`));
-    const { monthDistance, monthCount, totalDistance, totalSeconds } = runTotals(runs);
+    const { monthDistance, monthCount, totalDistance, totalSeconds } = runTotals(runs, now, store.get('settings'));
     const minutes = Math.round(totalSeconds / 60);
     const hours = Math.floor(minutes / 60);
     summary.replaceChildren(
-      weekSummary,
+      h('section', { class: 'rn-stack', 'aria-label': '이번 주' }, weekHeading,
+        shareButton(weekRun, 'week', 'primary block'), copyStatus),
       h('dl', { class: 'rn-metrics records-metrics' },
         distanceMetric('이번 달 거리', monthDistance),
         metric('이번 달 횟수', [monthCount, h('span', { class: 'rn-metric__unit' }, '회')]),
         distanceMetric('누적 거리', totalDistance)),
+      ...(monthShare ? [monthShare] : []),
       h('p', { class: 'rn-sub rn-num' }, `달린 시간 누적 ${hours}시간 ${labels.dur((minutes % 60) * 60)}`));
   }
 
   function openRun(run, trigger) {
     closeDetail?.();
     const hasRoute = Array.isArray(run.route) && run.route.length > 0;
+    const settings = store.get('settings');
+    const timing = displayRunTiming(run, store);
     const content = h('div', { class: 'rn-stack' },
-      h('p', { class: 'rn-body rn-num' }, runMetrics(run)),
+      h('p', { class: 'rn-body rn-num' }, runMetrics(run, settings, timing)),
+      timing.stoppedSec > 0 && h('p', { class: 'rn-cap' }, TRACK.stoppedTime(recordDuration(timing.elapsedSec), recordDuration(timing.stoppedSec))),
+      timing.fastSec > 0 && h('p', { class: 'rn-cap' }, fastRemovalText(timing)),
+      timingNote(timing),
       h('p', { class: 'rn-row' }, icon('route'), hasRoute ? '달린 길이 있어요' : '저장된 길이 없어요'),
       h('p', { class: 'rn-row' }, '기록 출처', badge(sourceName(run))),
       run.source === 'manual' ? ui.note('대회에는 쓰이지 않아요') : null);
@@ -167,8 +199,15 @@ export function mount(container, ctx) {
       body: content,
       actions: [
         { label: '인증 만들기', cls: 'primary', onclick: () => navigate('share', { runId: run.id }) },
-        { label: '오늘의 훈련에서 보기', onclick: () => navigate('run', { runId: run.id }) },
+        { label: TRACK.viewMap, onclick: () => navigate('run', { runId: run.id }) },
         { label: '닫기', cls: 'ghost', onclick: dismiss },
+        { label: RUN_DELETE.open, cls: 'sm', onclick: () => {
+          closeDelete = confirmRunDeletion(ctx, run.id, () => {
+            dismiss();
+            (panel.querySelector('.records-row-action') ?? tabs[0]).focus({ preventScroll: true });
+          });
+          return false;
+        } },
       ],
     });
     content.closest('.rn-sheet').addEventListener('keydown', event => {
@@ -185,13 +224,17 @@ export function mount(container, ctx) {
   }
 
   function runRow(run) {
-    const details = rowAction(recordDateText(run), runMetrics(run), badge(sourceName(run)),
+    const settings = store.get('settings');
+    const timing = displayRunTiming(run, store);
+    const short = growthCategory(run, settings) === 'short';
+    const details = rowAction(recordDateText(run), runMetrics(run, settings, timing), badge(sourceName(run)),
       event => openRun(run, event.currentTarget));
     details.setAttribute('aria-haspopup', 'dialog');
     const row = h('li', { class: 'rn-item records-run-row' }, details,
       h('div', { class: 'rn-between records-run-status' },
-        isSampleRun(run) ? null : badge(run.past ? '가입 전 기록 · 기준용' : run.applied ? '성장 반영됨' : '반영 전', run.applied ? 'accent' : ''),
-        isSampleRun(run) || run.applied || run.past ? null : button('성장에 반영하기', () => {
+        short ? h('p', { class: 'rn-item__sub' }, TRACK.shortNoGrowth)
+          : isSampleRun(run) ? null : badge(run.past ? '가입 전 기록 · 기준용' : run.applied ? '성장 반영됨' : '반영 전', run.applied ? 'accent' : ''),
+        isWaitingRun(run, settings) ? button('성장에 반영하기', () => {
           try {
             const result = ctx.applyRun(run.id);
             if (result?.pending) ctx.toast('성장을 반영하지 못했어요. 기록은 그대로 있어요. 다시 시도해 주세요.');
@@ -202,7 +245,8 @@ export function mount(container, ctx) {
           const updated = [...panel.querySelectorAll('[data-record-id]')]
             .find(row => row.dataset.recordId === String(run.id));
           updated?.querySelector('.records-row-action')?.focus({ preventScroll: true });
-        }, 'sm soft')),
+        }, 'sm soft') : null),
+      timingNote(timing),
       run.mergedFrom?.length ? h('p', { class: 'rn-item__sub' }, '같은 달리기로 합쳤어요') : null,
       run.source === 'manual' ? h('p', { class: 'rn-item__sub' }, '대회에는 쓰이지 않아요') : null);
     row.dataset.recordId = run.id;
@@ -267,14 +311,14 @@ export function mount(container, ctx) {
       })));
   }
 
-  function drawPanel(runs = read('runs')) {
+  function drawPanel(runs = read('runs').filter(isVisibleRun)) {
     const list = selected === 'runs' ? runList(runs)
       : selected === 'certs' ? certList(runs) : battleList();
     panel.replaceChildren(list);
   }
 
   function updateRuns() {
-    const runs = read('runs');
+    const runs = read('runs').filter(isVisibleRun);
     drawSummary(runs);
     if (selected !== 'battles') drawPanel(runs);
   }
@@ -289,12 +333,14 @@ export function mount(container, ctx) {
   updateRuns();
   const unsubscribe = [
     store.subscribe('runs', updateRuns),
+    store.subscribe('settings', updateRuns),
     store.subscribe('certs', () => { if (selected === 'certs') drawPanel(); }),
     store.subscribe('battles', () => { if (selected === 'battles') drawPanel(); }),
   ];
   return {
     unmount() {
       unsubscribe.forEach(stop => stop());
+      closeDelete?.();
       closeDetail?.();
     },
   };

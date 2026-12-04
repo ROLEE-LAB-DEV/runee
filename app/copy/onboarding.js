@@ -1,0 +1,15 @@
+export const characterSetup = {
+  title: '캐릭터 만들기',
+  redoTitle: '캐릭터 다시 만들기',
+  redoHint: '능력치와 기록은 그대로예요.',
+  previewName: '내 캐릭터',
+  tabs: { build: '체격', bodyType: '체형', runner: '러너', colors: '머리색', height: '키' },
+  fields: { hair: '헤어스타일', hairColor: '머리색', skin: '피부색', eyewear: '안경' },
+  required: { build: '체격을 골라 주세요', bodyType: '체형을 골라 주세요' },
+  bodyHint: '체형은 능력치와 상관없어요. 달린 기록에 따라 모습이 조금씩 달라져요.',
+  bodyExamples: '고른 체형의 단계별 모습',
+  runnerChoice: index => '러너 ' + index,
+  progress: (step, total) => '전체 ' + total + '단계 중 ' + step + '단계',
+  next: '다음',
+  done: '완료',
+};

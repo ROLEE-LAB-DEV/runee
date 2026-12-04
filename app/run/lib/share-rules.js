@@ -1,4 +1,5 @@
-import { isSampleRun } from '../../core/run-eligibility.js';
+import { startedBeforeJoin } from '../../core/past-runs.js';
+import { isPastRun, isSampleRun } from '../../core/run-eligibility.js';
 import { haversineM, routeSegments } from './geo.js';
 
 export const SAFE = Object.freeze({ top: .14, bottom: .65, left: .07, right: .93 });
@@ -10,13 +11,20 @@ export const STICKER_COLORS = Object.freeze({ white: PAPER_TEXT, ink: INK });
 export const STICKER_EDGE = 1200;
 export const SHARE_PAPER = '#F1ECE2';
 export const SHARE_PANELS = Object.freeze(['passing', 'route', 'week', 'month', 'then-now']);
+const addressBoards = Object.freeze({ passing: 'passing', route: 'route', week: 'week', month: 'month', stack: 'then-now' });
 
-export function sharePanels({ route, photo, monthSummary, stack }) {
+export function panelForBoard(board, available) {
+  const panel = Object.hasOwn(addressBoards, board) ? addressBoards[board] : null;
+  return available.includes(panel) ? panel : null;
+}
+
+export function sharePanels({ route, photo, weekSummary, monthSummary, stack }) {
   return [
     ...(photo ? ['photo'] : []),
     ...SHARE_PANELS.filter(panel => panel === 'route' ? routePanelAvailable(route)
-      : panel === 'month' ? Boolean(monthSummary?.count)
-      : panel === 'then-now' ? Boolean(stack?.count) : true),
+      : panel === 'week' ? weekSummary?.count > 0
+      : panel === 'month' ? monthSummary?.count > 0
+      : panel === 'then-now' ? stack?.count >= 2 : true),
   ];
 }
 
@@ -36,13 +44,20 @@ export function stickerTone(value) {
   return Object.hasOwn(STICKER_COLORS, value) ? value : 'white';
 }
 
-export function orderedShareRuns(runs) {
-  return (runs ?? []).filter(run => !run?.past && !isSampleRun(run) && Number.isFinite(Date.parse(run?.startedAt)))
+// 가입 경계는 성장과 같이 "가입한 날 0시(한국 시간)"다(2026-12-02 사용자 결정, core/past-runs.js의 joinDayStart).
+export function countsForShare(run, { includePast = false, joinedAt } = {}) {
+  const time = Date.parse(run?.startedAt);
+  return Number.isFinite(time) && !isSampleRun(run)
+    && (includePast || (!isPastRun(run) && !startedBeforeJoin(run, joinedAt)));
+}
+
+export function orderedShareRuns(runs, options) {
+  return (runs ?? []).filter(run => countsForShare(run, options))
     .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
 }
 
-export function runOrdinal(runs, id) {
-  return id == null ? null : orderedShareRuns(runs).findIndex(run => run.id === id) + 1 || null;
+export function runOrdinal(runs, id, joinedAt) {
+  return id == null ? null : orderedShareRuns(runs, { joinedAt }).findIndex(run => run.id === id) + 1 || null;
 }
 
 export function shareRunLook(looks, id, current) {

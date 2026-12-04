@@ -15,18 +15,26 @@ function distanceToSegment(p, a, b, kx) {
 }
 
 /** route: [{ lat, lon, t?, ele?, segBreak?, est? }] → 줄인 새 배열(원본은 그대로) */
-export function slimRoute(route, { toleranceM = SLIM_TOLERANCE_M } = {}) {
+export function slimRoute(route, { toleranceM = SLIM_TOLERANCE_M, preserveTimes = [], roundTime = true } = {}) {
   if (!Array.isArray(route) || route.length < 3) return route;
-  const pts = route.map(({ lat, lon, t, ele, segBreak, est }) => ({
+  const pts = route.map(({ lat, lon, t, ele, segBreak, est, pauseBreak, pauseAt, movingM }) => ({
     lat: round(lat, 6), lon: round(lon, 6),
-    ...(t !== undefined && { t: t === null ? null : round(t, 1) }),
+    ...(t !== undefined && { t: roundTime && t !== null ? round(t, 1) : t }),
     ...(Number.isFinite(ele) && { ele: round(ele, 1) }),
     ...(segBreak && { segBreak: true }),
     ...(est && { est: true }),
+    ...(pauseBreak && { pauseBreak: true, pauseAt }),
+    ...(Number.isFinite(movingM) && { movingM }),
   }));
   const keep = new Uint8Array(pts.length);
   keep[0] = keep[pts.length - 1] = 1;
   pts.forEach((p, i) => { if (p.segBreak || p.est) { keep[i] = 1; if (i) keep[i - 1] = 1; } });
+  // 멈춤의 양쪽 점을 남겨 km 경계 시간을 보간할 때 멈춤을 구간 전체에 퍼뜨리지 않는다.
+  let edge = 0;
+  for (const time of preserveTimes) {
+    while (edge < route.length - 1 && route[edge].t < time) edge++;
+    for (let i = Math.max(0, edge - 1); i <= Math.min(edge + 1, route.length - 1); i++) keep[i] = 1;
+  }
   const kx = Math.cos((pts[Math.floor(pts.length / 2)].lat * Math.PI) / 180);
   // 반드시 남기는 점 사이를 나눠 Douglas–Peucker(반복형)
   const stack = [];

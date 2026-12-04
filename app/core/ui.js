@@ -1,6 +1,6 @@
 // 화면 공통 도우미. 색·글자 크기는 여기서 정하지 않고 theme.css(와 디자인 방의 tokens.css)의 값을 쓴다.
 import { STATS, STAT_KEYS, STAT_BAR_MAX } from './labels.js';
-import { INFO as COPY_INFO, CURVE, COMMON } from '../copy/ko.js';
+import { INFO as COPY_INFO, CURVE, COMMON, GROWTH } from '../copy/ko.js';
 import * as sfx from './sfx.js';
 import * as music from './music.js';
 
@@ -113,7 +113,7 @@ export function statBar(key, value, bonus = 0, max = STAT_BAR_MAX, parts = null)
     h('span', { class: 'rn-stat__icon' }, icon('stat-' + key)),
     h('span', { class: 'rn-stat__name' }, STATS[key].name),
     bar,
-    h('span', { class: 'rn-stat__val' }, value.toFixed(1), bonus ? h('small', {}, '+' + bonus.toFixed(2)) : null));
+    h('span', { class: 'rn-stat__val' }, value.toFixed(1), bonus ? h('small', {}, GROWTH.gearBonus(bonus)) : null));
   if (parts) {
     el.style.setProperty('--base', frac(parts.floor + parts.start + parts.base).toFixed(3));
     el.style.setProperty('--regain', frac(parts.toRegain).toFixed(3));
@@ -210,7 +210,7 @@ export function sheet({ title, body, actions = [] }) {
     title ? h('h2', { class: 'rn-h2', style: { marginBottom: '12px' } }, title) : null,
     h('div', { class: 'rn-stack' }, body),
     h('div', { class: 'rn-stack', style: { marginTop: '16px' } },
-      ...actions.map(a => h('button', { type: 'button', class: 'rn-btn rn-btn--block ' + (a.cls ? a.cls.split(/\s+/).map(m => 'rn-btn--' + m).join(' ') : ''), onclick: () => { if (a.onclick?.() !== false) close(); } }, a.label)),
+      ...actions.map(a => h('button', { type: 'button', disabled: a.disabled, class: 'rn-btn rn-btn--block ' + (a.cls ? a.cls.split(/\s+/).map(m => 'rn-btn--' + m).join(' ') : ''), onclick: () => { if (a.onclick?.() !== false) close(); } }, a.label)),
       actions.length ? null : h('button', { type: 'button', class: 'rn-btn rn-btn--block', onclick: () => close() }, '닫기')));
   // 달리기 결과 같은 전체 화면 창(<dialog> 모달)이 열려 있으면 그 안에 띄워야 보이고 눌린다(바깥은 눌리지 않고 창 아래에 깔린다).
   const modal = topDialog();

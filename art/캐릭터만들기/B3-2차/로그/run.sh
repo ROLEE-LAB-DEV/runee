@@ -2,7 +2,7 @@
 export PYTHONIOENCODING=utf-8 PYTHONUTF8=1
 D=art/캐릭터만들기/B3-2차; start=$(date +%s)
 for j in "$@"; do
-rm -f $D/원본/$j.png; ( python $D/로그/prompts.py $j $D/원본/$j.png | codex exec -p write -m gpt-6.1-terra -c model_reasoning_effort=medium -C "$PWD" --skip-git-repo-check -s workspace-write --color never -o "$D/로그/$j-답.txt" - > "$D/로그/$j-log.txt" 2>&1 ) &
+rm -f $D/원본/$j.png; ( python $D/로그/prompts.py $j $D/원본/$j.png | codex exec --ephemeral -p write -m gpt-6.1-terra -c model_reasoning_effort=medium -C "$PWD" --skip-git-repo-check -s workspace-write --color never -o "$D/로그/$j-답.txt" - > "$D/로그/$j-log.txt" 2>&1 ) &
 done; wait; echo "걸린 시간 $(( $(date +%s)-start ))초"
 for j in "$@"; do
  if [ ! -f $D/원본/$j.png ] || [ $(( $(date +%s) - $(stat -c %Y $D/원본/$j.png) )) -gt 1800 ]; then

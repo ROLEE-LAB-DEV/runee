@@ -20,45 +20,77 @@ const labelDate = key => new Date(key + 'T00:00:00Z');
 export const mondayOf = date => midnight(weekKey(date));
 
 /** 그 주(월~일)의 실제 달린 날 수(하루 10분 이상, 직접 입력 제외)와 달린 분 합계 */
-export function weekStats(runs, weekStart) {
+export function weekStats(runs, weekStart, settings) {
   const perDay = new Map();
   for (const r of runs || []) {
-    if (!isRecordedRun(r)) continue;
+    if (!isRecordedRun(r, settings)) continue;
     const k = recordDay(r);
     if (k && kstMonday(k) === weekStart) perDay.set(k, (perDay.get(k) || 0) + (r.durationSec || 0) / 60);
   }
   return { days: [...perDay.values()].filter(m => m >= 10).length, minutes: Math.round([...perDay.values()].reduce((a, b) => a + b, 0)) };
 }
-/** 지난 4주(이번 주 제외)의 주당 평균 달린 날(회)과 분. 기록이 하나도 없으면 null. */
-export function recentAverage(runs, now = new Date(), weeks = 4) {
-  const thisMonday = labelDate(weekKey(now));
-  let days = 0, minutes = 0, any = false;
-  for (let i = 1; i <= weeks; i++) {
-    const st = weekStats(runs, ymd(new Date(thisMonday.getTime() - i * 7 * DAY)));
-    days += st.days; minutes += st.minutes; if (st.days > 0 || st.minutes > 0) any = true;
+/** 가입한 주부터 지난주까지 최대 4주의 주당 평균. 끝난 주가 없으면 null. */
+export function recentAverage(runs, now = new Date(), weeks = 4, joinedAt, settings) {
+  const joinedDay = kstDay(joinedAt);
+  let firstDay = joinedDay;
+  if (!firstDay) {
+    for (const run of runs || []) {
+      if (!isRecordedRun(run, settings)) continue;
+      const day = recordDay(run);
+      if (day && (!firstDay || day < firstDay)) firstDay = day;
+    }
   }
-  return any ? { days: days / weeks, minutes: minutes / weeks } : null;
+  if (!firstDay) return null;
+
+  const thisMonday = labelDate(weekKey(now)).getTime();
+  const firstMonday = labelDate(kstMonday(firstDay)).getTime();
+  const count = Math.min(4, Math.floor(weeks), (thisMonday - firstMonday) / (7 * DAY));
+  if (count <= 0) return null;
+
+  let days = 0, minutes = 0;
+  for (let i = 1; i <= count; i++) {
+    const st = weekStats(runs, ymd(new Date(thisMonday - i * 7 * DAY)), settings);
+    days += st.days;
+    minutes += st.minutes;
+  }
+  return { days: days / count, minutes: minutes / count, weeks: count };
 }
 /** 내 평균에 가장 가까운 칸(같은 갈래 안). 평균이 없으면 null. */
-export function recommendedChoice(runs, type, now = new Date()) {
-  const avg = recentAverage(runs, now); if (!avg) return null;
+export function recommendedChoice(runs, type, now = new Date(), joinedAt, settings) {
+  const avg = recentAverage(runs, now, undefined, joinedAt, settings); if (!avg) return null;
   const value = type === 'days' ? avg.days : avg.minutes;
   const list = TARGET_CHOICES.filter(c => c.type === type);
   return list.reduce((best, c) => Math.abs(c.n - value) < Math.abs(best.n - value) ? c : best, list[0]);
 }
 export const met = (target, st) => !!target && (target.type === 'days' ? st.days >= target.n : st.minutes >= target.n);
 
-export function firstGoalWeek(goals, runs) {
+/** 이미 채운 목표는 진행 숫자가 내려가도 정산 때 한 번 받을 수 있다. */
+export function preserveCompletedWeek(store, deleted, before, after) {
+  const goals = store.get('goals');
+  const day = recordDay(deleted);
+  const settings = store.get('settings');
+  if (!goals?.target || !goals.startedWeek || !day || !isRecordedRun(deleted, settings)) return;
+  const week = kstMonday(day);
+  const completed = goals.completedBeforeDelete ?? [];
+  if (week < goals.startedWeek || goals.settled?.includes(week) || completed.includes(week)) return;
+  const target = goals.nextTarget && week >= goals.nextTarget.from ? goals.nextTarget : goals.target;
+  if (met(target, weekStats(before, week, settings)) && !met(target, weekStats(after, week, settings))) {
+    store.set('goals', { ...goals, completedBeforeDelete: [...completed, week] });
+  }
+}
+
+export function firstGoalWeek(goals, runs, settings) {
   if (goals?.firstMetWeek) return goals.firstMetWeek;
   if (!goals?.target || !goals.startedWeek) return null;
-  const weeks = new Set();
+  const weeks = new Set(goals.completedBeforeDelete ?? []);
   for (const run of runs || []) {
     const day = recordDay(run);
     if (day) weeks.add(kstMonday(day));
   }
   return [...weeks].sort().find(week => week >= goals.startedWeek && !(goals.settled || []).includes(week) &&
-    met(goals.nextTarget && week >= goals.nextTarget.from ? goals.nextTarget : goals.target,
-      weekStats(runs, week))) ?? null;
+    (goals.completedBeforeDelete?.includes(week) ||
+      met(goals.nextTarget && week >= goals.nextTarget.from ? goals.nextTarget : goals.target,
+        weekStats(runs, week, settings)))) ?? null;
 }
 
 export function make(store, wallet) {
@@ -81,12 +113,14 @@ export function make(store, wallet) {
     },
     status(runs, now = new Date()) {
       const g = read(); if (g && promote(g, now)) write(g);
-      const wk = weekKey(now); const st = weekStats(runs, wk);
-      return { goals: g, weekStart: wk, ...st, target: g?.target || null, nextTarget: g?.nextTarget || null, changeNow: !g?.target || g.startedWeek === wk, met: met(g?.target, st) };
+      const wk = weekKey(now); const st = weekStats(runs, wk, store.get('settings'));
+      const done = Boolean(g?.completedBeforeDelete?.includes(wk)) || met(g?.target, st);
+      return { goals: g, weekStart: wk, ...st, target: g?.target || null, nextTarget: g?.nextTarget || null, changeNow: !g?.target || g.startedWeek === wk, met: done };
     },
     /** 끝난 주(다음 주 월요일 23:59가 지난 주)를 한 번씩 정산한다. 새로 달성한 횟수를 돌려준다 */
     settle(runs, now = new Date()) {
       const g = read(); if (!g?.target) return 0;
+      const settings = store.get('settings');
       let gained = 0; const cutoff = now.getTime();
       for (let w = labelDate(g.startedWeek); Number.isFinite(w.getTime()); w = new Date(w.getTime() + 7 * DAY)) {
         const key = ymd(w); const deadline = midnight(key).getTime() + 8 * DAY - 60000; // 다음 주 월요일 23:59
@@ -94,7 +128,7 @@ export function make(store, wallet) {
         if (g.settled.includes(key)) continue;
         if (g.nextTarget && key >= g.nextTarget.from) promote(g, midnight(key));
         g.settled.push(key);
-        if (met(g.target, weekStats(runs, key))) {
+        if (g.completedBeforeDelete?.includes(key) || met(g.target, weekStats(runs, key, settings))) {
           g.achieved += 1; gained += 1; wallet?.earnBattle(GOAL_SWEAT);
           const grade = gradeForAchievement(g.achieved); if (grade) g.pending.push({ no: g.achieved, grade });
         }

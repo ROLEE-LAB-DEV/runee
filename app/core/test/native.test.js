@@ -100,18 +100,21 @@ test('가져오기: 시간·거리가 없는 기록은 버리고, 같은 기록�
   const items = [
     { platformId: 'abc-123', workoutType: 'running', startedAt: '2026-11-10T21:00:00.000Z', durationSec: 1800, distanceM: 5000, sourceName: 'Fit' },
     { platformId: 'tm', workoutType: 'runningTreadmill', startedAt: '2026-11-11T21:00:00.000Z', durationSec: 1200, distanceM: 3000 },
-    { platformId: 'short', workoutType: 'running', startedAt: '2026-11-12T21:00:00.000Z', durationSec: 30, distanceM: 20 },
+    { platformId: 'short', workoutType: 'running', startedAt: '2026-11-12T21:00:00.000Z', durationSec: 30, distanceM: 5 },
     { platformId: 'bad', workoutType: 'running', startedAt: 'x', durationSec: 1800, distanceM: 5000 },
   ];
   const values = { app: { onboarded: true }, profile: { joinedAt: '2026-01-01T00:00:00.000Z' } };   // 가입한 뒤에 달린 기록들
   const store = { get: (k, fb) => values[k] ?? fb, set: (k, v) => { values[k] = v; } };
   const first = mergeRuns(store, items);
-  assert.equal(first.added, 2);
-  assert.equal(first.skipped, 2);
+  assert.equal(first.added, 3);
+  assert.equal(first.skipped, 1);
   const again = mergeRuns(store, items);
   assert.equal(again.added, 0);
-  assert.equal(values.runs.length, 2);
-  const [run, tm] = values.runs;
+  assert.equal(values.runs.length, 3);
+  const [run, tm, short] = values.runs;
+  assert.equal(short.distanceM, 5);
+  assert.equal(isRecordedRun(short), false);
+  assert.ok(!first.ids.includes(short.id));
   assert.equal(run.source, 'health');
   assert.equal(run.activity, 'run');
   assert.equal(tm.activity, 'treadmill');

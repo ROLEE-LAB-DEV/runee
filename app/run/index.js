@@ -6,6 +6,9 @@ import { collectionLine } from '../core/medals.js';
 import { addRunOnce, buildRun, computeStats, formatDuration, formatKm, formatPace, localIsoTime, playbackDistance, prepareRoute, timeAt, visibleRoute } from './lib/geo.js';
 import { parseRouteFile, readRouteFile } from './lib/gpx.js';
 import { createRecorder } from './lib/recorder.js';
+import { createLiveRun, mountLiveScreen } from './lib/live-screen.js';
+import { AUTO_PAUSE_RULE, movingPoints, runDisplayDistanceM, runDistanceRoute, runTiming } from './lib/auto-pause.js';
+import { displayRunTiming, fastSpeedLimit } from '../core/fast-baseline.js';
 import * as lite from './lib/engine-lite.js';
 import { createMapStore } from './lib/mapstore.js';
 import { canFetchByButton, mapPolicy, mapRequestPlan, setMapPolicy, shouldAutoFetch } from './lib/map-consent.js';
@@ -18,33 +21,35 @@ import { release as RELEASE_COPY } from '../copy/release.js';
 import { cardSize } from './lib/card-layout.js';
 import { enterImmersive, growthBatteryLine, noticeText, showGrowthMoment } from './lib/growth-moment.js';
 import { recentLevelThree, checkRunQuietly, growthFeedback } from './lib/notices.js';
-import { canShareFiles, describeSupport, exportGif, exportPng, exportSticker, exportVideo, shareFiles, suggestFileName } from './lib/export.js';
+import { canShareFiles, describeSupport, downloadFiles, exportGif, exportPng, exportSticker, exportVideo, shareFiles, suggestFileName } from './lib/export.js';
 import { exportReady, previewPixels, privacySummary, roundedRadius, shareCopy, stepForProgress, weekNth } from './lib/share-details.js';
 import { lookAfterPromotion, monthForRun, seenShareSuggestions, shareSuggestions, snapshotLook, stackForRun, weekForRun } from './lib/share-history.js';
 import { buildShareData, createShareFrameRenderer, loadShareFonts, pickTemplate, renderShareSticker, renderShareStill, shareDesign, sharePreviewArea, SHARE_SECONDS } from './lib/share-card.js';
 import { runnerBox, runnerPlacement, usableImage } from './lib/share-design.js';
 import { canvasPoint, editFor, hitBox, limitRunnerHeight, lockupMove, passingTap, reduceShareEdit, rememberShareStyle, runnerSizePatch, snapRunner } from './lib/share-edit.js';
 import { automaticTitle, PHOTO_PLACES, safeArea, titleOf, titleSuggestionKey } from './lib/share-templates.js';
-import { routePanelAvailable, runOrdinal, SAFE, SHARE_PANELS, sharePanels, stickerTone } from './lib/share-rules.js';
+import { panelForBoard, routePanelAvailable, runOrdinal, SAFE, SHARE_PANELS, sharePanels, stickerTone } from './lib/share-rules.js';
 import { transact } from '../core/run-merge.js';
 import { pickScene, sceneLines } from './lib/scenes.js';
 import { describeDistance, runExclusionLine } from './lib/run-descriptions.js';
 import { CERT_EXPORT } from '../copy/run-8.js';
 import { shareDays, sync as syncBadges } from '../core/badges.js';
-import { recordDateText, recordDay } from '../core/kst.js';
-import { isSampleRun, isWaitingRun } from '../core/run-eligibility.js';
+import { kstDay, recordDateText, recordDay } from '../core/kst.js';
+import { growthCategory, isPastRun, isSampleRun, isTooShortRun, isVisibleRun, isWaitingRun } from '../core/run-eligibility.js';
+import { confirmRunDeletion } from '../core/run-delete.js';
+import { RUN_DELETE } from '../copy/run-delete.js';
 import { noteExport } from '../core/trial-stats.js';
-import { GROWTH, LIMITS } from '../copy/ko.js';
+import { GIFT, GROWTH, LIMITS } from '../copy/ko.js';
 import { josa } from '../copy/josa.js';
 import { reasonText } from '../copy/engine-text.js';
 import { ensure as ensurePermission } from '../core/permissions.js';
 import * as native from '../core/native.js';
-import { nativeGeo } from '../core/native-track.js';
+import { nativeGeo, recoverUnstoredTrack } from '../core/native-track.js';
 import { gate as ageGate } from '../core/friends.js';
 import { friends as AGE_TEXT } from '../copy/friends.js';
-import { track as TRACK } from '../copy/track.js';
+import { fastRemovalText, recordDuration, track as TRACK } from '../copy/track.js';
 import { processTrack } from './lib/track.js';
-import { healthImportBody } from '../core/health-ui.js';
+import { healthImportBody, HEALTH_COPY } from '../core/health-ui.js';
 import { FRAMES, MAP_THEMES, ownedSkinIds, resolveSkins, themeName, visibleSkins, preloadFrameSkin, watchMapTheme } from './lib/skins.js';
 import { fixFutureSampleRun, isSampleRouteCandidate, loadSampleRoute, sampleStartMs } from './lib/sample-route.js';
 
@@ -90,6 +95,7 @@ export function paceBars(splits) {
 export function growthSummary(result, {
   stats = STATS, bodyChangeVisible = true, preview, settings, run, recordSaved, useRunExclusion = true,
 } = {}) {
+  if (isPastRun(run) || result.capped?.past) return { baselineOnly: true };
   const gains = Object.entries(result.gains ?? {})
     .filter(([stat, gain]) => stats[stat] && Number.isFinite(gain) && gain > 0)
     .map(([stat, gain]) => ({ stat, label: stats[stat].name, value: `+${gain.toFixed(1)}` }));
@@ -116,7 +122,7 @@ export function latestRuns(store) {
   const original = store.get('runs') ?? [];
   const fixed = original.map(record => fixFutureSampleRun(record, now) ?? record);
   if (fixed.some((record, index) => record !== original[index])) store.set('runs', fixed);
-  return [...fixed].sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
+  return fixed.filter(isVisibleRun).sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
 }
 
 function dateText(run) {
@@ -389,12 +395,16 @@ function createPlayback({ seconds = 8, clock, speeds = [1], draw, onPlay, sceneA
 // 위치 기록기는 화면을 옮겨도 이어지게 한 번만 만든다(폰 앱은 화면이 꺼져도 서비스가 기록한다). 기록 중이 아니면 화면을 떠날 때 멈춘다.
 let sharedRecorder = null;
 let sharedGeo;
+let liveRun;
 function trackRecorder(ctx) {
   if (sharedGeo === undefined) sharedGeo = nativeGeo() ?? null;
   if (sharedGeo) sharedGeo.provider = ctx.store.get('settings')?.locationMode === 'gps' ? 'gps' : 'auto';   // 시험 스위치(설정). 폰 서비스가 다음 달리기부터 읽는다
   sharedRecorder ??= createRecorder({ ctx, geo: sharedGeo ?? undefined });
+  liveRun ??= createLiveRun(sharedRecorder, ctx, { native: Boolean(sharedGeo), peekMap: maps.peekLocalMap });
   return sharedRecorder;
 }
+
+const pendingShortRecordings = new WeakMap();
 
 function importPanel(ctx, signal, openRun, compact) {
   const status = h('div', { role: 'status', 'aria-live': 'polite' });
@@ -403,18 +413,17 @@ function importPanel(ctx, signal, openRun, compact) {
   let busy = false;
   let askingLocation = false;
   let unsavedGps;
-  let timer;
   let displayedNotices;
   const recorder = trackRecorder(ctx);   // 폰 앱이면 화면이 꺼져도 기록하는 앞 단계 서비스, 아니면 브라우저 위치 읽기
   const geo = sharedGeo;
   const noticeStrip = recordingNoticeStrip(signal);
+  const noticeHome = h('div', { style: { display: 'contents' } }, noticeStrip.element);
   const beforeRun = h('div', { class: 'j4-notice-stack' });
   function showBeforeRun() {
     const current = recentLevelThree(ctx.store.get('app'));
     beforeRun.replaceChildren(...(current ? [noticeText(current.item)] : []));
   }
   showBeforeRun();
-  const recorded = h('p', { class: 'j4-recording rn-num' });
   // 남은 기록을 확인하는 동안과 복구 선택이 열려 있는 동안은 새 기록을 시작하지 못한다(복구할 기록을 덮어쓰지 않게, 2026-11-25 코드 검수 2)
   let recoveryHold = Boolean(geo);
   const recorderMessage = h('p', { class: 'j4-caption', role: 'status' });
@@ -428,8 +437,11 @@ function importPanel(ctx, signal, openRun, compact) {
     try {
       const allowed = await ensurePermission(ctx, 'route', { signal });
       if (signal.aborted) return;
-      if (allowed) { recorder.start(); beforeRun.replaceChildren(); void batteryOnce(); }
-      else announce('위치 없이도 견본 기록·파일 가져오기를 쓸 수 있어요.');
+      if (allowed) {
+        if (geo && !await checkRecovery({ clearStored: true })) return;
+        if (signal.aborted) return;
+        recorder.start(); beforeRun.replaceChildren(); void batteryOnce();
+      } else announce('위치 없이도 견본 기록·파일 가져오기를 쓸 수 있어요.');
     } catch {
       if (!signal.aborted) announce('위치 기록을 시작하지 못했어요. 다시 시도해 주세요.');
     } finally {
@@ -437,37 +449,33 @@ function importPanel(ctx, signal, openRun, compact) {
       if (!signal.aborted) updateButtons();
     }
   }, 'primary lg block');
-  const pause = button('일시 정지', async () => {
-    if (recorder.state.status === 'paused') recorder.resume();
-    else { await recorder.flush(); recorder.pause(); }
-  });
-  // 끝내기는 실수로 누르기 쉬워서 두 번 눌러야 한다(첫 번째 누름 뒤 3초 안에 한 번 더)
-  let stopArmed = 0;
-  const stop = button('종료', async () => {
-    if (!stopArmed || Date.now() - stopArmed > 3000) {
-      stopArmed = Date.now();
-      stop.textContent = TRACK.stopAsk;
-      setTimeout(() => { if (stopArmed && Date.now() - stopArmed >= 2900) { stopArmed = 0; stop.textContent = '종료'; } }, 3000);
-      return;
-    }
-    stopArmed = 0;
-    stop.textContent = '종료';
-    stop.disabled = true;
+  async function stop() {
     await recorder.flush();   // 서비스에 남은 마지막 위치점까지 가져온 뒤 끝낸다
-    const { points, durationSec, notices } = recorder.stop();
+    if (signal.aborted) return;
+    const { notices, ...recording } = recorder.stop();
     const { startedAt, id: trackId } = recorder.state;
     try {
-      const route = prepareRoute(points);
-      if (!route.ok || route.totalM <= 0) throw new Error('저장하기엔 달린 거리가 너무 짧아요.');
-      save(buildRun({ source: 'gps', startedAt, points, durationSec, key: startedAt, title: '지금 달린 길', recordingMethod: 'active' }), notices, { fromTrack: trackId });
+      const run = buildRun({ ...recording, points: recording.points.length > 1 ? recording.points : null,
+        autoPauses: recording.autoPauses ?? [], autoPauseRule: AUTO_PAUSE_RULE,
+        source: 'gps', startedAt, key: startedAt, title: '지금 달린 길', recordingMethod: 'active' });
+      if (isTooShortRun(run, ctx.store.get('settings'))) {
+        pendingShortRecordings.set(ctx.store, { run, notices, trackId });
+        showShortRecording();
+      } else save(run, notices, { fromTrack: trackId });
     } catch (error) {
       noticeStrip.show(notices);
       announce(error.message);
       if (geo) announce(error.message, button(TRACK.discardYes, () => void discardTrack().then(() => announce(''))));
     }
+  }
+  mountLiveScreen(ctx, signal, liveRun, {
+    pause: async () => { await recorder.flush(); recorder.pause(); },
+    resume: () => recorder.resume(),
+    stop,
+    dismissLongStopPrompt: () => recorder.dismissLongStopPrompt(),
+    dismissFastPrompt: () => recorder.dismissFastPrompt(),
+    notices: { home: noticeHome, element: noticeStrip.element },
   });
-  const recordingControls = h('div', { class: 'j4-stack' }, recorded,
-    h('div', { class: 'j4-actions' }, pause, stop));
   const recovery = h('div', { class: 'j4-stack' });
   const file = h('input', { type: 'file', accept: '.gpx,.csv', 'aria-label': 'GPX 또는 CSV 파일', onchange: () => {
     const selected = file.files[0];
@@ -479,19 +487,10 @@ function importPanel(ctx, signal, openRun, compact) {
     const recording = recorder.state.status === 'recording';
     const paused = recorder.state.status === 'paused';
     const hasRunToSave = recorder.state.status === 'error' && recorder.hasPoints;
-    begin.disabled = busy || askingLocation || recoveryHold || Boolean(unsavedGps) || recording || paused || hasRunToSave;
+    begin.disabled = busy || askingLocation || recoveryHold || pendingShortRecordings.has(ctx.store) || Boolean(unsavedGps) || recording || paused || hasRunToSave;
     const recovering = recoveryHold && recovery.hasChildNodes();
     begin.hidden = recovering || recording || paused || hasRunToSave;
-    recordingControls.hidden = recovering || !(recording || paused || hasRunToSave);
-    pause.disabled = !recording && !paused;
-    pause.textContent = paused ? '이어서 기록' : '일시 정지';
-    stop.disabled = !recording && !paused && !recorder.state.points.length;
-    if (recorder.state.status === 'stopped') stop.disabled = true;
     for (const control of [file, ...samples.querySelectorAll('button')]) control.disabled = begin.disabled;
-  }
-
-  function readout(seconds, distance) {
-    recorded.textContent = `${formatDuration(seconds)} · ${formatKm(distance)} km`;
   }
 
   const render = state => {
@@ -501,71 +500,83 @@ function importPanel(ctx, signal, openRun, compact) {
     }
     updateButtons();
     ctx.ui?.soundHold?.(state.status === 'recording' || state.status === 'paused');   // 기록 중에는 효과음과 배경음악을 쉰다
-    readout(state.durationSec, state.distanceM);
-    const message = state.error || state.warning || (state.status === 'recording' ? (state.signal === 'tracking' ? TRACK.tracking : TRACK.waiting) : '');
+    const message = liveRun.active ? '' : state.error || '';
     if (recorderMessage.textContent !== message) recorderMessage.textContent = message;
-    clearInterval(timer);
-    if (state.status === 'recording') {
-      const sampledAt = performance.now();
-      timer = setInterval(() => readout(state.durationSec + (performance.now() - sampledAt) / 1000, state.distanceM), 250);
-    }
   };
   const unsubscribe = recorder.onUpdate(render);
   signal.addEventListener('abort', () => {
     unsubscribe();
-    clearInterval(timer);
     // 기록 중이거나 일시 정지 중이면 화면을 옮겨도 이어진다(기록기는 하나뿐이다). 아니면 멈춘다.
     // 이어서 기록에 실패해 저장할 점이 남은 오류 상태도 그대로 둔다(돌아와서 종료로 저장한다, 2026-11-30 달리기 안정화).
     const savable = recorder.state.status === 'error' && recorder.hasPoints;
     if (!['recording', 'paused'].includes(recorder.state.status) && !savable) { recorder.stop({ check: false }); ctx.ui?.soundHold?.(false); }
   }, { once: true });
-  document.addEventListener('visibilitychange', () => {
-    if (geo?.background) return;   // 폰 앱은 화면이 꺼져도 서비스가 계속 기록하므로 멈추지 않는다
-    if (!document.hidden || recorder.state.status !== 'recording') return;
-    recorder.pause();
-    recorderMessage.textContent = '화면을 벗어나 일시 정지했어요. 돌아오면 이어서 기록할 수 있어요.';
-  }, { signal });
-  readout(0, 0);
   updateButtons();
   if (recorder.state.status !== 'idle') render(recorder.state);   // 화면을 옮겼다 돌아와도 기록 중인 달리기가 그대로 보인다
 
-  async function discardTrack(id) { if (geo) await geo.discard(id); }
+  async function discardTrack(id) { return geo ? geo.discard(id) : true; }
+
+  function showShortRecording(error) {
+    const { run, notices, trackId } = pendingShortRecordings.get(ctx.store);
+    const keep = button(TRACK.shortSave, () => save(run, notices, { fromTrack: trackId }));
+    const discard = button(TRACK.shortDiscard, async () => {
+      discard.disabled = keep.disabled = true;
+      if (await discardTrack(trackId)) {
+        pendingShortRecordings.delete(ctx.store);
+        unsavedGps = undefined;
+        if (!signal.aborted) { announce(''); updateButtons(); begin.focus(); }
+      } else if (!signal.aborted) showShortRecording(TRACK.discardFailed);
+    }, 'primary');
+    announce(TRACK.shortAsk(run.distanceM, run.durationSec),
+      h('div', { class: 'j4-actions' }, discard, keep, error && h('p', {}, error)));
+    updateButtons();
+    if (discard.isConnected) discard.focus();
+  }
 
   // 앱이 죽었다 다시 열려도 남아 있는 달리기: 이어 달리기 / 저장 / 버리기
-  async function checkRecovery() {
-    if (!geo || ['recording', 'paused'].includes(recorder.state.status)) { recoveryHold = false; return; }
+  async function checkRecovery({ clearStored = false } = {}) {
+    if (!geo || liveRun.active) { recoveryHold = false; updateButtons(); return !geo; }
     if (ageGate(ctx.store.get('profile')) === 'under') {   // 만 14세 미만: 남은 위치 원본은 복구하지 않고 지운다
       await geo.discard();
       recoveryHold = false;
       updateButtons();
-      return;
+      return true;
     }
-    const found = await geo.recover();
-    if (signal.aborted || ['recording', 'paused'].includes(recorder.state.status)) { recoveryHold = false; return; }
+    recoveryHold = true;
+    const found = await recoverUnstoredTrack(ctx.store, geo, { clearStored });
+    if (signal.aborted || liveRun.active) { recoveryHold = false; updateButtons(); return; }
     if (found?.failed) {   // 읽지 못했다: 남은 기록이 없는 것으로 보지 않고 다시 시도하게 한다
-      recovery.replaceChildren(card(h('p', {}, TRACK.recoverReadFail), h('div', { class: 'j4-actions' }, button(TRACK.recoverRetry, () => { recovery.replaceChildren(); void checkRecovery(); }))));
+      const message = found.cleanupFailed ? TRACK.discardFailed : TRACK.recoverReadFail;
+      recovery.replaceChildren(card(h('p', {}, message), h('div', { class: 'j4-actions' },
+        button(TRACK.recoverRetry, () => { recovery.replaceChildren(); void checkRecovery({ clearStored }); }))));
       updateButtons();
       return;
     }
-    if (!found) { recoveryHold = false; updateButtons(); return; }
+    if (!found) { recoveryHold = false; updateButtons(); return true; }
     const args = { id: found.id, startedAt: found.startedAt, startTs: found.startTs, pointsRaw: found.points ?? [], events: found.events ?? [] };
     if (found.serviceRunning && found.state !== 'ended') {   // 서비스가 아직 기록 중이다: 복구 대신 기록 중 화면으로 다시 붙는다
       recoveryHold = false;
+      liveRun.setRecovery(false);
       recorder.attach(args);
       updateButtons();
       return;
     }
+    liveRun.setRecovery(true);
     recorder.restore(args);   // 일시 정지 상태로 불러와 시간·거리를 읽고, 이어 달리기는 resume()
     const summary = TRACK.recoverBody(formatDuration(recorder.state.durationSec), formatKm(recorder.state.distanceM));
-    const done = () => { recovery.replaceChildren(); recoveryHold = false; updateButtons(); };
+    const done = () => { recovery.replaceChildren(); recoveryHold = false; liveRun.setRecovery(false); updateButtons(); };
     const askDiscard = () => recovery.replaceChildren(card(h('p', {}, TRACK.discardAsk), h('div', { class: 'j4-actions' },
       button(TRACK.discardYes, async () => { recorder.stop({ check: false }); await discardTrack(found.id); done(); announce(''); }), button(TRACK.discardNo, show))));
     const saveIt = () => {
-      const { points, durationSec } = recorder.stop({ check: false });
+      const recording = recorder.stop({ check: false });
+      const { points } = recording;
       try {
-        const route = prepareRoute(points);
-        if (!route.ok || route.totalM <= 0) throw new Error(TRACK.recoverShort);
-        save(buildRun({ source: 'gps', startedAt: found.startedAt, points, durationSec, key: found.startedAt, title: '지금 달린 길', recordingMethod: 'active' }), [], { fromTrack: found.id });
+        const route = prepareRoute(points, { stops: recording.autoPauses });
+        const endedWithTime = found.state === 'ended' && recording.elapsedSec > 0;
+        if ((!route.ok || route.totalM <= 0) && !endedWithTime) throw new Error(TRACK.recoverShort);
+        save(buildRun({ ...recording, points: points.length > 1 ? points : null,
+          autoPauses: recording.autoPauses ?? [], autoPauseRule: AUTO_PAUSE_RULE, source: 'gps', startedAt: found.startedAt,
+          key: found.startedAt, title: '지금 달린 길', recordingMethod: 'active' }), [], { fromTrack: found.id });
         done();
       } catch (error) { show(); announce(error.message); }
     };
@@ -576,7 +587,10 @@ function importPanel(ctx, signal, openRun, compact) {
     show();
     updateButtons();
   }
-  void checkRecovery().catch(() => { recoveryHold = false; updateButtons(); });
+  if (pendingShortRecordings.has(ctx.store)) {
+    recoveryHold = false;
+    showShortRecording();
+  } else void checkRecovery().catch(() => { recoveryHold = false; updateButtons(); });
 
   // 배터리 안내: 처음 기록할 때 한 번, 배터리 최적화 예외가 아닐 때만(강제로 요청하지 않는다)
   async function batteryOnce() {
@@ -596,12 +610,19 @@ function importPanel(ctx, signal, openRun, compact) {
       if (run.source === 'gps') {
         unsavedGps = run;
         updateButtons();
-        announce(result.error, button('다시 저장', () => save(unsavedGps, [], opts)));
+        if (pendingShortRecordings.has(ctx.store)) showShortRecording(result.error);
+        else announce(result.error, button('다시 저장', () => save(unsavedGps, [], opts)));
       } else announce(result.error);
       return;
     }
     unsavedGps = undefined;
-    if (opts.fromTrack) void discardTrack(typeof opts.fromTrack === 'string' ? opts.fromTrack : undefined);   // 저장을 마친 뒤에만 점 파일을 지운다(같은 기록은 한 번만 저장된다)
+    pendingShortRecordings.delete(ctx.store);
+    // localStorage가 디스크에 쓰이기 전에 종료될 수 있어 저장 직후에는 서비스 파일을 남긴다.
+    if (result.deleted) {
+      if (opts.fromTrack) void discardTrack(opts.fromTrack);
+      announce(RUN_DELETE.alreadyDeleted);
+      return;
+    }
     openRun(result.run, result.added ? '' : '이미 가져온 기록이에요', notices);
   }
 
@@ -611,7 +632,8 @@ function importPanel(ctx, signal, openRun, compact) {
     updateButtons();
     announce('');
     try {
-      save(buildRun(await work()));
+      const input = await work();
+      save(buildRun({ ...input, ...(input.source === 'gpx' && { fastLimit: fastSpeedLimit(ctx.store, input.startedAt) }) }));
     } catch (error) {
       if (!signal.aborted) announce(error.message);
     } finally {
@@ -680,6 +702,11 @@ function importPanel(ctx, signal, openRun, compact) {
   const watchButton = watchControls.find(control => control.tagName === 'BUTTON');
   const watchStatus = watchButton ? watchControls.at(-1) : null;
   const watchHelp = watchControls.filter(control => control !== watchButton && control !== watchStatus);
+  const galaxyHint = !native.healthReadsHidden() && ageGate(ctx.store.get('profile')) !== 'under'
+    ? h('p', { class: 'rn-item__sub', hidden: Boolean(watchButton) }, HEALTH_COPY.galaxyWatch) : null;
+  if (watchButton && galaxyHint) {
+    watchButton.addEventListener('click', () => { galaxyHint.hidden = false; }, { once: true });
+  }
   const more = h('details', { class: compact ? 'j4-more' : 'rn-card j4-more' },
     h('summary', { class: compact ? 'rn-btn rn-btn--sm' : 'rn-item__title' }, TRACK.moreTitle,
       compact ? icon('chevron-down') : [' ', h('span', { class: 'rn-cap' }, TRACK.moreHint)]),
@@ -687,18 +714,18 @@ function importPanel(ctx, signal, openRun, compact) {
       compact && watchButton ? watchHelp : null, samplePicker,
       h('div', { class: 'rn-item__body j4-stack' }, h('h3', { class: 'rn-item__title' }, TRACK.fileTitle),
         h('p', { class: 'rn-item__sub' }, 'GPX와 CSV 파일을 읽을 수 있어요.'), file)));
-  const startControls = [begin, recordingControls, recovery, beforeRun, noticeStrip.element, recorderMessage];
+  const startControls = [begin, recovery, beforeRun, noticeHome, recorderMessage];
   if (compact) {
     const watch = watchButton ?? button(TRACK.watchTitle, () => {
-      ctx.ui.sheet({ title: TRACK.watchTitle, body: watchHelp });
+      ctx.ui.sheet({ title: TRACK.watchTitle, body: [...watchHelp, galaxyHint].filter(Boolean) });
     }, 'sm');
     if (!watchButton) watch.setAttribute('aria-haspopup', 'dialog');
     watch.classList.add('j4-watch-action');
     return h('div', { class: 'j4-stack j4-run-start j4-run-compact' }, startControls,
-      h('div', { class: 'j4-run-secondary' }, watch, more), watchStatus, status);
+      h('div', { class: 'j4-run-secondary' }, watch, more), watchButton && galaxyHint, watchStatus, status);
   }
   const watch = card(watchButton ?? h('h2', { class: 'rn-item__title' }, TRACK.watchTitle),
-    watchControls.filter(control => control !== watchButton));
+    watchControls.filter(control => control !== watchButton), galaxyHint);
   return h('div', { class: 'j4-stack j4-run-start' },
     card(...startControls, hint), status, watch, more);
 }
@@ -1062,15 +1089,21 @@ function metric(label, value, unit, hero = false) {
     h('span', { class: 'rn-metric__value' }, value, unit && h('span', { class: 'rn-metric__unit' }, unit)));
 }
 
-function runStats(run, prepared) {
-  const distanceScale = (run.distanceM || prepared.totalM) / prepared.totalM;
+function movingRoute(run, prepared, timing) {
+  if (!(prepared.durationSec > 0) || !(timing.stops.length || timing.fastSegments?.length)) return prepared;
+  return { ...prepared, durationSec: timing.movingSec, pts: movingPoints(run, prepared, timing) };
+}
+
+function runStats(prepared, timing, displayRoute, totalM) {
+  const distanceScale = prepared.totalM > 0 ? totalM / prepared.totalM : 0;
   const timesKnown = prepared.durationSec > 0;
-  const duration = timesKnown ? (run.durationSec ?? prepared.durationSec) : null;
+  const duration = timesKnown ? (timing.movingSec ?? prepared.durationSec) : null;
   return computeStats({
-    pts: prepared.pts.map(point => ({
-      ...point, d: point.d * distanceScale, t: timesKnown ? point.t * duration / prepared.durationSec : null,
+    pts: displayRoute.pts.map(point => ({
+      ...point, d: point.d * distanceScale,
+      t: displayRoute !== prepared ? point.t : timesKnown ? point.t * duration / prepared.durationSec : null,
     })),
-    totalM: run.distanceM || prepared.totalM, durationSec: duration,
+    totalM, durationSec: duration,
   });
 }
 
@@ -1091,18 +1124,22 @@ function savedScene(run, prepared, stats, store, visible) {
   return { scene, options };
 }
 
-function runRecord(run, stats) {
-  const avg = run.distanceM > 0 && Number.isFinite(run.durationSec) ? run.durationSec * 1000 / run.distanceM : null;
-  const splits = stats ? paceBars(stats.splits) : [];
-  const distanceLine = runDistanceLine(run);
+function runRecord(run, stats, timing, distanceM, short) {
+  const avg = distanceM > 0 && Number.isFinite(timing.movingSec) ? timing.movingSec * 1000 / distanceM : null;
+  const splits = stats && !short ? paceBars(stats.splits) : [];
+  const distanceLine = runDistanceLine(run, distanceM);
+  const inMeters = short && distanceM < 1000;
   const metrics = h('article', { class: 'j4-record' },
       h('div', { class: 'j4-actions' }, badge(sourceLabels[run.source] || '달리기 기록', 'accent'),
         run.place && badge(run.place)),
       h('h2', { class: 'rn-h2' }, run.title || '달리기 기록'),
-      h('div', {}, metric('거리', formatKm(run.distanceM), 'km', true),
+      h('div', {}, metric('거리', inMeters ? Math.round(distanceM) : formatKm(distanceM), inMeters ? 'm' : 'km', true),
         distanceLine && h('p', { class: 'j4-caption' }, distanceLine)),
-      h('div', { class: 'rn-metrics j4-metrics' }, metric('시간', formatDuration(run.durationSec)),
-        metric('평균 페이스', formatPace(avg), avg !== null && '/km'), metric('날짜', dateText(run))),
+      h('div', { class: 'rn-metrics j4-metrics' }, metric('시간', recordDuration(timing.movingSec)),
+        metric('평균 페이스', short ? '—' : formatPace(avg), !short && avg !== null && '/km'), metric('날짜', dateText(run))),
+      timing.stoppedSec > 0 && h('p', { class: 'j4-caption' }, TRACK.stoppedTime(recordDuration(timing.elapsedSec), recordDuration(timing.stoppedSec))),
+      timing.fastSec > 0 && h('p', { class: 'j4-caption' }, fastRemovalText(timing)),
+      timing.stoppedSec > 0 && timing.recomputed && h('p', { class: 'j4-caption' }, TRACK.recalculatedTime),
       run.activity === 'walk' && h('p', { class: 'j4-caption' }, walkingMessage),
       !stats && note(noRoute));
   const pace = splits.length > 0 && card(h('h2', { class: 'rn-h3' }, 'km별 페이스'),
@@ -1114,15 +1151,15 @@ function runRecord(run, stats) {
   return { metrics, pace };
 }
 
-function runDistanceLine(run) {
-  const comparison = describeDistance(run.distanceM);
-  return comparison && `오늘 ${formatKm(run.distanceM).replace(/\.?0+$/, '')}km는 ${josa(comparison, '이에요/예요')}`;
+function runDistanceLine(run, distanceM = run.distanceM) {
+  const comparison = describeDistance(distanceM);
+  return comparison && `오늘 ${formatKm(distanceM).replace(/\.?0+$/, '')}km는 ${josa(comparison, '이에요/예요')}`;
 }
 
 function applyLocalRun(ctx, runId) {
   const runs = ctx.store.get('runs') ?? [];
   const run = runs.find(entry => entry.id === runId);
-  if (!run || run.applied || run.past) return null;
+  if (!isWaitingRun(run, ctx.store.get('settings'))) return null;
   const body = ctx.store.get('body') || undefined;
   const result = lite.applyRun(body, run, runs);
   const character = ctx.store.get('character');
@@ -1142,11 +1179,22 @@ function applyLocalRun(ctx, runId) {
 }
 
 function growthCard(run, ctx, signal, share, pauseMap) {
-  const content = h('div', { class: 'j4-stack', 'aria-live': 'polite' });
+  const content = h('div', { class: 'j4-stack', 'aria-live': 'polite', tabindex: '-1' });
   const grow = button('성장 화면으로', () => ctx.navigate('growth'), 'block');
+  const certify = button([icon('camera'), TRACK.shareRun], share, 'primary lg block');
+  function gift(options) {
+    const box = ctx.giftCard?.(options);
+    const receive = box?.querySelector('button');
+    if (receive?.textContent === GIFT.receive) receive.classList.remove('rn-btn--primary');
+    return box;
+  }
+  const title = h('h2', { class: 'rn-h3' }, '오늘의 성장');
+  function showBaseline() {
+    title.textContent = GROWTH.pastTitle;
+    content.replaceChildren(h('p', {}, GROWTH.pastBaseline));
+  }
   function alreadyApplied() {
-    share.classList.add('rn-btn--primary');
-    content.replaceChildren(h('p', {}, '이미 반영했어요'), ctx.giftCard?.() ?? h('span', { hidden: true }), grow);
+    content.replaceChildren(...cleanKids(h('p', {}, '이미 반영했어요'), gift(), certify, grow));
   }
   const apply = button('성장에 반영하기', async () => {
     apply.disabled = true;
@@ -1167,11 +1215,16 @@ function growthCard(run, ctx, signal, share, pauseMap) {
         preview, settings, run, useRunExclusion: Boolean(ctx.applyRun),
         recordSaved: ctx.store.get('runs')?.some(record => record.id === run.id),
       });
+      if (summary.baselineOnly) {
+        showBaseline();
+        pauseMap?.();
+        showGrowthMoment({ ctx, result, summary, runId: run.id, signal, returnFocus: content });
+        return;
+      }
       const gains = summary.gains.map(({ stat, label, value }) => h('li', { class: 'j4-gain', 'data-stat': stat },
         h('span', { class: 'rn-stat__icon' }, icon('stat-' + stat)), h('b', {}, label), h('strong', { class: 'rn-gain' }, value)));
       summary.activityLine = run.activity === 'walk' ? walkingMessage : '';
       const prominent = summary.notices.filter(({ level }) => level >= 2);
-      share.classList.add('rn-btn--primary');
       content.replaceChildren(...cleanKids(
         ...prominent.map(noticeText), growthBatteryLine(summary),
         summary.timeLine && h('p', { class: 'j4-caption', 'data-time-reward': 'true' }, summary.timeLine),
@@ -1184,14 +1237,13 @@ function growthCard(run, ctx, signal, share, pauseMap) {
         summary.exclusionLine && h('p', { class: 'j4-caption' }, summary.exclusionLine),
         summary.stage ? note(summary.stage) : h('span', { hidden: true }),
         badge([icon('sweat'), `땀방울 +${summary.sweat}`], 'accent'),
-        ctx.giftCard?.({ weekFull: Boolean(result.giftWeekFull) }) ?? null,
+        gift({ weekFull: Boolean(result.giftWeekFull) }),
         ctx.pets?.card?.() ?? null,   // 첫 주 만남: 돌아오는 길에 친구가 기다려요(7차)
-          // 완주 선물을 결과 화면에서 건네받는다(개발 5차 라)
-        grow,
+        certify, grow,
         ...summary.notices.filter(({ level }) => level === 1).map(noticeText)));
       pauseMap?.();
       const meeting = !firstGoalBefore && ctx.store.get('goals')?.firstMetWeek && result.petQueue?.find(entry => entry.kind === 'basic');
-      showGrowthMoment({ ctx, result, summary, runId: run.id, signal, returnFocus: grow, onClose: () => {
+      showGrowthMoment({ ctx, result, summary, runId: run.id, distanceM: run.distanceM, signal, returnFocus: certify, onClose: () => {
         if (meeting && ctx.pets?.queue().some(entry => entry.key === meeting.key)) ctx.pets.openMeet(meeting);
       } });
     } catch {
@@ -1208,19 +1260,29 @@ function growthCard(run, ctx, signal, share, pauseMap) {
   }, 'primary lg block');
   const error = h('p', { class: 'j4-caption', role: 'status' });
   if (isSampleRun(run)) content.append(badge('견본'), h('p', { class: 'j4-caption' }, '성장에는 반영하지 않아요. 내 달리기로 해 보세요.'));
+  else if (growthCategory(run, ctx.store.get('settings')) === 'short') {
+    content.append(h('p', { class: 'j4-caption' }, TRACK.shortNoGrowth));
+  } else if (isPastRun(run)) showBaseline();
   else if (run.applied) alreadyApplied();
-  // 가입 전 기록: 성장에 넣지 않고 내 평소 달리기를 아는 데만 쓴다(2026-11-22)
-  else if (run.past) content.append(h('p', {}, '가입 전 기록이에요.'), h('p', { class: 'j4-caption' }, '평소 수준을 아는 데만 써요.'));
-  else content.append(h('p', { class: 'j4-caption' }, TRACK.growthReady), apply, error);
-  return card(h('h2', { class: 'rn-h3' }, '오늘의 성장'), content);
+  else {
+    const day = recordDay(run);
+    const [, month, date] = day?.split('-') ?? [];
+    const when = day === kstDay(new Date()) ? TRACK.today : day ? TRACK.runDate(Number(month), Number(date)) : dateText(run);
+    const log = TRACK.growthRun(when, formatKm(run.distanceM), recordDuration(runTiming(run, ctx.store.get('settings')).movingSec));
+    content.append(h('p', {}, log), h('p', { class: 'j4-caption' }, TRACK.growthReady), apply, error);
+  }
+  return card(title, content);
 }
 
 function otherRuns(runs, run, ctx) {
   if (!runs.length) return null;
+  const settings = ctx.store.get('settings');
   return section('다른 기록', card(h('ul', { class: 'j4-other' }, runs.slice(0, 5).map(record => {
+    const distanceM = runDisplayDistanceM(record, displayRunTiming(record, ctx.store));
+    const distance = distanceM < 1000 && isTooShortRun(record, settings) ? `${Math.round(distanceM)} m` : `${formatKm(distanceM)} km`;
     const item = button([
       h('span', {}, h('b', {}, record.title || '달리기 기록'), h('small', {}, dateText(record)), isSampleRun(record) ? badge('견본') : null),
-      h('span', { class: 'rn-num' }, `${formatKm(record.distanceM)} km`),
+      h('span', { class: 'rn-num' }, distance),
     ], () => ctx.navigate('run', { runId: record.id }), 'block');
     if (run.id === record.id) item.setAttribute('aria-current', 'true');
     return h('li', {}, item);
@@ -1244,36 +1306,67 @@ function runScreen(ctx, signal, runs, run, prepared, isSampleRoute) {
   if (!run) return h('div', { class: 'j4-page j4-stack' }, top, start);
 
   const hasRoute = prepared.ok && prepared.totalM > 0;
-  const hideEnds = ctx.store.get('settings')?.hideRouteEnds !== false;
-  const stats = isSampleRoute ? computeStats(prepared) : hasRoute ? runStats(run, prepared) : null;
+  const settings = ctx.store.get('settings');
+  const hideEnds = settings?.hideRouteEnds !== false;
+  const timing = displayRunTiming(run, ctx.store);
+  const displayRoute = timing.fastSegments?.length ? prepared : movingRoute(run, prepared, timing);
+  const distanceRoute = runDistanceRoute(run, timing, prepared);
+  const distanceM = runDisplayDistanceM(run, timing, distanceRoute);
+  const splitRoute = distanceRoute === prepared && !timing.fastSegments?.length ? displayRoute : movingRoute(run, distanceRoute, timing);
+  const stats = isSampleRoute ? computeStats(prepared) : hasRoute ? runStats(distanceRoute, timing, splitRoute, distanceM) : null;
   const share = () => ctx.navigate('share', { runId: run.id });
-  const waiting = isWaitingRun(run);
-  const shareButton = button([icon('camera'), '인증 만들기'], share, 'lg block');
+  const waiting = isWaitingRun(run, settings);
+  const shareButton = button([icon('camera'), TRACK.shareRun], share, 'lg block');
   const mapRoutes = hasRoute ? runMapRoutes(run, prepared, hideEnds) : null;
   const moment = stats ? savedScene(run, prepared, stats, ctx.store, mapRoutes.shared).scene : null;
-  const scene = mapRoutes
-    ? todayMap(mapRoutes, ctx, signal, () => runMapPolicy(ctx, run), hideEnds, moment, isSampleRoute ? prepared : null,
-      !isSampleRoute && Number.isFinite(prepared.durationSec) && prepared.durationSec > 0 ? prepared : null) : null;
+  const mapSlot = mapRoutes && h('div', { style: { display: 'contents' } });
+  const mapTools = mapRoutes && h('div', { style: { display: 'contents' } });
+  let scene, sceneLifetime;
+  const syncScene = () => {
+    if (!mapRoutes || signal.aborted) return;
+    if (liveRun.active) {
+      if (!scene) return;
+      sceneLifetime?.abort();
+      sceneLifetime = scene = null;
+      mapSlot.replaceChildren();
+      mapTools.replaceChildren();
+    } else if (!scene) {
+      sceneLifetime = new AbortController();
+      scene = todayMap(mapRoutes, ctx, sceneLifetime.signal, () => runMapPolicy(ctx, run), hideEnds, moment,
+        isSampleRoute ? prepared : null, !isSampleRoute && prepared.durationSec > 0 ? displayRoute : null);
+      mapSlot.replaceChildren(scene.mapSlot);
+      mapTools.replaceChildren(scene.tools);
+    }
+  };
+  const unwatchScene = trackRecorder(ctx).onUpdate(syncScene);
+  signal.addEventListener('abort', () => { unwatchScene(); sceneLifetime?.abort(); }, { once: true });
+  syncScene();
   const notice = importNotices.get(ctx.store);
   importNotices.delete(ctx.store);
   const finishedNotices = notice?.id === run.id && notice.notices?.length ? recordingNoticeStrip(signal) : null;
   finishedNotices?.show(notice.notices);
 
-  const record = runRecord(run, stats);
-  const growth = growthCard(run, ctx, signal, shareButton, scene?.pause);
+  const deleteButton = button(RUN_DELETE.open, () => {
+    const close = confirmRunDeletion(ctx, run.id, () => ctx.navigate('run', {}, { replace: true }));
+    signal.addEventListener('abort', close, { once: true });
+  }, 'sm');
+  deleteButton.setAttribute('aria-haspopup', 'dialog');
+  const record = runRecord(run, stats, timing, distanceM, isTooShortRun(run, settings));
+  const growth = growthCard(run, ctx, signal, share, () => scene?.pause());
   const training = h('div', { class: 'j4-page' },
     waiting ? h('div', { class: 'j4-run-body j4-growth-ready' }, growth) : null,
     h('h2', { class: 'rn-h3 j4-training-title' }, '오늘의 훈련'),
-    scene?.mapSlot,
-    h('div', { class: `j4-run-body j4-stack${scene ? ' has-map' : ''}` },
+    mapSlot,
+    h('div', { class: `j4-run-body j4-stack${mapRoutes ? ' has-map' : ''}` },
       isSampleRoute && h('p', { class: 'j4-actions j4-caption' }, badge('견본 길'), sampleRouteNotice),
       finishedNotices?.element, record.metrics,
       notice?.id === run.id && notice.message && h('div', { role: 'status' }, note(notice.message)),
-      scene?.tools,
+      mapTools,
       record.pace,
       waiting ? null : growth,
       shareButton,
-      otherRuns(runs, run, ctx)));
+      otherRuns(runs, run, ctx),
+      deleteButton));
   return h('div', { class: 'j4-page j4-stack' }, top, waiting && ctx.params?.runId ? [training, start] : [start, training]);
 }
 
@@ -1330,9 +1423,20 @@ async function readSharePhoto(file) {
 // 앱을 열어 둔 동안 기록마다 제목과 사진을 기억한다.
 const shareDrafts = new Map();
 
+function shareBack(ctx, run) {
+  const previous = ctx.previousHash?.split('?')[0].replace(/^#\/?/, '');
+  const canGoBack = ctx.back && previous && previous !== 'share';
+  const from = canGoBack ? previous : ctx.params?.from === 'records' ? 'records' : 'run';
+  const label = from === 'records' ? SHARE.closeRecords : from === 'run' ? SHARE.closeRun : SHARE.closePrevious;
+  return actionIcon('back', label, () => {
+    if (canGoBack) ctx.back();
+    else ctx.navigate(from, from === 'run' ? { runId: run.id } : {}, { replace: true });
+  });
+}
+
 function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) {
   const draft = shareDrafts.get(run.id);
-  const back = actionIcon('back', '오늘의 훈련으로', () => ctx.navigate('run', { runId: run.id }));
+  const back = shareBack(ctx, run);
   const hasRoute = prepared.ok && prepared.totalM > 0;
   const defaultHideEnds = ctx.store.get('settings')?.hideRouteEnds !== false;
   const mapPlan = hasRoute ? runMapRoutes(run, prepared, defaultHideEnds) : null;
@@ -1392,14 +1496,21 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   const cancel = button('취소', () => stopExport('만들기를 취소했어요.'));
   const workingSprite = h('div', { class: 'j4-working-sprite', 'aria-hidden': 'true' });
   const working = h('div', { class: 'j4-row j4-working', hidden: true }, workingSprite, progress, percent, cancel);
-  const message = h('p', { class: 'j4-caption', role: 'status' });
+  const message = h('p', { role: 'status' });
+  let savedForShare = null;
+  const shareSaved = button('공유하기', () => {
+    if (savedForShare) useFile('share', savedForShare);
+  }, 'sm');
+  shareSaved.hidden = true;
+  const messageRow = h('div', { class: 'j4-share-message' }, message, shareSaved);
   const result = h('div', { class: 'j4-result' });
-  const save = button([icon('download'), '저장'], () => useFile('save'), 'lg');
+  const saveLabel = h('span', {}, '저장');
+  const save = button([icon('download'), saveLabel], () => useFile('save'), 'lg');
   const share = button([icon('share'), '공유하기'], () => useFile('share'), 'primary lg');
 
   const runs = ctx.store.get('runs');
   const thisWeekNth = weekNth(runs, run);
-  const runNth = runOrdinal(runs, run.id);
+  const runNth = runOrdinal(runs, run.id, ctx.store.get('profile')?.joinedAt);
   const who = updateSavedLook(ctx.store, run) ?? runnerLook(ctx);
   const originalStyle = ctx.store.get('settings')?.shareStyle ?? {};
   const autoTitle = automaticTitle(run);
@@ -1410,6 +1521,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   const monthPrefix = SHARE.templates.find(item => item.id === 'month').filePrefix;
   const ownMonth = monthForRun(ctx.store, run);
   const openedAt = new Date();
+  const ownWeek = weekForRun(ctx.store, run, openedAt);
   const suggestions = shareSuggestions(ctx.store, run, stack, openedAt);
   const dismissedSuggestions = new Set();
   let shareStyle = originalStyle;
@@ -1424,15 +1536,16 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   let frozen;
   let spriteReady = false;
   let sampleMapPending = false;
-  let sharing = false;
+  let fileAction;
   let destination = 'story';
   let proofDestination = 'feed';
   let proofReturnFormat = null;
   let panelChoice = null;
+  let boardRequest = ctx.params?.board;
   let weekRun = run;
   let weekPrepared;
   let weekRoute;
-  let weekSummary;
+  let weekSummary = ownWeek;
   let monthRun = run;
   let monthSummary = ownMonth;
   let checkedRoute;
@@ -1450,7 +1563,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   let skins = resolveSkins(ctx.store.get('skins'), inventory);
 
   const activeDestination = () => proofReturnFormat !== null ? proofDestination : destination;
-  const availablePanels = () => sharePanels({ route, photo, monthSummary: ownMonth, stack });
+  const availablePanels = () => sharePanels({ route, photo, weekSummary: ownWeek, monthSummary: ownMonth, stack });
   const previousWeek = () => editPanel() === 'week' && weekRun.id !== run.id;
   const proofPace = () => shareStyle.proofPace ?? true;
   const stackRunner = () => stackWho ? mapState.stackRunner : mapState.sprite;
@@ -1471,7 +1584,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
       options: { showPlace: !hideNames.input.checked },
       reducedMotion: reducedMotion(),
       title: title.value, hideTitle: hideTitle.input.checked, photo, template,
-      edit, weekRun, weekSummary: template === 'week' ? (weekSummary ??= weekForRun(ctx.store, weekRun)) : null,
+      edit, weekRun, weekSummary: template === 'week' ? weekSummary : null,
       monthSummary: template === 'month' ? monthSummary : null,
       stack: template === 'then-now' ? stack : null,
       stickerTone: stickerTone(shareStyle.stickerTone),
@@ -1481,7 +1594,9 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   function selectedTemplate() {
     if (proofReturnFormat !== null) return 'proof';
     if (availablePanels().includes(panelChoice)) return panelChoice;
-    return pickTemplate({ photo: panelChoice ? null : photo, route, remembered: shareStyle.template, monthSummary: ownMonth, stack });
+    return pickTemplate({ photo: panelChoice || boardRequest !== undefined ? null : photo, route,
+      remembered: boardRequest === undefined ? shareStyle.template : null,
+      weekSummary: ownWeek, monthSummary: ownMonth, stack });
   }
 
   function editPanel() {
@@ -1557,6 +1672,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     photo?.close?.();
     photo = image;
     panelChoice = null;
+    boardRequest = undefined;
     proofReturnFormat = null;
     changed();
   }
@@ -1588,12 +1704,13 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     const source = template === 'month' ? monthRun : template === 'week' ? weekRun : run;
     if (selectedTemplate() === template && source === record) return;
     panelChoice = template;
+    boardRequest = undefined;
     proofReturnFormat = null;
     if (template === 'week') {
       weekRun = record;
       weekPrepared = record.id === run.id ? null : prepareRoute(record.route);
       updateWeekRoute();
-      weekSummary = undefined;
+      weekSummary = record === run ? ownWeek : weekForRun(ctx.store, record, openedAt);
     }
     if (template === 'month') {
       monthRun = record;
@@ -1606,14 +1723,13 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   }
 
   const panelNames = Object.fromEntries(SHARE.templates.map(({ id, name }) => [id, name]));
-  const panelName = h('span', { 'aria-live': 'polite' });
-  const panelDots = ['photo', ...SHARE_PANELS].map(key => {
-    const control = h('button', { type: 'button', 'aria-label': panelNames[key], onclick: () => selectPanel(key) });
+  const panelChips = ['photo', ...SHARE_PANELS, 'proof'].map(key => {
+    const control = editChip(panelNames[key], () => selectPanel(key));
+    control.dataset.board = key;
     return { key, control };
   });
-  const panelIndicators = h('div', { class: 'j4-panel-dots', role: 'group', 'aria-label': SHARE.preview },
-    panelDots.map(({ control }) => control));
-  const panelRail = h('div', { class: 'j4-panel-rail' }, panelIndicators, panelName);
+  const panelRail = h('div', { class: 'j4-panel-rail', role: 'group', 'aria-label': SHARE.boardLabel },
+    panelChips.map(({ control }) => control));
   const templateChips = SHARE_PANELS.map(key => {
     const label = panelNames[key];
     const chip = editChip(label, () => {
@@ -1797,7 +1913,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   }
 
   function startDrag(event) {
-    if (event.button !== 0 || job || sharing || !previewDesign) return;
+    if (event.button !== 0 || job || fileAction || !previewDesign) return;
     const point = pointerPoint(event);
     if (!gesture) {
       if (swipe) {
@@ -1950,13 +2066,21 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     const canUseRoute = routePanelAvailable(route);
     canvas.hidden = canvasWrap.hidden = sticker;
     stickerPreviews.hidden = !sticker;
-    panelRail.hidden = sticker;
-    panelIndicators.hidden = proof;
-    if (panelName.textContent !== panelNames[template]) panelName.textContent = panelNames[template];
-    const panels = availablePanels();
-    for (const { key, control } of panelDots) {
-      control.hidden = proof || !panels.includes(key);
-      control.setAttribute('aria-pressed', String(key === template));
+    const available = availablePanels();
+    panelRail.hidden = available.length + Number(proof) < 2;
+    for (const { key, control } of panelChips) {
+      const active = key === template;
+      const pressed = String(active);
+      control.hidden = key === 'proof' ? !proof : !available.includes(key);
+      if (control.getAttribute('aria-pressed') === pressed) continue;
+      control.setAttribute('aria-pressed', pressed);
+      if (active && !panelRail.hidden) queueMicrotask(() => {
+        if (signal.aborted || selectedTemplate() !== key) return;
+        const rail = panelRail.getBoundingClientRect();
+        const chip = control.getBoundingClientRect();
+        if (chip.right > rail.right) panelRail.scrollLeft += chip.right - rail.right;
+        else if (chip.left < rail.left) panelRail.scrollLeft -= rail.left - chip.left;
+      });
     }
     ratioTools.hidden = sticker && !monthly;
     photoButton.hidden = sticker;
@@ -1966,7 +2090,8 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     if (medalMark) medalMark.row.hidden = monthly;
     for (const [i, control] of suggestionButtons.entries()) {
       const { template: offered, run: source } = suggestions[i];
-      const alreadyOpen = offered === template && (offered !== 'month' || source.id === monthRun.id);
+      const activeRun = offered === 'month' ? monthRun : offered === 'week' ? weekRun : run;
+      const alreadyOpen = offered === template && source.id === activeRun.id;
       control.hidden = suggestOff.input.checked || alreadyOpen || dismissedSuggestions.has(offered);
     }
     replay.hidden = format === 'png' || sticker || reducedMotion();
@@ -1976,7 +2101,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     proofButton.setAttribute('aria-pressed', String(proof));
     for (const chip of templateChips) {
       const key = chip.dataset.template;
-      chip.hidden = key === 'photo' && !photo;
+      chip.hidden = key !== 'route' && !available.includes(key);
       chip.setAttribute('aria-pressed', String(key === template));
       if (key === 'route') chip.setAttribute('aria-disabled', String(!canUseRoute));
     }
@@ -2063,10 +2188,11 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
         : radius > 0 ? '출발·도착 근처 ' + radius + 'm를 가렸어요' : '출발·도착이 보여요';
   }
 
-  function routeChanged() {
+  function routeChanged({ opening = false } = {}) {
     mapRequest?.abort();
     confirmed.checked = false;
     route = hasRoute ? shareRoute(run, prepared, privacyOptions(forceHide)) : null;
+    if (opening) panelChoice = panelForBoard(boardRequest, availablePanels());
     updateWeekRoute();
     previewMapMessage.textContent = '';
     const canPlay = Boolean(route?.pts.length);
@@ -2100,8 +2226,13 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   function refreshActions() {
     const mapPending = ['route', 'proof'].includes(editPanel()) && sampleMapPending;
     const missingStackRunner = editPanel() === 'then-now' && !currentEdit().value.runnerHidden && !usableImage(stackRunner());
-    stackError.hidden = !spriteReady || !missingStackRunner;
-    save.disabled = share.disabled = Boolean(gesture) || missingStackRunner || !exportReady({ spriteReady, mapPending, job, sharing });
+    const error = spriteReady && missingStackRunner ? SHARE.stackRunnerError : '';
+    if (stackError.textContent !== error) stackError.textContent = error;
+    stackError.hidden = !error;
+    save.disabled = share.disabled = shareSaved.disabled = Boolean(gesture) || missingStackRunner
+      || !exportReady({ spriteReady, mapPending, job, sharing: fileAction });
+    const label = fileAction === 'save' ? SHARE.saving : '저장';
+    if (saveLabel.textContent !== label) saveLabel.textContent = label;
     watchRunner();
   }
 
@@ -2130,7 +2261,9 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     showMessage(text);
   }
 
-  function showMessage(text = '') {
+  function showMessage(text = '', ready = null) {
+    savedForShare = ready;
+    shareSaved.hidden = !ready;
     message.textContent = text || (format === 'sticker' ? SHARE.stickerShareHint : '');
   }
 
@@ -2217,7 +2350,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     } catch (error) {
       if (job === controller) {
         const aborted = error.name === 'AbortError';
-        stopExport(aborted ? '만들기를 취소했어요.' : key === 'video' ? CERT_EXPORT.videoFailed
+        stopExport(aborted ? '만들기를 취소했어요.' : error.message === SHARE.fontError ? SHARE.fontError : key === 'video' ? CERT_EXPORT.videoFailed
           : key === 'gif' && /GIF/.test(error.message ?? '') ? 'GIF를 만들지 못했어요. 그림이나 영상으로 저장해 주세요.' : error.message);
         if (!aborted && key === 'video') {
           result.replaceChildren(button(CERT_EXPORT.gif, () => gifChip.click(), 'block'));
@@ -2244,60 +2377,46 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     }
   }
 
-  async function useFile(action) {
+  async function useFile(action, previousFile) {
     if (save.disabled || signal.aborted) return;
-    try {
-      if (!(await ensurePermission(ctx, 'photo', { signal }))) return;
-    } catch {
-      if (!signal.aborted) showMessage('인증을 내보내지 못했어요. 다시 시도해 주세요.');
-      return;
-    }
-    if (signal.aborted || save.disabled) return;
     const key = format;
-    // 이미 만든 파일은 누른 동작 안에서 바로 공유할 수 있다.
-    const ready = saved.get(key) ?? await create(key);
-    if (!ready || signal.aborted || saved.get(key) !== ready || format !== key) return;
-    const current = () => !signal.aborted && saved.get(key) === ready && format === key;
-    const { file, kind, url, copy } = ready;
-    if (action === 'save') {
-      if (native.isNative()) {
-        sharing = true;
-        refreshActions();
-        try {
-          const saving = await native.saveFile(file, copy);
-          if (!current()) return;
-          showMessage(saving?.ok ? saving.hint
-            : saving ? '저장하지 않았어요. 저장하려면 다시 눌러 주세요.' : '파일을 저장하지 못했어요.');
-          if (!saving?.ok) return;
-        } finally {
-          sharing = false;
-          refreshActions();
-        }
-      } else {
-        const link = h('a', { href: url, download: file.name });
-        document.body.append(link);
-        link.click();
-        link.remove();
-        showMessage(CERT_EXPORT.downloaded);
-      }
-      recordExport(key, 'save');
-      return;
-    }
-    const shared = [file];
-    if (!native.isNative() && canShareFiles(navigator, shared) && navigator.userActivation?.isActive === false) {
-      showMessage(SHARE.made[key] + '. 공유하기를 한 번 더 눌러 주세요.');
-      return;
-    }
-    sharing = true;
+    let ready = previousFile ?? saved.get(key);
+    const current = () => !signal.aborted && format === key && saved.get(key) === ready;
+    fileAction = action;
     refreshActions();
     try {
+      // 이미 만든 파일은 누른 동작 안에서 바로 공유할 수 있다.
+      ready ??= await create(key);
+      if (!ready || !current()) return;
+      const { file, copy } = ready;
+      const onPhone = native.isNative();
+      if (action === 'save') {
+        // 갤러리, 공유 창, 웹 내려받기는 따로 권한을 묻지 않는다.
+        const outcome = onPhone ? await native.saveFile(file, copy)
+          : { method: 'download', ok: downloadFiles([file]), hint: SHARE.savedToDevice };
+        if (outcome?.ok && outcome.method !== 'share') {
+          recordExport(key, 'save');
+          if (current()) showMessage(outcome.hint, ready);
+        } else if (current()) {
+          showMessage(outcome?.ok ? outcome.hint : outcome?.method === 'share'
+            ? '저장하지 않았어요. 저장하려면 다시 눌러 주세요.' : '파일을 저장하지 못했어요.');
+        }
+        return;
+      }
+      const shared = [file];
+      if (!onPhone && canShareFiles(navigator, shared) && navigator.userActivation?.isActive === false) {
+        showMessage(SHARE.made[key] + '. 공유하기를 한 번 더 눌러 주세요.');
+        return;
+      }
       const outcome = await shareFiles(shared, copy);
       if (outcome.ok) recordExport(key, 'share');
       if (!current()) return;
       if (outcome.ok) showMessage(outcome.method === 'share' ? voice('shareDone') : CERT_EXPORT.downloadInstead);
       else showMessage(outcome.method === 'share' ? '공유를 취소했어요.' : '파일을 공유하지 못했어요.');
+    } catch {
+      if (current()) showMessage(action === 'save' ? '파일을 저장하지 못했어요.' : '파일을 공유하지 못했어요.');
     } finally {
-      sharing = false;
+      fileAction = undefined;
       refreshActions();
     }
   }
@@ -2453,7 +2572,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   }
   const hasLockedSkin = [...FRAMES, ...MAP_THEMES].some(item => !item.owned && !item.reward && !owned.has(item.id));
   const numberControls = numbersGroup();
-  const stackError = h('p', { class: 'j4-caption', role: 'status', hidden: true }, SHARE.stackRunnerError);
+  const stackError = h('p', { class: 'j4-caption', role: 'status', hidden: true });
   const mapThemeTools = skinGroup('지도 테마', MAP_THEMES, 'theme');
   const controls = h('details', { class: 'j4-share-more' },
     h('summary', {}, SHARE.more),
@@ -2488,7 +2607,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && job) stopExport('화면을 벗어나 만들기를 멈췄어요.');
   }, { signal });
-  routeChanged();
+  routeChanged({ opening: true });
   loadShareFonts().then(() => {
     if (!signal.aborted) playback.redraw();
   }).catch(() => { /* 글꼴을 받기 전 미리보기에는 기기 글꼴을 쓴다. */ });
@@ -2522,7 +2641,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     if (!frozen) playback.redraw();
   });
 
-  const actions = h('div', { class: 'j4-share-footer' }, working, message,
+  const actions = h('div', { class: 'j4-share-footer' }, working, messageRow,
     h('div', { class: 'rn-cta rn-cta--row' }, save, share));
   const preview = h('section', { class: 'j4-preview', 'aria-label': SHARE.preview },
     privacyLink, suggestionButtons,
@@ -2570,8 +2689,8 @@ export function mount(container, ctx) {
       if (actions) (container.closest('.rn-device') ?? view).append(actions);
     }
 
-    if (isSampleRouteCandidate(run)) {
-      const top = leave ? heading('인증 만들기', actionIcon('back', '오늘의 훈련으로', () => ctx.navigate('run', { runId: run.id })))
+    if (isSampleRouteCandidate(run) && !liveRun?.active) {
+      const top = leave ? heading('인증 만들기', shareBack(ctx, run))
         : runHeading(ctx);
       view = h('div', { class: 'j4-page j4-stack' }, top,
         h('p', { class: 'j4-caption', role: 'status' }, '견본 길을 불러오는 중이에요.'));

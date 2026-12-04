@@ -1,5 +1,8 @@
 import { GROWTH } from '../../copy/ko.js';
 import { noticeText } from '../../copy/engine-text.js';
+import { engineOptions, growthInputs, runHistoryForGrowth } from '../../core/growth-profile.js';
+import { startedBeforeJoin } from '../../core/past-runs.js';
+import { growthRun } from '../../core/run-growth-replay.js';
 
 const BLOCKED_TEXT = /상점|결제|구매|충전|유료|할인|구독|판매|장바구니|측정|부상\s*위험|근력/;
 const CAP_CODES = ['day-cap', 'stat-cap', 'growth-enough'];
@@ -35,7 +38,10 @@ export function selectNotices(items, settings) {
 
 export function checkRunQuietly(ctx, run, recentRuns, options) {
   try {
-    return ctx.engine?.checkRun?.(run, recentRuns, ...(options ? [options] : []));
+    const profile = ctx.store?.get('profile');
+    if (run.past || startedBeforeJoin(run, profile?.joinedAt)) return undefined;
+    const input = growthInputs(ctx.store ? runHistoryForGrowth(ctx.store, recentRuns) : recentRuns, { ...engineOptions(profile), ...options }, run);
+    return ctx.engine?.checkRun?.(growthRun(run), input.runs, input.options);
   } catch {
     return undefined;
   }

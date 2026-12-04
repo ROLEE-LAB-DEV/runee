@@ -1,10 +1,17 @@
 ﻿import { localIsoTime, makeRunId, prepareRoute } from './geo.js';
-import { GAP_MS, MAX_ACCURACY_M, MIN_GAP_MS, processTrack } from './track.js';
+import { fastTrackPoints, GAP_MS, MAX_ACCURACY_M, MIN_GAP_MS, processTrack } from './track.js';
+import { FAST_MIN_SEC, FAST_PROMPT_SEC, FAST_RULE, scanFastSegments } from './fast-segments.js';
+import { fastSpeedLimit } from '../../core/fast-baseline.js';
 import { checkRunQuietly, selectNotices } from './notices.js';
 import { track as trackCopy } from '../../copy/track.js';
+import { LIVE_RUN } from '../../copy/live-run.js';
+import { kmVibrationEnabled } from './live-metrics.js';
+import { joinStops, LONG_STOP_PROMPT_SEC, movingSeconds, NO_FIX_SEC, scanStops, STOP_WINDOW_SEC, stopsThrough, trustedStops } from './auto-pause.js';
 
 const HIDDEN_WARNING = '화면을 끄거나 다른 앱으로 가면 위치 기록이 멈출 수 있어요.';
 const CHECK_EVERY_MS = 60_000;
+const LONG_STOP_ANSWERED_KEY = 'runee.longStopAnswered';
+const FAST_PROMPT_SHOWN_KEY = 'runee.fastPromptShown';
 
 export function createRecorder({
   geo = globalThis.navigator?.geolocation,
@@ -13,8 +20,10 @@ export function createRecorder({
   visibility = globalThis.document,
   ctx,
   timers = globalThis,
+  storage,
 } = {}) {
-  const state = { status: 'idle', points: [], durationSec: 0, distanceM: 0, warning: null, error: null };
+  const state = { status: 'idle', points: [], durationSec: 0, elapsedSec: 0, stoppedSec: 0, autoPaused: false,
+    autoPausePending: false, distanceM: 0, warning: null, error: null };
   const listeners = new Set();
   let elapsedMs = 0;
   let activeSince = 0;
@@ -27,23 +36,103 @@ export function createRecorder({
   let startMs = 0;
   let breakPending = false;
   let checkTimer;
+  let pendingTimer;
+  let promptTimer;
+  let answeredPrompt;
+  let fastPromptShown;
+  let fastLimit;
+  let fastScan = scanFastSegments([]);
+  let autoPause;
+  let stopScan;
+  let resumedAt;
   let nextCheckAt = CHECK_EVERY_MS;
   const seen = new Set();
 
 
   const hasPoints = () => Boolean(raw.length || state.points.length);
+  const autoPauseEnabled = () => ctx?.store.get('settings')?.autoPause !== false;
   const elapsed = () => (elapsedMs + (state.status === 'recording' ? Math.max(0, now() - activeSince) : 0)) / 1000;
 
-  function publish() {
-    state.durationSec = elapsed();
+  function timing() {
+    const elapsedSec = elapsed();
+    const through = breakPending ? resumedAt ?? elapsedSec : elapsedSec;
+    const autoPauses = autoPause ? trustedStops(stopsThrough(stopScan, through), elapsedSec, state.points) : undefined;
+    const stops = joinStops([...(autoPauses ?? []), ...fastScan.segments], elapsedSec);
+    return { elapsedSec, durationSec: movingSeconds(elapsedSec, stops), ...(autoPauses && { autoPauses }), fastScan, stops };
+  }
+
+  function rememberPrompt() {
+    answeredPrompt = true;
+    state.longStopPrompt = false;
+    try { (storage ?? globalThis.localStorage)?.setItem(LONG_STOP_ANSWERED_KEY, state.id); } catch { /* 이 기록의 상태는 메모리에도 남는다. */ }
+  }
+
+  function resetPrompt() {
+    answeredPrompt = false;
+    state.longStopPrompt = false;
+    state.fastPrompt = fastPromptShown = false;
+    try {
+      const saved = storage ?? globalThis.localStorage;
+      answeredPrompt = Boolean(state.id && saved?.getItem(LONG_STOP_ANSWERED_KEY) === state.id);
+      fastPromptShown = Boolean(state.id && saved?.getItem(FAST_PROMPT_SHOWN_KEY) === state.id);
+    } catch { /* 저장소를 쓸 수 없는 환경 */ }
+  }
+
+  function publish({ elapsedSec, durationSec, autoPauses, stops } = timing()) {
+    state.elapsedSec = elapsedSec;
+    state.stoppedSec = elapsedSec - movingSeconds(elapsedSec, autoPauses ?? []);
+    const tracking = autoPause && state.status === 'recording' && !breakPending;
+    const sinceFix = elapsedSec - (state.points.at(-1)?.t ?? elapsedSec);
+    const openStop = tracking && stopScan.from !== null && autoPauses?.at(-1);
+    state.autoPaused = Boolean(openStop && openStop.to === elapsedSec);
+    state.autoPausePending = Boolean(tracking && stopScan.from === null && stopScan.pending && sinceFix < NO_FIX_SEC);
+    timers.clearTimeout(promptTimer);
+    if (!answeredPrompt && state.autoPaused) {
+      const until = openStop.from + LONG_STOP_PROMPT_SEC - elapsedSec;
+      if (until <= 0) state.longStopPrompt = true;
+      else promptTimer = timers.setTimeout(() => publish(), until * 1000);
+    } else if (state.longStopPrompt && (tracking || !autoPause)) rememberPrompt();
+    const lastFix = raw.at(-1);
+    const fastFixAgeMs = lastFix ? now() - lastFix.ts : Infinity;
+    state.fastPending = state.status === 'recording' && !breakPending && fastScan.pending && fastFixAgeMs < NO_FIX_SEC * 1000;
+    state.fastMoving = state.fastPending && fastScan.open !== null;
+    timers.clearTimeout(pendingTimer);
+    const pendingMs = Math.min(state.autoPausePending ? (NO_FIX_SEC - sinceFix) * 1000 : Infinity,
+      state.fastPending ? NO_FIX_SEC * 1000 - fastFixAgeMs : Infinity);
+    if (Number.isFinite(pendingMs)) pendingTimer = timers.setTimeout(() => publish(), pendingMs);
+    if (!state.fastMoving) state.fastPrompt = false;
+    else if (!fastPromptShown && fastScan.segments.at(-1).to - fastScan.open >= FAST_PROMPT_SEC) {
+      fastPromptShown = state.fastPrompt = true;
+      try { (storage ?? globalThis.localStorage)?.setItem(FAST_PROMPT_SHOWN_KEY, state.id); } catch { /* 이 기록의 상태는 메모리에 남는다. */ }
+    }
+    if (state.fastMoving) {
+      const lastObservedSec = fastScan.segments.at(-1).to;
+      durationSec -= Math.max(0, elapsedSec - Math.max(lastObservedSec, autoPauses?.at(-1)?.to ?? 0));
+    }
+    const route = state.points.length >= 2 ? prepareRoute(state.points, { stops }) : null;
+    state.distanceM = route?.ok ? route.totalM : 0;
+    // 짧은 경계 오차는 시계를 되감지 않는다. 뒤늦게 이동 증거를 찾아 긴 멈춤을 빼면 화면도 고친다.
+    if (!state.autoPausePending) {
+      state.durationSec = state.durationSec - durationSec >= STOP_WINDOW_SEC
+        ? durationSec : Math.max(state.durationSec, durationSec);
+    }
     for (const listener of listeners) listener(state);
+  }
+
+  function resetTiming() {
+    autoPause = autoPauseEnabled();
+    stopScan = scanStops([]);
+    fastScan = scanFastSegments([]);
+    resumedAt = undefined;
+    state.durationSec = 0;
   }
 
   function checkNotices() {
     const time = now();
+    const { durationSec, elapsedSec, autoPauses } = timing();
     const run = {
-      id: state.id, startedAt: state.startedAt, durationSec: elapsed(),
-      distanceM: state.distanceM, route: state.points.slice(), source: 'gps',
+      id: state.id, startedAt: state.startedAt, durationSec, elapsedSec, autoPauses, fastRule: FAST_RULE,
+      fastSegments: fastScan.segments, distanceM: state.distanceM, route: state.points.slice(), source: 'gps',
     };
     const result = checkRunQuietly(ctx, run, ctx.store.get('runs') ?? [], { now: new Date(time).toISOString() });
     return selectNotices(result?.notices, ctx.store.get('settings')).filter(({ code }) => {
@@ -96,17 +185,19 @@ export function createRecorder({
       publish();
     } else {
       void requestLock();
+      publish();
     }
   }
 
-  // 위치 원본 점 → 규칙(run/lib/track.js)을 지난 점. 화면 거리·저장 거리·인증 지도가 모두 이 점들과 prepareRoute 거리를 쓴다.
+  // 지도는 기존 점을 쓰고, 빠른 이동은 8 m/s 필터를 거치기 전 위치에서 찾는다.
   function recompute() {
-    const out = processTrack(raw, { pauses, startTs: startMs });
+    autoPause = autoPauseEnabled();
+    const out = processTrack(raw, { pauses, startTs: startMs, keepPauseBreak: autoPause });
+    if (autoPause) stopScan = scanStops(out.points);
+    fastScan = scanFastSegments(fastTrackPoints(raw, startMs, pauses), fastLimit);
     state.points = out.points;
     state.estimatedM = out.estimatedM;
     state.rejected = out.rejected;
-    const route = out.points.length >= 2 ? prepareRoute(out.points) : null;
-    state.distanceM = route?.ok ? route.totalM : 0;
     state.signal = out.points.length ? 'tracking' : 'waiting';
   }
 
@@ -139,6 +230,8 @@ export function createRecorder({
 
   function stopWatching() {
     timers.clearTimeout(checkTimer);
+    timers.clearTimeout(pendingTimer);
+    timers.clearTimeout(promptTimer);
     watchGeneration++;
     if (watchId !== undefined) geo?.clearWatch?.(watchId);
     watchId = undefined;
@@ -156,7 +249,7 @@ export function createRecorder({
       stopWatching();
       state.status = 'error';
       if (hasPoints()) {
-        state.error = '위치 기록을 이어가지 못했어요. 종료를 눌러 지금까지 기록을 저장할 수 있어요.';
+        state.error = LIVE_RUN.saveError;
       } else if (error.code === 1) {
         state.error = '위치 권한이 꺼져 있어요. 브라우저 설정에서 위치를 허용해 주세요.';
       } else if (error.reason === 'unresolved') {
@@ -177,7 +270,8 @@ export function createRecorder({
       const id = geo.watchPosition(
         (position) => onPositions([position]),
         (error) => { if (generation === watchGeneration) positionFailed(error); },
-        { enableHighAccuracy: true, maximumAge: 0, runId: state.id, startedAt: state.startedAt, continueRun, onPositions },
+        { enableHighAccuracy: true, maximumAge: 0, runId: state.id, startedAt: state.startedAt, continueRun, onPositions,
+          kmVibrate: kmVibrationEnabled(ctx?.store.get('settings')) },
       );
       if (generation === watchGeneration) watchId = id;
       else geo.clearWatch?.(id);
@@ -190,9 +284,24 @@ export function createRecorder({
     else void requestLock();
   }
 
+  ctx?.store.subscribe?.('settings', () => {
+    if (!['recording', 'paused', 'error'].includes(state.status) || autoPause === autoPauseEnabled()) return;
+    recompute();
+    publish();
+  });
+
   return {
     state,
     get hasPoints() { return hasPoints(); },
+    dismissLongStopPrompt() {
+      if (!state.longStopPrompt) return;
+      rememberPrompt();
+      publish();
+    },
+    dismissFastPrompt() {
+      state.fastPrompt = false;
+      publish();
+    },
     start() {
       if (state.status === 'recording' || state.status === 'paused') return;
       if (state.status === 'error' && hasPoints()) return;
@@ -202,15 +311,18 @@ export function createRecorder({
       raw.length = 0; pauses.length = 0;
       startMs = now();
       breakPending = false;
+      resetTiming();
 
-      const startedAt = localIsoTime(now());
+      const startedAt = localIsoTime(startMs);
+      fastLimit = fastSpeedLimit(ctx?.store, startedAt);
       Object.assign(state, { points: [], distanceM: 0, estimatedM: 0, rejected: 0, signal: 'waiting', warning: null, error: null, notices: [],
         startedAt, id: makeRunId('gps', startedAt) });
+      resetPrompt();
       if (!geo?.watchPosition) {
         state.status = 'error';
         state.error = '이 브라우저에서는 위치를 기록할 수 없어요.';
       } else {
-        activeSince = now();
+        activeSince = startMs;
         state.status = 'recording';
         watch();
         scheduleCheck();
@@ -229,6 +341,7 @@ export function createRecorder({
       if (state.status !== 'paused') return;
       if (pauses.at(-1)) pauses.at(-1).to = now();
       breakPending = true;
+      resumedAt = elapsedMs / 1000;
       activeSince = now();
       state.status = 'recording';
       watch(true);
@@ -244,6 +357,7 @@ export function createRecorder({
      */
     restore({ id, startedAt, startTs, pointsRaw = [], events = [] }) {
       raw.length = 0; pauses.length = 0;
+      resetTiming();
       startMs = Number.isFinite(startTs) && startTs > 0 ? startTs : (pointsRaw[0]?.t ?? now());
       // 서비스가 적은 정지·재개 시각(end/pause → resume 짝)이 정지 구간이다. 마지막이 짝 없는 정지면 거기서 활동이 멈춘 것으로 본다.
       const closed = [];
@@ -270,6 +384,8 @@ export function createRecorder({
       elapsedMs = Math.max(0, endTs - startMs - closed.reduce((sum, p) => sum + Math.max(0, Math.min(p.to, endTs) - Math.min(p.from, endTs)), 0));
       pauses.push({ from: open ?? lastTs, to: now() });   // 앱이 다시 열려 이어 달리기를 누를 때까지가 정지 구간
       Object.assign(state, { id, startedAt, status: 'paused', warning: null, error: null, notices: [] });
+      fastLimit = fastSpeedLimit(ctx?.store, startedAt);
+      resetPrompt();
       recompute();
       publish();
     },
@@ -283,6 +399,7 @@ export function createRecorder({
       if (paused) return;
       pauses.pop();   // restore 가 덧붙인 "앱이 닫혀 있던" 정지 구간을 뺀다: 서비스는 쉬지 않고 기록했다
       const closed = pauses.reduce((sum, p) => sum + Math.max(0, (p.to ?? now()) - p.from), 0);
+      if (breakPending) resumedAt = Math.max(0, (pauses.at(-1).to - startMs - closed) / 1000);
       elapsedMs = Math.max(0, now() - startMs - closed);
       activeSince = now();
       state.status = 'recording';
@@ -291,13 +408,17 @@ export function createRecorder({
       publish();
     },
     stop({ check = true } = {}) {
+      if (state.startedAt && autoPause !== autoPauseEnabled()) recompute();
       const canCheck = check && state.startedAt && state.status !== 'stopped' && typeof ctx?.engine?.checkRun === 'function';
       const notices = canCheck ? checkNotices() : [];
-      stopClock();
+      const { stops, fastScan, ...result } = timing();
+      elapsedMs = result.elapsedSec * 1000;
       stopWatching();
       state.status = 'stopped';
-      publish();
-      return { points: state.points.slice(), durationSec: state.durationSec, ...(notices.length && { notices }) };
+      state.longStopPrompt = false;
+      publish({ ...result, stops });
+      return { points: state.points.slice(), ...result, ...(result.elapsedSec > FAST_MIN_SEC && { fastScan }),
+        ...(notices.length && { notices }) };
     },
     onUpdate(fn) {
       listeners.add(fn);

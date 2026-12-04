@@ -2,39 +2,51 @@
 // 읽기는 core/native.js의 health.readRuns가 하고, 이 모듈은 모양 바꾸기·중복 거르기·저장만 한다(순수에 가깝게 만들어 node에서 시험).
 // 2026-11-22 사용자 결정: 성장은 가입한 뒤에 달린 기록으로만 쌓는다. 가입 전 기록은 `past: true`로 넣어 두고
 // "내 평소 달리기"(강도와 알림의 기준)로만 쓴다(core/past-runs.js). 가입 뒤 기록은 전처럼 성장에 반영한다(ctx.applyRun).
-import { buildRun, localIsoTime, prepareRoute, SLIM_FROM_POINTS } from '../run/lib/geo.js';
-import { slimRoute } from '../run/lib/route-slim.js';
-import { processTrack } from '../run/lib/track.js';
+import { buildRun, localIsoTime, makeRunId, prepareRoute, routeForStorage } from '../run/lib/geo.js';
+import { fastTrackPoints, processTrack } from '../run/lib/track.js';
+import { scanFastSegments } from '../run/lib/fast-segments.js';
+import { fastSpeedLimit } from './fast-baseline.js';
 import * as health from './health.js';
 import { recordingMethod } from './health.js';
-import { consolidateInto, mergedIds, transact } from './run-merge.js';
-import { baselineOf, markPastRuns, startedBeforeJoin } from './past-runs.js';
+import { consolidateInto, deletedRunMatcher, mergedIds, transact } from './run-merge.js';
+import { baselineOf, joinDayStart, markPastRuns, startedBeforeJoin } from './past-runs.js';
+import { isWaitingRun } from './run-eligibility.js';
 
-const MIN_DISTANCE_M = 100;
 const isQuotaError = e => e?.name === 'QuotaExceededError' || e?.code === 22 || e?.code === 1014 || /quota/i.test(String(e?.message ?? ''));
-const routeForStorage = route => route?.length > SLIM_FROM_POINTS ? slimRoute(route) : route;
 const ACTIVITY = { running: 'run', trackAndField: 'run', runningTreadmill: 'treadmill' };
 
-/** health.health.readRuns의 한 줄 → 앱의 run (쓸 수 없는 기록이면 null) */
-export function toRun(item) {
+function runIdentity(item) {
   const startMs = Date.parse(item?.startedAt);
   if (!Number.isFinite(startMs)) return null;
   const durationSec = Math.round(item.durationSec);
   const distanceM = Math.round(item.distanceM);
-  if (!(durationSec > 0) || !(distanceM >= MIN_DISTANCE_M)) return null;
+  if (!Number.isFinite(durationSec) || durationSec <= 0 || !Number.isFinite(distanceM) || distanceM <= 0) return null;
   const startedAt = localIsoTime(startMs);
   // 같은 기록을 다시 가져와도 한 번만 들어가게, 기록 앱이 붙인 고유 번호를 쓴다(없으면 시작 분·거리)
   const key = item.platformId ? String(item.platformId).replace(/[^\w-]+/g, '') : { startedAt, distanceM, route: null };
-  // 기록한 앱이 헬스 커넥트에 경로를 같이 썼고 경로 읽기 권한이 있으면 달린 길을 넣는다(미니맵 인증이 열린다). 못 쓰는 경로면 길 없이 넣는다.
-  let points = null;
+  return { startedAt, durationSec, distanceM, key };
+}
+
+/** health.health.readRuns의 한 줄 → 앱의 run (쓸 수 없는 기록이면 null) */
+export function toRun(item, { fastLimit, filterFast = true } = {}) {
+  const identity = runIdentity(item);
+  if (!identity) return null;
+  // 기록한 앱이 경로를 썼고 읽기 권한이 있으면 지도에 넣는다.
+  let points = null, fastScan;
   if (item.routePoints?.length >= 3) {
     try {
       const processed = processTrack(item.routePoints).points;
-      if (processed.length >= 3 && prepareRoute(processed).ok) points = processed;
+      if (processed.length >= 3 && prepareRoute(processed).ok) {
+        points = processed;
+        if (filterFast) {
+          const raw = fastTrackPoints(item.routePoints);
+          fastScan = scanFastSegments(raw, fastLimit);
+        }
+      }
     } catch { points = null; }
   }
   const run = buildRun({
-    source: 'health', title: '헬스 커넥트 달리기', startedAt, points, durationSec, distanceM, key,
+    source: 'health', title: '헬스 커넥트 달리기', ...identity, points, fastScan, filterFast,
     activity: ACTIVITY[item.workoutType] ?? 'run',
     // 기록 방식(직접 시작·자동 감지·손 입력): 고친 플러그인(안드로이드)·HKWasUserEntered(아이폰)에서 읽는다. 모르면 'unknown'. 손 입력(manual)은 엔진이 성장에서 뺀다.
     recordingMethod: recordingMethod(item),
@@ -58,14 +70,20 @@ export function mergeRuns(store, items, { now = new Date(), droppedRouteIds = ne
   const existing = store.get('runs') ?? [];
   const ids = new Set(existing.map(r => r.id));
   const gone = mergedIds(store); // 이미 같은 달리기로 합쳐서 치운 기록은 다시 가져와도 되살리지 않는다
+  const wasDeleted = deletedRunMatcher(store);
   const fresh = [];
   const byId = new Map(existing.map(r => [r.id, r]));
   const routeUpdates = new Map();
   let skipped = 0, updated = 0, manual = 0;
-  for (const item of items) {
-    const run = toRun(item);
-    if (run?.recordingMethod === 'manual') manual++;
-    const old = byId.get(run?.id);
+  for (const item of items.toSorted((a, b) => Date.parse(a?.startedAt) - Date.parse(b?.startedAt))) {
+    const identity = runIdentity(item);
+    if (!identity) { skipped++; continue; }
+    if (recordingMethod(item) === 'manual') manual++;
+    const id = makeRunId('health', identity.key);
+    const old = byId.get(id);
+    const filterFast = !old && !ids.has(id) && !gone.has(id);
+    const run = toRun(item, { filterFast, fastLimit: filterFast ? fastSpeedLimit(store, identity.startedAt, fresh) : undefined });
+    if (wasDeleted(run)) { skipped++; continue; }
     if (old) {
       if ((!old.recordingMethod || old.recordingMethod === 'unknown') && run.recordingMethod !== 'unknown') {
         byId.set(run.id, { ...old, recordingMethod: run.recordingMethod });
@@ -73,15 +91,15 @@ export function mergeRuns(store, items, { now = new Date(), droppedRouteIds = ne
       }
       // 전에 길 없이 가져온 기록에 이번에 읽은 길을 채운다.
       if (!old.route?.length && run.route?.length && !routeUpdates.has(run.id)) {
-        routeUpdates.set(run.id, routeForStorage(run.route));
+        routeUpdates.set(run.id, routeForStorage(run));
       }
     }
-    if (!run || ids.has(run.id) || gone.has(run.id)) { skipped++; continue; }
-    run.route = routeForStorage(run.route);
+    if (ids.has(run.id) || gone.has(run.id)) { skipped++; continue; }
+    run.route = routeForStorage(run);
     ids.add(run.id);
     fresh.push(run);
   }
-  // 처음 설정을 마치기 전에는 가입 시각이 없다: 지금 읽은 기록은 모두 가입 전의 것이다
+  // 처음 설정을 마치기 전에는 오늘을 임시 가입일로 본다.
   const joinedAt = store.get('profile')?.joinedAt ?? (store.get('app')?.onboarded ? null : now.toISOString());
   for (const run of fresh) if (startedBeforeJoin(run, joinedAt)) run.past = true;
   if (!fresh.length && !updated && !routeUpdates.size) {
@@ -125,7 +143,8 @@ export function mergeRuns(store, items, { now = new Date(), droppedRouteIds = ne
   const left = new Map((store.get('runs') ?? []).map(r => [r.id, r]));
   for (const id of droppedRouteIds) if (!left.has(id) || left.get(id).route?.length) droppedRouteIds.delete(id);
   const added = fresh.filter(r => left.has(r.id));
-  const waiting = added.filter(r => !left.get(r.id).applied && !left.get(r.id).past);
+  const settings = store.get('settings');
+  const waiting = added.filter(r => isWaitingRun(left.get(r.id), settings));
   return { added: added.length, skipped, total: items.length, updated, manual, merged: merged.length,
     past: added.filter(r => left.get(r.id).past).length, ids: waiting.map(r => r.id), routesDropped: droppedRouteIds.size };
 }
@@ -133,7 +152,7 @@ export function mergeRuns(store, items, { now = new Date(), droppedRouteIds = ne
 const WEEK_MS = 7 * 86_400_000;
 /** 읽을 범위(주): 가입한 뒤 전부 + 기준으로 쓸 그 앞의 8주. 처음 설정 중이면 지난 8주 */
 export function importWeeks(profile, now = Date.now(), baseWeeks = 8) {
-  const joined = Date.parse(profile?.joinedAt);
+  const joined = Date.parse(joinDayStart(profile?.joinedAt));
   return Number.isFinite(joined) && joined < now ? Math.min(104, Math.ceil((now - joined) / WEEK_MS) + baseWeeks) : baseWeeks;
 }
 

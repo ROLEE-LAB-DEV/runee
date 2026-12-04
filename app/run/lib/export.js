@@ -377,9 +377,14 @@ export async function shareFiles(files, {title, text, env} = {}) {
     if (error?.name === 'AbortError') return {method: 'share', ok: false};
   }
 
-  if (!api.document?.body || !api.URL?.createObjectURL) return {method: 'download', ok: false};
+  return {method: 'download', ok: downloadFiles(list, env)};
+}
+
+export function downloadFiles(files, env) {
+  const api = services(env);
+  if (!files.length || !api.document?.body || !api.URL?.createObjectURL) return false;
   try {
-    for (const file of list) {
+    for (const file of files) {
       const link = api.document.createElement('a');
       const url = api.URL.createObjectURL(file);
       try {
@@ -392,9 +397,9 @@ export async function shareFiles(files, {title, text, env} = {}) {
         api.schedule(() => api.URL.revokeObjectURL(url), 1000);
       }
     }
-    return {method: 'download', ok: true};
+    return true;
   } catch {
-    return {method: 'download', ok: false};
+    return false;
   }
 }
 
