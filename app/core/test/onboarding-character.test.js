@@ -265,7 +265,7 @@ test('만 14세 미만은 캐릭터 화면 뒤 헬스 커넥트 대신 마무리
 
 test('다시 만들기는 같은 탭 화면에서 시작하고 이름 확인 뒤 설정으로 돌아온다', t => {
   const previous = { id: 'me', name: pageWith.name, stage: 4, bodyType: 'round', height: 'mid',
-    look: { ...character.lookForPerson('round-bob'), hairColor: 'black', skin: 's2', eyewear: null },
+    look: { ...character.lookForPerson('round-dandy'), hairColor: 'black', skin: 's2', eyewear: null },
     equipped: { shoes: 'shoes-2' }, outfit: 'dawn' };
   const page = setup(t, {
     app: { onboarded: true }, character: previous, profile: { birthDate: pageWith.birthDate },

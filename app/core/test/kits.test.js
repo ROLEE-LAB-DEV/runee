@@ -16,7 +16,8 @@ const WHOLE = join(APP, 'assets/character/whole');
 const PEOPLE = character.WHOLE_PEOPLE;
 const person = Object.keys(PEOPLE)[0];
 const baseCh = (extra = {}, stage = 1) => ({ look: { person }, bodyType: PEOPLE[person].bodyType, stage, ...extra });
-const allIds = () => Object.keys(PEOPLE).flatMap(p => [1, 2, 3, 4, 5].flatMap(s => ['stand', 'run'].map(pose => `${p}-${s}-${pose}`)));
+// 2026-12-05: 옷 그림이 아직 없는 인물(kits: false)은 기본 옷으로 보여서 빼고 센다. 같은 날 저녁 새 18명의 옷 6벌을 넣어 지금은 32명 모두 센다
+const allIds = () => Object.keys(PEOPLE).filter(p => PEOPLE[p].kits !== false).flatMap(p => [1, 2, 3, 4, 5].flatMap(s => ['stand', 'run'].map(pose => `${p}-${s}-${pose}`)));
 const memory = (seed = {}) => {
   const data = new Map(Object.entries(seed));
   return { get: (k, f = null) => (data.has(k) ? structuredClone(data.get(k)) : f), has: k => data.has(k), set: (k, v) => data.set(k, structuredClone(v)) };
@@ -123,7 +124,18 @@ test('용량 안 A: 한 벌 옷 그림 합계가 줄었다(세 벌 합쳐 약 80
   let total = 0;
   for (const f of readdirSync(WHOLE)) if (/-(jacket|race|halfzip)(-s|-mask|-cloth|-zone|-glasses)?\.webp$/.test(f)) total += statSync(join(WHOLE, f)).size;
   assert.ok(total < 85e6, `한 벌 옷 세 벌 ${(total / 1e6).toFixed(1)}MB`);
-  assert.ok(total > 40e6);   // 그림이 빠지지 않았다
+  assert.ok(total > 40e6);   // 그림이 빠지지 않았다(2026-12-05 저녁: 새 18명 옷까지 다시 32명 몫)
+});
+
+test('옷 6벌이 32명 × 1~5단계 × 서기·달리기 모두에 있다(2026-12-05 새 18명 옷 넣음): 빠진 인물 없음, 그림 파일·칠하기 값 있음', async () => {
+  const { kitMissingPeople, kitReady } = await import('../../character/jacket.js');
+  for (const kit of ['jacket', 'race', 'halfzip', 'winter-ivory', 'charcoal-sage', 'all-black']) {
+    assert.deepEqual(kitMissingPeople(kit), [], kit);
+    assert.equal(kitReady(kit), true, kit);
+    for (const p of Object.keys(character.WHOLE_PEOPLE)) for (const id of [`${p}-1-stand`, `${p}-5-run`]) {
+      for (const x of ['', '-mask', '-cloth', '-zone']) assert.ok(existsSync(join(WHOLE, `${id}-${kit}${x}.webp`)), `${id}-${kit}${x}`);
+    }
+  }
 });
 
 test('문구: 한 벌 옷 이름·받는 법에 가리기·커버·보정·섹시 같은 말이 없다', () => {

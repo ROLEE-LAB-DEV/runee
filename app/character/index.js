@@ -12,7 +12,7 @@ import * as opts from './options.js';
 import { manifest } from './manifest.js';
 import { SHOE_TINTS } from './shoe-tints.js';
 import { assetUrl } from './asset-url.js';
-import { personOf, wholeSrc, wholeId, maskSrc, glassesSrc, glassesBox, clothSrc, zoneSrc, bibSrc, statsOf, clothStatsOf, bibOf, setWholeMode, wholeModeOf, runnersOf, nearestPerson, lookForPerson, PEOPLE as WHOLE_PEOPLE } from './whole.js';
+import { personOf, wholeSrc, wholeId, maskSrc, glassesSrc, glassesBox, clothSrc, zoneSrc, bibSrc, statsOf, clothStatsOf, bibOf, setWholeMode, wholeModeOf, runnersOf, nearestPerson, lookForPerson, extrasOf, kitsOf, cutsOf, PEOPLE as WHOLE_PEOPLE } from './whole.js';
 import { tintCanvas, tintCloth, drawBib, drawPatch, OUTFIT_PALETTES, hexToLab } from './tint.js';
 import { hasKit, kitOfOutfit, isKitBase, KITS, jacketReady, setJacketData, kitReady } from './jacket.js';
 import { coordiOf, isHead, headSrc, COORDI, HEADS } from './coordi.js';
@@ -24,7 +24,7 @@ export { packs };
 export { runPose, cutAt, setCutIds };
 export { kitReady, COORDI, HEADS };
 export { jacketReady, setJacketData };
-export { setWholeMode, wholeModeOf, WHOLE_PEOPLE, personOf, runnersOf, nearestPerson, lookForPerson, assetUrl };
+export { setWholeMode, wholeModeOf, WHOLE_PEOPLE, personOf, runnersOf, nearestPerson, lookForPerson, extrasOf, kitsOf, cutsOf, assetUrl };
 // 전신 완성 그림(whole.js)은 달리기 8컷 돌림을 쓰지 않는다(대표 동작 1장 + 몸 흔들림)
 // 고를 수 있는 그림 묶음 (설정 화면용). 'default'는 지금 그림체(T5 "우리 동네 러너", 2026-11-19 확정).
 // S4·S25 미리보기는 그림체가 정해져 설정 화면에서 뺐다(묶음 파일과 setArtPack('s4'|'s25')은 개발 확인용으로 남김).
@@ -85,7 +85,7 @@ export function resolve(ch, pose = 'stand', size = 400) {
   const soleHex = clothStatsOf(rid) && !pickedShoes ? coordi?.sole ?? null : null;
   const socksHex = (clothStatsOf(rid) && (ch.skinColors?.socks ?? coordi?.socks)) || null;
   // 머리 소품(ch.head = 'beanie-ivory'|'cap-black'|'cap-cream'): 모든 옷에서 같은 덧그림을 얹는다
-  let head = isHead(ch.head) ? ch.head : null;
+  let head = isHead(ch.head) && extrasOf(person) ? ch.head : null;   // 머리 소품 그림이 없는 인물(PEOPLE의 extras: false)은 빼고 그린다(2026-12-05 저녁부터는 32명 모두 있음)
   if (head && !packs.headReadyFor(person, head)) { missing.push(headPackId(person, head)); head = null; }
   // 가슴 패치(ch.patch = 카탈로그 patch-* id)는 번호표와 같은 자리라 하나만 그린다(패치가 먼저). 번호표 자리가 없는 그림이면 달지 않는다.
   const patch = ch.patch && /^patch-[a-z0-9-]+$/.test(ch.patch) && bibOf(rid) ? ch.patch : null;
@@ -287,7 +287,7 @@ export function packsForLook(ch, o = {}) {
   const kitOf = outfit => { const k = kitOfOutfit(outfit); return k && hasKit(k, wholeId(person, 1, 'stand')) ? k : null; };
   return packs.packsFor(person, {
     kits: [kitOf(n.outfit), ...(o.outfits || []).map(kitOf)],
-    heads: [isHead(n.head) ? n.head : null, ...(o.heads || []).filter(isHead)],
+    heads: extrasOf(person) ? [isHead(n.head) ? n.head : null, ...(o.heads || []).filter(isHead)] : [],   // 소품 그림이 없는 인물은 받을 꾸러미도 없다
   });
 }
 // 이 차림에서 아직 안 받아 빠지는 꾸러미 id

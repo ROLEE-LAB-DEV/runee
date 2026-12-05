@@ -94,8 +94,9 @@ test('첫 컷 바꿔 끼우기(run1b): 컷으로 움직일 때만 첫 자리를 
   assert.notEqual(cutKey({ first: true, mid: true }), cutKey({ mid: true }));
 });
 
-// 사용자 폰 캐릭터(2026-11-27 본기지): 남 둥근 몸·옆 가르마 머리(round-side-part)·검정 머리·수염·1단계·성능 신발·기본 반팔
-const userChar = { bodyType: 'round', stage: 1, outfit: 'basic', look: { person: 'round-side-part', hair: 'side-part', hairColor: 'black', beard: 'stubble', build: 'a' }, equipped: { shoes: 'shoes-2' } };
+// 사용자 폰 캐릭터(2026-11-27 본기지)와 같은 차림: 남 둥근 몸·검정 머리·1단계·성능 신발·기본 반팔.
+// 2026-12-05: 가르마(round-side-part)를 새로 그려 그 인물의 컷 그림이 빠졌으므로, 컷 그림이 남은 짧은 곱슬(round-short-curly)로 본다
+const userChar = { bodyType: 'round', stage: 1, outfit: 'basic', look: { person: 'round-short-curly', hair: 'short-curly', hairColor: 'black', beard: null, build: 'a' }, equipped: { shoes: 'shoes-2' } };
 
 // 앱에 넣은 컷 그림 파일 목록(본그림 이름이 컷 꼴인 것). 그림을 더 넣어도 시험을 고칠 필요가 없게 목록끼리 견준다
 const CUT_FILE = /^(.+-[1-5]-(?:run1b|run-mid2?|run2))\.webp$/;
@@ -115,7 +116,7 @@ test('진짜 컷 그림: 자료 목록이 앱에 넣은 그림 묶음과 같고,
   }
   assert.equal(wholeId('round-side-part', 1, 'run-mid2'), 'round-side-part-1-run-mid2');
   assert.equal(wholeId('round-side-part', 1, 'run1b'), 'round-side-part-1-run1b');
-  assert.match(character.resolve(userChar, 'run-mid').src, /round-side-part-1-run-mid\.webp$/);   // 이름 규칙만 본다(그림은 없다)
+  assert.match(character.resolve(userChar, 'run-mid').src, /round-short-curly-1-run-mid\.webp$/);   // 이름 규칙만 본다(그림은 없다)
 });
 
 test('사용자 차림(검정 머리·수염·신발 색)은 있는 컷을 모두 쓰고, 컷마다 같은 색으로 칠한다', () => {
@@ -134,7 +135,9 @@ test('사용자 차림(검정 머리·수염·신발 색)은 있는 컷을 모�
 
 test('컷 그림이 없거나 차림을 똑같이 못 그리면 한 장으로', () => {
   const none = { first: false, mid: false, run2: false, mid2: false };
-  assert.deepEqual(character.runCutsOf({ ...userChar, stage: 2 }), none, '그림 없는 단계');
+  // 2026-12-05 밤부터 32명 × 1~5단계 모두 컷 그림이 있다 → 그림 없는 경우는 목록을 비워서 본다
+  { const undo0 = setCutIds([]); try { assert.deepEqual(character.runCutsOf({ ...userChar, stage: 2 }), none, '그림 없는 단계'); } finally { undo0(); } }
+  assert.deepEqual(character.runCutsOf({ ...userChar, stage: 2 }), { ...none, mid: true, run2: true }, '2단계도 처음판 3컷 4박');
   assert.deepEqual(character.runCutsOf({ ...userChar, head: 'cap-black' }), none, '머리 소품');
   assert.deepEqual(character.runCutsOf({ ...userChar, bib: '1024' }), none, '번호표');
   const kit = character.resolve({ ...userChar, outfit: 'jacket' }, 'run').kit;
@@ -142,7 +145,7 @@ test('컷 그림이 없거나 차림을 똑같이 못 그리면 한 장으로', 
   const glasses = { ...userChar, look: { ...userChar.look, eyewear: 'glasses' } };
   if (character.resolve(glasses, 'run').glasses) assert.deepEqual(character.runCutsOf(glasses), none, '안경 자료 없음');
   // 목록에서 가운데 컷만 남기면 첫·가운데만
-  const undo = setCutIds(['round-side-part-1-run-mid']);
+  const undo = setCutIds(['round-short-curly-1-run-mid']);
   try { assert.deepEqual(character.runCutsOf(userChar), { ...none, mid: true }, '목록에서 가운데만 남기면 첫·가운데만'); assert.deepEqual(character.runCutsOf({ ...userChar, head: 'cap-black' }), none, '머리 소품이면 그래도 한 장'); } finally { undo(); }
 });
 
@@ -154,6 +157,7 @@ test('단계 비교 보기: 단계만 바꾸고 원래 자료는 그대로, 컷 
   assert.ok(views.every(v => v.look === userChar.look && v.equipped === userChar.equipped), '인물·머리 색·신발 그대로');
   assert.deepEqual(userChar, before, '원래 자료는 바뀌지 않는다');
   assert.equal(cutLabel(character.runCutsOf(views[1])), (c => !c.mid ? '컷 없음' : c.mid2 ? '4컷' : '3컷 4박')(character.runCutsOf(views[1])));
-  assert.equal(cutLabel(character.runCutsOf({ ...userChar, stage: 2 })), '컷 없음');
+  assert.equal(cutLabel(character.runCutsOf({ ...userChar, stage: 2 })), '3컷 4박');   // 2026-12-05 밤: 모든 단계에 컷
+  assert.equal(cutLabel({ first: false, mid: false, run2: false, mid2: false }), '컷 없음');
   assert.equal(cutLabel({ mid: true, run2: true, mid2: true }), '4컷');
 });

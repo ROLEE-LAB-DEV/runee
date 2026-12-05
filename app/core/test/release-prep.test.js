@@ -54,8 +54,12 @@ test('자동 백업은 꺼져 있다(allowBackup=false)', () => {
   assert.ok(manifest.includes('android:allowBackup="false"') && !manifest.includes('android:allowBackup="true"'));
 });
 
-test('처리방침·약관·문의는 자리만 있고 주소는 빈 값이다. 설정에서 "준비 중"으로 보이고 주소가 생기면 열린다', () => {
-  assert.deepEqual(LEGAL, { privacyUrl: '', termsUrl: '', contactEmail: '' });
+test('처리방침·약관 주소와 문의 메일이 채워져 있고(2026-12-04 게시), 설정에서 열린다', () => {
+  const docUrl = /^https:\/\/docs\.google\.com\/document\/d\/e\/[\w-]+\/pub$/;
+  assert.match(LEGAL.privacyUrl, docUrl);
+  assert.match(LEGAL.termsUrl, docUrl);
+  assert.notEqual(LEGAL.privacyUrl, LEGAL.termsUrl);
+  assert.match(LEGAL.contactEmail, /^[^@\s]+@[^@\s]+\.[a-z]+$/);
   const settings = read('app/screens/settings.js');
   assert.ok(settings.includes('legalSection()') && settings.includes('REL.privacy') && settings.includes('REL.terms') && settings.includes('REL.contact'));
   assert.ok(settings.includes("'mailto:' + url"));

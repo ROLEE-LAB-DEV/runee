@@ -2,17 +2,28 @@
 // 코드 안의 이름(id)은 영어, 화면에 보이는 이름(name)은 한국어.
 // 판: v1 (2026-11-18). 그림이 늘면 목록이 늘어난다. id는 바꾸지 않고 덧붙이기만 한다.
 
-// 헤어스타일. sex는 그림을 고를 때 쓰는 참고값일 뿐, 누구나 아무 머리나 고를 수 있다.
+// 헤어스타일. 2026-12-05 사용자 결정: 체격마다 그 체격에 어울리는 머리 8종(체격 'a' = sex 'm' 8종, 'b' = sex 'f' 8종).
+//   머리는 러너(인물) 그림으로 고르므로, 고른 체격의 머리만 나온다(whole.js runnersOf). 체격을 바꾸면 짝 머리로 옮긴다(whole.js HAIR_PAIR).
 export const hair = [
   { id: 'short-up',      name: '짧은 올림머리', sex: 'm' },
   { id: 'side-part',     name: '단정한 가르마', sex: 'm' },
   { id: 'short-curly',   name: '짧은 곱슬',     sex: 'm' },
   { id: 'buzz',          name: '아주 짧은 머리', sex: 'm' },
+  { id: 'dandy',         name: '내린 머리',     sex: 'm' },
+  { id: 'two-block',     name: '투블럭',        sex: 'm' },
+  { id: 'as-perm',       name: '가르마펌',      sex: 'm' },
+  { id: 'half-bun',      name: '반묶음 장발',   sex: 'm' },
   { id: 'ponytail',      name: '높은 포니테일', sex: 'f' },
   { id: 'bob',           name: '단발',          sex: 'f' },
   { id: 'long-straight', name: '긴 생머리',     sex: 'f' },
   { id: 'wavy-short',    name: '짧은 웨이브',   sex: 'f' },
+  { id: 'pixie',         name: '숏컷',          sex: 'f' },
+  { id: 'hippie-perm',   name: '히피펌',        sex: 'f' },
+  { id: 'top-bun',       name: '똥머리',        sex: 'f' },
+  { id: 'braid',         name: '땋은 머리',     sex: 'f' },
 ];
+// 체격 → 그 체격의 머리 sex 값
+export const hairSexOfBuild = { a: 'm', b: 'f' };
 
 // 머리색. hex는 고르는 칸의 동그라미 색, 그림의 색은 코드가 바꾼다(그림을 다시 그리지 않는다).
 export const hairColor = [

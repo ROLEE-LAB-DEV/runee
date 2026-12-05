@@ -20,7 +20,8 @@ const APP = fileURLToPath(new URL('../../', import.meta.url));
 const WHOLE = join(APP, 'assets/character/whole');
 const PEOPLE = character.WHOLE_PEOPLE;
 const NEW = ['winter-ivory', 'charcoal-sage', 'all-black'];
-const allIds = () => Object.keys(PEOPLE).flatMap(p => [1, 2, 3, 4, 5].flatMap(s => ['stand', 'run'].map(pose => `${p}-${s}-${pose}`)));
+// 2026-12-05: 옷 그림이 아직 없는 인물(kits: false)은 기본 옷으로 보여서 빼고 센다. 같은 날 저녁 새 18명의 옷 6벌을 넣어 지금은 32명 모두 센다
+const allIds = () => Object.keys(PEOPLE).filter(p => PEOPLE[p].kits !== false).flatMap(p => [1, 2, 3, 4, 5].flatMap(s => ['stand', 'run'].map(pose => `${p}-${s}-${pose}`)));
 const person = Object.keys(PEOPLE).find(id => id.startsWith('f-')) ?? Object.keys(PEOPLE)[0];
 const baseCh = (extra = {}, stage = 3) => ({ look: { person }, bodyType: PEOPLE[person].bodyType, stage, equipped: { shoes: 'shoes-1' }, ...extra });
 const memory = (seed = {}) => {
@@ -50,7 +51,7 @@ test('새 옷 3벌: 32명 × 5단계 × 서기·달리기 320개 자료와 본�
 
 test('머리 소품 덧그림 3개는 모든 기본 그림 id(320개)에 있다 — 세트 구성품이 어떤 인물·단계·자세에서도 빠지지 않는다', () => {
   for (const key of HEADS) {
-    const missing = allIds().filter(id => !existsSync(fileURLToPath(headSrc(id, key))));
+    const missing = allIds().filter(id => PEOPLE[id.replace(/-[1-5]-(stand|run)$/, '')].extras !== false && !existsSync(fileURLToPath(headSrc(id, key))));   // 머리 소품 그림이 없는 인물(extras: false)은 뺀다. 2026-12-05 저녁부터 32명 모두 있다
     assert.deepEqual(missing, [], key);
   }
   for (const set of SETS) {

@@ -478,6 +478,11 @@ export function mount(container, ctx0) {
     closeSheet?.();
     closeSheet = ui.sheet({ title: LOOK.shape.setSoonTitle, body: h('p', {}, LOOK.shape.setSoonBody), actions: [{ label: LOOK.close }] });
   }
+  // 옷·머리 소품 그림이 아직 없는 러너(2026-12-05 새로 그린 18명): 입을 수는 있지만 기본 옷·소품 없이 보인다는 것을 알린다
+  //   옷(kitsOf)과 머리 소품(extrasOf)을 따로 본다. 옷 6벌과 머리 소품 3종은 같은 날 저녁 18명 모두 들어가 두 안내 모두 지금은 나오지 않는다
+  const meNow = () => characterModule.personOf?.(store.get('character'));
+  const extrasNote = () => (characterModule.extrasOf && !characterModule.extrasOf(meNow()) ? h('p', { class: 'rn-sub', 'data-note': 'extras-soon' }, LOOK.extrasSoon) : null);
+  const kitsNote = () => (characterModule.kitsOf && !characterModule.kitsOf(meNow()) ? h('p', { class: 'rn-sub', 'data-note': 'kits-soon' }, LOOK.kitsSoon) : null);
   const pieceTitle = slot => (slot === 'head' ? LOOK.shape.head : slot === 'socks' ? LOOK.shape.socks : `${SLOTS[slot]} 스킨`);
 
   function openLooks(slot) {
@@ -516,7 +521,7 @@ export function mount(container, ctx0) {
         onclick: () => { closeSheet?.(); openLooks(piece); } }, `${pieceTitle(piece)} · ${lookItem(piece)?.name ?? (piece === 'head' ? LOOK.shape.none : LOOK.shape.socksNone)}`);
       openSheet({
         title: `${SLOTS[slot]} 스킨`,
-        body: h('div', { class: 'rn-stack' }, h('p', { class: 'rn-sub' }, '스킨은 능력치가 없어요. 어떤 장비에든 입힐 수 있어요.'), cards.el,
+        body: h('div', { class: 'rn-stack' }, h('p', { class: 'rn-sub' }, '스킨은 능력치가 없어요. 어떤 장비에든 입힐 수 있어요.'), kitsNote(), cards.el,
           h('div', { class: 'rn-row', style: { flexWrap: 'wrap', gap: '8px' } }, pieceBtn('head'), lookChoices('socks').length ? pieceBtn('socks') : null),   // 양말 색은 상점에서 감춰 두었다(2026-11-26), 가진 것이 있을 때만
           h('ul', { class: 'rn-list' }, [bibRow(), ...patchRows()])),
         actions: [{ label: '닫기' }],
@@ -530,7 +535,7 @@ export function mount(container, ctx0) {
       slot === 'head' || slot === 'socks' ? null : h('span', { class: 'rn-item__sub' }, '장비 원래 모습 그대로')), !current ? icon('check') : null));
     openSheet({
       title: pieceTitle(slot),
-      body: h('div', { class: 'rn-stack' }, h('p', { class: 'rn-sub' }, '스킨은 능력치가 없어요. 어떤 장비에든 입힐 수 있어요.'),
+      body: h('div', { class: 'rn-stack' }, h('p', { class: 'rn-sub' }, '스킨은 능력치가 없어요. 어떤 장비에든 입힐 수 있어요.'), slot === 'head' ? extrasNote() : null,
         h('ul', { class: 'rn-list' }, [defaultRow, ...rows, slot === 'top' ? bibRow() : null, ...(slot === 'top' ? patchRows() : [])].filter(Boolean))),
       actions: [{ label: '닫기' }],
     });

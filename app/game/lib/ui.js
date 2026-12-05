@@ -46,7 +46,7 @@ export const points = (value) => number.format(value);
 export const distance = (meters) => meters >= 1000 ? points(meters / 1000) + 'km' : Math.round(meters) + 'm';
 
 // 그림이 아직 안 왔을 때 대신 보이는 상대 그림: 앱 안의 전신 인물 그림(작은 것). 예전에는 앱 밖 폴더의 견본 그림을 가리켜 폰 앱에서 깨졌다(2026-11-24).
-const samples = ['m', 'w', 'f-round-bob', 'slim-buzz', 'round-ponytail', 'f-slim-short-curly'];
+const samples = ['m', 'w', 'f-round-bob', 'slim-buzz', 'round-short-curly', 'f-slim-long-straight'];
 export function fallbackPicture(index = 0) {
   return el('img', {
     className: 'rg-sample', alt: '', draggable: 'false',

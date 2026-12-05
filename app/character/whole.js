@@ -23,13 +23,39 @@ export function wholeModeOf() { return true; }
 //  1) look.person(저장된 인물 id)이 있고 인물 목록에 있으면 그것(앞으로 사진 캐릭터·새 인물이 같은 자리를 쓴다)
 //  2) 없으면 속성(헤어 × 몸 모양 × 시작 체형)으로 찾는다(옛 저장 자료 이사)
 //  3) 속성이 목록에 없으면(알 수 없는 헤어 등) 가장 가까운 인물: 시작 체형·몸 모양을 먼저, 그다음 헤어
+// 체격별 머리 8종(2026-12-05, briefs/그림-체격별헤어8-결과.md): 남성형에서 여성 머리 4종, 여성형에서 남성 머리 4종을 빼고
+//   그 자리(얼굴·몸·수염 그대로)에 그 체격에 어울리는 새 머리를 그렸다. 짝: 남성형 머리 ↔ 같은 자리의 여성형 머리.
+//   - 옛 저장 자료의 없어진 인물(look.person)은 자리를 이어받은 새 인물로 옮긴다(MOVED).
+//   - 체격을 바꿀 때 지금 머리가 새 체격에 없으면 짝 머리로 옮긴다(HAIR_PAIR). 옛 저장 자료의 머리 속성도 같은 짝으로 읽는다.
+export const HAIR_PAIR = {
+  'short-up': 'top-bun', 'side-part': 'braid', 'short-curly': 'hippie-perm', buzz: 'pixie',
+  dandy: 'bob', 'two-block': 'wavy-short', 'as-perm': 'long-straight', 'half-bun': 'ponytail',
+};
+for (const [a, b] of Object.entries({ ...HAIR_PAIR })) HAIR_PAIR[b] = a;
+export const MOVED = {
+  'round-ponytail': 'round-half-bun', 'round-bob': 'round-dandy', 'round-long-straight': 'round-as-perm', 'round-wavy-short': 'round-two-block',
+  'slim-ponytail': 'slim-half-bun', 'slim-bob': 'slim-dandy', 'slim-long-straight': 'slim-as-perm', 'slim-wavy-short': 'slim-two-block',
+  'f-round-short-up': 'f-round-top-bun', 'f-round-side-part': 'f-round-braid', 'f-round-short-curly': 'f-round-hippie-perm', 'f-round-buzz': 'f-round-pixie',
+  'f-slim-short-up': 'f-slim-top-bun', 'f-slim-side-part': 'f-slim-braid', 'f-slim-short-curly': 'f-slim-hippie-perm', 'f-slim-buzz': 'f-slim-pixie',
+};
+// 이 체격에 이 머리가 있는가(없으면 짝 머리)
+const hairFor = (hair, build) => (Object.values(PEOPLE).some(p => p.build === build && p.hair === hair) ? hair : HAIR_PAIR[hair] ?? hair);
+// 그림 차례가 남은 인물 표시(PEOPLE 칸, 없으면 다 있음). 2026-12-05에 셋으로 나눴다:
+//   kits: false → 옷 6벌 그림 없음(기본 옷으로 그린다) · extras: false → 머리 소품 그림 없음(소품 없이 그린다) · cuts: false → 달리기 컷 그림 없음
+//   새 18명은 같은 날 옷 6벌·머리 소품 3종·달리기 컷을 모두 넣어 지금은 셋 다 없다(32명 모두 그림 있음). 달리기 컷은 그림이 있는 id만 쓰므로(run-cuts.js) cuts는 알림용 표시다.
+export const extrasOf = person => PEOPLE[person]?.extras !== false;
+export const kitsOf = person => PEOPLE[person]?.kits !== false;
+export const cutsOf = person => PEOPLE[person]?.cuts !== false;
+
 export function personOf(ch) {
   const look = (ch && ch.look) || {};
   if (look.person && PEOPLE[look.person]) return look.person;
+  if (look.person && PEOPLE[MOVED[look.person]]) return MOVED[look.person];
   const build = look.build || 'a', bodyType = ch && ch.bodyType;
+  const hair = hairFor(look.hair, build);
   let best = null, score = -1;
   for (const [id, p] of Object.entries(PEOPLE)) {
-    const sc = (look.hair === p.hair ? 1 : 0) + (build === p.build ? 4 : 0) + (bodyType === p.bodyType ? 8 : 0);
+    const sc = (hair === p.hair ? 1 : 0) + (build === p.build ? 4 : 0) + (bodyType === p.bodyType ? 8 : 0);
     if (sc === 13) return id;
     if (sc > score) { score = sc; best = id; }
   }
@@ -46,7 +72,7 @@ export function nearestPerson(bodyType, hair, build) {
   const list = runnersOf(bodyType);
   const pool = list.filter(p => p.build === build);
   const use = pool.length ? pool : list;
-  return use.find(p => p.hair === hair) ?? use[0] ?? null;
+  return use.find(p => p.hair === hair) ?? use.find(p => p.hair === HAIR_PAIR[hair]) ?? use[0] ?? null;
 }
 // 인물을 골랐을 때 look에 함께 적는 속성(옛 코드·옛 저장 자료와 맞추려고 hair·build·face·beard도 같이 둔다). 머리색·피부·안경은 건드리지 않는다.
 export function lookForPerson(id) {

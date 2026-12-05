@@ -33,3 +33,6 @@ mobile/android/app/src/main/assets/adi-registration.properties
 
 # Cloudflare 올리는 도구의 캐시
 .wrangler/
+
+# 게시용 처리방침·약관(이메일·사업장 주소·사업자번호가 들어감, 저장소에 올리지 않음)
+법무/게시본/

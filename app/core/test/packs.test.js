@@ -86,7 +86,7 @@ test('파일 나누기: 옷 6벌·머리 소품만 인물 × 옷 꾸러미, 기�
     if (id) { packed++; assert.ok(PEOPLE[parsePack(id).person], name); }
     else assert.doesNotMatch(name, /-(jacket|race|halfzip|winter-ivory|charcoal-sage|all-black)(-|\.)/, name);
   }
-  assert.ok(packed > 7000, `꾸러미 그림 ${packed}개`);
+  assert.ok(packed > 3000, `꾸러미 그림 ${packed}개`);   // 2026-12-05: 새로 그린 18명은 옷·소품 그림이 아직 없어 약 3,400개
 });
 
 test('받기 전 크기: 저장소 목록(packs.json)에서 받을 꾸러미만 더한다', async () => {
@@ -198,7 +198,7 @@ test('앱을 다시 열면 받은 목록을 기기에서 읽는다(통신 없음
 });
 
 test('헤어를 바꿀 때 필요한 꾸러미: 입은 옷은 새 러너 몫으로, 가진 옷들도 함께 물을 수 있다. prune은 고른 러너 밖을 지운다', async () => {
-  const other = Object.keys(PEOPLE).find(id => id !== person);
+  const other = Object.keys(PEOPLE).find(id => id !== person && PEOPLE[id].extras !== false);
   setup();
   await packs.install([RACE]);
   assert.deepEqual(character.missingPacks(raceCh(), { person: other }), [`${other}.race`]);
@@ -235,4 +235,22 @@ test('한 꾸러미의 그림은 여러 장을 함께 받되 6장을 넘지 않�
   assert.equal(r2.failed[0]?.reason, 'broken');
   assert.equal(packs.ready(RACE), false);
   assert.ok(![...bad.storage.files.keys()].some(k => k.startsWith(`packs/${RACE}@`)), '반쯤 받은 꾸러미가 제 이름으로 놓이지 않는다');
+});
+
+// 2026-12-05 밤: 새 18명의 옷 6벌·머리 소품 3종·달리기 컷을 모두 넣었다. 옷·소품·컷은 kitsOf·extrasOf·cutsOf로 따로 본다
+test('새 러너(체격별 머리 8종으로 생긴 인물)는 옷·머리 소품 꾸러미를 모두 받고, 받기 전에는 기본 반팔·소품 없이 그린다', async () => {
+  const fresh = 'round-dandy';
+  setup();
+  assert.ok(PEOPLE[fresh]);
+  assert.equal(character.kitsOf(fresh), true);
+  assert.equal(character.extrasOf(fresh), true);
+  assert.equal(character.cutsOf(fresh), true);
+  assert.equal(character.cutsOf(person), true);
+  const want = character.missingPacks(raceCh({ head: 'cap-black' }), { person: fresh, outfits: ['jacket', 'all-black'], heads: ['beanie-ivory'] });
+  assert.deepEqual(want.sort(), [`${fresh}.race`, `${fresh}.jacket`, `${fresh}.all-black`, `${fresh}.head-cap-black`, `${fresh}.head-beanie-ivory`].sort());
+  const ch = { ...raceCh({ head: 'cap-black' }), look: { person: fresh }, bodyType: PEOPLE[fresh].bodyType };
+  const r = character.resolve(ch, 'stand');
+  assert.equal(r.head, null);
+  assert.equal(r.kit, null); assert.deepEqual(r.missing.sort(), [`${fresh}.race`, `${fresh}.head-cap-black`].sort());   // 받기 전에는 기본 반팔·소품 없이
+  assert.match(r.src, new RegExp(`/whole/${fresh}-2-stand\.webp$`));
 });

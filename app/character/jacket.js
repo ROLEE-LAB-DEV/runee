@@ -54,11 +54,18 @@ export { setKitData };
 // 작은 그림을 싣지 않은 한 벌 옷인가(그 옷은 작은 크기에서도 본그림을 줄여 쓴다)
 export const kitNoSmall = kit => !!(kit && KITS[kit === true ? 'jacket' : kit]?.noSmall);
 // 이 한 벌 옷이 모든 인물·단계·자세에 그림이 있는가(돈으로 파는 세트는 한 장이라도 빠지면 팔지 않는다, A11 2장 규칙 6)
+//   2026-12-05: 옷 그림이 아직 없는 인물(PEOPLE의 kits: false)은 이 검사에서 뺀다. 그 인물은 한 벌 옷을 입어도 기본 옷으로 그린다
+//   (index.js resolve, hasKit). 빠진 인물은 kitMissingPeople로 알 수 있다. 같은 날 저녁 새 18명의 옷 6벌을 넣어 지금은 모두 들어간다.
+const drawnPeople = () => Object.keys(PEOPLE).filter(person => PEOPLE[person]?.kits !== false);
 export function kitReady(kit) {
-  for (const person of Object.keys(PEOPLE)) for (let stage = 1; stage <= 5; stage++) for (const pose of ['stand', 'run']) {
+  for (const person of drawnPeople()) for (let stage = 1; stage <= 5; stage++) for (const pose of ['stand', 'run']) {
     if (!hasKit(kit, `${person}-${stage}-${pose}`)) return false;
   }
   return true;
+}
+// 이 한 벌 옷 그림이 하나라도 빠진 인물 id (옷 그림 차례가 끝나면 [])
+export function kitMissingPeople(kit) {
+  return Object.keys(PEOPLE).filter(person => [1, 2, 3, 4, 5].some(stage => ['stand', 'run'].some(pose => !hasKit(kit, `${person}-${stage}-${pose}`))));
 }
 
 // 이 옷 이름(ch.outfit)이 어느 한 벌 옷인가: 'race' · 'race-<배색>' → 'race'. 한 벌 옷이 아니면 null
@@ -77,7 +84,7 @@ export const hasJacket = baseId => hasKit('jacket', baseId);
 
 // 모든 인물 × 1~5단계 × 서기·달리기에 재킷 그림이 있는가 ("유료 옷은 모든 인물·단계·자세에서 보여야 판다", research/51 3장)
 export function jacketReady() {
-  for (const person of Object.keys(PEOPLE)) for (let stage = 1; stage <= 5; stage++) for (const pose of ['stand', 'run']) {
+  for (const person of drawnPeople()) for (let stage = 1; stage <= 5; stage++) for (const pose of ['stand', 'run']) {
     if (!hasJacket(`${person}-${stage}-${pose}`)) return false;
   }
   return true;

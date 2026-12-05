@@ -4,7 +4,12 @@ import * as native from './native.js';
 // 출시 빌드가 release-flag.js를 교체해도 같은 값을 쓴다.
 export const PAID_SHOP_OPEN = false;
 
-export const LEGAL = { privacyUrl: '', termsUrl: '', contactEmail: '' };
+// 2026-12-04 게시(구글 문서 "웹에 게시"). 글을 고치면 같은 주소에 반영된다.
+export const LEGAL = {
+  privacyUrl: 'https://docs.google.com/document/d/e/2PACX-1vRjF1RUrumRUBS12kKpU-UNW34nSyYmIrIyU3cBxgafvaE42nmWzhEWo-kjx4mYekUODuoAPuWN5N89/pub',
+  termsUrl: 'https://docs.google.com/document/d/e/2PACX-1vTyTvNP_h8PvJZEQwy5_baSavp4EDZMwX-KvvB-M1lMxzDu07N6FhrbPSb1FKq6QJbab3EeBiwIyc8y/pub',
+  contactEmail: 'ronleepartners@naver.com',
+};
 
 /** 폰 앱이면 "이 폰", 브라우저면 "이 브라우저" */
 export const whereLabel = () => (native.isNative() ? '이 폰' : '이 브라우저');
