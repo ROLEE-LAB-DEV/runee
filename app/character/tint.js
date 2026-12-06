@@ -165,12 +165,15 @@ export function tintCloth(canvas, cloth, zone, { palette, shoe, sole = null, soc
 
 // 가슴 패치(2026-11-24 밤샘 그림): 번호표와 같은 자리·같은 기울기로 얹는다. 패치 그림(<id>-stand|run.webp)은 번호표 그림의 기울기에 맞춰 만들어져 있다.
 //   폭은 번호표 폭의 55~65%(번호표보다 작아야 패치로 읽힌다)로 번호표 중심에 맞춘다. 상의 지도 밖(앞으로 나온 팔 위)은 지운다.
-export const PATCH_SCALE = 0.6;
+export const PATCH_SCALE = 0.42;   // 번호표 너비에 대한 패치 너비(2026-12-06 0.6 → 0.42)
+// 2026-12-06: 예전에는 번호표 자리 한가운데(배)에 붙여 "위치가 이상하다"는 지적을 받았다. 크루 패치처럼 왼쪽 가슴(보는 쪽 오른쪽 위)에 작게 붙인다.
+export const PATCH_AT = [0.68, -0.32];   // 패치 가운데: 번호표 상자의 너비·높이 비율(위쪽은 음수)
 export function drawPatch(canvas, patchImg, bibImg, cloth, box) {
   const s = canvas.height / 1080;
   const [x, y, bw] = box.map(v => v * s), bh = bw * bibImg.naturalHeight / bibImg.naturalWidth;
   const pw = bw * PATCH_SCALE, ph = pw * patchImg.naturalHeight / patchImg.naturalWidth;
-  return drawOnChest(canvas, patchImg, cloth, x + bw / 2 - pw / 2, y + bh / 2 - ph / 2, pw, ph, null);
+  // 반대 걸음 컷(run2)은 앞으로 흔드는 팔이 이 자리를 가려 패치가 팔 뒤로 숨는다(실제 옷처럼). 컷마다 자리를 옮기면 패치가 뛰어 보여 옮기지 않는다(2026-12-06 검수)
+  return drawOnChest(canvas, patchImg, cloth, x + bw * PATCH_AT[0] - pw / 2, y + bh * PATCH_AT[1] - ph / 2, pw, ph, null);
 }
 
 // 가슴 번호표: 번호표 그림을 [x, y, w](큰 그림 1080 좌표) 자리에 얹고 번호를 찍는다. 상의 지도 밖(앞으로 나온 팔 위)은 지운다.

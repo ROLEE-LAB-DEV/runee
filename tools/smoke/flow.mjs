@@ -91,6 +91,8 @@ export async function flow(page, url, only, step) {
         }
         answer?.click();
         page.querySelector('button[data-build="a"]')?.click();   // 체격 고르기 단계(2026-11-29): 미리 고른 것이 없어서 점검 도구가 한쪽을 누른다
+        const bodyTab = page.querySelector('#rn-onboarding-tab-bodyType');   // 체형도 그림을 보고 꼭 고른다(캐릭터 만들기 한 화면, 2026-12-02): 체형 탭을 열어 첫 그림을 누른다
+        if (bodyTab && !page.dataset.smokeBody) { bodyTab.click(); page.querySelector('.rn-onboarding__picture-choice')?.click(); page.dataset.smokeBody = '1'; }
         return page.querySelector('footer button')?.textContent.trim()
           ?? [...page.querySelectorAll('button')].at(-1)?.textContent.trim();
       })()`);
@@ -108,7 +110,7 @@ export async function flow(page, url, only, step) {
       });
     }
     await check('onboarding', '첫 선물', async () => {
-      await advance();
+      // 마지막 단계가 첫 선물 화면이다(단추: 주간 목표 고르기·홈으로, 2026-12-06). 넘기지 않고 저장만 본다
       await heading('첫 선물');
       await wait("window.runee?.store.get('app')?.onboarded && window.runee.store.get('character')?.name === '점검러너'", '처음 설정 저장');
     });
@@ -182,13 +184,18 @@ export async function flow(page, url, only, step) {
     if (has('run', 'share')) await group(async () => {
       await check('run', '오늘의 훈련 (active 견본)', async () => {
         await home();
-        await to('run', '오늘의 훈련', '#screen');
+        // 홈 추천 단추 이름이 바뀌었고(오늘의 훈련 → 달리기 시작, 견본 기록은 셈하지 않음), 숨은 배지 알림 창이 아래 탭을 가릴 수 있다(2026-12-06)
+        await page.eval("[...document.querySelectorAll('dialog[open] button, .rn-sheet button')].find(b => b.textContent.trim() === '닫기')?.click()");
+        await to('run', '달리기');
         await control('인증 만들기', '#screen', false);
       });
       if (!requested('share')) return;
       await check('share', '인증 만들기', () => to('share', '인증 만들기', '#screen'));
       await check('share', '인증 PNG 완료', async () => {
+        // 인증 화면에 "새 펫을 만날 수 있어요" 창이 뜨면 나중에로 닫는다(2026-12-06)
         await wait(`(() => {
+          const later = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '나중에' && b.getClientRects().length);
+          if (later) { later.click(); window.__smokePetLater = (window.__smokePetLater || 0) + 1; return false; }   // 창은 늦게 올라온다
           const box = document.querySelector('.j4-confirm input');
           if (!box) return false;
           if (!box.checked) box.click();
@@ -197,7 +204,7 @@ export async function flow(page, url, only, step) {
         await control('저장', 'body', true, 25_000);
         await wait(`Boolean(document.querySelector('.j4-result img')) ||
           (${findControl})('계속', 'body', true)`, '저장 안내 또는 인증 결과');
-        await heading('PNG 만들기 완료');
+        await heading('그림을 만들었어요');   // 옛 제목 'PNG 만들기 완료'(2026-12-06 고침). 저장 뒤 펫 만남 창이 뜰 수 있다
         await wait(`(async () => {
           const image = document.querySelector('.j4-result img');
           if (!image?.complete || !image.naturalWidth) return false;
@@ -209,7 +216,14 @@ export async function flow(page, url, only, step) {
           return true;
         })()`, '생성한 PNG 그림');
       });
-      await step('오늘의 훈련으로 복귀', false, () => to('run', '오늘의 훈련으로', '#screen'));
+      await step('오늘의 훈련으로 복귀', false, async () => {
+        // 인증을 저장하면 펫 만남 창이 늦게 뜰 수 있다(2026-12-06): 나중에로 닫고 돌아간다
+        for (let i = 0; i < 8; i++) {
+          await sleep(400);
+          if (await page.eval("(() => { const b = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '나중에' && b.getClientRects().length); b?.click(); return Boolean(b); })()")) { await sleep(500); break; }
+        }
+        await to('run', '오늘의 훈련으로', '#screen');
+      });
     });
 
     if (has('records', 'settings')) await group(async () => {

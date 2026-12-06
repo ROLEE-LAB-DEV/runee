@@ -9,6 +9,8 @@
 import { PEOPLE as DATA_PEOPLE, STATS, GLASSES } from './whole-data.js';
 import { CLOTH_STATS, BIB } from './whole-cloth.js';
 import { STATS as CUT_STATS, CLOTH_STATS as CUT_CLOTH } from './whole-runcuts.js';   // 달리기 가운데·둘째 컷 자료(run-cuts-import.mjs)
+import { CUT_GLASSES } from './whole-cut-glasses.js';
+import { CUT_HEAD, CUT_BIB } from './whole-cut-extras.js';   // 달리기 컷의 모자 옮김·번호표 자리(2026-12-06, cut_extras.py)   // 달리기 가운데·반대 걸음 컷의 안경 자리(2026-12-06, cut_glasses.py)
 import { wholeAsset } from './asset-url.js';
 import { KITS, kitOfId, kitNoSmall, KIT_SUFFIX_RE } from './jacket.js';
 
@@ -94,14 +96,16 @@ const baseOf = id => String(id).replace(KIT_SUFFIX_RE, '');
 const dataOf = id => { const kit = kitOfId(id); return kit ? KITS[kit].data : null; };
 export const glassesSrc = id => {
   if (dataOf(id)?.glasses[baseOf(id)]) return wholeAsset(personOfId(id), `${id}-glasses.webp`);
-  return GLASSES[baseOf(id)] ? wholeAsset(personOfId(id), `${baseOf(id)}-glasses.webp`) : null;
+  return (GLASSES[baseOf(id)] || CUT_GLASSES[baseOf(id)]) ? wholeAsset(personOfId(id), `${baseOf(id)}-glasses.webp`) : null;
 };
 // 그림 id(<인물>-<단계>-<자세>)에서 인물 id를 뽑는다(인물 id 안에도 '-'가 있어 뒤의 두 토막을 뗀다)
 const personOfId = id => baseOf(id).replace(/-(run-mid2?|run1b|run2)$/, '-run').split('-').slice(0, -2).join('-');   // run-mid는 토막이 하나 더
 export const clothSrc = id => wholeAsset(personOfId(id), `${id}-cloth.webp`);
 export const zoneSrc = id => wholeAsset(personOfId(id), `${id}-zone.webp`);
-export const bibSrc = pose => wholeAsset('', `bib-${pose === 'run' ? 'run' : 'stand'}.webp`);
-export const glassesBox = id => dataOf(id)?.glasses[baseOf(id)] || GLASSES[baseOf(id)] || null;
+export const bibSrc = pose => wholeAsset('', `bib-${String(pose).startsWith('run') ? 'run' : 'stand'}.webp`);   // 달리기 컷(run-mid·run2)도 달리기 번호표
+export const glassesBox = id => dataOf(id)?.glasses[baseOf(id)] || GLASSES[baseOf(id)] || CUT_GLASSES[baseOf(id)] || null;
 export const statsOf = id => (dataOf(id) ? dataOf(id).stats[baseOf(id)] : STATS[id] || CUT_STATS[id]) || null;
 export const clothStatsOf = id => (dataOf(id) ? dataOf(id).cloth[baseOf(id)] : CLOTH_STATS[id] || CUT_CLOTH[id]) || null;
-export const bibOf = id => (dataOf(id) ? dataOf(id).bib[baseOf(id)] : BIB[id]) || null;
+export const bibOf = id => (dataOf(id) ? dataOf(id).bib[baseOf(id)] : BIB[id] || CUT_BIB[id]) || null;
+// 달리기 컷에 첫 컷(run)의 모자 덧그림을 얹는 자리 [ox, oy, sc] (1080 틀). 첫 컷 좌표 p → p*sc + (ox, oy). 없으면 null
+export const cutHeadOf = id => CUT_HEAD[id] || null;

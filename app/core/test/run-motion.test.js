@@ -6,7 +6,7 @@ import { runPose, shadowOf, cssKeyframes, cutAt, cutKey, cutKeyframes, liftPx, A
 import { setCutIds } from '../../character/run-cuts.js';
 import { IDS } from '../../character/whole-runcuts.js';
 import * as character from '../../character/index.js';
-import { wholeId, statsOf, clothStatsOf } from '../../character/whole.js';
+import { wholeId, statsOf, clothStatsOf, glassesBox } from '../../character/whole.js';
 
 const samples = n => Array.from({ length: n }, (_, i) => i / n);
 
@@ -138,15 +138,24 @@ test('컷 그림이 없거나 차림을 똑같이 못 그리면 한 장으로', 
   // 2026-12-05 밤부터 32명 × 1~5단계 모두 컷 그림이 있다 → 그림 없는 경우는 목록을 비워서 본다
   { const undo0 = setCutIds([]); try { assert.deepEqual(character.runCutsOf({ ...userChar, stage: 2 }), none, '그림 없는 단계'); } finally { undo0(); } }
   assert.deepEqual(character.runCutsOf({ ...userChar, stage: 2 }), { ...none, mid: true, run2: true }, '2단계도 처음판 3컷 4박');
-  assert.deepEqual(character.runCutsOf({ ...userChar, head: 'cap-black' }), none, '머리 소품');
-  assert.deepEqual(character.runCutsOf({ ...userChar, bib: '1024' }), none, '번호표');
+  // 2026-12-06: 머리 소품·번호표도 컷 자료(whole-cut-extras.js)가 있으면 컷으로 달린다
+  assert.deepEqual(character.runCutsOf({ ...userChar, head: 'cap-black' }), character.runCutsOf(userChar), '머리 소품');
+  { const r = character.resolve({ ...userChar, bib: '1024' }, 'run');
+    if (r.bib) assert.deepEqual(character.runCutsOf({ ...userChar, bib: '1024' }), character.runCutsOf(userChar), '번호표'); }
   const kit = character.resolve({ ...userChar, outfit: 'jacket' }, 'run').kit;
   if (kit) assert.deepEqual(character.runCutsOf({ ...userChar, outfit: 'jacket' }), none, '한 벌 옷');
   const glasses = { ...userChar, look: { ...userChar.look, eyewear: 'glasses' } };
-  if (character.resolve(glasses, 'run').glasses) assert.deepEqual(character.runCutsOf(glasses), none, '안경 자료 없음');
+  // 2026-12-06: 컷마다 안경 자리(whole-cut-glasses.js)가 생겨 안경을 써도 컷으로 달린다. 자리가 없는 컷만 빠진다
+  if (character.resolve(glasses, 'run').glasses) {
+    const cuts = character.runCutsOf(glasses);
+    for (const [key, suffix] of [['mid', '-mid'], ['run2', '2']]) {
+      const id = character.resolve(glasses, 'run').baseId + suffix;
+      assert.equal(cuts[key], character.runCutsOf(userChar)[key] && !!glassesBox(id), '안경 컷 ' + key);
+    }
+  }
   // 목록에서 가운데 컷만 남기면 첫·가운데만
   const undo = setCutIds(['round-short-curly-1-run-mid']);
-  try { assert.deepEqual(character.runCutsOf(userChar), { ...none, mid: true }, '목록에서 가운데만 남기면 첫·가운데만'); assert.deepEqual(character.runCutsOf({ ...userChar, head: 'cap-black' }), none, '머리 소품이면 그래도 한 장'); } finally { undo(); }
+  try { assert.deepEqual(character.runCutsOf(userChar), { ...none, mid: true }, '목록에서 가운데만 남기면 첫·가운데만'); assert.deepEqual(character.runCutsOf({ ...userChar, head: 'cap-black' }), { ...none, mid: true }, '머리 소품도 같은 컷'); } finally { undo(); }
 });
 
 test('단계 비교 보기: 단계만 바꾸고 원래 자료는 그대로, 컷 설명', async () => {

@@ -12,13 +12,14 @@ import * as opts from './options.js';
 import { manifest } from './manifest.js';
 import { SHOE_TINTS } from './shoe-tints.js';
 import { assetUrl } from './asset-url.js';
-import { personOf, wholeSrc, wholeId, maskSrc, glassesSrc, glassesBox, clothSrc, zoneSrc, bibSrc, statsOf, clothStatsOf, bibOf, setWholeMode, wholeModeOf, runnersOf, nearestPerson, lookForPerson, extrasOf, kitsOf, cutsOf, PEOPLE as WHOLE_PEOPLE } from './whole.js';
+import { personOf, wholeSrc, wholeId, maskSrc, glassesSrc, glassesBox, clothSrc, zoneSrc, bibSrc, statsOf, clothStatsOf, bibOf, cutHeadOf, setWholeMode, wholeModeOf, runnersOf, nearestPerson, lookForPerson, extrasOf, kitsOf, cutsOf, PEOPLE as WHOLE_PEOPLE } from './whole.js';
 import { tintCanvas, tintCloth, drawBib, drawPatch, OUTFIT_PALETTES, hexToLab } from './tint.js';
 import { hasKit, kitOfOutfit, isKitBase, KITS, jacketReady, setJacketData, kitReady } from './jacket.js';
 import { coordiOf, isHead, headSrc, COORDI, HEADS } from './coordi.js';
 import { runPose, shadowOf, cssKeyframes, cutAt, cutKey, cutKeyframes, AMP, TILT, STRIDE_MS } from './run-motion.js';
 import { hasCutId, cutDy, setCutIds } from './run-cuts.js';
 import * as packs from './packs.js';
+import { trimHatHair } from './hat-trim.js';
 import { kitPackId, headPackId } from './pack-files.js';
 export { packs };
 export { runPose, cutAt, setCutIds };
@@ -40,7 +41,7 @@ export const options = opts;
 export const version = 'v4-whole';
 
 // 가슴 패치 그림(번호표 기울기에 맞춰 만든 <id>-stand|run.webp)
-const patchSrc = (id, pose) => new URL(`../assets/items/${id}-${pose === 'run' ? 'run' : 'stand'}.webp`, import.meta.url).href;
+const patchSrc = (id, pose) => new URL(`../assets/items/${id}-${String(pose).startsWith('run') ? 'run' : 'stand'}.webp`, import.meta.url).href;
 const SMALL_LIMIT = 200; // 이 높이(픽셀) 이하로 그릴 때는 작은 그림을 쓴다
 
 const POSES = ['stand', 'run', 'run1b', 'run-mid', 'run2', 'run-mid2', 'portrait', 'rest'];   // run1b(움직일 때 쓰는 첫 컷)·run-mid·run2·run-mid2: 달리기 컷. 그림이 있는 id만(run-cuts.js, runCutsOf)
@@ -155,8 +156,17 @@ function wholeLook(r, small) {
         else if (bibImg && patchImg) drawPatch(c, patchImg, bibImg, cloth, bibOf(r.id));   // 패치 그림이 안 불러와지면 패치만 빠진다
       }
       if (r.head) {   // 머리 소품은 맨 위(안경 테 위로). 덧그림이 안 불러와지면 소품만 빠진다
-        const hd = await loadImg(headSrc(r.baseId, r.head)).catch(() => null);
-        if (hd) g.drawImage(hd, 0, 0, c.width, c.height);
+        // 달리기 가운데·반대 걸음 컷은 첫 컷의 덧그림을 그 컷의 머리 자리로 옮겨 얹는다(2026-12-06, whole-cut-extras.js)
+        const move = cutHeadOf(r.baseId);
+        const hd = await loadImg(headSrc(move ? r.baseId.replace(/-(run-mid2?|run1b|run2)$/, '-run') : r.baseId, r.head)).catch(() => null);
+        if (hd) {
+          const ht = document.createElement('canvas'); ht.width = c.width; ht.height = c.height;
+          const hg = ht.getContext('2d');
+          if (move) { const [ox, oy, sc] = move, s = c.height / 1080; hg.drawImage(hd, ox * s, oy * s, c.width * sc, c.height * sc); }
+          else hg.drawImage(hd, 0, 0, c.width, c.height);
+          try { trimHatHair(c, mask, ht); } catch { /* 지우기에 실패해도 모자는 얹는다 */ }   // 모자 밖으로 삐져나온 가는 머리 띠(hat-trim.js)
+          g.drawImage(ht, 0, 0);
+        }
       }
       return c;
     })();
@@ -296,15 +306,18 @@ export function hasRunCycle(_ch) { return false; }   // 대결 화면(game/lib/w
 
 // 이 캐릭터의 지금 차림으로 쓸 수 있는 달리기 컷 (2026-11-26·27). → { first: 움직일 때 첫 컷(run1b), mid: 가운데(run-mid), run2: 둘째(run2), mid2: 반대 가운데(run-mid2) }
 //   그림이 있는 id(run-cuts.js)이고 첫 컷과 똑같은 차림을 그릴 수 있을 때만 그 컷을 쓴다. 아니면 빼고, 둘 다 빠지면 한 장(두 컷이 서로 달라 깜빡이지 않게).
-//   한 벌 옷·머리 소품·번호표·패치는 컷용 덧그림이 아직 없어 뺀다. 안경·옷 배색·신발 색은 그 컷의 자료가 있을 때만.
+//   한 벌 옷은 컷용 그림이 아직 없어 뺀다. 안경·머리 소품·번호표·패치·옷 배색·신발 색은 그 컷의 자료가 있을 때만
+//   (2026-12-06: 안경 whole-cut-glasses.js, 머리 소품·번호표 whole-cut-extras.js 자료가 생겼다).
 export function runCutsOf(ch) {
   const r = resolve(ch, 'run');
   const none = { first: false, mid: false, run2: false, mid2: false };
-  if (r.kit || r.head || r.bib || r.patch) return none;
+  if (r.kit) return none;
   const ok = id => {
     if (!hasCutId(id)) return false;
     if (r.glasses && !glassesBox(id)) return false;
-    const dressed = r.outfit !== 'basic' || r.shoeHex || r.soleHex || r.socksHex;
+    if (r.head && !cutHeadOf(id)) return false;
+    if ((r.bib || r.patch) && !bibOf(id)) return false;
+    const dressed = r.outfit !== 'basic' || r.shoeHex || r.soleHex || r.socksHex || r.bib || r.patch;
     return !dressed || !!clothStatsOf(id);
   };
   const has = { mid: ok(r.baseId + '-mid'), run2: ok(r.baseId + '2'), mid2: ok(r.baseId + '-mid2') };
@@ -582,7 +595,7 @@ export function render(el, chData, o = {}) {
   return {
     ready,
     el: box,
-    update(newData, newOpts = {}) { if (newData) data = newData; state = { ...state, ...newOpts }; return draw(); },
+    update(newData, newOpts = {}) { if (newData) data = newData; state = { ...state, ...newOpts }; o = { ...o, ...newOpts }; return draw(); },   // o도 바꾼다: 펫 모습·꾸미기(o.petStage·o.petWear)를 바꿔도 미리보기에 옛 반다나가 남았다(2026-12-06)
     destroy() { token++; stop(); box.remove(); },
   };
 }

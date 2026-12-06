@@ -4,7 +4,7 @@ import { battleField, courseFor, DAILY_LIMIT, dayOf, officialCount, playerData, 
 import { competition as copy } from '../copy/competition.js';
 import { GROWTH } from '../copy/ko.js';
 import { badge, button, card, el, formatTime, hint, icon, localNotice, points, portrait, profile, runnerName, title, titleWithMatchInfo } from './lib/ui.js';
-import { watch } from './lib/watch.js';
+import { prepareRunners, watch } from './lib/watch.js';
 import { resultScreen } from './lib/result.js';
 import { runnerTypeName } from './lib/runner-type.js';
 
@@ -217,6 +217,7 @@ export function mount(container, ctx) {
   }
 
   function tactics(message = '', focus = true) {
+    try { prepareRunners(ctx, draft); } catch { /* 관전에서 다시 만든다 */ }   // 출발을 누르기 전에 주자 컷을 미리 만든다(2026-12-06)
     const { suggested, why } = engine.describeStrategy(draft.me.stats, course);
     selected = selected || suggested;
     const choices = engine.STRATEGIES.map((plan) => {

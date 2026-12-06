@@ -15,7 +15,7 @@ const STAT_LINE = {
 };
 
 /** 펫 그림 한 장. 그림이 없는 품종은 실루엣(같은 종류의 그림을 검게)으로 물러선다. silhouette=true면 만나기 전의 모습. */
-export function petPicture(ctx, id, { size = 96, silhouette = false } = {}) {
+export function petPicture(ctx, id, { size = 96, silhouette = false, stage = 3, wear = null } = {}) {   // stage·wear: 이미 만난 펫의 지금 모습·꾸미기(2026-12-06, 예전에는 늘 다 큰 기본 차림)
   const item = ctx.catalog.itemById(id);
   const hasArt = Boolean(ctx.character?.hasPetFrames?.(id));
   const art = hasArt ? id : (item?.kind === 'cat' ? 'pet-cat' : 'pet-dog');
@@ -24,7 +24,7 @@ export function petPicture(ctx, id, { size = 96, silhouette = false } = {}) {
   img.decoding = 'async';
   // 폰 배율(2~3)에서는 높이 96 작은 그림이 뿌옇다 → 화면 픽셀로 96 이하일 때만 작은 그림(2026-11-22)
   const dpr = ctx.character?.pixelScale?.() ?? 1;
-  try { img.src = ctx.character.petImageSrc(art, { stage: 3, pose: 'stand', small: size * dpr <= 96 }); } catch { /* 아래 */ }
+  try { img.src = ctx.character.petImageSrc(art, { stage: hasArt ? stage : 3, wear: hasArt ? wear : null, pose: 'stand', small: size * dpr <= 96 }); } catch { /* 아래 */ }
   img.onerror = () => { img.replaceWith(h('span', { class: 'pm-fallback', 'aria-hidden': 'true' }, (item?.name ?? '펫').slice(0, 1))); };
   const sil = silhouette || !hasArt;
   const box = h('span', { class: 'pm-pic' + (sil ? ' is-silhouette' : ''), style: { '--pm-size': size + 'px' }, 'aria-hidden': 'true' }, img);

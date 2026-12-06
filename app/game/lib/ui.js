@@ -45,11 +45,13 @@ const number = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
 export const points = (value) => number.format(value);
 export const distance = (meters) => meters >= 1000 ? points(meters / 1000) + 'km' : Math.round(meters) + 'm';
 
-// 그림이 아직 안 왔을 때 대신 보이는 상대 그림: 앱 안의 전신 인물 그림(작은 것). 예전에는 앱 밖 폴더의 견본 그림을 가리켜 폰 앱에서 깨졌다(2026-11-24).
+// 그림이 아직 안 왔을 때 대신 보이는 자리 그림: 앱 안의 전신 인물 그림(작은 것). 예전에는 앱 밖 폴더의 견본 그림을 가리켜 폰 앱에서 깨졌다(2026-11-24).
+// 2026-12-06: 다른 사람 그림이 그대로 보였다가 진짜 모습으로 바뀌어 "캐릭터가 중간에 변한다"고 보였다(대결 관전, 폰).
+//   그래서 흐린 그림자(game.css .rg-sample)로만 보이고, 0.6초 안에 진짜 그림이 오면 그림자도 보이지 않는다.
 const samples = ['m', 'w', 'f-round-bob', 'slim-buzz', 'round-short-curly', 'f-slim-long-straight'];
 export function fallbackPicture(index = 0) {
   return el('img', {
-    className: 'rg-sample', alt: '', draggable: 'false',
+    className: 'rg-sample', alt: '', draggable: 'false', 'aria-hidden': 'true',
     src: new URL('../../assets/character/whole/' + samples[index % samples.length] + '-3-stand-s.webp', import.meta.url).href,
   });
 }

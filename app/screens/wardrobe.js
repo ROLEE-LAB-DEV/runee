@@ -27,7 +27,12 @@ export function mount(container, ctx0) {
   const { GRADES, STATS, SLOTS, GEAR_SLOTS, HISTORY_SLOTS } = labels;
   ui.loadCss(import.meta.url, 'wardrobe.css');
   ui.loadCss(import.meta.url, 'pet-meet.css');
-  ctx = { ...ctx, petPicture: (id, opts) => petPicture(ctx0, id, opts) };
+  // 함께 달리는 펫은 지금 모습 단계·꾸미기로 그린다(2026-12-06: 아기 코기에 반다나를 채워도 다 큰 기본 차림이 보였다)
+  const activePetLook = id => {
+    if (store.get('character')?.equipped?.pet !== id) return {};
+    try { const { petStage, petWear } = ctx0.petLook?.() ?? {}; return { ...(petStage ? { stage: petStage } : {}), wear: petWear ?? null }; } catch { return {}; }
+  };
+  ctx = { ...ctx, petPicture: (id, opts = {}) => petPicture(ctx0, id, opts.silhouette ? opts : { ...activePetLook(id), ...opts }) };
 
   // 꾸미기의 첫 화면은 "내 가방": 받은 것이 어디 들어갔는지 한눈에(2026-11-24). 주소의 section 값이나 마지막으로 본 칸을 따른다.
   const wanted = ctx.params?.section ?? ctx.memo?.get('section');
@@ -222,6 +227,13 @@ export function mount(container, ctx0) {
   }
 
   // 내 인물 꾸러미(2026-11-28): 러너(헤어·몸)를 바꾸면 그 러너 몫의 옷 그림이 따로 있다. 입은 옷·소품은 꼭, 가진 옷들은 함께 받는다.
+  // 마지막 선택만 저장한다(2026-12-06): 러너 A의 그림을 받는 중에 그림이 이미 있는 B를 고르면, A의 받기가 끝나는 순간 선택이 A로 되돌아갔다.
+  const choiceTokens = {};
+  function latestChoice(kind) {
+    const my = (choiceTokens[kind] = (choiceTokens[kind] ?? 0) + 1);
+    return () => choiceTokens[kind] === my;
+  }
+
   async function runnerPackGate(nextPerson) {
     if (!characterModule.missingPacks) return true;
     const shown = ctx.shownCharacter(store.get('character'));
@@ -251,7 +263,9 @@ export function mount(container, ctx0) {
             'aria-label': `러너 ${index + 1}`, 'data-control': 'runner-' + person.id,
             onclick: async () => {
               if (selected) return;
+              const isLatest = latestChoice('person');
               if (!(await runnerPackGate(person.id))) return;   // 입은 옷을 새 러너로 못 받으면 러너를 바꾸지 않는다
+              if (!isLatest()) return;
               saveCharacter(current => {
                 const look = { ...current.look, ...characterModule.lookForPerson(person.id) };
                 delete look.preset;
@@ -280,7 +294,9 @@ export function mount(container, ctx0) {
             'aria-label': LOOK.buildName[option.id] ?? option.name, 'data-control': 'build-' + option.id,
             onclick: async () => {
               if (selected || !person) return;
+              const isLatest = latestChoice('person');
               if (!(await runnerPackGate(person.id))) return;
+              if (!isLatest()) return;
               saveCharacter(current => {
                 const look = { ...current.look, ...characterModule.lookForPerson(person.id) };
                 delete look.preset;
@@ -460,7 +476,9 @@ export function mount(container, ctx0) {
   const missingFor = item => item && (item.slot === 'outfit' ? packsForOutfit(item)
     : item.lookSlot === 'head' && characterModule.missingPacks ? characterModule.missingPacks({ ...ctx.shownCharacter(store.get('character')), outfit: 'basic', head: item.look }) : []);
   async function wearOutfit(item) {
+    const isLatest = latestChoice('outfit');
     if (!(await packGate(packsForOutfit(item)))) return false;
+    if (!isLatest()) return false;   // 받는 동안 다른 옷을 골랐으면 늦게 끝난 이 선택은 저장하지 않는다
     const before = store.get('character')?.outfit ?? 'basic';
     const key = ctx.appearance.wearOutfit(store, item, item ? ctx.character?.COORDI?.[item.key] : null);
     saveCharacter(() => ({ outfit: key }));
@@ -468,7 +486,9 @@ export function mount(container, ctx0) {
     return true;
   }
   async function wearHead(item) {
+    const isLatest = latestChoice('head');
     if (item && !(await packGate(missingFor(item)))) return false;
+    if (!isLatest()) return false;
     ctx.appearance.setSkin(store, 'head', item ? item.id : null);
     return true;
   }

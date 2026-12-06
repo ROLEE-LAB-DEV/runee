@@ -61,10 +61,10 @@ export const track = {
   batteryTitle: '기록이 이어지게 확인해 두세요',
   batteryBody: '폰의 배터리 절약이 러니를 멈추면 달리는 중에 기록이 멈출 수 있어요.',
   batteryHow: m => (m.includes('xiaomi') || m.includes('redmi') || m.includes('poco')
-    ? '설정 > 앱 > 러니 > 배터리 절약을 "제한 없음"으로 해 주세요.'
+    ? '설정 > 앱 > runee > 배터리 절약을 "제한 없음"으로 해 주세요.'
     : m.includes('samsung')
-      ? '설정 > 앱 > 러니 > 배터리를 "제한 없음"으로 해 주세요.'
-      : '설정 > 앱 > 러니 > 배터리를 "제한 없음"으로 해 주세요.'),
+      ? '설정 > 앱 > runee > 배터리를 "제한 없음"으로 해 주세요.'
+      : '설정 > 앱 > runee > 배터리를 "제한 없음"으로 해 주세요.'),
   // 위치 방식 시험 스위치(2026-11-24 GPS 2차): 시험판 설정에만 보인다
   modeTitle: '위치 방식(시험용)', modeBody: '같은 코스를 두 방식으로 뛰어 비교할 때 써요. 다음 달리기부터 바뀌어요.',
   modeAuto: '자동(퓨즈드 우선)', modeGps: 'GPS만', modeNow: m => '지금: ' + (m === 'gps' ? 'GPS만' : '자동'), modeSaved: '저장했어요',

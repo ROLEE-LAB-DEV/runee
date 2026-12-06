@@ -1,7 +1,7 @@
 import { shareFiles as nativeShareFiles } from '../../core/native.js';
 import { pngBlob } from '../../core/png.js';
 import { dayOf } from './data.js';
-import { button, el, fallbackPicture, formatTime, icon, runnerName } from './ui.js';
+import { button, el, formatTime, icon, runnerName } from './ui.js';
 import { competition as copy } from '../../copy/competition.js';
 import { medalSource } from './medal-moment.js';
 
@@ -137,16 +137,15 @@ export function drawBattleCard(data, { hideNames = true, runners = new Map(), me
   return canvas;
 }
 
-async function standingImage(character, look, sample) {
+// 저장·공유하는 결과 그림의 주자. 그림을 못 만들면 비워 둔다(2026-12-06: 예전에는 다른 사람의 견본 그림이 그대로 저장됐다).
+async function standingImage(character, look) {
   try {
     const image = await character?.image?.(look, 'stand', { size: 480 });
     if (image) return image;
   } catch {
-    // Use the same sample as the result screen if character art fails.
+    // 아래에서 비운다
   }
-  const image = fallbackPicture(sample);
-  await image.decode();
-  return image;
+  return null;
 }
 
 function pngOf(canvas) {
@@ -255,8 +254,8 @@ export function resultShare(character, data, looks, wornMedal) {
     let medal;
     await Promise.all([
       ...Array.from(ids, async id => {
-        const { look, sample } = looks.get(id);
-        runners.set(id, await standingImage(character, look, sample));
+        const { look } = looks.get(id);
+        runners.set(id, await standingImage(character, look));
       }),
       (async () => {
         const src = wornMedal && medalSource(character, wornMedal);

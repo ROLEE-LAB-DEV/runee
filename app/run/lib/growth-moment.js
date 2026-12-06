@@ -102,8 +102,11 @@ export function showGrowthMoment({ ctx, result, summary, runId, distanceM, signa
   });
   if (!baselineOnly) ctx.ui?.sound?.(result.ladder?.leagueUp ? 'promotion' : stage ? 'stage' : 'growth', ctx.store.get('settings'));
   const values = baselineOnly ? null : growthMomentValues(ctx.engine, ctx.store.get('body'), result.gains);
-  const stand = h('div', { class: 'j4-moment-character rn-anim-pop' },
-    h('img', { src: ownFigure(ctx) || standUrl.href, alt: '내 캐릭터' }));
+  // 2026-12-06: 색칠·소품 전의 원본(또는 다른 사람의 대신 그림)이 먼저 보였다가 완성 그림으로 바뀌어 "캐릭터가 변한다"고 보였다.
+  //   완성 그림이 올 때까지 원본은 숨기고, 못 오면(1.5초) 그때 원본을 보인다. 대신 그림(standUrl)은 원본 주소조차 없을 때만.
+  const waitingFigure = h('img', { src: ownFigure(ctx) || standUrl.href, alt: '내 캐릭터', style: { visibility: 'hidden' } });
+  const showWaiting = () => { waitingFigure.style.visibility = ''; };
+  const stand = h('div', { class: 'j4-moment-character rn-anim-pop' }, waitingFigure);
   const bars = baselineOnly ? [] : summary.gains.map(({ stat, label, value }, index) => {
     const gain = result.gains[stat];
     const { total, before: previous } = values[stat];
@@ -213,11 +216,14 @@ export function showGrowthMoment({ ctx, result, summary, runId, distanceM, signa
 
   if (!baselineOnly && character && ctx.character?.image) {
     const look = ctx.shownCharacter?.(character) ?? { ...character, ...(stage && { stage }), bodyChangeVisible };
+    const fallbackTimer = setTimeout(showWaiting, 1500);
     Promise.resolve().then(() => ctx.character.image(look, 'stand', { scale: ctx.character.pixelScale?.() ?? 1 })).then(image => {
-      if (!image?.nodeType || !dialog.open || !dialog.isConnected) return;
+      clearTimeout(fallbackTimer);
+      if (!image?.nodeType) { showWaiting(); return; }
+      if (!dialog.open || !dialog.isConnected) return;
       image.setAttribute('role', 'img');
       image.setAttribute('aria-label', '내 캐릭터');
       stand.replaceChildren(image);
-    }).catch(() => { /* The preset stays on the stage. */ });
-  }
+    }).catch(() => { clearTimeout(fallbackTimer); showWaiting(); });
+  } else showWaiting();
 }

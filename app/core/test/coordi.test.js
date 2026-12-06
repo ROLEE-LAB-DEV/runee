@@ -88,7 +88,7 @@ test('홈·옷장·인증 카드·영상·대결이 모두 같은 그림 길(res
   const src = readFileSync(join(APP, 'character/index.js'), 'utf8');
   assert.match(src, /sole: r\.soleHex \? hexToLab\(r\.soleHex\)/);
   assert.match(src, /socks: r\.socksHex \? hexToLab\(r\.socksHex\)/);
-  assert.match(src, /headSrc\(r\.baseId, r\.head\)/);
+  assert.match(src, /headSrc\(move \? .*'-run'\) : r\.baseId, r\.head\)/);   // 달리기 컷은 첫 컷 덧그림을 옮겨 얹는다(2026-12-06)
   assert.match(src, /r\.soleHex \|\| '', r\.socksHex \|\| '', r\.head \|\| ''/);   // 그림 기억(캐시) 열쇠에도 들어간다
   for (const f of ['run/index.js', 'game/lib/data.js', 'screens/home.js', 'screens/wardrobe.js']) assert.match(readFileSync(join(APP, f), 'utf8'), /shownCharacter/, f);
   const tint = readFileSync(join(APP, 'character/tint.js'), 'utf8');
