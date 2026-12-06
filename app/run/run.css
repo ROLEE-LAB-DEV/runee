@@ -495,10 +495,21 @@
   white-space: nowrap;
 }
 
+.j4-rail-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-width: 0;
+}
+
+.j4-rail-row > .j4-panel-rail {
+  flex: 1;
+}
+
 .j4-undo {
-  position: absolute;
-  top: var(--sp-1);
-  right: var(--sp-1);
+  flex: none;
+  white-space: nowrap;
   min-height: 36px;
   padding-inline: var(--sp-2);
   background: var(--c-surface);

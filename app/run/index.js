@@ -1832,6 +1832,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     const runner = sticker ? mapState.stickerRunner : stacked ? stackRunner() : mapState.sprite;
     const shown = usableImage(runner) && !value.runnerHidden;
     undo.disabled = !past.length;
+    undo.hidden = !past.length;
     reset.disabled = Object.keys(defaults).every(key => value[key] === defaults[key]);
     runnerTools.hidden = weekly && !mapState.petEnd;
     sizes.row.hidden = weekly;
@@ -2645,8 +2646,9 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     h('div', { class: 'rn-cta rn-cta--row' }, save, share));
   const preview = h('section', { class: 'j4-preview', 'aria-label': SHARE.preview },
     privacyLink, suggestionButtons,
-    h('div', { class: 'j4-preview-stage' }, canvasWrap, stickerPreviews, undo),
-    panelRail, hiddenRouteNotice, replay,
+    h('div', { class: 'j4-preview-stage' }, canvasWrap, stickerPreviews),
+    // 2026-12-06: 되돌리기는 카드 위에 떠서 "기록 크게" 카드와 겹쳤다. 판 고르기 줄 끝으로 옮기고, 되돌릴 것이 있을 때만 보인다
+    h('div', { class: 'j4-rail-row' }, panelRail, undo), hiddenRouteNotice, replay,
     isSampleRoute && h('p', { class: 'j4-caption' }, sampleRouteNotice), runnerNotice, stackError);
   const view = h('div', { class: 'j4-page j4-share j4-stack' },
     heading('인증 만들기', back), preview, formatTools, photoPicker, controls, previewMapMessage, result, sheet);
