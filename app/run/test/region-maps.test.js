@@ -199,3 +199,14 @@ test('묻기·권하기 규칙: 달리기 전 한 번, 달린 뒤 한 번, 묻�
   assert.equal(regionOfferPlan({ result: { map: {}, region }, settings: {} }), 'none');
   assert.equal(regionOfferPlan({ result: { map: null, reason: 'no-coverage' }, settings: {} }), 'none');   // 해외 등 권역 밖
 });
+
+test('받은 지도 합계: 아무것도 안 받았으면 0.1MB가 아니라 "없어요"로 적는다', async () => {
+  const { mb, regionMaps } = await import('../../copy/region-maps.js');
+  const S = regionMaps.settings ?? Object.values(regionMaps).find(v => v && typeof v.total === 'function');
+  assert.equal(mb(0), '0MB');
+  assert.equal(mb(undefined), '0MB');
+  assert.equal(mb(2000), '0.1MB');
+  assert.equal(mb(3 * 1048576), '3.0MB');
+  assert.equal(S.total(0), '아직 받은 지도가 없어요.');
+  assert.equal(S.total(5 * 1048576), '받은 지도 합계 5.0MB');
+});

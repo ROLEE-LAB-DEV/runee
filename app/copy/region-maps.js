@@ -1,6 +1,7 @@
 // 권역(시·도) 지도 받기 문구 (2026-12-07). 기준: design/D1-말투기준.md (본문 48자 안쪽, 단추 10자 안쪽, 오류는 세 마디).
 // 의학·측정 표현 없음. 받기를 고르지 않아도 달리기·인증은 그대로 된다는 것을 늘 함께 알린다.
-const mb = bytes => { const v = (bytes || 0) / 1048576; return `${v < 0.1 ? '0.1' : v < 10 ? v.toFixed(1) : Math.round(v)}MB`; };
+// 0바이트는 0MB로, 아주 작은 값만 0.1MB로 올려 적는다(12-07 폰: 받기 전에 "합계 0.1MB"로 보이던 것)
+export const mb = bytes => { const v = (bytes > 0 ? bytes : 0) / 1048576; return `${v === 0 ? '0' : v < 0.1 ? '0.1' : v < 10 ? v.toFixed(1) : Math.round(v)}MB`; };
 
 export const regionMaps = {
   mb,
@@ -56,7 +57,7 @@ export const regionMaps = {
     removeTitle: name => `${name} 지도 지우기`,
     removeBody: '지운 뒤에도 다시 받을 수 있어요. 지난 인증은 그대로예요.',
     removed: name => `${name} 지도를 지웠어요.`,
-    total: bytes => `받은 지도 합계 ${mb(bytes)}`,
+    total: bytes => bytes > 0 ? `받은 지도 합계 ${mb(bytes)}` : '아직 받은 지도가 없어요.',
     autoGet: '다음부터 묻지 않고 받기',
     autoGetHint: '지도가 없는 곳에서 달리기 탭을 열면 알아서 받아요.',
     autoUpdate: '와이파이에서 지도 자동 업데이트',
