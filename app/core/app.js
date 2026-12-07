@@ -18,6 +18,7 @@ import * as walletLib from './wallet.js';
 import * as goalsLib from './goals.js';
 import * as milestones from './milestones.js';
 import * as badges from './badges.js';
+import * as tester from './tester.js';
 import * as contestLog from './contest-log.js';
 import * as appearance from './appearance.js';
 import * as petLib from './pet.js';
@@ -511,6 +512,7 @@ export function settleOnStart(store, now = new Date(), engine = null) {
   milestones.grant(store, { stage });
   goalsLib.make(store, walletLib.make(store)).settle(store.get('runs', []) || [], now);
   badges.sync(store, now);
+  try { tester.sync(store, { now }); } catch (e) { console.warn('[tester]', e); }   // 시험용 판이면 테스터 기념품(core/tester.js)
   contestLog.sync(store);
   if (engine) { try { store.transaction(draft => { medalsLib.sync(draft, engine); medalsLib.grantCollection(draft, engine, { now }); syncPets(draft, engine); }); } catch (e) { console.warn('[medals]', e); } }
   // 늦게 들어온 기록·주간 목표로 생긴 완주 선물(한 묶음으로 저장)

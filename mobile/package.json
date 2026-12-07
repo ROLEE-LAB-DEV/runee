@@ -9,6 +9,8 @@
     "sync": "node scripts/sync-web.mjs && cap sync",
     "build:debug": "node scripts/build-debug.mjs",
     "build:release": "node scripts/build-release.mjs",
+    "build:tester": "node scripts/build-release.mjs --edition tester",
+    "build:public": "node scripts/build-release.mjs --edition public",
     "make:signing-key": "node scripts/make-app-signing-key.mjs"
   },
   "dependencies": {

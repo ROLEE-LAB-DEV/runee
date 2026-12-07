@@ -94,6 +94,8 @@ export const ITEMS = [
   it('patch-crew-wave', 'patch', '물결 크루 패치', 0, {}, null, '땀방울 150', { source: 'shop', patch: true, sweat: 150 }),
   it('patch-crew-mountain', 'patch', '산길 크루 패치', 0, {}, null, '땀방울 150', { source: 'shop', patch: true, sweat: 150 }),
   it('patch-crew-bolt', 'patch', '러닝화 크루 패치', 0, {}, null, '땀방울 150', { source: 'shop', patch: true, sweat: 150 }),
+  // 테스터 기념 패치(2026-12-07, core/tester.js): 비공개 시험 판을 열면 받는다. 능력치 0, 팔지 않는다, 배지 수집에 세지 않는다. 가졌을 때만 보인다(secret)
+  it('patch-first-test', 'patch', '첫 시험 패치', 0, {}, null, '비공개 시험에 함께한 기념', { source: 'tester', patch: true, secret: true }),
   it('skin-shoes-white', 'skinShoes', '흰 신발', 0, {}, 'item-shoe-1', '땀방울 150', { source: 'shop', color: '#f4f4f4', sweat: 150, lookSlot: 'shoes' }),
   it('skin-shoes-neon', 'skinShoes', '형광 신발', 0, {}, 'item-shoe-1', '땀방울 150', { source: 'shop', color: '#c6ff3d', sweat: 150, lookSlot: 'shoes' }),
   it('skin-shoes-black', 'skinShoes', '검정 신발', 0, {}, 'item-shoe-1', '땀방울 150', { source: 'shop', color: '#2b2b33', sweat: 150, lookSlot: 'shoes' }),
@@ -112,6 +114,8 @@ export const ITEMS = [
   it('acc-newyear-band', 'skinAccessory', '새해 머리띠', 0, {}, 'item-acc-band', '숨은 배지 "새해 첫 발" 보상(한정)', { source: 'badge', lookSlot: 'accessory', look: 'headband-newyear', phase: 2, secret: true }),
   it('acc-seven-band', 'keepsake', '일곱 요일 손목 밴드', 0, {}, 'item-acc-watch', '숨은 배지 "일주일을 한 바퀴" 보상(한정)', { source: 'badge', keepsake: true, phase: 2, secret: true }),
   it('frame-dawn', 'frame', '새벽빛 인증 틀', 0, {}, null, '숨은 배지 "열 장의 길" 보상(한정)', { source: 'badge', phase: 2, secret: true }),
+  // 테스터 기념(2026-12-07, core/tester.js): 서로 다른 날 인증 5번 저장. 능력치 0, 팔지 않는다, 배지 수집에 세지 않는다. 시험용 판에서만 새로 준다
+  it('frame-first-test', 'frame', '첫 시험 틀', 0, {}, null, '테스터 기념: 서로 다른 날 인증 5번 저장(도심 흑백 배색 러닝복과 함께)', { source: 'tester', secret: true }),
   it('skin-acc-blue', 'skinAccessory', '파랑 액세서리', 0, {}, 'item-acc-visor', '땀방울 100', { source: 'shop', color: '#3b82f6', sweat: 100, lookSlot: 'accessory' }),
   // 완주 선물의 겉모습 조각(개발 5차 라, A5 3-1). 능력치 0, 팔지 않는다(상점 목록에 없음). rarity: 'basic' 80% · 'rare' 20%(엔진이 정함).
   // 어떤 조각인지는 core/gift-grant.js가 이용자 번호·날짜로 정한다(가지지 않은 것 가운데서).

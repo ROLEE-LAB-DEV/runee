@@ -124,7 +124,9 @@ test('반영된 파일의 좌표와 딸린 자료를 지운 뒤 같은 능력치
   assert.deepEqual(mergeRuns(store, [watch('same-run-from-watch')], { now }).ids, []);
   assert.equal(applyRunToStore(store, engine, run.id), null);
   settleOnStart(store, now, engine);
-  for (const [key, value] of Object.entries(rewards)) assert.deepEqual(store.get(key), value, key);
+  // 앱을 열면 시험용 판의 테스터 기념품(core/tester.js, 첫 시험 패치)이 새로 들어온다. 기록 지우기와 상관없는 것이라 빼고 견준다
+  const withoutTester = (key, value) => key === 'inventory' ? value.filter(item => item.source !== 'tester') : value;
+  for (const [key, value] of Object.entries(rewards)) assert.deepEqual(withoutTester(key, store.get(key)), value, key);
 
   const expected = engine.displayStats(engine.applyRun(body, next, [previous, run], engineOptions(store.get('profile'))).body);
   store.set('runs', [previous, next]);

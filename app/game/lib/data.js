@@ -118,28 +118,37 @@ export function comparisonRuns(store, at) {
 }
 
 export function resultComparison(ctx, input, me, at) {
-  const { engine, store } = ctx;
+  const { engine } = ctx;
   const { rank, timeSec } = me;
+  // 2026-12-07(A15 2장): 장비가 순위를 지켜 준 날에는 그 사실을 앞에 두고, "4주 전의 나" 비교는 그 뒤에 이어 붙인다.
+  // 예전에는 4주 전 비교가 먼저 끝나서 장비 문구가 거의 나오지 않았다.
+  const gearLine = gearComparison(engine, input, rank);
+  const pastLine = pastComparison(ctx, input, rank, timeSec, at);
+  return [gearLine, pastLine].filter(Boolean).join(' ') || null;
+}
+
+function pastComparison(ctx, input, rank, timeSec, at) {
+  const { engine, store } = ctx;
   const { pastRuns, now, hadRunner } = comparisonRuns(store, at);
-  if (hadRunner) {
-    const inputAtPast = growthInputs(pastRuns, { ...ctx.engineOptions?.(now), now });
-    const past = engine.rebuildBody(inputAtPast.runs, inputAtPast.options);
-    const prior = engine.battleWhatIf(input, { stats: engine.displayStats(past) });
-    if (prior.rank > rank) return copy.pastRank(prior.rank);
-    const seconds = Math.round((prior.timeSec - timeSec) * 10) / 10;
-    if (prior.rank === rank && seconds > 0) return copy.pastTime(seconds);
-  }
-  const { gear } = input.entrants.find((runner) => runner.isMe);
-  // 메달 칸의 메달이 없었다면: 순위가 실제로 달라진 날에만 보인다(메달 능력치 때문에 졌다고 느끼지 않게)
-  const withoutMedal = gear.filter((item) => item.slot !== (engine.MEDAL_SLOT ?? 'charm'));
-  if (withoutMedal.length !== gear.length) {
-    const prior = engine.battleWhatIf(input, { gear: withoutMedal });
-    if (prior.rank !== rank) return '이 메달이 없었다면 ' + prior.rank + '위였을 거예요.';
-  }
-  const withoutShoes = gear.filter((item) => item.slot !== 'shoes');
-  if (withoutShoes.length !== gear.length) {
-    const prior = engine.battleWhatIf(input, { gear: withoutShoes });
-    if (prior.rank !== rank) return '이 신발이 없었다면 ' + prior.rank + '위였을 거예요.';
+  if (!hadRunner) return null;
+  const inputAtPast = growthInputs(pastRuns, { ...ctx.engineOptions?.(now), now });
+  const past = engine.rebuildBody(inputAtPast.runs, inputAtPast.options);
+  const prior = engine.battleWhatIf(input, { stats: engine.displayStats(past) });
+  if (prior.rank > rank) return copy.pastRank(prior.rank);
+  const seconds = Math.round((prior.timeSec - timeSec) * 10) / 10;
+  if (prior.rank === rank && seconds > 0) return copy.pastTime(seconds);
+  return null;
+}
+
+// 메달 칸의 메달·신발이 없었다면: 빼면 순위가 실제로 나빠지는 날에만 보인다(빼는 쪽이 더 좋거나 같으면 말하지 않는다. 메달 능력치 때문에 졌다고 느끼지 않게)
+function gearComparison(engine, input, rank) {
+  const gear = input.entrants.find((runner) => runner.isMe)?.gear ?? [];
+  const slots = [[engine.MEDAL_SLOT ?? 'charm', '이 메달'], ['shoes', '이 신발']];
+  for (const [slot, label] of slots) {
+    const without = gear.filter((item) => item.slot !== slot);
+    if (without.length === gear.length) continue;
+    const prior = engine.battleWhatIf(input, { gear: without });
+    if (prior.rank > rank) return label + '이 없었다면 ' + prior.rank + '위였을 거예요.';
   }
   return null;
 }

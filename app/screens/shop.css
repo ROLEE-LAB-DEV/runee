@@ -75,3 +75,9 @@
   background: var(--c-surface-2);
   box-shadow: var(--sh-1);
 }
+
+/* 결제 없는 수요 신청(2026-12-07): 줄 전체가 "자세히" 단추 */
+.rn-shop__wish { width: 100%; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.rn-shop__wish .rn-item__end { color: var(--c-primary-ink); font-weight: 700; }
+.rn-shop__wish { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+.rn-shop__wish .rn-item__body { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }

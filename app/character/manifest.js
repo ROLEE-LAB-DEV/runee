@@ -15,7 +15,7 @@ export const manifest = {
   ...Object.fromEntries(['pet-corgi', 'pet-cat-ks', 'pet-maltese', 'pet-shiba', 'pet-jindo', 'pet-labrador', 'pet-poodle', 'pet-collie', 'pet-greyhound', 'pet-samoyed', 'pet-cat-cheese', 'pet-russian-blue', 'acc-dawn-cap', 'acc-seven-band', 'acc-newyear-band'].map(id => [id, id + '.webp'])),
   // 상점 그림 (아트 디렉터 방, 2026-11-23, design/G4 2·3장 결): 러닝복 세트·신발·바이저 스킨·펫 꾸미기·인증 틀·지도 테마. 384px, -s 192px
   'pet-bandana-buddy': 'pet-bandana-buddy.webp',   // 2026-11-24 밤샘 그림(자두색·하트 자수)
-  ...Object.fromEntries(['patch-finish-5k', 'patch-finish-10k', 'patch-finish-half', 'patch-race-day', 'patch-crew-wave', 'patch-crew-mountain', 'patch-crew-bolt'].map(id => [id, id + '.webp'])),   // 2026-11-24 밤샘 그림 가슴 패치 아이콘
+  ...Object.fromEntries(['patch-finish-5k', 'patch-finish-10k', 'patch-finish-half', 'patch-race-day', 'patch-crew-wave', 'patch-crew-mountain', 'patch-crew-bolt', 'patch-first-test'].map(id => [id, id + '.webp'])),   // 2026-11-24 밤샘 그림 가슴 패치 아이콘(+ 12-07 테스터 기념 첫 시험 패치)
   ...Object.fromEntries(['river-mint', 'cherry-pink', 'maple', 'dawn-slate', 'forest', 'city-mono'].map(k => ['outfit-' + k, `outfit-${k}.webp`])),   // 2026-11-24 밤샘 그림 2차 배색 러닝복
   ...Object.fromEntries(['lavender', 'olive', 'clay', 'stone'].map(k => ['skin-shoes-' + k, `skin-shoes-${k}.webp`])),
   ...Object.fromEntries(['night-river', 'first-snow', 'autumn-leaves'].map(k => ['frame-' + k, `frame-${k}-icon.webp`])),   // 인증 틀 상점 아이콘

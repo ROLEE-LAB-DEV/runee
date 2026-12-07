@@ -30,7 +30,7 @@ test('그림 파일: 새로 연결한 그림이 모두 앱 안에 있다', () =>
   for (const n of [...Array(8).keys()].map(i => i + 1).concat('summit')) files.push(`badges/league-${n}-s.webp`);
   for (const k of ['cloud', 'cherry']) for (const r of ['story', 'feed', 'square']) files.push(`ui/frame-${k}-${r}.webp`);
   files.push('ui/frame-dawn.webp', 'ui/frame-dawn-feed.webp', 'ui/frame-dawn-square.webp');
-  for (const p of ['finish-5k', 'finish-10k', 'finish-half', 'race-day', 'crew-wave', 'crew-mountain', 'crew-bolt']) for (const s of ['', '-stand', '-run']) files.push(`items/patch-${p}${s}.webp`);
+  for (const p of ['finish-5k', 'finish-10k', 'finish-half', 'race-day', 'crew-wave', 'crew-mountain', 'crew-bolt', 'first-test']) for (const s of ['', '-stand', '-run']) files.push(`items/patch-${p}${s}.webp`);
   for (const t of ['dawn', 'sunset', 'snow']) files.push(`items/theme-${t}.webp`);
   for (const c of ['start-cup', 'hill-cup', 'long-cup', 'pet-cup', 'sunrise', 'cherry']) files.push(`ui/poster-${c}.jpg`, `badges/medal-${c}-s.webp`);
   assert.deepEqual(files.filter(f => !has('assets/' + f)), []);
@@ -70,7 +70,7 @@ test('무대 배경은 켜져 있다: 홈은 저녁 골목(B), 순간 배경(성
 
 test('가슴 패치: 7종·능력치 0, 완주 패치는 기록으로·레이스 기념은 5단계·크루는 땀방울 상점', () => {
   const patches = ITEMS.filter(i => i.patch);
-  assert.equal(patches.length, 7);
+  assert.equal(patches.length, 8);   // 7종 + 테스터 기념 첫 시험 패치(2026-12-07)
   for (const p of patches) { assert.equal(p.slot, 'patch'); assert.deepEqual(p.bonus, {}); assert.ok(manifest.items[p.id], p.id); }
   assert.equal(SHOP.sweat.filter(p => p.id.startsWith('patch-crew')).length, 3);
   assert.ok(!SHOP.money.some(p => p.id.startsWith('patch-')));

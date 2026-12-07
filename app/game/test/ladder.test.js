@@ -79,12 +79,16 @@ test('순위가 같으면 신발 비교 문구가 없다', () => {
   assert.equal(resultComparison({ engine, store }, input, place, at), null);
 });
 
-test('신발을 뺀 판에서도 다른 장비는 유지하고 순위가 바뀔 때만 문구를 쓴다', () => {
+test('신발을 뺀 판에서도 다른 장비는 유지하고, 빼서 순위가 나빠질 때만 문구를 쓴다', () => {
+  // 시드 5: 신발을 빼면 오히려 순위가 올라간다(대결의 무작위 흐름 때문). 2026-12-07 전에는 이때도 "없었다면 N위" 문구가 떴다.
   const { input, place, rank } = race(5);
   const prior = engine.battleWhatIf(input, { gear: [top] });
-  assert.notEqual(prior.rank, rank);
-  assert.equal(resultComparison({ engine, store: memoryStore() }, input, place, at),
-    '이 신발이 없었다면 ' + prior.rank + '위였을 거예요.');
+  assert.ok(prior.rank < rank);
+  assert.equal(resultComparison({ engine, store: memoryStore() }, input, place, at), null);
+  const worse = [...Array(40).keys()].map(seed => race(seed + 1)).find(r => engine.battleWhatIf(r.input, { gear: [top] }).rank > r.rank);
+  assert.ok(worse, '신발을 빼면 순위가 나빠지는 시드가 있다');
+  assert.equal(resultComparison({ engine, store: memoryStore() }, worse.input, worse.place, at),
+    '이 신발이 없었다면 ' + engine.battleWhatIf(worse.input, { gear: [top] }).rank + '위였을 거예요.');
 });
 
 test('4주 전부터 키운 러너가 그때보다 앞서면 성장 비교를 먼저 보여 준다', () => {
@@ -97,6 +101,27 @@ test('4주 전부터 키운 러너가 그때보다 앞서면 성장 비교를 �
   const prior = engine.battleWhatIf(input, { stats });
   assert.ok(prior.rank > rank);
   assert.equal(resultComparison(ctx, input, place, at), '4주 전의 나였다면 ' + prior.rank + '위였을 거예요.');
+});
+
+test('장비를 뺀 쪽 순위가 더 좋거나 같으면 장비 문구를 띄우지 않는다(2026-12-07)', () => {
+  const { input, place, rank } = race(5);
+  for (const better of [rank - 1, rank]) {
+    const stub = { ...engine, battleWhatIf: (i, o) => (o.gear ? { rank: better, timeSec: place.timeSec } : engine.battleWhatIf(i, o)) };
+    assert.equal(resultComparison({ engine: stub, store: memoryStore() }, input, place, at), null);
+  }
+});
+
+test('장비가 순위를 지킨 날은 장비 문구를 앞에, 4주 전 비교를 뒤에 함께 보여 준다(2026-12-07)', () => {
+  const { input, place, rank } = race(1);
+  const profile = { joinedAt: '2026-09-20T03:00:00.000Z', growth: { start: flat(1) } };
+  const now = '2026-10-23T03:00:00.000Z';
+  const store = memoryStore({ profile, runs: [] });
+  const stub = { ...engine, battleWhatIf: (i, o) => (o.gear ? { rank: rank + 2, timeSec: place.timeSec + 30 } : engine.battleWhatIf(i, o)) };
+  const ctx = { engine: stub, store, engineOptions: () => ({ profile }) };
+  const prior = engine.battleWhatIf(input, { stats: engine.displayStats(engine.rebuildBody([], { now, profile })) });
+  assert.ok(prior.rank > rank);
+  assert.equal(resultComparison(ctx, input, place, at),
+    '이 신발이 없었다면 ' + (rank + 2) + '위였을 거예요. 4주 전의 나였다면 ' + prior.rank + '위였을 거예요.');
 });
 
 test('4주 전과 순위가 같으면 빨라진 초만 표시한다', () => {

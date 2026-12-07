@@ -3,7 +3,8 @@ import { isWearable, previewLook } from './look-preview.js';
 import { look as LOOK } from '../copy/look.js';
 import { PAID_SHOP_OPEN } from '../core/release.js';
 import { outfitCards } from './outfit-cards.js';
-import { noteSetTap, noteSweatBuy } from '../core/trial-stats.js';
+import { noteSetTap, noteSweatBuy, noteWishSeen, setWish, wished, WISH_IDS } from '../core/trial-stats.js';
+import { WISH } from '../copy/tester.js';
 export function mount(container, ctx) {
   const { catalog, labels, store, toast, ui, wallet } = ctx;
   const { badge, button, card, h, icon, info, INFO, itemImg, loadCss, sheet, soon } = ui;
@@ -186,6 +187,43 @@ export function mount(container, ctx) {
         }, 'ghost block') : null, buy));
   }
 
+  // 결제 없는 수요 신청(2026-12-07, A15 8장 3번): 코디 세트·편의 패스. 결제·구매 버튼은 없고 "나오면 알려 줘"만 둔다.
+  // 신청은 이 기기에만 남고(core/trial-stats.js), 이용자가 "문제 보내기"로 보낼 때만 전해진다. 처리방침의 "수집 안 함"은 그대로다.
+  const wishList = h('ul', { class: 'rn-list rn-shop__list' });
+  function openWish(id) {
+    const item = WISH.items[id];
+    noteWishSeen(store, id);
+    closeSheet?.();
+    const asked = wished(store, id);
+    closeSheet = sheet({
+      title: item.name,
+      body: h('div', { class: 'rn-stack' },
+        h('p', { class: 'rn-h3 rn-num' }, item.price + ' · ' + WISH.lead),
+        h('ul', { class: 'rn-list' }, item.lines.map(line => h('li', { class: 'rn-sub' }, '· ' + line))),
+        h('p', { class: 'rn-sub' }, item.none),
+        ...WISH.how.map(line => h('p', { class: 'rn-cap' }, line))),
+      actions: [
+        { label: asked ? WISH.cancel : WISH.ask, cls: asked ? '' : 'primary', onclick: () => {
+          setWish(store, id, !asked);
+          if (!asked) toast(WISH.askedToast);
+          updateWishes();
+        } },
+        { label: LOOK.close },
+      ],
+    });
+  }
+  function updateWishes() {
+    wishList.replaceChildren(...WISH_IDS.map(id => {
+      const item = WISH.items[id];
+      return h('li', {}, h('button', { type: 'button', class: 'rn-item rn-shop__wish', onclick: () => openWish(id), 'aria-haspopup': 'dialog' },
+        h('span', { class: 'rn-item__body' },
+          h('span', { class: 'rn-item__title' }, item.name),
+          h('span', { class: 'rn-item__sub' }, item.short),
+          h('span', { class: 'rn-item__sub rn-num' }, item.price + (wished(store, id) ? ' · ' + WISH.asked : ''))),
+        h('span', { class: 'rn-item__end' }, WISH.more)));
+    }));
+  }
+
   function section(title, content) {
     return h('section', { class: 'rn-stack' }, h('h2', { class: 'rn-h2' }, title), content);
   }
@@ -248,6 +286,7 @@ export function mount(container, ctx) {
       h('h2', { class: 'rn-h2' }, performance.name),
       h('p', { class: 'rn-sub' }, performance.note),
       h('p', { class: 'rn-sub' }, LOOK.shopGoalHint)))),
+    PAID_SHOP_OPEN ? null : section(WISH.section, card(h('div', { class: 'rn-stack' }, h('p', { class: 'rn-sub' }, WISH.lead), wishList))),
     section('팔지 않는 것', card(h('ul', { class: 'rn-list rn-shop__list' }, notSold.map(name =>
       h('li', { class: 'rn-item' },
         h('span', { class: 'rn-item__thumb' }, icon('lock')),
@@ -262,6 +301,7 @@ export function mount(container, ctx) {
 
   updateBalance();
   updateProducts();
+  updateWishes();
   const unsubscribeWallet = store.subscribe('wallet', () => {
     updateBalance();
     updateProducts();

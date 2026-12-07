@@ -1,3 +1,5 @@
+import * as tester from '../core/tester.js';
+import { TESTER } from '../copy/tester.js';
 import { GROWTH, HOME_GROWTH, LIMITS, SAVED } from '../copy/ko.js';
 import { voice } from '../copy/voice.js';
 import { stageBg } from '../core/stage-bg.js';
@@ -608,7 +610,7 @@ export function mount(container, ctx) {
   }
 
   draw();
-  ctx.badges.revealPending(ctx);
+  if (!ctx.badges.revealPending(ctx)) tester.revealGot(ctx, TESTER);   // 숨은 배지 장면과 겹치지 않게, 없을 때만 테스터 기념 안내 한 번
   const unsubscribe = ['character', 'body', 'runs', 'wallet', 'battles', 'settings', 'app', 'goals', 'appearance', 'gifts', 'certs']   // 선물을 열면 홈의 받을 선물 숫자가 바로 줄어든다
     .map(key => store.subscribe(key, scheduleDraw));
   return {

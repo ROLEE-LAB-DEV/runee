@@ -1,3 +1,5 @@
+import * as tester from '../core/tester.js';
+import { TESTER } from '../copy/tester.js';
 import { stageBg } from '../core/stage-bg.js';
 import { growthInputs } from '../core/growth-profile.js';
 import { equippedBonuses } from './wardrobe.js';
@@ -90,6 +92,7 @@ export function mount(container, ctx) {
         h('div', { class: 'rn-growth__name' },
           h('h1', { class: 'rn-h1' }, character?.name || '내 캐릭터', showMark && medal ? h('span', { class: 'rn-growth__medalmark', title: medal.name }, ctx.medalImg(medal, { small: true }), h('span', { class: 'rn-sr' }, medal.name)) : null),
           showMark && collection.title ? h('p', { class: 'rn-cap rn-growth__title' }, `칭호 · ${collection.title}`) : null,
+          showMark && tester.hasPatch(store) ? h('p', { class: 'rn-cap rn-growth__title' }, TESTER.titleLine(TESTER.title)) : null,
           h('div', { class: 'rn-info-row' }, h('p', { class: 'rn-body' }, `내 유형 · ${name}`), info('내 유형', INFO.runnerType)),
           badge(`${shown}단계`, 'accent')),
         top.length ? h('div', {}, badge(top.map(key => STATS[key].name).join(' · '))) : null,
@@ -389,7 +392,21 @@ export function mount(container, ctx) {
             e.result?.timeSec != null ? h('span', { class: 'rn-item__sub rn-num' }, formatTime(e.result.timeSec, true)) : null),
           h('span', { class: 'rn-item__end rn-num' }, ctx.contestLog.rankText(e)))))) : null,
       h('p', { class: 'rn-sub' }, '리그·컵 메달은 준비 중이에요.'));
-    medalSection.replaceChildren(boardSection, logSection);
+    // 첫 시험 기념(core/tester.js): 받은 사람에게만. 능력치 없음, 배지 개수에 세지 않는다
+    let testerSection = null;
+    if (tester.hasPatch(store)) {
+      tester.sync(store);
+      const p = tester.progress(store);
+      const frameLine = p.done ? TESTER.frameDone : p.open ? TESTER.frameProgress(p.now, p.goal) : TESTER.frameClosed;
+      testerSection = h('section', { class: 'rn-card rn-stack' },
+        titleWithInfo(heading(TESTER.section), TESTER.section, TESTER.info),
+        h('p', { class: 'rn-body' }, TESTER.titleLine(TESTER.title)),
+        h('div', { class: 'rn-stack' }, h('strong', { class: 'rn-body' }, TESTER.patchName + ' ✓'), h('p', { class: 'rn-sub' }, TESTER.patchHow)),
+        h('div', { class: 'rn-stack' }, h('strong', { class: 'rn-body' }, TESTER.frameName + (p.done ? ' ✓' : '')),
+          h('p', { class: 'rn-sub' }, TESTER.frameHow), h('p', { class: 'rn-sub rn-num' }, frameLine)),
+        h('p', { class: 'rn-cap' }, TESTER.deviceOnly));
+    }
+    medalSection.replaceChildren(...[testerSection, boardSection, logSection].filter(Boolean));
     medalSection.className = 'rn-stack-4';
   }
 

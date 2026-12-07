@@ -13,6 +13,8 @@ export const FRAMES = [
   { id: 'frame-autumn-leaves', name: '단풍 틀' },
   // 2차 한정 틀(숨은 배지 "열 장의 길" 보상, 팔지 않는다): 가졌을 때만 고르는 목록에 나온다. 그림 파일 app/assets/ui/frame-dawn.webp(1080×1920, 가운데 투명)
   { id: 'frame-dawn', name: '새벽빛 틀', reward: true },
+  // 테스터 기념 틀(2026-12-07, core/tester.js): 서로 다른 날 인증 5번 저장. 가졌을 때만 보이고, 그림 파일 없이 코드로 그린다(금빛 선 + 아래 "첫 시험 · 2026.12" 띠)
+  { id: 'frame-first-test', name: '첫 시험 틀', reward: true },
 ];
 export const MAP_THEMES = [
   { id: 'default', name: '기본', theme: 'game', owned: true },
@@ -218,4 +220,23 @@ export function drawFrameSkin(ctx, id, w, h) {
   if (line) thinLine(ctx, w, h, line);
   else if (id === 'frame-cloud') cloud(ctx, w, h);
   else if (id === 'frame-cherry-s') cherry(ctx, w, h);
+  else if (id === 'frame-first-test') firstTest(ctx, w, h);
+}
+
+const FONT = '"Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+const TESTER_GOLD = '#f2c14e', TESTER_NAVY = '#1d2b4f';
+
+// 첫 시험 틀: 금빛 선 두 겹 + 아래 가장자리 가운데에 "runee 첫 시험 · 2026.12" 띠(바깥 40px 띠 안에만)
+function firstTest(ctx, w, h) {
+  thinLine(ctx, w, h, TESTER_GOLD);
+  ctx.save();
+  const k = w / 1080, label = 'runee 첫 시험 · 2026.12';   // 미리보기 캔버스가 작아도 같은 비율로 보이게 카드 폭에 맞춘다
+  ctx.font = `800 ${22 * k}px ${FONT}`;
+  const pw = ctx.measureText(label).width + 40 * k, ph = 34 * k, cy = h - 22 * k;
+  ctx.fillStyle = TESTER_NAVY;
+  ctx.strokeStyle = TESTER_GOLD; ctx.lineWidth = 3 * k;
+  ctx.beginPath(); ctx.roundRect((w - pw) / 2, cy - ph / 2, pw, ph, ph / 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = TESTER_GOLD; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, w / 2, cy + k);
+  ctx.restore();
 }

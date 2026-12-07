@@ -3,7 +3,7 @@
 // 열쇠가 없으면 먼저: node scripts/make-app-signing-key.mjs   (열쇠는 git 밖 mobile/keystore-release/에 두고, 만든 사람이 두 곳에 따로 보관한다)
 // 빌드 번호: versionCode = 1970년부터 지난 분(빌드마다 커지고 상한 2,100,000,000 안), versionName = 사람이 읽는 판(기본 1.0.0).
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +21,12 @@ if (!existsSync(propsPath)) {
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
 const versionName = arg('--version-name') ?? env.RUNEE_VERSION_NAME ?? '1.0.0';
 if (!/^\d+\.\d+\.\d+$/.test(versionName)) throw new Error('--version-name 은 1.0.0 같은 모양이어야 해요.');
+// 판 종류(2026-12-07): tester = 비공개 시험 판(테스터 기념품을 준다), public = 정식 판(새로 주지 않는다). 잊지 않게 꼭 적게 한다.
+const edition = arg('--edition') ?? env.RUNEE_EDITION;
+if (!['tester', 'public'].includes(edition)) {
+  console.error('판 종류를 적어 주세요:  npm run build:tester  (비공개 시험 판)   또는   npm run build:public  (정식 판)');
+  process.exit(2);
+}
 const run = (cmd, args, cwd) => {
   const r = spawnSync(cmd, args, { cwd, env, stdio: 'inherit', shell: true });
   if (r.status !== 0) process.exit(r.status ?? 1);
@@ -34,6 +40,15 @@ const builtAt = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate
 // 복사본(www)에만 출시 표시를 켠다(원본 app/은 그대로): 화면에서 잠정 원화 가격 등을 뺀다
 writeFileSync(join(mobile, 'www', 'app', 'build-info.js'), `export default ${JSON.stringify({ versionCode, versionName, builtAt, release: true })};\n`);
 writeFileSync(join(mobile, 'www', 'app', 'core', 'release-flag.js'), 'export const RELEASE = true;\n');
+// 복사본에만 판 종류를 적는다(원본 app/core/tester-edition.js의 TESTER_UNTIL은 그대로 따른다)
+{
+  const editionPath = join(mobile, 'www', 'app', 'core', 'tester-edition.js');
+  const source = readFileSync(editionPath, 'utf8');
+  const next = source.replace(/export const TESTER_EDITION = (true|false);/, `export const TESTER_EDITION = ${edition === 'tester'};`);
+  if (next === source && !source.includes(`TESTER_EDITION = ${edition === 'tester'};`)) throw new Error('tester-edition.js에서 TESTER_EDITION 줄을 찾지 못했어요.');
+  writeFileSync(editionPath, next);
+  console.log(`판 종류: ${edition === 'tester' ? '비공개 시험 판(테스터 기념품 줌)' : '정식 판(테스터 기념품 새로 안 줌)'}`);
+}
 // 원스토어 개발자 인증 파일: 원스토어가 알려 준 adi-registration.properties를 mobile/store-files/ 에 두면 AAB의 assets/ 맨 위에 넣는다(없으면 건너뜀)
 const adiSource = join(mobile, 'store-files', 'adi-registration.properties');
 const adiTarget = join(mobile, 'android', 'app', 'src', 'main', 'assets', 'adi-registration.properties');

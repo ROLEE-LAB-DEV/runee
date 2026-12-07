@@ -36,6 +36,8 @@ import { pickScene, sceneLines } from './lib/scenes.js';
 import { describeDistance, runExclusionLine } from './lib/run-descriptions.js';
 import { CERT_EXPORT } from '../copy/run-8.js';
 import { shareDays, sync as syncBadges } from '../core/badges.js';
+import * as tester from '../core/tester.js';
+import { TESTER as TESTER_COPY } from '../copy/tester.js';
 import { kstDay, recordDateText, recordDay } from '../core/kst.js';
 import { growthCategory, isPastRun, isSampleRun, isTooShortRun, isVisibleRun, isWaitingRun } from '../core/run-eligibility.js';
 import { confirmRunDeletion } from '../core/run-delete.js';
@@ -2437,6 +2439,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
       const daysBefore = shareDays(ctx.store.get('certs'));
       logCard(ctx.store, run, formats[key].kind);
       syncBadges(ctx.store);
+      if (tester.sync(ctx.store).frame && !signal.aborted) ctx.toast?.(TESTER_COPY.frameGot);   // 서로 다른 날 인증 5번 → 첫 시험 틀 + 도심 흑백 배색 러닝복
       const threshold = ctx.engine?.BASIC_MEETS?.find(rule => rule.stat === 'certDays')?.need;
       const entries = ctx.pets?.sync()?.added ?? [];
       if (daysBefore < threshold && shareDays(ctx.store.get('certs')) >= threshold && !signal.aborted) {

@@ -218,3 +218,7 @@ app/assets/ui/event-longest-day.jpg
 app/assets/ui/event-weekday-run.jpg
 app/assets/ui/event-pet-two-weeks.jpg
 app/assets/ui/event-together-two-weeks.jpg
+app/assets/items/patch-first-test.webp
+app/assets/items/patch-first-test-s.webp
+app/assets/items/patch-first-test-stand.webp
+app/assets/items/patch-first-test-run.webp

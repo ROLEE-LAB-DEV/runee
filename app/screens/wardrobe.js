@@ -448,7 +448,7 @@ export function mount(container, ctx0) {
   function patchRows() {
     const owned = new Set(ctx.ownedItems().map(item => item.id));
     const current = ctx.appearance.read(store).patch;
-    return ctx.catalog.ITEMS.filter(item => item.patch).map(item => {
+    return ctx.catalog.ITEMS.filter(item => item.patch && (!item.secret || owned.has(item.id))).map(item => {   // 숨김 기념 패치(첫 시험)는 가진 사람에게만
       const has = owned.has(item.id), selected = has && current === item.id;
       return itemRow(item, {
         pressed: has ? selected : null,
