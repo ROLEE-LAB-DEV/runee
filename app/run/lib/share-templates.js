@@ -286,8 +286,47 @@ function passingPaper(run) {
   return { background: paper([fill]), color };
 }
 
+const apartCenter = .72 * 1080;
+
+// 길(칸 안 좌표)이 러너·반려동물 상자 안을 지나가는지. 발이 닿는 맨 아래 5%는 길이 끝나는 자리라 센다고 하지 않는다.
+function trailCrosses(projected, window, box) {
+  if (!box) return false;
+  const floor = box.bottom - (box.bottom - box.top) * .05;
+  for (const part of projected) {
+    for (let i = 0; i < part.length; i++) {
+      const a = part[i], b = part[i + 1] ?? a;
+      const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 8));
+      for (let k = 0; k <= steps; k++) {
+        const x = window.x + a.x + (b.x - a.x) * k / steps, y = window.y + a.y + (b.y - a.y) * k / steps;
+        if (x > box.left && x < box.right && y > box.top && y < floor) return true;
+      }
+    }
+  }
+  return false;
+}
+
+// 러너를 카드 오른쪽에 세우고, 길은 러너(와 반려동물) 왼쪽 칸에 따로 넣는다. 맞는 칸이 없으면 null.
+function apartScene({ data, h, color, figureAt, edit, window, width, dot, headMinY, footMaxY, exactEnd, baseline, size }) {
+  const stand = figureAt(size);
+  const box = stand && runnerBox(stand);
+  if (!box) return null;
+  const posed = { ...stand, flip: Boolean(edit.flip), footShadow: true,
+    y: Math.min(footMaxY - box.bottom, Math.max(baseline * h, headMinY - box.top)) };
+  posed.x = passingFootX(posed, apartCenter);
+  const room = runnerBox(posed).left - 1080 * .03 - window.x;
+  if (room < 1080 * .28) return null;
+  const area = { ...window, w: room };
+  const line = passingTrail(data.route, area, false, headMinY, width, dot, exactEnd);
+  if (!line) return null;
+  return {
+    posed, hasLine: true,
+    layers: [trail(data.route, area.x, area.y, area.w, area.h, { ...line.line, color, arrival: { radius: dot, color: ACCENT } }), posed],
+  };
+}
+
 function passingScene(data, h, color, { strength, shown, headMinY, top, bottom, footMaxY = Infinity,
-  tap = false, exactEnd = false, standingSize = 0, standingHeadMinY = headMinY, center = passingCenter, baseline = .765 }) {
+  tap = false, exactEnd = false, standingSize = 0, standingHeadMinY = headMinY, center = passingCenter, baseline = .765,
+  apart = false }) {
   const edit = data.edit ?? {};
   const figureAt = size => data.character?.run && (shown || tap) && runner(data, 0, 0, h * size, {
     align: 'foot', footShadow: false, silhouette: edit.silhouette ? color : null,
@@ -307,6 +346,13 @@ function passingScene(data, h, color, { strength, shown, headMinY, top, bottom, 
   const standing = figure && { ...figure, flip: Boolean(edit.flip), footShadow: true, y: standY };
   const posed = line?.figure || standing;
   if (posed && !line?.figure) posed.x = passingFootX(posed, line ? passingCenter : center);
+  // 2026-12-07 점검 N5: 길이 러너 몸(다리)을 가로지르면 낙서처럼 보인다. 그럴 때만 러너를 오른쪽에 세우고 길은 그 왼쪽 칸에 맞춰 넣는다.
+  // 왼쪽 칸이 너무 좁으면 예전 배치를 그대로 쓴다.
+  if (apart && shown && line && posed && trailCrosses(line.line.projected, window, runnerBox(posed))) {
+    const side = apartScene({ data, h, color, figureAt, edit, window, width, dot, headMinY, footMaxY, exactEnd,
+      baseline, size: trailSize });
+    if (side) return side;
+  }
   return {
     posed, hasLine: Boolean(line),
     layers: [
@@ -349,7 +395,7 @@ function passing(data, size) {
   const short = Number.isFinite(data.route?.totalM) && data.route.totalM - (data.route.hiddenM ?? 0) < 300;
   const { posed, layers, hasLine } = passingScene(short ? { ...data, route: null } : data, h, color, {
     strength: fitted, shown, headMinY, top: .64, bottom: .78, footMaxY: h * .80, tap: true,
-    standingSize: RUNNER_SIZES.large, standingHeadMinY: recordBottom + h * .01, center: .58 * 1080,
+    standingSize: RUNNER_SIZES.large, standingHeadMinY: recordBottom + h * .01, center: .58 * 1080, apart: true,
   });
   // ‘없음’에서도 같은 자리에서 다시 러너를 꺼낼 수 있게 미리보기의 누를 자리를 남긴다.
   const tapBox = posed ? runnerBox({ ...posed, pet: null }) : null;

@@ -31,3 +31,16 @@ node tools/maptiles/build.mjs --bbox 37.413,126.734,37.716,127.270 --id seoul --
 ## 묶음 꼴 (`fmt: 1`)
 
 `osmcompact.js`의 `toCompact`가 내는 꼴(`v: 1`, `layers`, `names`)에 `fmt`(묶음 꼴 판), `tool`(제작 도구 판), `source: 'openmaptiles'`, `data`(원자료 날짜), `build`(행성 파일 판), `attribution: '© OpenMapTiles © OpenStreetMap contributors'`, `tile`(z13 칸), `bbox`(칸 범위), `detail: 'detail'`, `clip: 14`, `holes`, `security`, `enc: 'd5'`를 더했다. `enc: 'd5'`는 좌표를 1e-5도 단위 정수 차이로 담은 것이고, 앱의 `app/run/lib/maptiles.js` `unpackTile`이 읽을 때 되돌린다(원시 크기 58%, 압축 크기 38% 줄어듦).
+
+## 권역(시·도) 묶음 (2026-12-07, 결과 `briefs/개발-지도공급-권역묶음-결과.md`)
+
+```powershell
+node tools/maptiles/regions.mjs --png $env:TEMP\regions.png
+node tools/maptiles/region-packs.mjs
+node mobile/scripts/stage-pages.mjs
+```
+
+- `regions.mjs`: 행성 파일 z10 칸(약 12MB 읽음)의 시·도 경계(admin_level 4, 바다 위 경계 포함)·시·군·구 경계(6, 넘으면 비쌈)·바다 면을 약 1km 격자에 그리고, 시청·도청·섬 씨앗에서 채워 **z13 칸마다 권역 하나**를 정한다. 결과 `app/run/mapdata/regions.json`과 앱이 읽는 `regions.js`(약 5KB). 경기는 한강 줄기 대략선으로 북부·남부로 나눈다. 서울은 `bundled`(앱에 든 묶음을 씀). `--png`를 주면 확인용 그림(PPM)을 쓴다.
+  - 광역시 둘레가 시·도 경계(4)로 안 들어온 곳(광주 등)이 있어, 광역시 둘레 시·군·구 청사를 씨앗으로 더 넣었다. 경계 가까운 칸은 이웃 시·도로 잡힐 수 있다(지역 이름 안내용이라 받는 범위에는 영향이 적다).
+- `region-packs.mjs [--only busan,jeju]`: 권역마다 그 칸들의 z14를 읽어 `build.mjs`와 같은 변환(군사 구역 빼기·출처 포함)을 하고, 물(바다)뿐인 칸은 뺀 뒤 **한 줄 = 칸 하나인 gzip 파일**(`<권역>-<n>.ndjson.gz`, 22MiB 넘으면 나눔)로 쓴다. 판(`v`)은 내용의 SHA-256 앞 12자리. 결과 `mobile/out/maps/maps.json`(판 목록) + `mobile/out/maps/maps/<권역>/<v>/…`. 끝나면 `regions.json/js`의 권역마다 받을 크기(`bytes`)·판을 적는다.
+- `stage-pages.mjs`가 `mobile/out/maps/`를 `mobile/out/pages/v1/` 아래로 옮긴다(`/v1/maps.json` 5분 캐시, 판 폴더는 1년).

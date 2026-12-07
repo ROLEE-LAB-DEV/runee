@@ -417,7 +417,7 @@ public class RuneeTrackService extends Service implements LocationListener {
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
         String text = (paused ? "일시 정지 · " : "") + clock(activeMs()) + " · " + String.format(Locale.US, "%.2f km", currentDistanceM() / 1000.0);
         return builder.setContentTitle("runee 달리기 기록").setContentText(text)
-            .setSmallIcon(getApplicationInfo().icon).setContentIntent(pending).setOngoing(true)
+            .setSmallIcon(R.drawable.ic_stat_runee).setColor(0xFFFF6A1A).setContentIntent(pending).setOngoing(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).build();
     }
 

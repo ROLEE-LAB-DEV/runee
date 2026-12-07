@@ -188,7 +188,7 @@ export function closeSheets() {
 }
 
 /** 아래에서 올라오는 창(design .rn-sheet). 닫는 함수를 돌려준다. Esc로도 닫히고, 닫으면 눌렀던 단추로 돌아간다. */
-export function sheet({ title, body, actions = [] }) {
+export function sheet({ title, body, actions = [], cls = '' }) {
   const device = document.getElementById('device');
   const opener = document.activeElement;
   const onKey = e => {
@@ -206,7 +206,7 @@ export function sheet({ title, body, actions = [] }) {
     scrim.remove(); box.remove(); host?.remove(); if (opener?.isConnected) opener.focus?.({ preventScroll: true });
   };
   const scrim = h('div', { class: 'rn-scrim', onclick: () => close() });
-  const box = h('div', { class: 'rn-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title || '안내', tabindex: '-1' },
+  const box = h('div', { class: ('rn-sheet ' + cls).trim(), role: 'dialog', 'aria-modal': 'true', 'aria-label': title || '안내', tabindex: '-1' },
     title ? h('h2', { class: 'rn-h2', style: { marginBottom: '12px' } }, title) : null,
     h('div', { class: 'rn-stack' }, body),
     h('div', { class: 'rn-stack', style: { marginTop: '16px' } },

@@ -2,6 +2,7 @@ import { voice } from '../copy/voice.js';
 import { assetUrl } from '../character/asset-url.js';
 import { badge, button, card, h, icon, loadCss, note, section, sheet, soon } from '../core/ui.js';
 import { STATS, timeRewardLine } from '../core/labels.js';
+import { gainsLine } from '../core/growth-batch.js';
 import { collectionLine } from '../core/medals.js';
 import { addRunOnce, buildRun, computeStats, formatDuration, formatKm, formatPace, localIsoTime, playbackDistance, prepareRoute, timeAt, visibleRoute } from './lib/geo.js';
 import { parseRouteFile, readRouteFile } from './lib/gpx.js';
@@ -12,6 +13,7 @@ import { displayRunTiming, fastSpeedLimit } from '../core/fast-baseline.js';
 import * as lite from './lib/engine-lite.js';
 import { createMapStore } from './lib/mapstore.js';
 import { canFetchByButton, mapPolicy, mapRequestPlan, setMapPolicy, shouldAutoFetch } from './lib/map-consent.js';
+import { checkHere, kickAutoUpdate, regionOfferCard, regionOfferPlan } from './lib/region-prompt.js';
 import { creditOf, drawScene, fitView, panView, pointAt, zoomView } from './lib/mapdraw.js';
 import { loadSprite, prepareFrames, prepareSprite } from './lib/sprite.js';
 import { DEFAULT_NUMBERS, shareRoute } from './lib/card.js';
@@ -42,7 +44,7 @@ import { noteExport } from '../core/trial-stats.js';
 import { GIFT, GROWTH, LIMITS } from '../copy/ko.js';
 import { josa } from '../copy/josa.js';
 import { reasonText } from '../copy/engine-text.js';
-import { ensure as ensurePermission } from '../core/permissions.js';
+import { ensure as ensurePermission, recorded as permissionRecorded } from '../core/permissions.js';
 import * as native from '../core/native.js';
 import { nativeGeo, recoverUnstoredTrack } from '../core/native-track.js';
 import { gate as ageGate } from '../core/friends.js';
@@ -406,6 +408,49 @@ function trackRecorder(ctx) {
 
 const pendingShortRecordings = new WeakMap();
 
+// 권역 지도(2026-12-07): 달리기 탭에 들어올 때 지금 위치(폰 안에서만 씀)에 지도가 없으면 한 번 묻는다. 시작은 막지 않는다.
+// 이번 실행에서 물은 권역·달린 뒤 권한 기록은 화면을 옮겨도 다시 묻지 않게 모듈에 둔다.
+const askedRegions = new Set();
+const offeredRegionRuns = new Set();
+const regionUnder = ctx => ageGate(ctx.store.get('profile')) === 'under';
+
+function currentSpot(signal) {
+  const geo = globalThis.navigator?.geolocation;
+  if (!geo?.getCurrentPosition) return Promise.resolve(null);
+  return new Promise(resolve => {
+    const done = value => { signal?.removeEventListener('abort', cancel); resolve(value); };
+    const cancel = () => done(null);
+    signal?.addEventListener('abort', cancel, { once: true });
+    // 대략 위치면 된다(권역 판정용, 약 4km 칸). 최근 10분 안의 값이면 그대로 쓴다.
+    geo.getCurrentPosition(p => done({ lat: p.coords.latitude, lon: p.coords.longitude }), () => done(null),
+      { enableHighAccuracy: false, maximumAge: 600000, timeout: 10000 });
+  });
+}
+
+async function askRegionHere(ctx, signal, slot) {
+  const regions = maps.regions;
+  if (!regions?.enabled?.() || regionUnder(ctx)) return;
+  void kickAutoUpdate({ regions, settings: ctx.store.get('settings') });
+  // 위치를 이미 허용한 사람만(이것 때문에 위치 권한을 새로 묻지 않는다)
+  if (permissionRecorded(ctx, 'route') !== 'granted') return;
+  const here = await currentSpot(signal);
+  if (!here || signal.aborted || liveRun?.active) return;
+  const card = await checkHere({ maps, here, settings: ctx.store.get('settings'), underFourteen: false, asked: askedRegions, signal,
+    onSkip: () => slot.replaceChildren() });
+  if (card && !signal.aborted) slot.replaceChildren(card);
+}
+
+/** 달린 뒤(결과·인증 화면): 지도가 없고 받을 수 있는 권역이면 기록 하나에 한 번 권한다. 받으면 redraw() */
+function regionOffer(ctx, run, result, slot, redraw) {
+  if (!slot || run?.source === 'sample') return;
+  const plan = regionOfferPlan({ result, settings: ctx.store.get('settings'), underFourteen: regionUnder(ctx), offered: offeredRegionRuns.has(run?.id) });
+  if (plan === 'none') return;
+  offeredRegionRuns.add(run?.id);
+  if (plan === 'auto') { maps.regions.install(result.region.id).then(r => { if (r.ok) redraw(); }); return; }
+  slot.replaceChildren(regionOfferCard({ regions: maps.regions, region: result.region, onDone: () => redraw(),
+    onLater: () => slot.replaceChildren() }));
+}
+
 function importPanel(ctx, signal, openRun, compact) {
   const status = h('div', { role: 'status', 'aria-live': 'polite' });
   const announce = (message, action) => status.replaceChildren(message ? card(note(message), action) : '');
@@ -518,7 +563,8 @@ function importPanel(ctx, signal, openRun, compact) {
 
   function showShortRecording(error) {
     const { run, notices, trackId } = pendingShortRecordings.get(ctx.store);
-    const keep = button(TRACK.shortSave, () => save(run, notices, { fromTrack: trackId }));
+    // 2026-12-07 점검 문제 7: 기록을 버리는 쪽이 주황(주된 단추)이라 눈에 띄었다. 저장이 주된 단추, 버리기는 테두리 단추.
+    const keep = button(TRACK.shortSave, () => save(run, notices, { fromTrack: trackId }), 'primary');
     const discard = button(TRACK.shortDiscard, async () => {
       discard.disabled = keep.disabled = true;
       if (await discardTrack(trackId)) {
@@ -526,11 +572,11 @@ function importPanel(ctx, signal, openRun, compact) {
         unsavedGps = undefined;
         if (!signal.aborted) { announce(''); updateButtons(); begin.focus(); }
       } else if (!signal.aborted) showShortRecording(TRACK.discardFailed);
-    }, 'primary');
+    });
     announce(TRACK.shortAsk(run.distanceM, run.durationSec),
       h('div', { class: 'j4-actions' }, discard, keep, error && h('p', {}, error)));
     updateButtons();
-    if (discard.isConnected) discard.focus();
+    if (keep.isConnected) keep.focus();
   }
 
   // 앱이 죽었다 다시 열려도 남아 있는 달리기: 이어 달리기 / 저장 / 버리기
@@ -714,7 +760,9 @@ function importPanel(ctx, signal, openRun, compact) {
       compact && watchButton ? watchHelp : null, samplePicker,
       h('div', { class: 'rn-item__body j4-stack' }, h('h3', { class: 'rn-item__title' }, TRACK.fileTitle),
         h('p', { class: 'rn-item__sub' }, 'GPX와 CSV 파일을 읽을 수 있어요.'), file)));
-  const startControls = [begin, recovery, beforeRun, noticeHome, recorderMessage];
+  const regionSlot = h('div', { class: 'j4-region-slot' });
+  void askRegionHere(ctx, signal, regionSlot);
+  const startControls = [regionSlot, begin, recovery, beforeRun, noticeHome, recorderMessage];
   if (compact) {
     const watch = watchButton ?? button(TRACK.watchTitle, () => {
       ctx.ui.sheet({ title: TRACK.watchTitle, body: [...watchHelp, galaxyHint].filter(Boolean) });
@@ -749,7 +797,8 @@ function runMapPolicy(ctx, run) {
   return mapPolicy(ctx.store.get('settings'), { underFourteen: ageGate(ctx.store.get('profile')) === 'under' });
 }
 
-function todayMap({ route, requestPoints, coarsePoints }, ctx, signal, readPolicy, hideEnds, scene, sampleRoute, timedRoute) {
+function todayMap({ route, requestPoints, coarsePoints }, ctx, signal, readPolicy, hideEnds, scene, sampleRoute, timedRoute, run) {
+  const regionSlot = h('div', { class: 'j4-region-slot' });
   const canvas = h('canvas', { 'aria-label': sampleRoute ? '견본 길 지도' : '오늘 달린 길 지도', role: 'img' });
   const sceneBubble = h('div', { class: 'j4-scene-bubble', role: 'status' });
   const context = canvas.getContext('2d');
@@ -1071,6 +1120,13 @@ function todayMap({ route, requestPoints, coarsePoints }, ctx, signal, readPolic
     showMap(result);
     // 받기를 고른 사람은 지도가 없을 때 알아서 받는다
     if (shouldAutoFetch(policy, result)) startMapRequest();
+    // 권역 지도(2026-12-07): 지도가 없고 이 길의 권역을 받을 수 있으면 한 번 권하고, 받으면 다시 그린다
+    if (!sampleRoute) regionOffer(ctx, run, result, regionSlot, () => maps.getMapFor(requestPoints, { coarsePoints, signal }).then(next => {
+      if (signal.aborted) return;
+      lastResult = next;
+      showControls(next);
+      showMap(next);
+    }));
   });
 
   return {
@@ -1078,7 +1134,7 @@ function todayMap({ route, requestPoints, coarsePoints }, ctx, signal, readPolic
     tools: h('div', { class: 'j4-stack' },
       h('div', { class: 'j4-playback j4-map-slider' }, playback.slider, playback.time),
       card(h('div', { class: 'j4-map-meta' }, source, credit),
-        hideEnds && h('p', { class: 'j4-caption' }, sharePrivacyNotice), message, ask, consent)),
+        hideEnds && h('p', { class: 'j4-caption' }, sharePrivacyNotice), message, regionSlot, ask, consent)),
     pause: playback.pause,
   };
 }
@@ -1194,7 +1250,12 @@ function growthCard(run, ctx, signal, share, pauseMap) {
     content.replaceChildren(h('p', {}, GROWTH.pastBaseline));
   }
   function alreadyApplied() {
-    content.replaceChildren(...cleanKids(h('p', {}, '이미 반영했어요'), gift(), certify, grow));
+    // 얼마나 올랐는지 한 줄로: 반영할 때 기록해 둔 값을 그대로 보여 준다(새 계산 없음, 2026-12-07 점검 N2)
+    const ids = [run.id, ...(run.mergedFrom ?? []).map(record => record.id)];
+    const entry = (ctx.store.get('history') ?? []).find(item => ids.includes(item?.runId));
+    const gained = gainsLine(entry?.gains, ctx.labels?.STATS ?? STATS);
+    content.replaceChildren(...cleanKids(h('p', {}, '이미 반영했어요'),
+      gained && h('p', { class: 'j4-caption', 'data-gain-line': 'true' }, `오른 능력치 · ${gained}`), gift(), certify, grow));
   }
   const apply = button('성장에 반영하기', async () => {
     apply.disabled = true;
@@ -1333,7 +1394,7 @@ function runScreen(ctx, signal, runs, run, prepared, isSampleRoute) {
     } else if (!scene) {
       sceneLifetime = new AbortController();
       scene = todayMap(mapRoutes, ctx, sceneLifetime.signal, () => runMapPolicy(ctx, run), hideEnds, moment,
-        isSampleRoute ? prepared : null, !isSampleRoute && prepared.durationSec > 0 ? displayRoute : null);
+        isSampleRoute ? prepared : null, !isSampleRoute && prepared.durationSec > 0 ? displayRoute : null, run);
       mapSlot.replaceChildren(scene.mapSlot);
       mapTools.replaceChildren(scene.tools);
     }
@@ -1353,9 +1414,14 @@ function runScreen(ctx, signal, runs, run, prepared, isSampleRoute) {
   deleteButton.setAttribute('aria-haspopup', 'dialog');
   const record = runRecord(run, stats, timing, distanceM, isTooShortRun(run, settings));
   const growth = growthCard(run, ctx, signal, share, () => scene?.pause());
+  // 지난 날 기록을 열었는데 "오늘의 훈련"이라고 쓰면 오늘 기록처럼 보인다: 오늘이 아니면 그 날짜를 제목에 쓴다(2026-12-07 점검 문제 6).
+  const trainingDay = recordDay(run);
+  const [, trainingMonth, trainingDate] = trainingDay?.split('-') ?? [];
+  const trainingTitle = !trainingDay || trainingDay === kstDay(new Date()) ? TRACK.trainingToday
+    : TRACK.trainingOn(Number(trainingMonth), Number(trainingDate));
   const training = h('div', { class: 'j4-page' },
     waiting ? h('div', { class: 'j4-run-body j4-growth-ready' }, growth) : null,
-    h('h2', { class: 'rn-h3 j4-training-title' }, '오늘의 훈련'),
+    h('h2', { class: 'rn-h3 j4-training-title' }, trainingTitle),
     mapSlot,
     h('div', { class: `j4-run-body j4-stack${mapRoutes ? ' has-map' : ''}` },
       isSampleRoute && h('p', { class: 'j4-actions j4-caption' }, badge('견본 길'), sampleRouteNotice),
@@ -1490,6 +1556,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     'aria-haspopup': 'dialog', onclick: () => sheet.showModal() },
     forceHide ? SHARE.hiddenStickerRouteLocked : SHARE.hiddenStickerRoute);
   const previewMapMessage = h('p', { class: 'j4-caption', role: 'status' });
+  const previewRegionSlot = h('div', { class: 'j4-region-slot' });
   const support = h('p', { class: 'j4-caption', hidden: true }, describeSupport());
   const progress = h('progress', { max: 1, value: 0, 'aria-label': '인증 만드는 중' });
   const percent = h('span', { class: 'rn-num' });
@@ -2214,10 +2281,13 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
         .then(planned => planned.map ? planned : result));
     lookup().then(result => !mapPlan || !shouldAutoFetch(runMapPolicy(ctx, run), result) ? result
       : autoFetchOnce().then(fetched => fetched.map ? lookup() : fetched))
-      .catch(() => ({ map: null, message: '' })).then(({ map, message: text }) => {
+      .catch(() => ({ map: null, message: '' })).then(result => {
+      const { map, message: text } = result;
       if (requestSignal.aborted) return;
       mapState.map = map;
       previewMapMessage.textContent = text;
+      // 권역 지도(2026-12-07): 결과 화면에서 권하지 않았으면 여기서 한 번. 받으면 지도를 다시 찾는다
+      if (!isSampleRoute) regionOffer(ctx, run, result, previewRegionSlot, () => { if (!signal.aborted) routeChanged(); });
       sampleMapPending = false;
       refreshActions();
       playback.redraw();
@@ -2651,7 +2721,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
     h('div', { class: 'j4-rail-row' }, panelRail, undo), hiddenRouteNotice, replay,
     isSampleRoute && h('p', { class: 'j4-caption' }, sampleRouteNotice), runnerNotice, stackError);
   const view = h('div', { class: 'j4-page j4-share j4-stack' },
-    heading('인증 만들기', back), preview, formatTools, photoPicker, controls, previewMapMessage, result, sheet);
+    heading('인증 만들기', back), preview, formatTools, photoPicker, controls, previewMapMessage, previewRegionSlot, result, sheet);
   const observer = new ResizeObserver(() => playback.redraw());
   observer.observe(canvas);
   observer.observe(stickerPreviews);

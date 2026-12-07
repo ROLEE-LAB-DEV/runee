@@ -18,6 +18,16 @@ export async function testKmVibrate(env) {
   } catch { return false; }
 }
 
+/** 알림 허용 여부: true / false, 안드로이드 폰 앱이 아니거나 읽지 못하면 null (읽기만 하고 묻지 않는다) */
+export async function notificationStatus(env) {
+  if (!native.isNative(env) || native.platform(env) !== 'android') return null;
+  try {
+    const { api } = await native.getPlugin('RuneeTrack', env);
+    const enabled = (await api?.notificationStatus())?.enabled;
+    return typeof enabled === 'boolean' ? enabled : null;
+  } catch { return null; }
+}
+
 // The service file and the saved GPS run use the same id. A same-session screen
 // visit may see a run that WebView has yet to write to disk, so only hide it then.
 export async function recoverUnstoredTrack(store, geo = nativeGeo(), { clearStored = false } = {}) {

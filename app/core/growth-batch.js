@@ -52,6 +52,16 @@ export function summarizeBatch(results, runs, { parts = null, checked = null, st
   };
 }
 
+/**
+ * 한 번 달린 기록으로 오른 능력치를 한 줄로("심폐 +1.2 · 근지구력 +0.4"). 오른 게 없으면 빈 글.
+ * 값은 반영할 때 이미 계산해 둔 gains 그대로이고, 표시 방식은 반영 직후 결과 목록(growthSummary)과 같다.
+ */
+export function gainsLine(gains, stats) {
+  return Object.entries(gains ?? {})
+    .filter(([stat, gain]) => stats?.[stat] && Number.isFinite(gain) && gain > 0)
+    .map(([stat, gain]) => `${stats[stat].name} +${gain.toFixed(1)}`).join(' · ');
+}
+
 /** 가장 크게 오른 능력치 */
 export function biggest(gains) {
   let best = null;

@@ -1,4 +1,4 @@
-import { kstDay, kstMonday, recordDateText, recordDay } from '../core/kst.js';
+import { kstDay, kstMonday, recordDateText, recordDay, recordTimeText } from '../core/kst.js';
 import { growthCategory, isSampleRun, isTooShortRun, isVisibleRun, isWaitingRun } from '../core/run-eligibility.js';
 import { confirmRunDeletion } from '../core/run-delete.js';
 import { RUN_DELETE } from '../copy/run-delete.js';
@@ -9,6 +9,7 @@ import { orderedShareRuns } from '../run/lib/share-rules.js';
 import { fastRemovalText, recordDuration, track as TRACK } from '../copy/track.js';
 import { runDisplayDistanceM } from '../run/lib/auto-pause.js';
 import { displayRunTiming } from '../core/fast-baseline.js';
+import { gainsLine } from '../core/growth-batch.js';
 const PAGE_SIZE = 10;
 const SECTIONS = [
   ['runs', '달린 기록'],
@@ -223,11 +224,18 @@ export function mount(container, ctx) {
       tag, icon('chevron'));
   }
 
-  function runRow(run) {
+  // 같은 날짜가 목록에 둘 이상이면 그 줄들에만 시각(오후 7:32)을 덧붙여 서로 구분한다(2026-12-07 점검 N3)
+  function runTitle(run, sameDay) {
+    const date = recordDateText(run);
+    const time = sameDay?.get(date) > 1 ? recordTimeText(run) : '';
+    return time ? `${date} · ${time}` : date;
+  }
+
+  function runRow(run, sameDay) {
     const settings = store.get('settings');
     const timing = displayRunTiming(run, store);
     const short = growthCategory(run, settings) === 'short';
-    const details = rowAction(recordDateText(run), runMetrics(run, settings, timing), badge(sourceName(run)),
+    const details = rowAction(runTitle(run, sameDay), runMetrics(run, settings, timing), badge(sourceName(run)),
       event => openRun(run, event.currentTarget));
     details.setAttribute('aria-haspopup', 'dialog');
     const row = h('li', { class: 'rn-item records-run-row' }, details,
@@ -238,7 +246,11 @@ export function mount(container, ctx) {
           try {
             const result = ctx.applyRun(run.id);
             if (result?.pending) ctx.toast('성장을 반영하지 못했어요. 기록은 그대로 있어요. 다시 시도해 주세요.');
-            else if (result) ctx.toast('달리기를 성장에 반영했어요');
+            else if (result) {
+              // 얼마나 올랐는지 한 줄로 알린다(2026-12-07 점검 N2). 값은 반영하며 계산한 그대로다.
+              const line = gainsLine(result.gains, labels.STATS);
+              ctx.toast(line ? `달리기를 성장에 반영했어요 · ${line}` : '달리기를 성장에 반영했어요');
+            }
           } catch {
             ctx.toast('성장을 반영하지 못했어요. 기록은 그대로 있어요. 다시 시도해 주세요.');
           }
@@ -262,7 +274,9 @@ export function mount(container, ctx) {
     if (!runs.length) return emptyState('run', voice('emptyRuns'), '달리기로 가기', 'run', 'ui/empty-no-runs.webp');
 
     const ordered = newestFirst(runs, 'startedAt');
-    const list = h('ul', { class: 'rn-list' }, ordered.slice(0, limit).map(runRow));
+    const sameDay = new Map();
+    for (const run of ordered) sameDay.set(recordDateText(run), (sameDay.get(recordDateText(run)) ?? 0) + 1);
+    const list = h('ul', { class: 'rn-list' }, ordered.slice(0, limit).map(run => runRow(run, sameDay)));
     const more = ordered.length > limit ? button('더 보기', () => {
       const firstNew = limit;
       limit += PAGE_SIZE;

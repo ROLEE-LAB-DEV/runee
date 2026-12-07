@@ -5,7 +5,8 @@ import { ageOn, gate as ageGate } from '../core/friends.js';
 import { birthPicker, check as checkBirth } from '../core/birth-picker.js';
 import { friends as FRIENDS } from '../copy/friends.js';
 import { release as REL } from '../copy/release.js';
-import { LEGAL, openLink, ratingText } from '../core/release.js';
+import { LEGAL, ratingText } from '../core/release.js';
+import { openLegalDoc } from '../core/legal-view.js';
 import { baselineOf, markPastRuns } from '../core/past-runs.js';
 import { josa } from '../copy/josa.js';
 import { BUILD_COMPARE } from '../copy/run-8.js';
@@ -518,7 +519,8 @@ export function mount(container, ctx) {
       h('p', {}, '달린 기록은 헬스 커넥트에서 읽어요.'),
       !native.healthReadsHidden() && h('p', { class: 'rn-sub' }, HEALTH_COPY.galaxyWatch),
       h('p', { class: 'rn-sub' }, REL.healthPolicy),
-      LEGAL.privacyUrl ? button(REL.privacy, () => { if (!openLink(LEGAL.privacyUrl)) ctx.toast?.(REL.openFail); }, 'ghost') : null,
+      // 처리방침은 글자 링크(밑줄)로 보이게 하고, 앱 안 창에서 연다(2026-12-07 점검 문제 2·5)
+      LEGAL.privacyUrl ? h('button', { type: 'button', class: 'rn-textlink', onclick: () => { openLegalDoc(REL.privacy, LEGAL.privacyUrl, ctx.toast); } }, REL.privacy) : null,
       ...(native.isNative()
         ? [h('div', { class: 'rn-stack' }, ...healthImportBody(ctx))]
         : [note('웹 시험판은 연결이 준비 중이에요. 견본 기록·파일·위치 기록은 쓸 수 있어요.')]),
@@ -654,17 +656,28 @@ export function mount(container, ctx) {
     const nextAction = current.name ? null : last ? () => save(runnerName) : () => go(step + 1);
     const nextBtn = button(nextLabel, nextAction, 'primary lg block');
     if (current.name) { nextBtn.type = 'submit'; nextBtn.setAttribute('form', 'rn-onboarding-name-form'); }
+    let healthLabel = null;
     if (current.health) {
       // 헬스 커넥트 단계: 연결(또는 읽기)을 마쳤으면 '다음', 아니면 연결하지 않고 넘어간다는 것이 보이게(2026-11-22 사용자 지적: '나중에'가 애매함)
-      const healthLabel = () => {
+      // 큰 주황 단추는 한 번에 하나만: 아직 연결 전에는 "평소 달리기 수준 알아보기"가 주황이고 "연결하지 않고 시작하기"는 테두리 단추,
+      // 연결(또는 읽기)을 마치면 "시작하기"가 주황이 되고 읽기 단추는 연한 색으로 물러난다(2026-12-07 점검 문제 5).
+      // 읽기 단추가 없는 화면(웹 시험판)은 "시작하기"가 늘 주황이다.
+      healthLabel = () => {
         const read = (ctx.store.get('runs') ?? []).some(r => r?.source === 'health');
         const granted = ctx.store.get('settings')?.permissionsAsked?.health === 'granted';
-        nextBtn.textContent = read || granted ? '시작하기' : '연결하지 않고 시작하기';
+        const connected = read || granted;
+        const readBtn = page.querySelector('[data-role="health-go"]');
+        nextBtn.textContent = connected ? '시작하기' : '연결하지 않고 시작하기';
+        nextBtn.classList.toggle('rn-btn--primary', connected || !readBtn);
+        if (readBtn) {
+          readBtn.classList.toggle('rn-btn--primary', !connected);
+          readBtn.classList.toggle('rn-btn--soft', connected);
+        }
       };
-      healthLabel();
       const offs = ['runs', 'settings'].map(key => ctx.store.subscribe?.(key, () => { if (!nextBtn.isConnected) { offs.forEach(off => off?.()); return; } healthLabel(); }));
     }
     page.replaceChildren(top, h('div', { class: 'rn-onboarding__scroll rn-onboarding__options' }, heading, ...body), footer(nextBtn));
+    healthLabel?.();
   }
 
   draw();

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 달리기 기록 알림의 작은 아이콘(2026-12-07 점검 8번). 앱 아이콘(후보 A "길 r.")의 모양을 흰 한 가지 색으로 옮긴 것.
+     알림 아이콘은 색을 버리고 모양(투명도)만 쓰므로 흰색·투명 배경으로 둔다. 원본 그림은 tools/icons/candidates.mjs의 A 후보(108×108 기준)이고,
+     아래 group이 그 그림을 24×24 안에 가운데 맞춰 줄인 것이다(배율 0.4255). 아이콘을 바꾸면 이 파일도 같이 고친다. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:scaleX="0.4255"
+        android:scaleY="0.4255"
+        android:translateX="-11.4"
+        android:translateY="-12.25">
+        <path
+            android:pathData="M40,75 V55 c0,-9 7,-16 16,-16 h9"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="11"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M62.5,71 a6.5,6.5 0 1,0 13,0 a6.5,6.5 0 1,0 -13,0 z"
+            android:fillColor="#FFFFFFFF" />
+    </group>
+</vector>

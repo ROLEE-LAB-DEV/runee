@@ -53,5 +53,6 @@ export function healthImportBody(ctx, { signal, actionLabel, actionClass = 'prim
       go.disabled = false;
     }
   }, actionClass);
+  go.dataset.role = 'health-go';   // 처음 설정이 연결 전·후에 단추 색을 바꿀 때 찾는 표시
   return [h('p', { class: 'rn-item__sub' }, HEALTH_COPY.intro), h('p', { class: 'rn-item__sub' }, HEALTH_COPY.baselineRule), go, status];
 }

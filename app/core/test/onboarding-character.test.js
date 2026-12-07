@@ -13,7 +13,7 @@ import { look as LOOK } from '../../copy/look.js';
 function node(tag) {
   return {
     tag, nodeType: 1, attrs: {}, children: [], dataset: {}, style: { setProperty() {} },
-    events: {}, classList: { add() {} }, ownText: '', disabled: false,
+    events: {}, classList: { add() {}, remove() {}, toggle() {} }, ownText: '', disabled: false,
     get textContent() { return this.ownText; },
     set textContent(value) { this.ownText = value; this.children = []; },
     get childElementCount() { return this.children.length; },

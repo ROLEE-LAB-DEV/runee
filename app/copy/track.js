@@ -52,6 +52,9 @@ export const track = {
   discardFailed: '기록을 지우지 못했어요. 다시 시도해 주세요.',
   today: '오늘',
   runDate: (month, day) => `${month}월 ${day}일`,
+  // 달리기 탭 제목: 오늘 달린 기록이면 "오늘의 훈련", 지난 날 기록이면 그 날짜 (2026-12-07 점검 문제 6)
+  trainingToday: '오늘의 훈련',
+  trainingOn: (month, day) => `${month}월 ${day}일의 훈련`,
   growthRun: (day, km, time) => `${day} ${km}km · ${time}`,
   shareRun: '인증 만들기',
   viewMap: '지도에서 자세히 보기',

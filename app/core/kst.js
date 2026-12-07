@@ -25,6 +25,14 @@ export function recordDateText(record, fallback = '날짜 알 수 없음') {
   return `${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 (${weekday})`;
 }
 
+/** 기록에 적힌 현지 시각을 "오후 7:32"처럼 표시한다. 읽을 수 없으면 빈 글. */
+export function recordTimeText(record) {
+  const date = recordClock(record?.startedAt, record?.utcOffsetMinutes);
+  if (!Number.isFinite(date.getTime())) return '';
+  const hour = date.getUTCHours();
+  return `${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}:${String(date.getUTCMinutes()).padStart(2, '0')}`;
+}
+
 /** ISO 시각(또는 Date) → 한국 날짜 'YYYY-MM-DD'. 읽을 수 없으면 null. */
 export function kstDay(at) {
   const t = at instanceof Date ? at.getTime() : Date.parse(at);

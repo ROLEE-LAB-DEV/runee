@@ -166,6 +166,25 @@ test('긴 멈춤 카드는 계속 기록과 두 번 눌러 끝내기를 제공�
   }
 });
 
+test('달리기 탭 제목은 오늘 기록이면 "오늘의 훈련", 지난 날 기록이면 그 날짜다', t => {
+  setupDom(t, true);
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-29T20:00:00+09:00') });
+  const open = runs => {
+    const container = new Element('main');
+    document.getElementById = id => id === 'screen' ? container : null;
+    const saved = { app: { onboarded: true }, settings: { permissionsAsked: { route: 'granted' } }, runs };
+    const view = mount(container, { route: 'run', params: { runId: runs[0].id }, store: { get: key => saved[key] }, ui, setImmersive() {} });
+    const titles = container.querySelectorAll('h2').map(el => el.textContent);
+    view.unmount();
+    return titles;
+  };
+  assert.ok(open([record]).includes(TRACK.trainingToday), '같은 날 기록은 오늘의 훈련');
+  const earlier = { ...record, id: 'earlier-run', startedAt: '2026-11-25T19:00:00+09:00' };
+  const titles = open([earlier]);
+  assert.ok(titles.includes(TRACK.trainingOn(11, 25)));
+  assert.ok(!titles.includes(TRACK.trainingToday));
+});
+
 test('달리기 탭은 제목과 뒤로 가기를 한 번 표시하고, 저장 직후에는 성장 반영을 먼저 보여 준다', async t => {
   setupDom(t, true);
 
@@ -208,7 +227,9 @@ test('달리기 탭은 제목과 뒤로 가기를 한 번 표시하고, 저장 �
       if (runs.length) {
         const secondary = actions.children.find(el => el.className === 'j4-run-secondary');
         assert.deepEqual(secondary.children, [watch, more]);
-        assert.ok(container.querySelectorAll('h2').some(el => el.textContent === '오늘의 훈련'));
+        // 지난 날(11월 29일) 기록을 열면 "오늘의 훈련"이 아니라 그 날짜가 제목이다(2026-12-07 점검 문제 6)
+        assert.ok(container.querySelectorAll('h2').some(el => el.textContent === TRACK.trainingOn(11, 29)));
+        assert.ok(!container.querySelectorAll('h2').some(el => el.textContent === TRACK.trainingToday));
       } else {
         assert.ok(watch.className.includes('rn-btn--block'));
         assert.ok(more.className.includes('rn-card'));
@@ -986,8 +1007,8 @@ test('짧은 직접 기록은 버리면 즉시 지우고, 저장하면 다음 �
       activate();
       await turn();
       assert.match(screen.textContent, /기록이 아주 짧아요\(12m · 1분 12초\)\. 저장할까요\?/);
-      assert.match(buttonNamed(TRACK.shortDiscard).className, /rn-btn--primary/);
-      assert.doesNotMatch(buttonNamed(TRACK.shortSave).className, /rn-btn--primary/);
+      assert.match(buttonNamed(TRACK.shortSave).className, /rn-btn--primary/);
+      assert.doesNotMatch(buttonNamed(TRACK.shortDiscard).className, /rn-btn--primary/);
       assert.equal(store.get('runs').length, Math.max(0, i - 1));
       buttonNamed(choice).click();
       await turn();

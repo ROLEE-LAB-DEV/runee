@@ -610,7 +610,7 @@ test('지나감은 가장자리의 끝점을 옮기고 가린 길에 같은 가�
   offscreenCanvases(t);
   const pt = (x, y) => ({ lat: 37.52 + y * .001, lon: 126.9 + x * .001 });
   const edge = [[pt(12, 0), pt(8, 0)], [pt(5, 0), pt(0, 0)]];
-  const inside = [[pt(0, 0), pt(12, -1.5), pt(11, -1.5)]];
+  const inside = [[pt(0, -1.5), pt(12, -1.5), pt(11, -1.5)]];
   for (const size of sizes) for (const segments of [inside, edge]) {
     const img = segments === edge ? { width: 70, height: 100 } : runner;
     const design = designOf({ route: { segments }, character: { img } }, size);
@@ -720,9 +720,11 @@ test('지나감은 세 비율과 낮·밤에서 길을 64~78%, 러너와 반려�
     const runner = byId(design, 'runner');
     const tip = points.at(-1);
     assert.equal(line.arrival.point, undefined, sample.id);
-    assert(Math.hypot(runner.x - line.x - tip.x, runner.y - line.y - tip.y) <= size[1] * .01, sample.id);
-    assert(runner.x >= size[0] * .25 - .01 && runner.x <= size[0] * .75 + .01);
     const figure = runnerBox(runner);
+    // 길이 러너 몸을 지나가면 러너를 오른쪽에 따로 세운다(길 칸 오른쪽 끝 밖). 아니면 길 끝에 선다.
+    const atTip = Math.hypot(runner.x - line.x - tip.x, runner.y - line.y - tip.y) <= size[1] * .01;
+    if (!atTip) assert(figure.left >= line.x + line.w - .01, sample.id);
+    assert(runner.x >= size[0] * .25 - .01 && runner.x <= size[0] * .75 + .01);
     assert(figure.left >= 0 && figure.right <= size[0] && figure.bottom <= size[1] * .80);
     const scene = createShareFrameRenderer(createCanvas).forSpec(spec);
     for (const t of [0, .5, 1]) assert(runnerBox(byId(scene.draw(canvasContext(), t), 'runner')).bottom <= size[1] * .80);
@@ -730,6 +732,32 @@ test('지나감은 세 비율과 낮·밤에서 길을 64~78%, 러너와 반려�
     for (const record of ['distance', 'time']) for (const box of textBounds(byId(design, record))) {
       assert(figure.left >= box.right || figure.right <= box.left || figure.top >= box.bottom || figure.bottom <= box.top);
     }
+  }
+});
+
+test('지나감은 길이 러너와 반려동물 몸을 지나가면 러너를 오른쪽에 세워 길과 겹치지 않게 한다', t => {
+  offscreenCanvases(t);
+  const pt = (x, y) => ({ lat: 37.52 + y * .001, lon: 126.9 + x * .001 });
+  // 끝 점을 향해 위에서 내려오는 길: 끝에 러너를 세우면 길이 몸을 가로지른다
+  const crossing = { segments: [[pt(0, 0), pt(10, 3), pt(20, 1), pt(24, 0), pt(26, -3), pt(27, -3)]] };
+  for (const size of sizes) for (const pet of [false, true]) {
+    const [w, h] = size;
+    const character = { img: runner, petEnd: pet ? { run: corgi } : undefined };
+    const design = designOf({ route: crossing, character }, size);
+    const line = byId(design, 'route');
+    const figure = byId(design, 'runner');
+    const box = runnerBox(figure);
+    assert(line && figure, '길과 러너가 있다');
+    // 길은 러너 상자 왼쪽 칸 안에 있고, 길의 어떤 점도 러너 상자 안에 들지 않는다
+    assert(line.x + line.w <= box.left, `${w}x${h} 길 칸이 러너 왼쪽`);
+    assert.equal(line.y, h * .64);
+    for (const { x, y } of line.projected.flat()) {
+      const px = line.x + x, py = line.y + y;
+      assert(!(px > box.left && px < box.right && py > box.top && py < box.bottom), '길이 러너 몸을 지나가지 않는다');
+    }
+    assert(figure.x >= w * .25 - .01 && figure.x <= w * .75 + .01);
+    assert(box.left >= 0 && box.right <= w && box.bottom <= h * .80);
+    assert.equal(line.arrival.point, undefined);
   }
 });
 

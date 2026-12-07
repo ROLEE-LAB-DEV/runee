@@ -1,9 +1,11 @@
 import { coarseBboxForRoute, fetchOsm, toCompact } from './osmcompact.js';
-import { cellBounds, cellsAround, mergeTiles, pickCells, unpackTile } from './maptiles.js';
+import { cellBounds, cellsAround, cellsCovering, mergeTiles, pickCells, unpackTile } from './maptiles.js';
 import { release as COPY } from '../../copy/release.js';
+import { sharedRegionMaps } from './region-maps.js';
 
-// 지도 받는 순서(2026-11-29, research/61 12장):
-//   ① 폰에 저장해 둔 지도 → ② 앱에 넣은 묶음(mapdata/tiles/, z13 칸 파일) → (예전 견본 3곳 mapdata/*.json)
+// 지도 받는 순서(2026-11-29, research/61 12장; 2026-12-07 권역 묶음 더함):
+//   ① 폰에 저장해 둔 지도·폰에 받은 권역 묶음(region-maps.js, 칸마다 먼저 봄) → ② 앱에 넣은 묶음(mapdata/tiles/, z13 칸 파일)
+//   → (예전 견본 3곳 mapdata/*.json)
 //   → ③ [자리만] 우리 창고(warehouseUrl이 비어 있으면 요청 0건) → ⑤ 지도 없이 길·캐릭터만.
 // 공개 Overpass 자동 받기는 껐다(overpass: false). fetchOsm·ENDPOINTS는 되돌리기용으로 osmcompact.js에 남겨 두었다.
 export const WAREHOUSE_URL = '';
@@ -99,7 +101,7 @@ function indexedDbStorage() {
 // An injected storage adapter implements list(), put({ key, map, savedAt }) and delete(key).
 // IndexedDB is used in browsers by default. Passing null selects memory storage directly.
 export function createMapStore({ baseUrl = './mapdata/', fetchFn = globalThis.fetch, storage, osm = defaultOsm,
-  tilesUrl, warehouseUrl = WAREHOUSE_URL, overpass = false } = {}) {
+  tilesUrl, warehouseUrl = WAREHOUSE_URL, overpass = false, regions = sharedRegionMaps() } = {}) {
   let backing = storage;
   const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
   const tilesBase = tilesUrl ? (tilesUrl.endsWith('/') ? tilesUrl : `${tilesUrl}/`) : `${base}tiles/`;
@@ -239,14 +241,56 @@ export function createMapStore({ baseUrl = './mapdata/', fetchFn = globalThis.fe
     return map;
   }
 
+  // 받은 권역 묶음을 기기에서 읽어 둔다(없으면 그냥 앱 묶음만)
+  async function regionsReady() {
+    if (!regions) return null;
+    try { await regions.init(); return regions; } catch { return null; }
+  }
+
+  // 칸마다: 폰에 받은 권역 묶음이 있으면 그것, 없으면 앱에 넣은 묶음. 둘이 섞인 지도도 한 장으로 합친다.
   async function getTiles(bounds, signal) {
     const index = await getTileIndex(signal);
-    if (!index) return null;
+    const reg = await regionsReady();
+    if (!index && !reg?.installedIds().length) return null;
+    const has = key => Boolean(reg?.hasCell(key) || index?.tiles?.[key]);
+    const available = new Proxy({}, { get: (_, key) => typeof key === 'string' && has(key) });
     const around = cellsAround(bounds);
-    const keys = pickCells(bounds, index.tiles)
+    const keys = pickCells(bounds, available)
       .filter(key => around.includes(key) || overlaps(cellBounds(...key.split('/').map(Number)), bounds));
     if (!keys.length) return null;
-    return mergedCells(tilesBase, keys, signal, index);
+    if (!keys.some(key => reg?.hasCell(key))) return { map: await mergedCells(tilesBase, keys, signal, index), source: 'bundled' };
+    const id = `region:${reg.generation()}|${keys.join(',')}`;
+    if (merged.has(id)) return { map: merged.get(id), source: 'cache' };
+    const files = [];
+    for (const key of keys) {
+      signal?.throwIfAborted();
+      let file = reg.hasCell(key) ? await reg.readCell(key) : null;
+      if (!file && index?.tiles?.[key]) file = await readCell(tilesBase, key, signal);
+      files.push(file);
+    }
+    signal?.throwIfAborted();
+    const map = mergeTiles(files, { index });
+    if (map) merged.set(id, map);
+    return { map, source: 'cache' };
+  }
+
+  // 지도가 없을 때: 길이 지나는 권역을 받을 수 있으면 알려 준다(폰 안에서만 계산, 서버에 묻지 않음)
+  async function withRegion(result, points) {
+    const reg = await regionsReady();
+    const region = reg?.regionForRoute(points);
+    if (!region || region.bundled || region.installed || !reg.enabled()) return result;
+    return { ...result, region };
+  }
+
+  /** 그 자리에 지도가 있는가(달리기 전 묻기 카드). { covered, region, canDownload } — 위치는 기기 밖으로 나가지 않는다 */
+  async function coverageAt(lat, lon, { signal } = {}) {
+    const index = await getTileIndex(signal);
+    const reg = await regionsReady();
+    if (!reg) {
+      const key = cellsCovering([lat, lon, lat, lon])[0];
+      return { covered: Boolean(key && index?.tiles?.[key]), region: null, canDownload: false };
+    }
+    return reg.coverage(lat, lon, key => Boolean(index?.tiles?.[key]));
   }
 
   // ③ 우리 창고(2월 출시 전에 켬). 주소가 비어 있으면 아무 요청도 하지 않는다. 창고에는 꼭짓점 둘레 2×2 칸만 묻는다.
@@ -344,7 +388,8 @@ export function createMapStore({ baseUrl = './mapdata/', fetchFn = globalThis.fe
     return { bbox, bounds, request: () => (osm.coarseBboxForRoute ?? coarseBboxForRoute)(whole) };
   }
 
-  // 돌려주는 값: { map, source: 'bundled'|'cache'|'network'|'none', message, reason? }
+  // 돌려주는 값: { map, source: 'bundled'|'cache'|'network'|'none', message, reason?, region? }
+  //   source 'cache'는 폰에 받은 권역 묶음이 섞인 지도도 뜻한다. region(지도가 없을 때만): 받을 수 있는 권역 { id, name, bytes }
   // reason(지도가 없을 때만): 'needs-consent'(받아 둔 지도가 없고 받기를 아직 안 함) · 'failed'(요청했는데 못 받음)
   //   · 'no-route'(요청할 위치가 없음) · 'too-wide'(범위가 너무 넓어 요청하지 않음) · 'aborted'
   // 바깥으로 받을 곳이 하나라도 켜져 있는가. 없으면 '받기 동의'를 묻지 않고 '앱에 없는 지역'으로 알린다.
@@ -365,11 +410,11 @@ export function createMapStore({ baseUrl = './mapdata/', fetchFn = globalThis.fe
       if (cached) return { map: cached, source: 'cache', message: '' };
       const tiles = await getTiles(whole, signal);
       signal?.throwIfAborted();
-      if (tiles) return { map: tiles, source: 'bundled', message: '' };
+      if (tiles?.map) return { map: tiles.map, source: tiles.source, message: '' };
       const bundled = await getBundled(bounds, signal);
       signal?.throwIfAborted();
       if (bundled) return { map: bundled, source: 'bundled', message: '' };
-      if (!canDownload()) return none('no-coverage');
+      if (!canDownload()) return withRegion(none('no-coverage'), coarsePoints?.length ? coarsePoints : visiblePoints);
       if (allowNetwork !== true) return none('needs-consent');
       if (warehouse) {
         const stored = await getWarehouse(whole, signal);
@@ -406,5 +451,8 @@ export function createMapStore({ baseUrl = './mapdata/', fetchFn = globalThis.fe
       [...merged.values(), ...samples.values()].find(map => contains(map.bbox, bounds)) ?? null;
   }
 
-  return { getMapFor, getBundledBboxes: getAllBboxes, canDownload, peekLocalMap };
+  // 권역을 새로 받거나 지우면 합친 지도를 버린다(다음 그리기에서 새 칸으로)
+  regions?.onChange?.(() => { for (const key of [...merged.keys()]) if (key.startsWith('region:')) merged.delete(key); });
+
+  return { getMapFor, getBundledBboxes: getAllBboxes, canDownload, peekLocalMap, coverageAt, regions };
 }

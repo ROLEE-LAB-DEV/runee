@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>권역 지도 받기 미리보기 (2026-12-07)</title>
+<link rel="stylesheet" href="../../core/shell.css">
+<style>
+  body { margin: 0; padding: 12px; font: 14px "Malgun Gothic", sans-serif; background: #f4f4f7; color: #222; max-width: 1180px; }
+  .cols { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+  .col { flex: 0 0 380px; }
+  figure { margin: 0; }
+  figcaption { padding: 4px 0; font-weight: 700; }
+  canvas { display: block; background: #222; width: 360px; height: 640px; }
+  #log { font-size: 12px; color: #556; white-space: pre-wrap; }
+  .start { width: 100%; margin-top: 8px; }
+</style>
+</head>
+<body>
+<h2>권역 지도 받기 미리보기</h2>
+<p id="where"></p>
+<div class="cols">
+  <div class="col" id="run-tab"><h3>달리기 탭(시작 전)</h3><div id="ask"></div><button type="button" class="rn-btn rn-btn--primary start" id="start">달리기 시작</button></div>
+  <div class="col" id="result"><h3>달린 뒤 인증</h3><div id="offer"></div><figure><figcaption id="cap"></figcaption><canvas id="card" width="540" height="960"></canvas></figure></div>
+  <div class="col" id="settings"><h3>설정 &gt; 지도 받기</h3></div>
+</div>
+<div id="log"></div>
+<div id="device"></div>
+<script type="module">
+// 개발용: 서울 밖 좌표(기본 부산 광안리)에서 ① 달리기 전 묻는 카드 → ② 받기(이 PC의 mobile/out/maps를 저장소로) → ③ 지도 든 인증.
+// ?lat=&lon=  자리(기본 35.1532,129.1186). ?base=  저장소 주소(기본 이 서버의 /mobile/out/maps). 실제 외부 저장소로는 요청하지 않는다.
+const query = new URLSearchParams(location.search);
+globalThis.RUNEE_MAPS_BASE = query.get('base') ?? new URL('/mobile/out/maps', location.href).href;
+const lat0 = Number(query.get('lat') ?? 35.1532);
+const lon0 = Number(query.get('lon') ?? 129.1186);
+
+const { createMapStore } = await import('../lib/mapstore.js');
+const { checkHere, regionOfferCard, regionOfferPlan, kickAutoUpdate } = await import('../lib/region-prompt.js');
+const { mapRegionsSetting } = await import('../../screens/map-regions.js');
+const { buildRun, prepareRoute } = await import('../lib/geo.js');
+const { renderStill, shareRoute, DEFAULT_NUMBERS } = await import('../lib/card.js');
+const ui = await import('../../core/ui.js');
+
+const log = document.getElementById('log');
+const say = text => { log.textContent += text + '\n'; };
+const maps = createMapStore({ baseUrl: '../mapdata/', storage: null });
+const regions = maps.regions;
+await regions.init();
+
+// 가짜 설정 저장소(앱의 store와 같은 꼴: get·set·subscribe)
+const data = { settings: JSON.parse(localStorage.getItem('runee.region-preview.settings') ?? '{}') };
+const subs = new Map();
+const store = {
+  get: k => data[k],
+  set: (k, v) => { data[k] = v; localStorage.setItem('runee.region-preview.settings', JSON.stringify(data.settings)); for (const fn of subs.get(k) ?? []) fn(v); },
+  subscribe: (k, fn) => { (subs.get(k) ?? subs.set(k, new Set()).get(k)).add(fn); return () => subs.get(k).delete(fn); },
+};
+
+const here = regions.regionAt(lat0, lon0);
+document.getElementById('where').textContent = `자리 ${lat0}, ${lon0} · 권역 ${here ? `${here.name}(${here.id})${here.bundled ? ' · 앱에 있음' : here.installed ? ' · 받음' : ' · 아직 안 받음'}` : '없음(권역 밖)'} · 저장소 ${globalThis.RUNEE_MAPS_BASE}`;
+
+// ① 달리기 탭: 지금 위치로 지도 여부를 폰 안에서 보고 묻는다
+const asked = new Set();
+async function showAsk() {
+  const card = await checkHere({ maps, here: { lat: lat0, lon: lon0 }, settings: store.get('settings'), asked,
+    onDone: () => { say('받기 끝 → 인증 다시 그림'); drawCard(); }, onSkip: () => say('지도 없이 달리기 고름') });
+  document.getElementById('ask').replaceChildren(...(card ? [card] : [Object.assign(document.createElement('p'), { className: 'rn-sub', textContent: '이 자리에는 지도가 있어요(묻지 않음).' })]));
+}
+document.getElementById('start').onclick = () => say('달리기 시작 눌림(카드와 상관없이 시작됨)');
+
+// ③ 달린 뒤: 그 자리 둘레를 맴돈 5km 가짜 기록
+function loopRun() {
+  const totalM = 5000, R = 450, laps = 2, pts = [], n = Math.round(totalM / 4), t0 = Date.parse('2026-12-07T10:00:00Z');
+  for (let i = 0; i <= n; i++) {
+    const d = i * totalM / n, a = 2 * Math.PI * d / (totalM / laps), rr = R * (0.75 + 0.25 * Math.cos(3 * a));
+    pts.push({ lat: lat0 + rr * Math.sin(a) / 111320, lon: lon0 + rr * (1 - Math.cos(a)) / (111320 * Math.cos(lat0 * Math.PI / 180)), t: t0 + d / 800 * 720000 });
+  }
+  return buildRun({ source: 'gps', startedAt: '2026-12-07T19:00:00+09:00', points: pts, durationSec: totalM / 800 * 720, key: 'region-preview', title: '저녁 5km', recordingMethod: 'active' });
+}
+const saved = loopRun();
+const full = prepareRoute(saved.route);
+const shared = shareRoute(saved, full, { hideEndsM: 200 });
+let offered = false;
+async function drawCard() {
+  let result = await maps.getMapFor(shared.pts, { coarsePoints: full.pts });
+  if (!result.map) result = { ...result, ...(await maps.getMapFor([], { coarsePoints: full.pts })) };
+  const canvas = document.getElementById('card');
+  renderStill(canvas.getContext('2d'), { run: saved, route: shared, scene: null, map: result.map, style: 'cozy', theme: 'game', frame: 'none',
+    numbers: DEFAULT_NUMBERS, nickname: '', growth: null, runnerType: null, isSampleRoute: false, size: [540, 960],
+    character: { img: null }, stageName: '', options: { showPlace: true } });
+  document.getElementById('cap').textContent = `인증 그림 · 지도 ${result.map ? `${result.source}(칸 ${result.map.cells.length})` : `없음(${result.reason})`}`;
+  const plan = regionOfferPlan({ result, settings: store.get('settings'), offered });
+  const offer = document.getElementById('offer');
+  offer.replaceChildren();
+  if (plan === 'offer') {
+    offered = true;
+    offer.append(regionOfferCard({ regions, region: result.region, onDone: () => { say('달린 뒤 받기 끝 → 인증 다시 그림'); drawCard(); } }));
+  }
+  document.body.dataset.map = result.map ? 'yes' : 'no';
+}
+
+document.getElementById('settings').append(mapRegionsSetting({ store, ui: { toast: ui.toast, sheet: ui.sheet }, regions }));
+regions.onChange(() => { say('받은 권역: ' + (regions.installedIds().join(', ') || '없음')); });
+await showAsk();
+await drawCard();
+kickAutoUpdate({ regions, settings: store.get('settings') }).then(ids => ids.length && say('자동 업데이트: ' + ids.join(', ')));
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>

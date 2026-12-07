@@ -23,7 +23,7 @@
 
 #screen:has(.j4-share) {
   padding-top: var(--sp-5);
-  scroll-padding-top: 55dvh;
+  scroll-padding-top: 42dvh;
 }
 
 .j4-stack,
@@ -238,7 +238,8 @@
 
 .j4-metrics {
   display: grid;
-  grid-template-columns: .75fr 1.05fr 1fr;
+  /* 2026-12-07 점검 N4: 시간 칸이 가장 좁아 "53분 51초"가 두 줄로 꺾였다. 시간·페이스는 글자 폭만큼 쓰고 나머지를 날짜가 쓴다. */
+  grid-template-columns: auto auto minmax(0, 1fr);
   gap: var(--sp-2);
   border-top: 1px solid var(--c-line);
   padding-top: var(--sp-3);
@@ -256,6 +257,10 @@
 .j4-metrics .rn-metric__value {
   font-size: var(--fs-17);
   line-height: var(--lh-snug);
+}
+
+.j4-metrics .rn-metric:not(:last-child) .rn-metric__value {
+  white-space: nowrap;
 }
 
 .j4-metrics .rn-metric:last-child .rn-metric__value {
@@ -427,9 +432,11 @@
   border-radius: var(--r-sm);
 }
 
-/* 스크롤은 미리보기 아래에서 이어지고, 가리기 줄도 미리보기와 함께 남는다. */
+/* 스크롤은 미리보기 아래에서 이어지고, 가리기 줄도 미리보기와 함께 남는다.
+   2026-12-07: 키 큰 폰(360×800)에서 미리보기가 화면의 60%를 차지해 고르는 도구가 한 줄만 보였다.
+   카드 높이를 화면 높이의 30% 안팎으로 줄여, 미리보기 줄 전체가 화면의 40%쯤, 도구가 나머지 절반쯤 보이게 한다. */
 .j4-preview {
-  --j4-preview-height: clamp(88px, calc(55dvh - 76px), 400px);
+  --j4-preview-height: clamp(88px, calc(30dvh - 50px), 300px);
   position: sticky;
   top: 0;
   z-index: 2;
@@ -442,7 +449,7 @@
 }
 
 .j4-preview:has(.j4-playback:not([hidden])) {
-  --j4-preview-height: clamp(76px, calc(55dvh - 124px), 360px);
+  --j4-preview-height: clamp(76px, calc(32dvh - 98px), 260px);
 }
 
 .j4-preview-stage {
@@ -533,7 +540,7 @@
   grid-template-rows: minmax(0, 1fr) auto;
   place-items: center;
   min-width: 0;
-  height: clamp(82px, calc(55dvh - 158px), 214px);
+  height: clamp(72px, calc(30dvh - 132px), 214px);
   gap: var(--sp-1);
   margin: 0;
   padding: var(--sp-2);

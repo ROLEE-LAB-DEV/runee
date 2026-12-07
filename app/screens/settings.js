@@ -17,18 +17,21 @@ import { BACKUP_WARNING, backupImporter } from './backup-transfer.js';
 import { release as REL } from '../copy/release.js';
 import { track as TRACK } from '../copy/track.js';
 import { LIVE_RUN } from '../copy/live-run.js';
-import { nativeGeo, testKmVibrate } from '../core/native-track.js';
+import { nativeGeo, notificationStatus, testKmVibrate } from '../core/native-track.js';
 import { RELEASE } from '../core/release-flag.js';
 import { LEGAL, openLink, whereLabel } from '../core/release.js';
+import { openLegalDoc } from '../core/legal-view.js';
 import { addSampleFriend } from '../core/review-sample.js';
 import { friendsCode } from '../core/features.js';
 import { openRunStages } from './run-stages.js';
 import { mapDownloadsOn, setMapPolicy, shownMapPolicy } from '../run/lib/map-consent.js';
+import { sharedRegionMaps } from '../run/lib/region-maps.js';
+import { mapRegionsSetting } from './map-regions.js';
 import { gate as ageGate } from '../core/friends.js';
 import { SETTINGS_PERMISSIONS as PERMISSION_COPY } from '../copy/permission-text.js';
 
-const PHONE_PERMISSIONS = [PERMISSION_COPY.heartRate, PERMISSION_COPY.notifications];
-const ASKED_TEXT = { granted: '허락했어요', denied: '허락하지 않았어요', informed: '안내를 봤어요' };
+const PHONE_PERMISSIONS = [['heartRate', PERMISSION_COPY.heartRate], ['notifications', PERMISSION_COPY.notifications]];
+const ASKED_TEXT = { granted: '허용했어요', denied: '허용하지 않았어요', informed: '안내를 봤어요' };
 const EXPLAIN = {
   route: PERMISSION_COPY.locationNeeded,
   photo: PERMISSION_COPY.photo,
@@ -100,11 +103,33 @@ export function mount(container, ctx) {
       h('p', { class: 'rn-cap' }, description));
   }
 
-  let requiredStatus = ui.soon('폰 앱에서 쓸 수 있어요');
-  if (native.isNative()) {
+  // 폰 앱에서는 실제 허용 상태를 읽어 보여 주고, "폰 앱에서 쓸 수 있어요"는 브라우저 화면에서만 붙인다(2026-12-07 점검 문제 4).
+  // 허용 여부 말은 "허용했어요 / 허용하지 않았어요"로 한 가지만 쓴다.
+  const phoneApp = native.isNative();
+  const storeName = phoneApp ? native.healthStoreName() : '';
+  const storeAnswer = value => value === null || value === undefined ? `${storeName}에서 확인해 주세요` : value ? ASKED_TEXT.granted : ASKED_TEXT.denied;
+  let requiredStatus = ui.soon(PERMISSION_COPY.webSoon);
+  const phoneStatus = { heartRate: { text: '확인하는 중' }, notifications: { text: '확인하는 중' } };
+  if (phoneApp) {
     requiredStatus = ui.badge('확인하는 중');
-    health.health.status().then(s => requiredStatus.replaceWith(ui.badge(s.required === null ? `${native.healthStoreName()}에서 확인해 주세요` : s.required ? '허용했어요' : '아직 허용 전이에요')));
+    health.health.status().then(s => {
+      requiredStatus.replaceWith(ui.badge(s.required === null ? storeAnswer(null) : s.required ? ASKED_TEXT.granted : '아직 허용 전이에요'));
+      phoneStatus.heartRate = { text: storeAnswer(s.heartRate) };
+      if (mounted) showPermissions();
+    });
+    // 알림은 안드로이드 폰 앱에서만 쓴다. 아이폰 앱은 쓰지 않으니 그렇게 알려 준다.
+    if (native.platform() === 'android') {
+      notificationStatus().then(on => {
+        phoneStatus.notifications = { text: on === null ? '폰 설정에서 확인해 주세요' : on ? ASKED_TEXT.granted : ASKED_TEXT.denied };
+        if (mounted) showPermissions();
+      });
+    } else phoneStatus.notifications = { text: PERMISSION_COPY.androidOnly, soon: true };
   }
+  const phoneBadge = key => {
+    if (!phoneApp) return ui.soon(PERMISSION_COPY.webSoon);
+    const { text, soon } = phoneStatus[key];
+    return soon ? ui.soon(text) : ui.badge(text);
+  };
   const optionalPermissions = h('ul', { class: 'rn-settings__permissions' });
   let routeBrowser = 'unknown';
   function permissionStatus(key) {
@@ -123,7 +148,7 @@ export function mount(container, ctx) {
   function showPermissions() {
     optionalPermissions.replaceChildren(
       ...Object.keys(ASKABLE).map(key => permissionRow(ASKABLE[key].title, EXPLAIN[key], permissionStatus(key))),
-      ...PHONE_PERMISSIONS.map(([title, description]) => permissionRow(title, description, ui.soon('폰 앱에서 쓸 수 있어요'))));
+      ...PHONE_PERMISSIONS.map(([key, [title, description]]) => permissionRow(title, description, phoneBadge(key))));
   }
   browserState('route').then(state => { routeBrowser = state; if (mounted) showPermissions(); });
 
@@ -358,9 +383,14 @@ export function mount(container, ctx) {
 
   // 약관·처리방침 링크와 문의 연락처: 주소·메일은 core/release.js에서 채운다. 비어 있으면 "준비 중".
   function legalSection() {
+    // 처리방침·약관은 앱 안 창(core/legal-view.js)에서, 문의 메일은 메일 앱으로 연다.
     const row = (label, url, hrefMail) => {
       const ready = Boolean(url);
-      return ready ? button(label, () => { if (!openLink(hrefMail ? 'mailto:' + url : url)) toast(REL.openFail); }, 'block')
+      return ready ? button(label, () => {
+        if (hrefMail) { if (!openLink('mailto:' + url)) toast(REL.openFail); return; }
+        closeSheet?.();
+        closeSheet = openLegalDoc(label, url, toast);
+      }, 'block')
         : h('div', { class: 'rn-between' }, h('span', {}, label), ui.soon(REL.soon));
     };
     return section(REL.legalTitle, row(REL.privacy, LEGAL.privacyUrl), row(REL.terms, LEGAL.termsUrl), row(REL.contact, LEGAL.contactEmail, true),
@@ -438,7 +468,10 @@ export function mount(container, ctx) {
     section('인증·달린 길',
       settingSwitch('hideRouteEnds', '공유할 때 출발·도착 구간 가리기', true, warning),
       settingSwitch('showPlaceName', '인증에 장소 이름 넣기', false),
-      mapDownloadsOn() ? mapSetting() : null),
+      mapDownloadsOn() ? mapSetting() : null,
+      // 권역 지도 받기(2026-12-07): 지역 목록에서 받기·지우기, 묻지 않고 받기, 와이파이 자동 업데이트
+      sharedRegionMaps()?.enabled() ? mapRegionsSetting({ store, ui: { ...ui, toast }, regions: sharedRegionMaps(), unsubscribers,
+        underFourteen: ageGate(store.get('profile')) === 'under' }) : null),
     section('화면', styleSetting(), settingSwitch('largeText', '글자 크게', false, largeTextExplanation),
       settingSwitch('showMedalMark', '메달·칭호·테두리 표시', true, null, ['이름 옆 메달 표지·칭호·캐릭터 테두리를 보여요.', '끄면 화면에서만 숨겨요.'])),
     section('캐릭터',

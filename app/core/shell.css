@@ -50,3 +50,18 @@ body[data-immersive="1"] #screen { padding-bottom: var(--sp-6); }
 /* 접근성: 설정 "글자 크게" */
 body[data-large="1"] #screen { zoom: 1.15; }
 body[data-large="1"] .rn-tabbar { zoom: 1.05; }
+
+/* 글자 링크: 처리방침처럼 눌러서 읽는 안내(밑줄 글자). 단추처럼 보이지 않게 하되 누르는 자리는 44px 이상 (2026-12-07 점검 문제 5) */
+.rn-textlink { appearance: none; -webkit-appearance: none; display: inline-flex; align-items: center; align-self: flex-start; min-height: 44px; margin: 0; padding: 0 2px; border: 0; background: none; font: inherit; font-size: var(--fs-14, 14px); font-weight: var(--fw-bold, 700); color: var(--c-primary-ink, var(--c-primary)); text-decoration: underline; text-underline-offset: 3px; text-align: left; cursor: pointer; }
+
+/* 처리방침·이용약관을 앱 안에서 여는 전체 화면 창 (core/legal-view.js, 2026-12-07 점검 문제 2) */
+.rn-sheet--doc { top: 0; max-height: none; display: flex; flex-direction: column; gap: var(--sp-2); padding: calc(var(--sp-4) + var(--safe-top)) var(--page-x) calc(var(--sp-4) + var(--safe-bottom)); border-radius: 0; }
+.rn-sheet--doc::before { display: none; }
+.rn-sheet--doc > .rn-h2 { margin-bottom: 0 !important; }
+.rn-sheet--doc > div.rn-stack:first-of-type { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.rn-sheet--doc > div.rn-stack:last-of-type { margin-top: 0 !important; }
+.rn-doc__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.rn-doc__hint { font-size: var(--fs-12, 12px); color: var(--c-text-3); }
+.rn-doc__outside { appearance: none; -webkit-appearance: none; flex: none; min-height: 44px; margin: 0; padding: 0 2px; border: 0; background: none; font: inherit; font-size: var(--fs-13, 13px); color: var(--c-primary-ink, var(--c-primary)); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.rn-doc__holder { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; border: 1px solid var(--c-line); border-radius: var(--r-md, 12px); background: #fff; }
+.rn-doc__frame { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; background: #fff; transform-origin: 0 0; }

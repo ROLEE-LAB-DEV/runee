@@ -1,0 +1,13 @@
+/* 권역 지도 받기: 달리기 전 묻는 카드·달린 뒤 권하는 카드·설정 목록 (2026-12-07) */
+.rn-region-ask, .rn-region-offer { margin: 8px 0; }
+.rn-region-ask .rn-row, .rn-region-offer .rn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.rn-region-ask .rn-row .rn-btn, .rn-region-offer .rn-row .rn-btn { flex: 1 1 0; min-width: 8em; }
+.rn-region-ask .rn-progress, .rn-region-offer .rn-progress { display: block; }
+.rn-region-list { list-style: none; margin: 8px 0; padding: 0; }
+.rn-region-list__row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line, rgba(0, 0, 0, .08)); }
+.rn-region-list__name { flex: 1 1 auto; font-weight: 600; }
+.rn-region-list__row .rn-sub { margin: 0; white-space: nowrap; }
+.rn-region-settings .rn-settings__subtitle { margin: 0 0 4px; font-size: 1rem; }
+.rn-region-settings { display: block; width: 100%; }
+.rn-region-settings > p { margin: 4px 0; }
+.rn-region-list__row .rn-btn { flex: 0 0 auto; white-space: nowrap; }

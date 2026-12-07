@@ -12,6 +12,7 @@ import android.os.PowerManager;
 import android.os.ResultReceiver;
 import android.provider.Settings;
 import androidx.core.app.ActivityCompat;
+import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -30,6 +31,7 @@ import org.json.JSONObject;
  *   start({ id, startedAt }) 새 달리기 · continue() 남은 달리기에 이어서 · pause() · resume() · stop() 끝내기(파일은 남음)
  *   discard() 파일 지우기(저장을 마친 뒤, 또는 버리기) · recover() 남은 달리기 읽기 · drain({ from }) 모인 점 가져오기
  *   batteryStatus() 배터리 최적화 예외 여부 · openBatterySettings() 설정 화면 열기(강제하지 않는다)
+ *   notificationStatus() 알림 허용 여부(읽기만)
  */
 @CapacitorPlugin(name = "RuneeTrack")
 public class RuneeTrackPlugin extends Plugin {
@@ -210,6 +212,14 @@ public class RuneeTrackPlugin extends Plugin {
         }
         result.put("ignoring", ignoring);
         result.put("manufacturer", Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase());
+        call.resolve(result);
+    }
+
+    /** 알림이 보이게 허용돼 있는지(설정 화면의 "권한 안내"가 실제 상태를 보여 주려고 읽는다. 묻거나 바꾸지 않는다) */
+    @PluginMethod
+    public void notificationStatus(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("enabled", NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
         call.resolve(result);
     }
 
