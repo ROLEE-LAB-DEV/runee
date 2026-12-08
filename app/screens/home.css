@@ -14,10 +14,18 @@
 }
 
 .home-page .rn-pagehead .rn-h1 {
+  /* 2026-12-08 머리 줄에 선물함 단추가 늘어 인사말이 잘리지 않게 두 줄까지 접는다 */
+  display: -webkit-box;
   overflow: hidden;
   font-size: var(--fs-20);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
+  word-break: keep-all;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.home-header-actions {
+  gap: var(--sp-1);
 }
 
 .home-stage {
@@ -366,4 +374,24 @@
   width: 84px;
   height: auto;
   pointer-events: none;
+}
+
+/* 홈 머리 줄의 선물 단추와 점(빨강 아님, 숫자 없음) */
+.home-gift-btn {
+  position: relative;
+}
+
+.home-gift-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--c-surface, #fff);
+  border-radius: 50%;
+  background: var(--c-accent, #2f7cf6);
+}
+
+.home-gift-dot[hidden] {
+  display: none;
 }

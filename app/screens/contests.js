@@ -1,5 +1,9 @@
 import { friendsCode } from '../core/features.js';
 import { competition as COMPETITION } from '../copy/competition.js';
+import * as eventsLib from '../core/events.js';
+import { kstDay } from '../core/kst.js';
+import { EVENTS, FEED } from '../copy/inbox.js';
+import * as eventFeed from '../core/event-feed.js';
 const TABS = [['battle', '캐릭터 대결'], ['record', '기록 대회']];
 const BATTLE_NOTE = '캐릭터 대결 보상은 게임 안에서만 써요.';
 const BATTLE_INFO = ['보상은 땀방울·칭호·메달·스킨처럼 게임 안에서만 써요.', '대결은 능력치와 장비로 겨뤄요.'];
@@ -144,6 +148,69 @@ export function mount(container, ctx) {
     ].filter(Boolean);
   }
 
+  // 기록 행사 칸(2026-12-08, design/A16 1-1): 곧 열림 / 진행 / 지난 행사. 조건을 채우면 선물함으로 간다. [자세히]에 규칙 전문.
+  // 못 채운 것을 빨간색·마감 재촉으로 보이지 않고, 상점·결제 안내를 두지 않는다(원칙 9-1).
+  // 이미 쓰는 사람(답하지 않은 사람)에게 행사 칸을 처음 열 때 "행사·소식 받기"를 한 번 묻는다(2026-12-07 사용자 결정, A16 3-2)
+  function askFeedOnce() {
+    if (!eventFeed.shouldAskInContests(store)) return;
+    store.set('settings', { ...(store.get('settings') ?? {}), eventFeedAskedAt: new Date().toISOString() });
+    const answer = on => { eventFeed.setChoice(store, on); ui.toast?.(on ? FEED.savedYes : FEED.savedNo); };
+    closeSheet?.();
+    closeSheet = sheet({
+      title: FEED.askTitle,
+      body: [h('p', { class: 'rn-sub' }, FEED.askBody), h('p', { class: 'rn-cap' }, FEED.askKeep)],
+      actions: [{ label: FEED.yes, onclick: () => answer(true) }, { label: FEED.no, onclick: () => answer(false) }],   // 한쪽을 강조하지 않는다(미리 고르지 않음과 같은 결)
+    });
+  }
+
+  function eventSection() {
+    // 행사 칸을 열 때 1시간이 지났으면 목록을 다시 받는다(켜져 있을 때만, core/event-feed.js)
+    eventFeed.sharedEventFeed()?.refresh({ reason: 'open' }).catch(() => {});
+    setTimeout(askFeedOnce, 0);
+    let board;
+    try { eventsLib.sync(store); board = eventsLib.board(store); } catch (e) { console.warn('[events]', e); return null; }
+    const current = board.list.filter(({ event, result }) => ['soon', 'open', 'judging'].includes(result.state) ||
+      (result.state === 'got' && kstDay(new Date()) <= event.claimTo));
+    const rank = { open: 0, judging: 1, soon: 2, got: 3 };
+    current.sort((x, y) => rank[x.result.state] - rank[y.result.state]);
+    const past = board.list.filter(x => !current.includes(x));
+    const names = event => event.reward.map(id => catalog.itemById(id)?.name ?? id).join(' + ');
+    const title = event => (event.text.tag ? event.text.tag + ' ' : '') + '「' + event.text.name + '」';
+    function details(event) {
+      closeSheet?.();
+      closeSheet = sheet({
+        title: title(event),
+        body: [h('p', {}, event.text.desc), h('ul', { class: 'rn-contests__rules rn-sub' }, EVENTS.rules(event, names(event)).map(line => h('li', {}, line)))],
+        actions: [{ label: EVENTS.close }],
+      });
+    }
+    function row({ event, result }) {
+      const state = result.state;
+      const progress = event.kind === 'goal' && (state === 'open' || state === 'judging');
+      const line = state === 'soon' ? EVENTS.soonLine(event) : state === 'got' ? (event.kind === 'all' ? EVENTS.gotAllLine : EVENTS.gotLine) : state === 'judging' ? EVENTS.judgingLine(event) : state === 'closed' ? EVENTS.closedLine : null;
+      return h('div', { class: 'rn-events__row', 'data-event': event.id, 'data-state': state },
+        h('div', { class: 'rn-between' }, h('strong', { class: 'rn-body' }, title(event)),
+          state === 'open' ? badge(EVENTS.state.open, 'accent') : badge(EVENTS.state[state] ?? '', 'soon')),
+        h('span', { class: 'rn-sub' }, EVENTS.period(event)),
+        h('p', { class: 'rn-sub' }, event.text.desc),
+        progress ? h('div', { class: 'rn-events__progress', role: 'progressbar', 'aria-label': EVENTS.progress(event, result),
+          'aria-valuenow': String(result.now), 'aria-valuemax': String(result.goal) },
+          h('i', { style: { '--val': String(Math.min(1, result.goal ? result.now / result.goal : 0)) } })) : null,
+        progress ? h('span', { class: 'rn-cap rn-num' }, EVENTS.progress(event, result)) : null,
+        line ? h('span', { class: 'rn-cap' }, line) : null,
+        h('span', { class: 'rn-cap' }, EVENTS.rewardLine(names(event))),
+        h('div', { class: 'rn-row' },
+          button(EVENTS.more, () => details(event), 'ghost sm'),
+          state === 'got' ? button(EVENTS.toInbox, () => navigate('inbox'), 'ghost sm') : null));
+    }
+    return h('section', { class: 'rn-card rn-stack rn-events', 'aria-label': EVENTS.section },
+      h('h2', { class: 'rn-h2' }, EVENTS.section),
+      h('p', { class: 'rn-sub' }, EVENTS.lead),
+      board.paused ? note(EVENTS.paused, 'clock') : null,
+      current.length ? h('div', {}, current.map(row)) : h('p', { class: 'rn-sub' }, EVENTS.empty),
+      past.length ? h('details', { class: 'rn-contests__record-later' }, h('summary', {}, EVENTS.pastHead(past.length)), h('div', {}, past.map(row))) : null);
+  }
+
   function listPage() {
     let active = ctx.params?.tab ? (ctx.params.tab === 'record' ? 'record' : 'battle') : ctx.memo.get('tab', 'battle');
     const panel = h('div', { class: 'rn-stack-4' });
@@ -163,11 +230,12 @@ export function mount(container, ctx) {
       }
 
       updateCount();
-      panel.replaceChildren(
+      panel.replaceChildren(...[
         h('p', { class: 'rn-sub' }, '실제로 달린 기록으로 참가하는 대회예요.'),
+        eventSection(),
         count,
         ...recordList(),
-        note(RECORD_NOTE));
+        note(RECORD_NOTE)].filter(Boolean));
     }
 
     const tabs = TABS.map(([kind, label]) => [kind, h('button', {
@@ -181,7 +249,17 @@ export function mount(container, ctx) {
     page.append(header('대회'), h('div', { class: 'rn-seg', role: 'group', 'aria-label': '대회 종류' },
       tabs.map(([, tab]) => tab)), panel);
     showTab();
-    unsubscribe = store.subscribe('entries', updateCount);
+    const offEntries = store.subscribe('entries', updateCount);
+    // 원격 목록이 새로 들어오거나 지워지면(받기 켬·끔) 행사 칸을 다시 그린다
+    const feedKey = () => { const b = store.get('inbox'); return `${b?.feed?.at ?? ''}|${b?.feed?.updated ?? ''}|${(b?.entries ?? []).length}`; };
+    let lastFeed = feedKey();
+    const offInbox = store.subscribe('inbox', () => {
+      const k = feedKey();
+      if (k === lastFeed || !page.isConnected) return;
+      lastFeed = k;
+      if (active === 'record') showTab();
+    });
+    unsubscribe = () => { offEntries?.(); offInbox?.(); };
   }
 
   function eventPage() {

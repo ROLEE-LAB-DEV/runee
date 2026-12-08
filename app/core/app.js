@@ -19,6 +19,9 @@ import * as goalsLib from './goals.js';
 import * as milestones from './milestones.js';
 import * as badges from './badges.js';
 import * as tester from './tester.js';
+import * as events from './events.js';
+import * as eventFeed from './event-feed.js';
+import * as inboxLib from './inbox.js';
 import * as contestLog from './contest-log.js';
 import * as appearance from './appearance.js';
 import * as petLib from './pet.js';
@@ -54,13 +57,14 @@ import { askOnce as askBirthOnce } from './birth-picker.js';
 const SCREENS = {
   onboarding: 'onboarding', home: 'home', growth: 'growth', wardrobe: 'wardrobe', shop: 'shop',
   contests: 'contests', event: 'contests', friends: 'friends', records: 'records', settings: 'settings', goals: 'goals',
+  inbox: 'inbox',   // 선물함(2026-12-08, design/A16)
 };
 // 다른 방이 만드는 화면. 파일이 없으면 "준비 중" 화면을 보여 준다.
 const SLOTS = { run: '오늘의 훈련', share: '인증', battle: '캐릭터 대결' };
 
 // 아래 탭(5칸). routes에 든 화면에 있으면 그 탭이 켜진다.
 export const TABS = [
-  { id: 'home', label: '홈', to: 'home', routes: ['home'], icon: 'home' },
+  { id: 'home', label: '홈', to: 'home', routes: ['home', 'inbox'], icon: 'home' },
   { id: 'character', label: '캐릭터', to: 'growth', routes: ['growth', 'wardrobe', 'goals', 'shop'], icon: 'user' },
   { id: 'run', label: '달리기', to: 'run', routes: ['run', 'share'], icon: 'run', center: true },
   { id: 'contests', label: '대회', to: 'contests', routes: ['contests', 'event', 'battle', 'friends'], icon: 'trophy' },
@@ -308,7 +312,8 @@ function applyRunDraft(store, engine, runId) {
   const ch = store.get('character');
   const after = stageWithFloor(engine, result.body, ch);
   if (ch) { ch.stage = after; store.set('character', ch); }
-  store.set('runs', runs.map(r => { if (r.id !== runId) return r; const { pending, ...rest } = r; return { ...rest, applied: true }; }));
+  const appliedAt = events.appliedStamp(store);   // 행사 판정의 반영 시각(A16 2-4): 서버 시각 기준이라 폰 시계를 뒤로 돌려도 작아지지 않는다
+  store.set('runs', runs.map(r => { if (r.id !== runId) return r; const { pending, ...rest } = r; return { ...rest, applied: true, appliedAt: rest.appliedAt ?? appliedAt }; }));
   const hist = store.get('history', []);
   const wallet = walletLib.make(store);
   const runIds = [runId, ...(run.mergedFrom ?? []).map(record => record.id)];
@@ -335,6 +340,7 @@ function applyRunDraft(store, engine, runId) {
   { const a = store.get('app', {}) || {}; store.set('app', { ...a, lastRun: { at: new Date().toISOString(), runId, curve: result.curve || null, reasons } }); }
   const newItems = milestones.grant(store, { stage: after });
   badges.sync(store);
+  try { events.sync(store); } catch (e) { console.warn('[events]', e); }   // 행사 판정: 반영이 끝난 뒤(같은 저장 묶음). 채운 행사는 선물함으로(A16 2-3)
   // 배지 수집(3·6·10개): 새 단계의 칭호·테두리·수집 선물을 한 번씩
   let collection = [];
   try { collection = medalsLib.grantCollection(store, engine); } catch (e) { console.warn('[collection]', e); }
@@ -512,7 +518,8 @@ export function settleOnStart(store, now = new Date(), engine = null) {
   milestones.grant(store, { stage });
   goalsLib.make(store, walletLib.make(store)).settle(store.get('runs', []) || [], now);
   badges.sync(store, now);
-  try { tester.sync(store, { now }); } catch (e) { console.warn('[tester]', e); }   // 시험용 판이면 테스터 기념품(core/tester.js)
+  try { tester.sync(store, { now }); } catch (e) { console.warn('[tester]', e); }   // 시험용 판이면 테스터 기념품(core/tester.js) → 선물함
+  try { events.sync(store, { now }); } catch (e) { console.warn('[events]', e); }   // 행사 판정(core/events.js) → 선물함(core/inbox.js)
   contestLog.sync(store);
   if (engine) { try { store.transaction(draft => { medalsLib.sync(draft, engine); medalsLib.grantCollection(draft, engine, { now }); syncPets(draft, engine); }); } catch (e) { console.warn('[medals]', e); } }
   // 늦게 들어온 기록·주간 목표로 생긴 완주 선물(한 묶음으로 저장)
@@ -586,6 +593,39 @@ export async function start() {
   window.runee = { store, navigate, get ctx() { return ctx; } }; // 점검용
   await render();
   setTimeout(packNotice, 1500);
+  startEventFeed();
+}
+
+// ───── 행사·소식 목록 (2026-12-08, design/A16 3-2·4장, core/event-feed.js) ─────
+// 켜져 있을 때만 받는다. 앱을 앞으로 가져올 때 6시간마다. 끄면 요청을 멈추고 원격 사본을 지운다.
+// 받은 뒤 공지 시트를 하루 하나까지 띄운다(달리기·인증·대결·처음 설정 화면 위에는 안 띄움).
+function startEventFeed() {
+  const feed = eventFeed.installEventFeed(store);
+  let was = eventFeed.isOn(store);
+  const pull = (o) => feed.refresh(o).then(() => showNoticeOnce()).catch(e => console.warn('[event-feed]', e));
+  store.subscribe('settings', () => {
+    const on = eventFeed.isOn(store);
+    if (on === was) return;
+    was = on;
+    if (on) pull({ force: true }); else feed.stop();
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pull({ reason: 'foreground' }); });
+  setTimeout(() => pull({ reason: 'foreground' }), 2000);   // 첫 화면·나이 확인·옷 그림 안내가 먼저 뜨게
+}
+
+let noticeOpen = false;
+async function showNoticeOnce(now = new Date()) {
+  if (noticeOpen || !ctx || !store.get('app')?.onboarded || document.hidden) return;
+  if (ui.topLayer?.()) return;   // 다른 창이 열려 있으면 다음 기회로
+  const notice = eventFeed.noticeToShow(inboxLib.read(store), { now, route: document.body.dataset.route });
+  if (!notice) return;
+  noticeOpen = true;
+  try {
+    const { openNotice } = await import('../screens/inbox.js');
+    if (eventFeed.NO_NOTICE_ROUTES.includes(document.body.dataset.route)) return;
+    eventFeed.markShown(store, notice, now);
+    openNotice(ctx, notice);
+  } catch (e) { console.warn('[notice]', e); } finally { noticeOpen = false; }
 }
 
 /** 입은 옷·머리 소품의 그림이 이 폰에 없으면 받을지 한 번 묻는다(앱을 열 때·백업을 되살린 뒤). 받으면 화면을 다시 그린다 */

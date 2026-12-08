@@ -37,6 +37,7 @@ import { describeDistance, runExclusionLine } from './lib/run-descriptions.js';
 import { CERT_EXPORT } from '../copy/run-8.js';
 import { shareDays, sync as syncBadges } from '../core/badges.js';
 import * as tester from '../core/tester.js';
+import * as events from '../core/events.js';
 import { TESTER as TESTER_COPY } from '../copy/tester.js';
 import { kstDay, recordDateText, recordDay } from '../core/kst.js';
 import { growthCategory, isPastRun, isSampleRun, isTooShortRun, isVisibleRun, isWaitingRun } from '../core/run-eligibility.js';
@@ -1228,11 +1229,13 @@ function applyLocalRun(ctx, runId) {
   const wallet = ctx.store.get('wallet') ?? { sweat: 0, materials: {} };
   ctx.store.set('body', result.body);
   if (character) ctx.store.set('character', { ...character, stage: to });
-  ctx.store.set('runs', runs.map(entry => entry.id === runId ? { ...entry, applied: true } : entry));
+  const appliedAt = events.appliedStamp(ctx.store);   // 행사 판정의 반영 시각(A16 2-4)
+  ctx.store.set('runs', runs.map(entry => entry.id === runId ? { ...entry, applied: true, appliedAt: entry.appliedAt ?? appliedAt } : entry));
   ctx.store.set('wallet', { ...wallet, sweat: (wallet.sweat ?? 0) + sweat });
   ctx.store.set('history', [...(ctx.store.get('history') ?? []), {
     at: run.startedAt, runId, gains: result.gains, stageUp, km: (run.distanceM || 0) / 1000,
   }]);
+  try { events.sync(ctx.store); } catch (error) { console.warn('[events]', error); }   // 반영 뒤 행사 판정 → 선물함
   return { ...result, stageUp, sweat };
 }
 
@@ -2439,7 +2442,8 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
       const daysBefore = shareDays(ctx.store.get('certs'));
       logCard(ctx.store, run, formats[key].kind);
       syncBadges(ctx.store);
-      if (tester.sync(ctx.store).frame && !signal.aborted) ctx.toast?.(TESTER_COPY.frameGot);   // 서로 다른 날 인증 5번 → 첫 시험 틀 + 도심 흑백 배색 러닝복
+      if (tester.sync(ctx.store).frame && !signal.aborted) ctx.toast?.(TESTER_COPY.frameGot);   // 서로 다른 날 인증 5번 → 첫 시험 틀 + 도심 흑백 배색 러닝복(선물함으로)
+      try { events.sync(ctx.store); } catch (error) { console.warn('[events]', error); }   // 인증 저장 뒤 행사 판정(인증 저장 N일 조건)
       const threshold = ctx.engine?.BASIC_MEETS?.find(rule => rule.stat === 'certDays')?.need;
       const entries = ctx.pets?.sync()?.added ?? [];
       if (daysBefore < threshold && shareDays(ctx.store.get('certs')) >= threshold && !signal.aborted) {

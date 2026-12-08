@@ -1,0 +1,7 @@
+처음 설정 묻기: 고르기 전 settings.eventFeed=null, 단추 aria-checked=false,false
+[받기] 누른 뒤 settings.eventFeed=true
+로컬 원본 받기: {"r":{"ok":true,"dropped":[]},"seen":[{"url":"http://localhost:8780/mobile/pages-src/v1/events.json","headers":null,"credentials":"omit","cache":"no-cache"}],"highWater":"2026-12-07T17:25:43.000Z","notices":["thanks-closed-test-2026"]}
+설정 스위치 켜짐=true
+공지 시트: {"r":{"ok":true,"dropped":[]},"sheet":"12월 10일 새벽 점검새벽 2시~4시에 옷 그림과 지도 받기가 잠시 안 돼요. 달리기 기록과 인증은 그대로 돼요.보러 가기닫기","seen":["demo-maint"]}
+같은 날 다시 앞으로 가져와도 시트가 또 뜨나: false
+행사 칸 묻기 시트: 행사와 점검 소식을 받을까요?앱을 열 때 모두에게 같은 목록 파일을 받아요. 이때 폰의 인터넷 주소가 해외 

@@ -5,9 +5,12 @@
 //   _headers          캐시·브라우저 허용 설정 (Pages가 읽는 파일)
 //   v1/packs.json, v1/<id>/<v>/files.json, 그림   = mobile/out/packs/ 그대로 (크기표.md는 뺀다)
 //   v1/maps.json, v1/maps/<권역>/<v>/<권역>-<n>.ndjson.gz = mobile/out/maps/ 그대로 (있을 때만, 2026-12-07 권역 지도)
+//   v1/events.json    = mobile/pages-src/v1/events.json (행사·소식 목록, 2026-12-08 design/A16 3-2).
+//                       싣기 전에 tools/events/check.mjs로 검사하고, 버림이 하나라도 있으면 아무것도 차리지 않고 멈춘다.
 // 그림은 하드 링크라 디스크를 거의 쓰지 않는다. 무료 한도: 파일 20,000개, 파일 하나 25MiB.
 import { readdirSync, statSync, mkdirSync, rmSync, writeFileSync, linkSync, copyFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -16,6 +19,12 @@ const out = join(root, 'mobile', 'out', 'pages');
 const LIMIT_FILES = 20000, LIMIT_BYTES = 25 * 1024 * 1024;
 
 if (!existsSync(join(src, 'packs.json'))) { console.error('꾸러미가 없다. 먼저 node mobile/scripts/make-packs.mjs'); process.exit(1); }
+// 행사·소식 목록(2026-12-08): 올리기 전에 앱과 같은 검사로 본다. 실패하면 폴더를 건드리지 않고 멈춘다.
+const eventsSrc = join(root, 'mobile', 'pages-src', 'v1', 'events.json');
+if (existsSync(eventsSrc)) {
+  const check = spawnSync(process.execPath, [join(root, 'tools', 'events', 'check.mjs'), eventsSrc], { stdio: 'inherit' });
+  if (check.status !== 0) { console.error('events.json 검사를 통과하지 못했다. 고친 뒤 다시 돌린다(올리지 않는다).'); process.exit(1); }
+}
 rmSync(out, { recursive: true, force: true });
 let files = 0, bytes = 0, biggest = 0;
 (function walk(from, to) {
@@ -44,6 +53,13 @@ if (existsSync(join(maps, 'maps.json'))) {
   })(maps, join(out, 'v1'));
 }
 
+// 행사·소식 목록: 모두에게 같은 파일 하나(이용자 값 없음). 하드 링크가 아니라 복사(원본을 고쳐도 차린 폴더가 따라 바뀌지 않게)
+if (existsSync(eventsSrc)) {
+  copyFileSync(eventsSrc, join(out, 'v1', 'events.json'));
+  const st = statSync(eventsSrc);
+  files++; bytes += st.size; biggest = Math.max(biggest, st.size);
+}
+
 // 버전 폴더(/v1/<id>/<v>/…)는 내용이 바뀌면 폴더 이름이 바뀌므로 길게, 목록(packs.json)은 짧게 둔다.
 writeFileSync(join(out, '_headers'), [
   '/v1/*',
@@ -53,6 +69,10 @@ writeFileSync(join(out, '_headers'), [
   '  Cache-Control: public, max-age=300',
   '/v1/maps.json',
   '  Cache-Control: public, max-age=300',
+  // 행사·소식 목록: 앱(웹뷰)이 다른 출처에서 Date 머리말(서버 시각)을 읽을 수 있게 열고, 짧게 둔다(A16 3-2)
+  '/v1/events.json',
+  '  Access-Control-Expose-Headers: Date',
+  '  Cache-Control: public, max-age=60',
   '/v1/:id/*',
   '  Cache-Control: public, max-age=31536000, immutable',
   '',

@@ -11,12 +11,15 @@ import { FRAMES, visibleSkins, resolveSkins } from '../../run/lib/skins.js';
 import * as appearance from '../appearance.js';
 import { manifest } from '../../character/manifest.js';
 import { TESTER, WISH } from '../../copy/tester.js';
+import * as inbox from '../inbox.js';
 
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const NOW = new Date('2026-12-10T09:00:00+09:00');
 function mem(initial = {}) {
   const m = new Map(Object.entries(initial));
-  return { get: (k, d = null) => m.get(k) ?? d, set: (k, v) => (v === undefined ? m.delete(k) : m.set(k, v)), keys: () => [...m.keys()], has: k => m.has(k) };
+  const s = { get: (k, d = null) => (m.has(k) ? structuredClone(m.get(k)) : d), set: (k, v) => (v === undefined ? m.delete(k) : m.set(k, structuredClone(v))), keys: () => [...m.keys()], has: k => m.has(k) };
+  s.transaction = fn => fn(s);
+  return s;
 }
 const cert = (day, n = 0) => ({ id: `c${day}-${n}`, runId: 'r' + day, at: `2026-12-${String(day).padStart(2, '0')}T08:0${n}:00+09:00`, utcOffsetMinutes: 540, kind: '이미지' });
 
@@ -33,8 +36,14 @@ test('첫 시험 패치·칭호는 시험용 판을 열면 한 번만 받고, �
   assert.deepEqual(tester.sync(store, { now: NOW }), { patch: true, frame: false });
   assert.deepEqual(tester.sync(store, { now: NOW }), { patch: false, frame: false });
   assert.equal(tester.hasPatch(store), true);
-  assert.deepEqual(store.get('inventory').map(i => i.id), [tester.PATCH_ID]);
-  assert.equal(appearance.read(store).patch, tester.PATCH_ID, '가슴이 비어 있으면 바로 달아 준다');
+  // 2026-12-08 선물함(A16 1-4): 보관함에 바로 넣지 않고 선물함을 거친다. 패치는 묻지 않고 달지 않는다
+  assert.deepEqual(store.get('inventory').map(i => i.id), []);
+  assert.deepEqual(inbox.pending(store).map(e => [e.id, e.from, e.items]), [['tester:patch', 'tester', [tester.PATCH_ID]]]);
+  assert.equal(appearance.read(store).patch, null, '받을 때 묻는다(screens/inbox.js)');
+  const r = inbox.claim(store, 'tester:patch', { now: NOW });
+  assert.equal(r.ok, true);
+  assert.equal(r.patch, tester.PATCH_ID, '패치라서 화면이 "달까요?"를 묻는다');
+  assert.deepEqual(store.get('inventory').map(i => [i.id, i.source]), [[tester.PATCH_ID, 'tester']]);
   assert.equal(badgeCount(store), 0);
   const fresh = mem();
   assert.deepEqual(tester.sync(fresh, { now: NOW, edition: false }), { patch: false, frame: false });
@@ -72,6 +81,8 @@ test('서로 다른 날 인증 5번 저장하면 첫 시험 틀 + 도심 흑백 
   assert.equal(tester.hasFrame(store), false);
   store.set('certs', [...store.get('certs'), cert(5)]);
   assert.deepEqual(tester.sync(store, { now: NOW }), { patch: false, frame: true });
+  assert.ok(!(store.get('inventory') ?? []).some(i => i.id === tester.FRAME_ID), '선물함을 거친다');
+  assert.equal(inbox.claim(store, 'tester:share5', { now: NOW }).ok, true);
   for (const id of [tester.FRAME_ID, tester.OUTFIT_ID]) {
     const owned = store.get('inventory').filter(i => i.id === id);
     assert.equal(owned.length, 1, id);
@@ -97,19 +108,28 @@ test('서로 다른 날 인증 5번 저장하면 첫 시험 틀 + 도심 흑백 
   assert.equal(resolveSkins({ frame: tester.FRAME_ID }, []).frame, 'none');
 });
 
-test('시험이 끝난 정식 판에서는 5번을 채워도 틀을 새로 주지 않지만 받은 틀은 목록에 다시 채운다', () => {
+test('시험이 끝난 정식 판에서는 5번을 채워도 틀을 새로 주지 않는다. 선물함 전에 받은 사람은 한 번만 "받은 선물"로 옮겨 적고, 그 뒤로는 다시 채우지 않는다', () => {
   const certs = [1, 2, 3, 4, 5].map(d => cert(d));
   const late = mem({ certs, runs: [], tester: { patchAt: NOW.toISOString() } });
   assert.deepEqual(tester.sync(late, { now: NOW, edition: false }), { patch: false, frame: false });
-  const kept = mem({ certs, runs: [], inventory: [], tester: { patchAt: NOW.toISOString(), frameAt: NOW.toISOString() } });
+  const earlier = '2026-12-07T10:00:00.000Z';
+  const kept = mem({ certs, runs: [], inventory: [], tester: { patchAt: earlier, frameAt: earlier } });
   tester.sync(kept, { now: NOW, edition: false });
   for (const id of [tester.PATCH_ID, tester.FRAME_ID, tester.OUTFIT_ID]) assert.ok(kept.get('inventory').some(i => i.id === id), id);
+  assert.deepEqual(inbox.claimed(kept).map(e => [e.id, e.claimedAt]).sort(), [['tester:patch', earlier], ['tester:share5', earlier]], '받은 날짜 그대로 받은 선물로');
+  assert.equal(inbox.pending(kept).length, 0, '다시 받기 없음');
+  assert.equal(kept.get('tester').inboxAt, NOW.toISOString());
+  kept.set('inventory', []);
+  tester.sync(kept, { now: NOW, edition: false });
+  tester.sync(kept, { now: NOW });
+  assert.deepEqual(kept.get('inventory'), [], '옮긴 뒤에는 다시 채우지 않는다');
+  assert.equal(inbox.read(kept).entries.length, 2, '여러 번 불러도 한 번만');
 });
 
 test('기념품은 백업에 들어가고(store 전체), 백업 검사가 tester 칸을 안다', () => {
   const src = read('core/backup.js');
   assert.match(src, /store\.keys\(\)\.map/);
-  assert.match(src, /'tester'\]/);
+  assert.match(src, /'tester', 'inbox'\]/);
 });
 
 test('카드 구석 번호표는 뺐다(패치가 캐릭터와 함께 카드에 나온다)', () => {

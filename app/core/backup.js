@@ -5,11 +5,21 @@ export const APP_VERSION = 'v0';
 const FORMAT = 'runee-backup';
 const LIST_KEYS = ['runs', 'deletedRuns', 'inventory', 'battles', 'certs', 'cards', 'history', 'entries', 'contestLog'];
 const OBJECT_KEYS = ['character', 'body', 'profile', 'wallet', 'goals', 'pets', 'settings', 'appearance',
-  'onboardingDraft', 'badges', 'ladder', 'dev', 'scenes', 'skins', 'trialStats', 'tester'];
+  'onboardingDraft', 'badges', 'ladder', 'dev', 'scenes', 'skins', 'trialStats', 'tester', 'inbox'];
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isDate = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
 const isList = value => Array.isArray(value) && value.every(isObject);
 export class BackupError extends Error {}
+/** 선물함(core/inbox.js) 모양: entries는 목록(줄마다 id·items), rules는 객체, seenNotices는 글자 목록(2026-12-08 A16 2-4) */
+function isInbox(box) {
+  if (box == null) return true;
+  if (!isObject(box)) return false;
+  if (box.entries != null && !(isList(box.entries) && box.entries.every(e => typeof e.id === 'string' && Array.isArray(e.items)))) return false;
+  if (box.rules != null && !isObject(box.rules)) return false;
+  if (box.seenNotices != null && !(Array.isArray(box.seenNotices) && box.seenNotices.every(id => typeof id === 'string'))) return false;
+  return box.highWater == null || isDate(box.highWater);
+}
+const laterOf = (a, b) => (!isDate(a) ? (isDate(b) ? b : null) : !isDate(b) ? a : Date.parse(a) >= Date.parse(b) ? a : b);
 const invalid = () => new BackupError('이 백업 파일은 읽지 못했어요');
 
 function isRun(run) {
@@ -55,7 +65,7 @@ function validate(backup) {
   if (!isList(data.runs) || !data.runs.every(isRun) ||
       LIST_KEYS.some(key => Object.hasOwn(data, key) && !isList(data[key])) ||
       (data.deletedRuns && !data.deletedRuns.every(isDeletedRunEntry)) ||
-      OBJECT_KEYS.some(key => data[key] != null && !isObject(data[key]))) throw invalid();
+      OBJECT_KEYS.some(key => data[key] != null && !isObject(data[key])) || !isInbox(data.inbox)) throw invalid();
   if (data.gifts != null && !(storeVersion === 1 && isList(data.gifts)) &&
       (!isObject(data.gifts) || !isDate(data.gifts.since) || !isList(data.gifts.entries))) throw invalid();
   return backup;
@@ -75,11 +85,14 @@ export function restoreBackup(store, engine, backup, { now = new Date() } = {}) 
     throw new BackupError('아직 불러오는 중이에요. 잠시 뒤 다시 시도해 주세요.');
   }
   const previousKeys = store.keys();
+  // 선물함의 highWater(앱이 본 가장 늦은 서버 시각)는 지금 값과 백업 값 가운데 늦은 쪽을 남긴다(옛 백업으로 시계 기준을 되돌리지 못하게)
+  const highWater = laterOf(store.get('inbox')?.highWater, data.inbox?.highWater);
   store.transaction(draft => {
     for (const key of previousKeys) {
       if (!Object.hasOwn(data, key)) draft.set(key, undefined);
     }
     for (const [key, value] of Object.entries(data)) draft.set(key, value);
+    if (highWater) draft.set('inbox', { ...(isObject(data.inbox) ? data.inbox : {}), highWater });
     if (needsMigration) migrateDraft(draft, engine, now);
     else rebuildStoredBody(draft, engine, now);
   });

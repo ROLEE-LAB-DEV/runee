@@ -24,7 +24,7 @@ export const look = {
     tab: '내 가방', hint: '받은 것이 최근 받은 순으로 모여요. 눌러서 바로 입어 봐요.',
     emptyTitle: '아직 받은 것이 없어요', emptyBody: '달리면 완주 선물과 기념이 여기에 들어와요.',
     noEffect: '능력치 없음', fresh: 'NEW', worn: '입는 중',
-    where: { gift: '완주 선물', milestone: '기록 기념', shop: '상점', set: '코디 세트', badge: '배지 보상', weekly: '주간 목표', start: '처음 선물', other: '받은 것' },
+    where: { gift: '완주 선물', milestone: '기록 기념', shop: '상점', set: '코디 세트', badge: '배지 보상', weekly: '주간 목표', start: '처음 선물', event: '기록 행사', tester: '시험 기념', other: '받은 것' },
   },
   wearNow: '바로 입기',
   wearing: '입었어요',

@@ -86,6 +86,8 @@ export function consolidate(runs) {
       from.push(...(run.mergedFrom ?? []), { id: run.id, source: run.source ?? null, sourceName: run.sourceName ?? null, recordingMethod: run.recordingMethod ?? null });
       merged.push({ id: run.id, into: keeper.id });
       if (run.applied && !keeper.applied) { keeper.applied = true; delete keeper.pending; }
+      // 성장에 반영한 시각(행사 판정, core/events.js): 둘 다 있으면 이른 쪽을 남긴다(2026-12-08 A16 2-4)
+      if (run.appliedAt && (!keeper.appliedAt || Date.parse(run.appliedAt) < Date.parse(keeper.appliedAt))) keeper.appliedAt = run.appliedAt;
       drop.add(i);
     }
     keeper.mergedFrom = from.filter((entry, k) => from.findIndex(other => other.id === entry.id) === k);

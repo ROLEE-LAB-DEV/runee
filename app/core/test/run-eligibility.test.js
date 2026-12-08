@@ -121,7 +121,9 @@ test('GPX의 초를 정규화하고 같은 파일을 다시 넣어도 저장 거
   assert.ok(result && !result.pending);
   assert.equal(engineInput.seconds, 300);
   assert.equal(Math.round(engineInput.distance), 1050);
-  assert.deepEqual(store.get('runs'), [{ ...saved, applied: true }]);
+  const [after] = store.get('runs');
+  assert.ok(Number.isFinite(Date.parse(after.appliedAt)), '반영 시각(행사 판정, A16 2-4)을 적는다');
+  assert.deepEqual(after, { ...saved, applied: true, appliedAt: after.appliedAt });
 });
 
 test('헬스 커넥트는 처음 저장할 때만 빠른 구간을 빼고 옛 기록은 화면에서만 다시 계산한다', t => {

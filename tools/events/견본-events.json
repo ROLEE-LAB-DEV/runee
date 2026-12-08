@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "updated": "2027-03-01T09:00:00+09:00",
+  "events": [
+    { "id": "cherry-2027", "rev": 1, "kind": "goal", "runFrom": "2027-03-29", "runTo": "2027-04-11",
+      "goal": { "type": "stampDays", "n": 4 }, "reward": ["outfit-cherry-pink"], "perf": false,
+      "text": { "name": "벚꽃 주간", "desc": "2주 동안 네 번 달리면 벚꽃 분홍 배색 러닝복을 드려요.", "how": "10분 이상 달린 날 4일 · 같은 날 여러 번은 하루", "done": "벚꽃 필 때 네 번 달렸어요" }, "minApp": "v1" },
+    { "id": "spring-weeks-2027", "rev": 1, "kind": "goal", "runFrom": "2027-04-12", "runTo": "2027-05-09",
+      "goal": { "type": "weeks", "n": 3 }, "reward": ["outfit-forest"], "perf": false,
+      "text": { "name": "봄, 네 주", "desc": "4주 가운데 3주, 한 번씩만 달리면 숲길 초록 배색 러닝복을 드려요.", "how": "4주 가운데 3주 · 주에 10분 이상 달린 날 하루", "done": "봄 네 주 가운데 세 주를 달렸어요" }, "minApp": "v1" },
+    { "id": "bad-example", "rev": 1, "kind": "goal", "runFrom": "2027-04-01", "runTo": "2027-04-14",
+      "goal": { "type": "stampDays", "n": 3 }, "reward": ["head-beanie-ivory"], "text": { "name": "잘못된 예" } }
+  ],
+  "notices": [
+    { "id": "maint-2027-03-02", "from": "2027-03-01", "to": "2027-03-03", "level": "sheet", "title": "3월 2일 새벽 점검",
+      "body": "새벽 2시~4시에 옷 그림과 지도 받기가 잠시 안 돼요. 달리기 기록과 인증은 그대로 돼요.", "go": null }
+  ]
+}

@@ -102,7 +102,8 @@ test('새 배색 상점: 강변 민트·도심 흑백·단풍 주황만 연다. 
     assert.ok(!SHOP.money.some(p => p.id === id), id);
     assert.equal(SHOP.sweat.find(p => p.id === id).price, 250); assert.ok(!SHOP.sweat.find(p => p.id === id).hidden);
   }
-  for (const id of shut) { assert.ok(!SHOP.money.some(p => p.id === id), id); assert.ok(SHOP.sweat.find(p => p.id === id).hidden, id); }
+  // 2026-12-08 A16 사용자 결정 3: 세 벌은 행사 전용으로 옮겨 상점 목록에서 뺐다(감춤이 아니라 뺌)
+  for (const id of shut) { assert.ok(!SHOP.money.some(p => p.id === id), id); assert.ok(!SHOP.sweat.some(p => p.id === id), id); assert.equal(ITEMS.find(i => i.id === id).source, 'event', id); }
 });
 
 test('담백한 선 틀 2종: 늘 쓸 수 있고(무료) 세 비율 모두 코드로 그린다. 그림 파일은 없다', () => {
@@ -152,7 +153,7 @@ test('아직 없는 아이템 안내(6차): 상점 상태(hidden·later)와 받�
   assert.equal(acquireOf(get('outfit-race')).kind, 'earn');
   assert.equal(acquireOf(get('outfit-race')).how, '4단계에 처음 오르면 받아요');
   assert.equal(acquireOf(get('outfit-halfzip')).how, '첫 주간 목표를 채우면 받아요');
-  for (const id of ['outfit-cherry-pink', 'outfit-dawn-slate', 'outfit-forest']) assert.equal(acquireOf(get(id)).kind, 'closed', id);   // 얻을 길이 없으니 목록에서 뺀다
+  for (const id of ['outfit-cherry-pink', 'outfit-dawn-slate', 'outfit-forest']) assert.equal(acquireOf(get(id)).kind, 'event', id);   // 2026-12-08 행사 전용(A16): 선물함으로만, 가졌을 때만 보인다(secret)
   for (const id of ['outfit-river-mint', 'outfit-city-mono', 'outfit-maple', 'outfit-dawn']) assert.equal(acquireOf(get(id)).kind, 'shop', id);
   assert.equal(acquireOf(get('skin-acc-red')).kind, 'soon');   // 땀방울 상점에서 '나중에'로 내려 둔 것
   // 모든 아이템: 상점에서 산다고 안내하는 것은 정말 상점에서 열려 있고, 받는 법이 있는 것은 how가 있다

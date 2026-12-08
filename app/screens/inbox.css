@@ -1,0 +1,120 @@
+/* 선물함 (2026-12-08, design/A16 1-2). 조용한 목록: 반짝이·흔들림 없음. */
+.rn-inbox__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rn-inbox__gift {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+}
+
+.rn-inbox__thumb {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 64px;
+  height: 72px;
+  overflow: hidden;
+  border-radius: var(--r-md, 12px);
+  background: var(--c-surface-2, #f1f3f7);
+}
+
+.rn-inbox__thumb .rn-item-img {
+  width: 52px;
+  height: 52px;
+  align-self: center;
+}
+
+.rn-inbox__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rn-inbox__empty {
+  padding: var(--sp-3) 0;
+}
+
+.rn-inbox__claimed summary {
+  cursor: pointer;
+  font-weight: var(--fw-bold);
+}
+
+.rn-inbox__got {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.rn-inbox__got .rn-item__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rn-inbox__got .rn-btn {
+  flex: none;
+}
+
+.rn-inbox__notice {
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+}
+
+.rn-inbox__card {
+  display: block;
+  width: 100%;
+  max-width: 270px;
+  margin: 0 auto;
+  border-radius: 12px;
+}
+
+/* 받는 순간의 한 줄: 화면 아래에 3초 */
+.rn-inbox__done {
+  position: sticky;
+  bottom: var(--sp-3);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--c-text-invert);
+  background: var(--c-text);
+  border-radius: var(--r-pill, 999px);
+}
+
+.rn-inbox__done[hidden] {
+  display: none;
+}
+
+.rn-inbox__done .rn-btn {
+  color: inherit;
+}
+
+
+.rn-inbox__frame {
+  width: 40px;
+  height: 71px;
+  align-self: center;
+  border-radius: 4px;
+}
+
+/* 소식 줄: 제목 + 시작한 날(2026-12-08 ②) */
+.rn-inbox__notice { display: flex; flex-direction: column; gap: 2px; }

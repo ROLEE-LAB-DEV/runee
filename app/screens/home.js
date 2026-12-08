@@ -1,4 +1,6 @@
 import * as tester from '../core/tester.js';
+import { hasPending as inboxHasPending } from '../core/inbox.js';
+import { INBOX } from '../copy/inbox.js';
 import { TESTER } from '../copy/tester.js';
 import { GROWTH, HOME_GROWTH, LIMITS, SAVED } from '../copy/ko.js';
 import { voice } from '../copy/voice.js';
@@ -520,6 +522,10 @@ export function mount(container, ctx) {
 
     const settings = button(icon('settings'), () => navigate('settings'), 'icon circle');
     settings.setAttribute('aria-label', '설정');
+    // 선물함 단추(A16 1-1): 늘 있다. 받을 것이 있으면 작은 점만(빨강 아님, 숫자·알림 없음)
+    const hasGift = inboxHasPending(store);
+    const giftBtn = h('button', { type: 'button', class: 'rn-btn rn-btn--icon rn-btn--circle home-gift-btn', 'aria-label': hasGift ? INBOX.buttonNew : INBOX.button,
+      'data-gift': hasGift ? 'new' : null, onclick: () => navigate('inbox') }, icon('gift'), h('i', { class: 'home-gift-dot', 'aria-hidden': 'true', hidden: !hasGift }));
     const sweat = store.get('wallet')?.sweat ?? 0;
     const balance = HOME_SWEAT.balance(sweat);
     const coin = h('button', {
@@ -535,7 +541,7 @@ export function mount(container, ctx) {
     const ratingLine = ratingText();   // 게임 접속 화면의 등급 표시(값이 비어 있으면 숨김)
     container.replaceChildren(h('div', { class: 'rn-page home-page' },
       ui.header(character?.name ? `${character.name} 님, 안녕하세요` : '안녕하세요', labels.dateKo(now.toISOString()),
-        h('div', { class: 'rn-row home-header-actions' }, coin, settings)),
+        h('div', { class: 'rn-row home-header-actions' }, coin, giftBtn, settings)),
       ratingLine ? h('p', { class: 'rn-cap home-rating' }, ratingLine) : null,
       recommended.element,
       h('section', { class: 'rn-stage rn-stage--float home-stage', style: stageBg('home') ? { '--rn-stage-bg': `url('${stageBg('home')}')` } : null },
@@ -611,7 +617,7 @@ export function mount(container, ctx) {
 
   draw();
   if (!ctx.badges.revealPending(ctx)) tester.revealGot(ctx, TESTER);   // 숨은 배지 장면과 겹치지 않게, 없을 때만 테스터 기념 안내 한 번
-  const unsubscribe = ['character', 'body', 'runs', 'wallet', 'battles', 'settings', 'app', 'goals', 'appearance', 'gifts', 'certs']   // 선물을 열면 홈의 받을 선물 숫자가 바로 줄어든다
+  const unsubscribe = ['character', 'body', 'runs', 'wallet', 'battles', 'settings', 'app', 'goals', 'appearance', 'gifts', 'certs', 'inbox']   // 선물함의 점도 바로 바뀐다. 선물을 열면 홈의 받을 선물 숫자가 바로 줄어든다
     .map(key => store.subscribe(key, scheduleDraw));
   return {
     unmount() {

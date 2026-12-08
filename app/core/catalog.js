@@ -58,10 +58,12 @@ export const ITEMS = [
   it('outfit-sunset', 'outfit', '노을 배색 러닝복', 0, {}, 'item-jacket', '땀방울 250', { source: 'shop', color: '#ee8a66', sweat: 250, key: 'sunset' }),
   it('outfit-winter', 'outfit', '밤길 배색 러닝복', 0, {}, 'item-top-4', '땀방울 250', { source: 'shop', color: '#2c3b66', sweat: 250, key: 'winter' }),
   it('outfit-river-mint', 'outfit', '강변 민트 배색 러닝복', 0, {}, null, '땀방울 250', { source: 'shop', color: '#8fd6c3', sweat: 250, key: 'river-mint' }),
-  it('outfit-cherry-pink', 'outfit', '벚꽃 분홍 배색 러닝복', 0, {}, null, '땀방울 250', { source: 'shop', color: '#f3b9c4', sweat: 250, key: 'cherry-pink' }),
+  it('outfit-cherry-pink', 'outfit', '벚꽃 분홍 배색 러닝복', 0, {}, null, '기록 행사 보상(행사로만 받아요)', { source: 'event', secret: true, color: '#f3b9c4', key: 'cherry-pink' }),
   it('outfit-maple', 'outfit', '단풍 주황 배색 러닝복', 0, {}, null, '땀방울 250', { source: 'shop', color: '#e07b3c', sweat: 250, key: 'maple' }),
-  it('outfit-dawn-slate', 'outfit', '새벽 회청 배색 러닝복', 0, {}, null, '땀방울 250', { source: 'shop', color: '#7d93a8', sweat: 250, key: 'dawn-slate' }),
-  it('outfit-forest', 'outfit', '숲길 초록 배색 러닝복', 0, {}, null, '땀방울 250', { source: 'shop', color: '#4f7a5a', sweat: 250, key: 'forest' }),
+  it('outfit-dawn-slate', 'outfit', '새벽 회청 배색 러닝복', 0, {}, null, '기록 행사 보상(행사로만 받아요)', { source: 'event', secret: true, color: '#7d93a8', key: 'dawn-slate' }),
+  it('outfit-forest', 'outfit', '숲길 초록 배색 러닝복', 0, {}, null, '기록 행사 보상(행사로만 받아요)', { source: 'event', secret: true, color: '#4f7a5a', key: 'forest' }),
+  // ↑ 2026-12-08 design/A16 사용자 결정 3: 벚꽃 분홍·새벽 회청·숲길 초록 세 벌은 기록 행사 전용(source 'event'). 상점 목록에서 뺐다(A11 "한 옷에는 한 길").
+  //   선물함(core/inbox.js)으로만 들어오고, 가졌을 때만 보인다(secret). 원격 행사 목록이 줄 수 있는 것은 source 'event'인 아이템뿐이다(eventRewardOk).
   it('outfit-city-mono', 'outfit', '도심 흑백 배색 러닝복', 0, {}, null, '땀방울 250', { source: 'shop', color: '#2b2b2e', sweat: 250, key: 'city-mono' }),
   // 첫 모양 옷(2026-11-24 사용자 결정, research/52 7장): 그림이 따로 있는 기본 남색 한 벌을 첫날 무료로 준다(처음 설정 선물 STARTER_IDS, 기존 이용자는 core/app.js migrateJacketGift가 다음 실행 때 준다).
   //   같은 칸(옷)이라 배색 러닝복과 둘 중 하나만 입는다. 팔지 않는다(상점 값 없음). 다른 배색은 재킷 옷 지도가 오면 상품으로 더한다(tint.js OUTFIT_PALETTES.jacket).
@@ -116,6 +118,8 @@ export const ITEMS = [
   it('frame-dawn', 'frame', '새벽빛 인증 틀', 0, {}, null, '숨은 배지 "열 장의 길" 보상(한정)', { source: 'badge', phase: 2, secret: true }),
   // 테스터 기념(2026-12-07, core/tester.js): 서로 다른 날 인증 5번 저장. 능력치 0, 팔지 않는다, 배지 수집에 세지 않는다. 시험용 판에서만 새로 준다
   it('frame-first-test', 'frame', '첫 시험 틀', 0, {}, null, '테스터 기념: 서로 다른 날 인증 5번 저장(도심 흑백 배색 러닝복과 함께)', { source: 'tester', secret: true }),
+  // 점검 사과 등 "모두에게 드리는 선물"용 고마움 틀(2026-12-08, A16 본기지 판단 4): 행사 전용, 능력치 0. 그림 파일 없이 코드로 그린다(run/lib/skins.js)
+  it('frame-thanks', 'frame', '고마움 틀', 0, {}, null, '모두에게 드리는 선물(행사로만 받아요)', { source: 'event', secret: true }),
   it('skin-acc-blue', 'skinAccessory', '파랑 액세서리', 0, {}, 'item-acc-visor', '땀방울 100', { source: 'shop', color: '#3b82f6', sweat: 100, lookSlot: 'accessory' }),
   // 완주 선물의 겉모습 조각(개발 5차 라, A5 3-1). 능력치 0, 팔지 않는다(상점 목록에 없음). rarity: 'basic' 80% · 'rare' 20%(엔진이 정함).
   // 어떤 조각인지는 core/gift-grant.js가 이용자 번호·날짜로 정한다(가지지 않은 것 가운데서).
@@ -160,7 +164,7 @@ function SETS_LIST() { return SETS.map(set => ({ id: set.id, name: set.name, pri
 // 상점. 돈으로 사는 것은 외형 중심이고 확정 상품이다. 결제는 아직 "준비 중"이다. 땀방울(달려서 모음)로 사는 것도 있다.
 export const SHOP = {
   notSold: ['능력치', '성장 속도', '성장 한도 늘리기', '능력치가 붙은 장비(모든 등급)', '배지·펫의 능력치', '땀방울·재료', '한정 스킨', '뽑기 상품', '대결 횟수·결과'],
-  // 새 배색 6종 가운데 처음 상점에 여는 것은 강변 민트·도심 흑백·단풍 주황 3종(2026-11-24 사용자 결정). 벚꽃 분홍은 벚꽃 주간 보상으로 남겨 두고(이벤트 기능 전까지 닫음), 새벽 회청·숲길 초록은 다음 차례(hidden: true = 상점 목록에서 감춤, 카탈로그에는 남김).
+  // 새 배색 6종 가운데 처음 상점에 여는 것은 강변 민트·도심 흑백·단풍 주황 3종(2026-11-24 사용자 결정). 벚꽃 분홍은 벚꽃 주간 보상으로 남겨 두고(이벤트 기능 전까지 닫음), 새벽 회청·숲길 초록은 다음 차례(hidden: true = 상점 목록에서 감춤, 카탈로그에는 남김). 2026-12-08: 세 벌은 행사 전용으로 옮기고 이 목록에서 뺐다(A16).
   // 돈으로 사는 것은 완성 코디 세트뿐이다(2026-11-26 사용자 결정, A11 2장). 한 번 사면 계속 가진다. 결제는 아직 없어 값표를 누르면 "곧 열려요"만 보인다.
   //   능력치가 붙은 장비·색만 바꾼 옷(배색)·땀방울로 파는 것은 돈으로 팔지 않는다(한 아이템에 값은 하나).
   money: SETS_LIST(),
@@ -170,10 +174,7 @@ export const SHOP = {
     { id: 'outfit-sunset', name: '노을 배색 러닝복', price: 250, cat: '러닝복' },
     { id: 'outfit-winter', name: '밤길 배색 러닝복', price: 250, cat: '러닝복' },
     { id: 'outfit-river-mint', name: '강변 민트 배색 러닝복', price: 250, cat: '러닝복' },
-    { id: 'outfit-cherry-pink', name: '벚꽃 분홍 배색 러닝복', price: 250, cat: '러닝복', hidden: true },
     { id: 'outfit-maple', name: '단풍 주황 배색 러닝복', price: 250, cat: '러닝복' },
-    { id: 'outfit-dawn-slate', name: '새벽 회청 배색 러닝복', price: 250, cat: '러닝복', hidden: true },
-    { id: 'outfit-forest', name: '숲길 초록 배색 러닝복', price: 250, cat: '러닝복', hidden: true },
     { id: 'outfit-city-mono', name: '도심 흑백 배색 러닝복', price: 250, cat: '러닝복' },
     { id: 'outfit-charcoal-sage', name: '차콜 세이지', price: 400, cat: '러닝복' },
     { id: 'head-cap-cream', name: '크림 러닝 캡', price: 200, cat: '소품' },
@@ -212,6 +213,7 @@ export const SHOP = {
 
 /** 아직 없는 아이템을 어떻게 얻는지(2026-11-24 6차, 11-26 set 더함): set 완성 코디 세트로만 · shop 상점에서 산다 · soon 상점에 곧 열린다 · closed 지금 얻을 길이 없다(목록에서 감춘다) · earn 달려서 받는다(how를 보여 준다) */
 export function acquireOf(item) {
+  if (item.source === 'event') return { kind: 'event', how: item.how };   // 기록 행사·모두에게 선물로만(선물함). 상점 길이 없다(2026-12-08 A16)
   if (item.set) { const set = setById(item.set); return { kind: 'set', set, how: item.how }; }   // 완성 코디 세트로만(돈, 결제 준비 중)
   const products = [...SHOP.money, ...SHOP.sweat].filter(p => p.id === item.id);
   if (products.length || item.source === 'shop') {
@@ -221,6 +223,20 @@ export function acquireOf(item) {
   }
   return { kind: 'earn', how: item.how };
 }
+
+/**
+ * 원격·앱 안 행사가 보상으로 줄 수 있는 아이템인가(design/A16 3-3의 3·4). 받을 때(core/inbox.js claim)에도 다시 본다.
+ * 카탈로그에 있고 성능 0이라는 것만으로는 부족하다: source 'event'(행사 전용 허용 목록)이고, 돈·상점·세트 목록 어디에도 없어야 한다.
+ */
+export function eventRewardOk(id) {
+  const item = itemById(id);
+  if (!item || item.source !== 'event' || item.paid || item.set) return false;
+  if (item.bonus && Object.keys(item.bonus).length) return false;
+  if ([...SHOP.money, ...SHOP.sweat].some(p => p.id === id)) return false;
+  return !SETS.some(set => set.items.includes(id));
+}
+/** 행사 보상 허용 목록(앱에 그림이 들어 있는 성능 0 행사 전용 아이템) */
+export const EVENT_REWARDS = () => ITEMS.filter(item => eventRewardOk(item.id)).map(item => item.id);
 
 // 대회: 두 종류만 있다. battle = 캐릭터 대결, record = 기록 대회. 합산 대회는 없다.
 // status: open 지금 가능 / soon 곧 열림 / later 나중에 열 예정

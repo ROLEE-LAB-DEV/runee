@@ -15,6 +15,8 @@ export const FRAMES = [
   { id: 'frame-dawn', name: '새벽빛 틀', reward: true },
   // 테스터 기념 틀(2026-12-07, core/tester.js): 서로 다른 날 인증 5번 저장. 가졌을 때만 보이고, 그림 파일 없이 코드로 그린다(금빛 선 + 아래 "첫 시험 · 2026.12" 띠)
   { id: 'frame-first-test', name: '첫 시험 틀', reward: true },
+  // 고마움 틀(2026-12-08, design/A16 본기지 판단 4): 점검 사과 같은 "모두에게 드리는 선물"용 행사 전용 틀. 가졌을 때만 보이고 코드로 그린다(복숭아빛 선 + 아래 "runee · 고마워요" 띠)
+  { id: 'frame-thanks', name: '고마움 틀', reward: true },
 ];
 export const MAP_THEMES = [
   { id: 'default', name: '기본', theme: 'game', owned: true },
@@ -221,6 +223,7 @@ export function drawFrameSkin(ctx, id, w, h) {
   else if (id === 'frame-cloud') cloud(ctx, w, h);
   else if (id === 'frame-cherry-s') cherry(ctx, w, h);
   else if (id === 'frame-first-test') firstTest(ctx, w, h);
+  else if (id === 'frame-thanks') thanks(ctx, w, h);
 }
 
 const FONT = '"Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
@@ -237,6 +240,22 @@ function firstTest(ctx, w, h) {
   ctx.strokeStyle = TESTER_GOLD; ctx.lineWidth = 3 * k;
   ctx.beginPath(); ctx.roundRect((w - pw) / 2, cy - ph / 2, pw, ph, ph / 2); ctx.fill(); ctx.stroke();
   ctx.fillStyle = TESTER_GOLD; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, w / 2, cy + k);
+  ctx.restore();
+}
+
+// 고마움 틀: 복숭아빛 선 두 겹 + 아래 가장자리 가운데에 "runee · 고마워요" 띠(첫 시험 틀과 같은 자리·크기, 색만 다르다)
+const THANKS_PEACH = '#f3c6a5', THANKS_BROWN = '#5a3b2e';
+function thanks(ctx, w, h) {
+  thinLine(ctx, w, h, THANKS_PEACH);
+  ctx.save();
+  const k = w / 1080, label = 'runee · 고마워요';
+  ctx.font = `800 ${22 * k}px ${FONT}`;
+  const pw = ctx.measureText(label).width + 40 * k, ph = 34 * k, cy = h - 22 * k;
+  ctx.fillStyle = THANKS_BROWN;
+  ctx.strokeStyle = THANKS_PEACH; ctx.lineWidth = 3 * k;
+  ctx.beginPath(); ctx.roundRect((w - pw) / 2, cy - ph / 2, pw, ph, ph / 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = THANKS_PEACH; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(label, w / 2, cy + k);
   ctx.restore();
 }

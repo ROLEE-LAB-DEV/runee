@@ -35,7 +35,7 @@ export const GRADES = ['입문', '데일리', '템포', '레이스', '한정'];
 export const ROUTES = {
   onboarding: '처음 설정', home: '홈', run: '오늘의 훈련', share: '인증', growth: '성장',
   wardrobe: '꾸미기', goals: '주간 목표', battle: '캐릭터 대결', friends: '친구 러너 친선전', contests: '대회', event: '기록 대회',
-  shop: '상점', records: '내 기록', settings: '설정', more: '더보기',
+  shop: '상점', records: '내 기록', settings: '설정', more: '더보기', inbox: '선물함',
 };
 
 // 리그 이름 8개(A4 3장). 맨 위는 "정상 리그"

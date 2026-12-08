@@ -28,6 +28,7 @@ import { mapDownloadsOn, setMapPolicy, shownMapPolicy } from '../run/lib/map-con
 import { sharedRegionMaps } from '../run/lib/region-maps.js';
 import { mapRegionsSetting } from './map-regions.js';
 import { gate as ageGate } from '../core/friends.js';
+import { FEED } from '../copy/inbox.js';
 import { SETTINGS_PERMISSIONS as PERMISSION_COPY } from '../copy/permission-text.js';
 
 const PHONE_PERMISSIONS = [['heartRate', PERMISSION_COPY.heartRate], ['notifications', PERMISSION_COPY.notifications]];
@@ -472,6 +473,9 @@ export function mount(container, ctx) {
       // 권역 지도 받기(2026-12-07): 지역 목록에서 받기·지우기, 묻지 않고 받기, 와이파이 자동 업데이트
       sharedRegionMaps()?.enabled() ? mapRegionsSetting({ store, ui: { ...ui, toast }, regions: sharedRegionMaps(), unsubscribers,
         underFourteen: ageGate(store.get('profile')) === 'under' }) : null),
+    // 행사·소식 받기(2026-12-08, design/A16 3-2): 켜면 모두에게 같은 목록 파일을 받는다. 만 14세 미만에게는 두지 않는다(늘 끔).
+    ageGate(store.get('profile')) === 'under' ? null : section('행사·소식',
+      settingSwitch('eventFeed', FEED.setting, false, h('p', { id: 'rn-setting-event-feed-hint', class: 'rn-cap' }, FEED.settingHint))),
     section('화면', styleSetting(), settingSwitch('largeText', '글자 크게', false, largeTextExplanation),
       settingSwitch('showMedalMark', '메달·칭호·테두리 표시', true, null, ['이름 옆 메달 표지·칭호·캐릭터 테두리를 보여요.', '끄면 화면에서만 숨겨요.'])),
     section('캐릭터',

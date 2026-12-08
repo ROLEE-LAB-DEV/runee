@@ -15,6 +15,8 @@ import { UI_STYLES, styleOf, saveStyle } from '../core/ui-style.js';
 import { look as LOOK } from '../copy/look.js';
 import { INTRO_SKIP } from '../copy/ko.js';
 import { characterSetup as COPY } from '../copy/onboarding.js';
+import { FEED } from '../copy/inbox.js';
+import * as eventFeed from '../core/event-feed.js';
 
 // 처음 설정의 몸 모양 고르기는 "러너 고르기"다(2026-11-23 방향 점검): 전신 그림이 있는 32명(헤어 × 몸 모양 × 시작 체형)을 완성 그림으로 보고 고른다.
 // 얼굴 3종·수염 칸은 내렸다(그림은 인물마다 얼굴·수염이 정해져 있다). 머리색·피부·안경·키는 그대로 고른다.
@@ -527,7 +529,27 @@ export function mount(container, ctx) {
       h('p', { class: 'rn-sub' }, '성장은 오늘부터 달린 기록으로 쌓여요. 지난 기록은 평소 달리기(속도·시간·거리)를 아는 데만 써요.'),
       baselineLine(),
       h('p', { class: 'rn-sub' }, '위치·심박은 그 기능을 처음 쓸 때 물어요.'),
+      feedAsk(),
     ];
+  }
+
+  // 처음 설정 끝(권한 안내 화면)에서 "행사·소식 받기"를 한 번 묻는다(2026-12-07 사용자 결정, design/A16 3-2). 미리 고르지 않는다.
+  // 고르지 않고 시작해도 된다(그때는 받지 않는 상태). 답하지 않은 채면 대회 탭 행사 칸을 처음 열 때 한 번 더 묻는다. 설정에서 언제든 바꾼다.
+  function feedAsk() {
+    if (ageGate({ birthDate }) === 'under') return null;   // 만 14세 미만은 묻지 않는다(늘 끔)
+    const picked = () => store.get('settings')?.eventFeed;
+    const pick = on => {
+      eventFeed.setChoice(store, on);
+      for (const b of buttons) b.setAttribute('aria-checked', String(b.dataset.feed === String(picked())));
+    };
+    const buttons = [[true, FEED.yes], [false, FEED.no]].map(([on, label]) => h('button', {
+      type: 'button', class: 'rn-choice', role: 'radio', 'data-feed': String(on), 'aria-checked': String(picked() === on), onclick: () => pick(on),
+    }, label));
+    return h('section', { class: 'rn-card rn-stack rn-onboarding__feed', 'aria-labelledby': 'rn-onboarding-feed-title' },
+      h('h2', { class: 'rn-h3', id: 'rn-onboarding-feed-title' }, FEED.askTitle),
+      h('p', { class: 'rn-sub' }, FEED.askBody),
+      h('p', { class: 'rn-cap' }, FEED.askKeep),
+      h('div', { class: 'rn-onboarding__chips rn-onboarding__feed-pick', role: 'radiogroup', 'aria-labelledby': 'rn-onboarding-feed-title' }, buttons));
   }
 
   function importContent() {

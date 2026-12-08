@@ -120,3 +120,31 @@
 }
 
 .rn-contests__later { opacity: .78; }
+
+/* 대회 탭 "기록 행사" 칸 */
+.rn-events__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--c-line, #e6e8ee);
+}
+
+.rn-events__row:last-child {
+  border-bottom: 0;
+}
+
+.rn-events__progress {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--r-pill, 999px);
+  background: var(--c-surface-2, #eef0f4);
+}
+
+.rn-events__progress > i {
+  display: block;
+  height: 100%;
+  width: calc(var(--val, 0) * 100%);
+  border-radius: inherit;
+  background: var(--c-accent, #2f7cf6);
+}

@@ -119,7 +119,8 @@ test('값(가설): 차콜 세이지 400, 배색 9종 250, 크림 캡 200, 신발
   assert.equal(price('outfit-charcoal-sage'), 400);
   const tints = ITEMS.filter(i => i.slot === 'outfit' && !i.shape && i.key !== 'basic');
   assert.equal(tints.length, 9);
-  for (const i of tints) { assert.equal(price(i.id), 250, i.id); assert.equal(i.price, undefined, i.id); }
+  for (const i of tints) { assert.equal(price(i.id), i.source === 'event' ? undefined : 250, i.id); assert.equal(i.price, undefined, i.id); }   // 행사 전용 3벌은 상점에 없다(2026-12-08 A16)
+  assert.equal(tints.filter(i => i.source === 'event').length, 3);
   assert.equal(price('head-cap-cream'), 200);
   for (const id of ['socks-navy', 'socks-charcoal', 'socks-sage']) assert.equal(price(id), 100);
   for (const i of ITEMS.filter(i => i.slot === 'skinShoes' && i.source === 'shop')) assert.equal(price(i.id), 150, i.id);
