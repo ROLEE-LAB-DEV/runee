@@ -17,7 +17,7 @@ const KEY = 'inbox';
 export const FROMS = ['event', 'all', 'tester'];   // (나중) 'server'
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-/** 테스터 기념품으로 줄 수 있는 것: source 'tester' 아이템 + 인증 5일의 도심 흑백 배색 러닝복(상점에서도 파는 옷이라 행사 보상 검사를 걸지 않는다, A16 1-4) */
+/** 테스터 기념품으로 줄 수 있는 것: source 'tester' 아이템 + 인증 2일의 도심 흑백 배색 러닝복(상점에서도 파는 옷이라 행사 보상 검사를 걸지 않는다, A16 1-4) */
 export const TESTER_EXTRA = ['outfit-city-mono'];
 const testerOk = id => itemById(id)?.source === 'tester' || TESTER_EXTRA.includes(id);
 

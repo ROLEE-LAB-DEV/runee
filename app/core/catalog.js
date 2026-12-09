@@ -116,8 +116,8 @@ export const ITEMS = [
   it('acc-newyear-band', 'skinAccessory', '새해 머리띠', 0, {}, 'item-acc-band', '숨은 배지 "새해 첫 발" 보상(한정)', { source: 'badge', lookSlot: 'accessory', look: 'headband-newyear', phase: 2, secret: true }),
   it('acc-seven-band', 'keepsake', '일곱 요일 손목 밴드', 0, {}, 'item-acc-watch', '숨은 배지 "일주일을 한 바퀴" 보상(한정)', { source: 'badge', keepsake: true, phase: 2, secret: true }),
   it('frame-dawn', 'frame', '새벽빛 인증 틀', 0, {}, null, '숨은 배지 "열 장의 길" 보상(한정)', { source: 'badge', phase: 2, secret: true }),
-  // 테스터 기념(2026-12-07, core/tester.js): 서로 다른 날 인증 5번 저장. 능력치 0, 팔지 않는다, 배지 수집에 세지 않는다. 시험용 판에서만 새로 준다
-  it('frame-first-test', 'frame', '첫 시험 틀', 0, {}, null, '테스터 기념: 서로 다른 날 인증 5번 저장(도심 흑백 배색 러닝복과 함께)', { source: 'tester', secret: true }),
+  // 테스터 기념(2026-12-07, core/tester.js): 서로 다른 날 인증 2번 저장(12-08 5번→2번). 능력치 0, 팔지 않는다, 배지 수집에 세지 않는다. 시험용 판에서만 새로 준다
+  it('frame-first-test', 'frame', '첫 시험 틀', 0, {}, null, '테스터 기념: 서로 다른 날 인증 2번 저장(도심 흑백 배색 러닝복과 함께)', { source: 'tester', secret: true }),
   // 점검 사과 등 "모두에게 드리는 선물"용 고마움 틀(2026-12-08, A16 본기지 판단 4): 행사 전용, 능력치 0. 그림 파일 없이 코드로 그린다(run/lib/skins.js)
   it('frame-thanks', 'frame', '고마움 틀', 0, {}, null, '모두에게 드리는 선물(행사로만 받아요)', { source: 'event', secret: true }),
   it('skin-acc-blue', 'skinAccessory', '파랑 액세서리', 0, {}, 'item-acc-visor', '땀방울 100', { source: 'shop', color: '#3b82f6', sweat: 100, lookSlot: 'accessory' }),

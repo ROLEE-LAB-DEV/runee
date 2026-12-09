@@ -74,12 +74,12 @@ test('첫 시험 패치는 가슴 패치 칸의 능력치 0 아이템이고 그�
   assert.match(read('screens/wardrobe.js'), /item\.patch && \(!item\.secret \|\| owned\.has\(item\.id\)\)/);
 });
 
-test('서로 다른 날 인증 5번 저장하면 첫 시험 틀 + 도심 흑백 배색 러닝복(능력치 0, 배지 수에 안 셈)', () => {
-  const store = mem({ certs: [cert(1), cert(1, 1), cert(2), cert(3), cert(4)], runs: [], badges: { earned: {} } });
+test('서로 다른 날 인증 2번 저장하면 첫 시험 틀 + 도심 흑백 배색 러닝복(능력치 0, 배지 수에 안 셈)', () => {
+  const store = mem({ certs: [cert(1), cert(1, 1)], runs: [], badges: { earned: {} } });
   tester.sync(store, { now: NOW });
-  assert.equal(tester.progress(store, { now: NOW }).now, 4, '같은 날 두 번은 하루로 센다');
+  assert.equal(tester.progress(store, { now: NOW }).now, 1, '같은 날 두 번은 하루로 센다');
   assert.equal(tester.hasFrame(store), false);
-  store.set('certs', [...store.get('certs'), cert(5)]);
+  store.set('certs', [...store.get('certs'), cert(2)]);
   assert.deepEqual(tester.sync(store, { now: NOW }), { patch: false, frame: true });
   assert.ok(!(store.get('inventory') ?? []).some(i => i.id === tester.FRAME_ID), '선물함을 거친다');
   assert.equal(inbox.claim(store, 'tester:share5', { now: NOW }).ok, true);
@@ -95,8 +95,8 @@ test('서로 다른 날 인증 5번 저장하면 첫 시험 틀 + 도심 흑백 
   assert.notEqual(outfit.source, 'set', '6,600원 코디 세트 물건이 아니다(수요 조사를 깎지 않게)');
   assert.match(TESTER.frameHow, /흑백 러닝복/);
   assert.match(TESTER.frameName, /도심 흑백 배색 러닝복/);
-  assert.match(TESTER.frameProgress(2, 5), /받을 것: 흑백 러닝복/);
-  assert.match(TESTER.frameProgress(2, 5), /2 \/ 5/);
+  assert.match(TESTER.frameProgress(1, 2), /받을 것: 흑백 러닝복/);
+  assert.match(TESTER.frameProgress(1, 2), /1 \/ 2/);
   assert.equal(badgeCount(store), 0, '배지 수집 집계에 들어가지 않는다');
   const item = ITEMS.find(i => i.id === tester.FRAME_ID);
   assert.deepEqual(item.bonus, {});

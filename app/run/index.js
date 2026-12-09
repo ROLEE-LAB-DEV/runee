@@ -2442,7 +2442,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
       const daysBefore = shareDays(ctx.store.get('certs'));
       logCard(ctx.store, run, formats[key].kind);
       syncBadges(ctx.store);
-      if (tester.sync(ctx.store).frame && !signal.aborted) ctx.toast?.(TESTER_COPY.frameGot);   // 서로 다른 날 인증 5번 → 첫 시험 틀 + 도심 흑백 배색 러닝복(선물함으로)
+      if (tester.sync(ctx.store).frame && !signal.aborted) ctx.toast?.(TESTER_COPY.frameGot);   // 서로 다른 날 인증 2번 → 첫 시험 틀 + 도심 흑백 배색 러닝복(선물함으로)
       try { events.sync(ctx.store); } catch (error) { console.warn('[events]', error); }   // 인증 저장 뒤 행사 판정(인증 저장 N일 조건)
       const threshold = ctx.engine?.BASIC_MEETS?.find(rule => rule.stat === 'certDays')?.need;
       const entries = ctx.pets?.sync()?.added ?? [];
