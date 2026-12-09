@@ -1,0 +1,567 @@
+{
+ "f-round-bob": {
+  "classes": [
+   [
+    1,
+    3
+   ],
+   [
+    2,
+    4,
+    5
+   ]
+  ],
+  "ambiguous": []
+ },
+ "f-round-braid": {
+  "classes": [
+   [
+    1,
+    3
+   ],
+   [
+    2,
+    4,
+    5
+   ]
+  ],
+  "ambiguous": []
+ },
+ "f-round-hippie-perm": {
+  "classes": [
+   [
+    1,
+    3
+   ],
+   [
+    2,
+    4,
+    5
+   ]
+  ],
+  "ambiguous": []
+ },
+ "f-round-long-straight": {
+  "classes": [
+   [
+    1,
+    3
+   ],
+   [
+    2,
+    4,
+    5
+   ]
+  ],
+  "ambiguous": []
+ },
+ "f-round-pixie": {
+  "classes": [
+   [
+    1,
+    3
+   ],
+   [
+    2,
+    4,
+    5
+   ]
+  ],
+  "ambiguous": []
+ },
+ "f-round-ponytail": {
+  "classes": [
+   [
+    1,
+    3
+   ],
+   [
+    2,
+    4,
+    5
+   ]
+  ],
+  "ambiguous": [
+   [
+    "1-5",
+    6.94
+   ]
+  ]
+ },
+ "f-round-top-bun": {
+  "classes": [
+   [
+    1,
+    3
+   ],
+   [
+    2,
+    4,
+    5
+   ]
+  ],
+  "ambiguous": []
+ },
+ "f-round-wavy-short": {
+  "classes": [
+   [
+    1,
+    3
+   ],
+   [
+    2,
+    4,
+    5
+   ]
+  ],
+  "ambiguous": []
+ },
+ "f-slim-bob": {
+  "classes": [
+   [
+    1,
+    2,
+    3,
+    4
+   ],
+   [
+    5
+   ]
+  ],
+  "ambiguous": []
+ },
+ "f-slim-braid": {
+  "classes": [
+   [
+    1,
+    2,
+    3,
+    4
+   ],
+   [
+    5
+   ]
+  ],
+  "ambiguous": []
+ },
+ "f-slim-hippie-perm": {
+  "classes": [
+   [
+    1,
+    2,
+    3,
+    4
+   ],
+   [
+    5
+   ]
+  ],
+  "ambiguous": []
+ },
+ "f-slim-long-straight": {
+  "classes": [
+   [
+    1,
+    2,
+    3,
+    4
+   ],
+   [
+    5
+   ]
+  ],
+  "ambiguous": []
+ },
+ "f-slim-pixie": {
+  "classes": [
+   [
+    1,
+    2,
+    3,
+    4
+   ],
+   [
+    5
+   ]
+  ],
+  "ambiguous": []
+ },
+ "f-slim-top-bun": {
+  "classes": [
+   [
+    1,
+    2,
+    3,
+    4
+   ],
+   [
+    5
+   ]
+  ],
+  "ambiguous": []
+ },
+ "f-slim-wavy-short": {
+  "classes": [
+   [
+    1,
+    2,
+    3,
+    4
+   ],
+   [
+    5
+   ]
+  ],
+  "ambiguous": []
+ },
+ "m": {
+  "classes": [
+   [
+    1,
+    2,
+    3
+   ],
+   [
+    4
+   ],
+   [
+    5
+   ]
+  ],
+  "ambiguous": [
+   [
+    "1-5",
+    7.07
+   ],
+   [
+    "2-5",
+    7.24
+   ],
+   [
+    "4-5",
+    5.65
+   ]
+  ]
+ },
+ "round-as-perm": {
+  "classes": [
+   [
+    1,
+    2,
+    3
+   ],
+   [
+    4
+   ],
+   [
+    5
+   ]
+  ],
+  "ambiguous": [
+   [
+    "2-5",
+    5.96
+   ],
+   [
+    "4-5",
+    5.27
+   ]
+  ]
+ },
+ "round-buzz": {
+  "classes": [
+   [
+    1,
+    2,
+    3
+   ],
+   [
+    4
+   ],
+   [
+    5
+   ]
+  ],
+  "ambiguous": [
+   [
+    "2-5",
+    4.72
+   ],
+   [
+    "4-5",
+    6.26
+   ]
+  ]
+ },
+ "round-dandy": {
+  "classes": [
+   [
+    1,
+    2,
+    3
+   ],
+   [
+    4
+   ],
+   [
+    5
+   ]
+  ],
+  "ambiguous": [
+   [
+    "2-5",
+    7.12
+   ],
+   [
+    "4-5",
+    5.64
+   ]
+  ]
+ },
+ "round-half-bun": {
+  "classes": [
+   [
+    1,
+    2,
+    3
+   ],
+   [
+    4
+   ],
+   [
+    5
+   ]
+  ],
+  "ambiguous": [
+   [
+    "1-5",
+    7.46
+   ],
+   [
+    "4-5",
+    5.45
+   ]
+  ]
+ },
+ "round-short-curly": {
+  "classes": [
+   [
+    1,
+    2,
+    3
+   ],
+   [
+    4
+   ],
+   [
+    5
+   ]
+  ],
+  "ambiguous": [
+   [
+    "4-5",
+    6.48
+   ]
+  ]
+ },
+ "round-side-part": {
+  "classes": [
+   [
+    1,
+    2,
+    3
+   ],
+   [
+    4
+   ],
+   [
+    5
+   ]
+  ],
+  "ambiguous": [
+   [
+    "2-5",
+    6.0
+   ],
+   [
+    "4-5",
+    6.07
+   ]
+  ]
+ },
+ "round-two-block": {
+  "classes": [
+   [
+    1,
+    2,
+    3
+   ],
+   [
+    4
+   ],
+   [
+    5
+   ]
+  ],
+  "ambiguous": [
+   [
+    "1-5",
+    7.35
+   ],
+   [
+    "4-5",
+    5.27
+   ]
+  ]
+ },
+ "slim-as-perm": {
+  "classes": [
+   [
+    1,
+    2,
+    3
+   ],
+   [
+    4,
+    5
+   ]
+  ],
+  "ambiguous": [
+   [
+    "1-4",
+    7.27
+   ]
+  ]
+ },
+ "slim-buzz": {
+  "classes": [
+   [
+    1,
+    2,
+    3
+   ],
+   [
+    4,
+    5
+   ]
+  ],
+  "ambiguous": []
+ },
+ "slim-dandy": {
+  "classes": [
+   [
+    1,
+    2,
+    3
+   ],
+   [
+    4,
+    5
+   ]
+  ],
+  "ambiguous": []
+ },
+ "slim-half-bun": {
+  "classes": [
+   [
+    1,
+    2,
+    3
+   ],
+   [
+    4,
+    5
+   ]
+  ],
+  "ambiguous": [
+   [
+    "1-5",
+    7.01
+   ]
+  ]
+ },
+ "slim-short-curly": {
+  "classes": [
+   [
+    1,
+    2,
+    3
+   ],
+   [
+    4
+   ],
+   [
+    5
+   ]
+  ],
+  "ambiguous": [
+   [
+    "4-5",
+    5.81
+   ]
+  ]
+ },
+ "slim-short-up": {
+  "classes": [
+   [
+    1,
+    2,
+    3
+   ],
+   [
+    4,
+    5
+   ]
+  ],
+  "ambiguous": []
+ },
+ "slim-side-part": {
+  "classes": [
+   [
+    1,
+    2,
+    3
+   ],
+   [
+    4
+   ],
+   [
+    5
+   ]
+  ],
+  "ambiguous": [
+   [
+    "4-5",
+    5.31
+   ]
+  ]
+ },
+ "slim-two-block": {
+  "classes": [
+   [
+    1,
+    2,
+    3
+   ],
+   [
+    4,
+    5
+   ]
+  ],
+  "ambiguous": []
+ },
+ "w": {
+  "classes": [
+   [
+    1,
+    2,
+    3,
+    4
+   ],
+   [
+    5
+   ]
+  ],
+  "ambiguous": []
+ }
+}

@@ -36,3 +36,27 @@ python -I tools/morph/skip_test.py                  # 시범: 1·3·5만 있다�
 - **t가 0**(기준 그림 그대로)이면 원본 파일을 이름만 바꿔 복사한다(L1, L9, 대체한 그림).
 - **너비**: 단계마다 그림 너비가 다르다(몸 폭 + 양옆 4%). 가운데 맞춤 틀에서 계산하고, 결과 너비는 두 기준 너비를 t로 섞은 값이다(가운데에서 자른다).
 - **작은 그림 -s**: 계산한 본 그림을 높이 360으로 줄여 만든다(기본 옷만 있다). **안경 -glasses**: 가까운 기준의 그림을 복사하고 자리는 `data/tables-L.json`.
+
+## run2 다시 만들기 (2026-12-10, 지시문 `briefs/그림-run2-다시.md`, 결과 `briefs/그림-run2-다시-결과.md`)
+
+사이 단계(L2~L8)의 run2는 원본 run2의 팔 자세가 단계마다 다른 사람이 많아 지난 계산에서 팔이 두 겹으로 보였다. 팔 자세가 같은 단계끼리만 이어 다시 만들었다.
+
+앱 쪽 그림이 L 이름으로 바뀌어 원본 1~5단계 run2(와 run·run-mid)는 git에서 꺼내 쓴다(다시 돌릴 때만):
+`git archive ae8e6cb4^ app/assets/character/whole | tar -x -C art/몸9단계/_orig-run2 --wildcards '*run2*' '*-run.webp' '*-run-mid.webp'`
+
+```
+python -I tools/morph/run2_diagnose.py [시작 끝]   # 사람마다 단계 쌍 10개의 팔 자세 초과분 → art/몸9단계/run2-진단/<사람>.json (사람당 약 2초)
+python -I tools/morph/run2_classes.py              # 자세 묶음 → art/몸9단계/run2-자세묶음.json (초과분 4.5 미만이면 같은 자세)
+python -I tools/morph/run2_build_all.py [시작 끝]  # 칸마다 방법을 골라 art/몸9단계/_run2-new/ 에 만든다(사람당 약 3초)
+python -I tools/morph/run2_finish.py --install --rows --tables   # out/whole로 복사, rows·run2-다시.csv·data/tables-L-run2.json
+# 모음 그림은 run2_sheet.py의 level_row·triple_sheet 함수를 파이썬에서 불러 만든다
+```
+
+| 파일 | 하는 일 |
+|---|---|
+| `run2_diagnose.py` | 이웃이 아닌 쌍까지 10쌍을 흐름으로 맞춘 뒤 색 차이를 재고 run의 같은 쌍 값을 빼 `excess`(자세 때문에 생긴 초과분)를 낸다. 같은 자세 0~3, 다른 자세 8 이상으로 갈린다 |
+| `run2fix.py` | 칸 선택(`choose`)과 만들기(`build_person`). keep=계획 두 기준이 같은 자세라 그대로, planpair/classmorph=같은 자세 묶음 안에서 목표 몸 면적을 감싸는 쌍을 섞기, snap=가까운 기준 그림 그대로. 잔상지수=초과분×4t(1-t)가 4.5를 넘는 후보는 버린다. `OVERRIDES`에 눈으로 고른 칸 2개 |
+| `run2_finish.py` | 복사, `run2-다시.csv`, 앱 숫자 표(run2 칸만, 안 바뀐 칸은 지난 표와 같음을 1,008칸 대조) |
+| `run2_sheet.py` | 눈 검수 모음 그림 |
+
+가장자리 잘림은 이제 가로를 넓혀 푼다(`mid_wide`). 원본 그림 자체가 틀 가장자리에 닿아 있는 사람은 기준보다 늘었을 때만 잘림으로 본다(`judge2`).
