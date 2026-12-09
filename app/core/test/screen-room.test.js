@@ -39,7 +39,7 @@ test('한 벌 한 카드: 기본 반팔 색들은 한 묶음, 재킷·레이스 
   assert.ok(groups[0].items.length >= 4);
   assert.ok(groups[0].items.every(item => !item.shape));
   assert.deepEqual(groups.slice(1).map(g => g.name), ['재킷', '레이스 킷', '하프집', '겨울 아이보리', '올블랙', '차콜 세이지']);
-  assert.equal(look.shape.reward.race, '4단계에 받아요');
+  assert.equal(look.shape.reward.race, '7단계에 받아요');
 });
 
 test('상품 이름에 갈래가 붙고, 러닝복 값은 모두 같다', () => {

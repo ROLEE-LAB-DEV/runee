@@ -31,9 +31,9 @@ test('러너 코드: 만들고 읽으면 같은 값이 나오고(소수 한 자�
   assert.equal(read.data.week, '2026-W48');
 });
 
-test('러너 코드에는 달린 기록·경로·거리·시각·키·사진·리그가 없다: 들어가는 항목은 정해진 열두 칸뿐, 겉모습 코드에는 능력치도 없다', () => {
+test('러너 코드에는 달린 기록·경로·거리·시각·키·사진·리그가 없다: 들어가는 항목은 정해진 열세 칸뿐, 겉모습 코드에는 능력치도 없다', () => {
   const raw = code.makeCode(input({ runs: [1], route: [[1, 2]], distanceM: 5000, startedAt: 'x', height: 'tall', photo: 'p', league: 4 }), NOW);
-  assert.deepEqual(Object.keys(bodyOf(raw)).sort(), ['b', 'e', 'g', 'h', 'k', 'n', 'o', 'p', 'r', 's', 'v', 'w']);
+  assert.deepEqual(Object.keys(bodyOf(raw)).sort(), ['b', 'e', 'g', 'h', 'k', 'l', 'n', 'o', 'p', 'r', 's', 'v', 'w']);   // l: 외형 9단계(2026-12-09)
   const look = bodyOf(code.makeCode(input({ kind: 'l' }), NOW));
   assert.ok(!('s' in look) && !('r' in look));
   assert.ok(code.CONTENT_FIELDS.l.length < code.CONTENT_FIELDS.d.length);

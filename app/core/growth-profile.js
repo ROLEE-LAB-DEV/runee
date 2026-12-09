@@ -3,6 +3,7 @@ import { FAST_RULE } from '../run/lib/fast-segments.js';
 import { replayGrowthRun, runHistoryForGrowth } from './run-growth-replay.js';
 import { joinDayStart, markPastRuns } from './past-runs.js';
 import { kstDay, recordDay } from './kst.js';
+import { STAGE_COUNT } from './stage9.js';
 // 엔진 2.x에 넘기는 처음 설정의 시작 몫과, 기록으로 몸을 다시 만드는 일(개발 5차 가, 2026-11-20).
 // 순수 함수만 있어 node에서도 시험할 수 있다. 계산 규칙은 design/A4-성장모델.md 5장.
 //   시작 능력치 = 10 + 5 × (lean − 0.15) / 0.25, 0.1점 단위, 남은 몫은 lean이 큰 칸부터. 합계 5.
@@ -117,12 +118,46 @@ export function isBodyV2(body) {
 }
 
 /**
- * 보일 외형 단계: 엔진이 센 단계와 character.stageFloor(옮기기 때 지켜 둔 옛 단계) 가운데 높은 쪽.
- * 외형 단계는 쉬어도·다시 세도 내려가지 않는다(본기지 결정 11-20). "내 모습 고정"(appearance.lockStage)과는 따로다.
+ * 쌓은 외형 단계(1~9): 엔진이 센 쌓은 단계와 character.stageFloor(옮기기 때 지켜 둔 옛 단계) 가운데 높은 쪽. 쉬어도 내려가지 않는다.
+ * 기념품(레이스 킷 7단계·레이스 기념 패치 9단계)의 기준이다.
+ */
+export function builtStageWithFloor(engine, body, character) {
+  const floor = Number.isInteger(character?.stageFloor) ? character.stageFloor : 1;
+  return Math.min(STAGE_COUNT, Math.max(engine.stageOf(body), floor));
+}
+
+/**
+ * 보일 외형 단계(1~9, character.stage에 저장해 그림·단계 이름에 쓴다). 2026-12-09부터 오래 쉬면 내려간다:
+ * 쌓은 단계(바닥 포함)에서 엔진이 센 "쉼으로 내려간 칸 수"(쌓은 단계 − 보이는 단계)를 뺀다. 엔진이 3.0 전이면 쌓은 단계와 같다.
+ * "내 모습 고정"(appearance.lockStage)·몸 변화 끄기는 그림 쪽에서 따로 처리한다(쉬어도 고정한 모습 그대로).
  */
 export function stageWithFloor(engine, body, character) {
-  const floor = Number.isInteger(character?.stageFloor) ? character.stageFloor : 1;
-  return Math.min(5, Math.max(engine.stageOf(body), floor));
+  const built = builtStageWithFloor(engine, body, character);
+  const counted = engine.stageOf(body);
+  const shown = typeof engine.visibleStageOf === 'function' ? engine.visibleStageOf(body) : counted;
+  return Math.max(1, built - Math.max(0, counted - shown));
+}
+
+const masteryAverage = body => {
+  const m = body?.mastery;
+  return m ? KEYS.reduce((sum, key) => sum + (Number(m[key]) || 0), 0) / KEYS.length : 0;
+};
+
+/**
+ * "다음 모습까지"(2026-12-09): 보이는 단계 기준으로 다음 모습까지 남은 몫과 어림 횟수.
+ * runs = 이번 달리기만큼 더 달리면 약 몇 번이면 닿는가(엔진 runsToNextLook, 되찾는 중이면 3배). 모르면 null.
+ * 엔진이 lookProgress를 모르면(옛 엔진·임시 계산) stageProgress로 셈한다.
+ * @returns {{ stage, next: number|null, toNext, fraction, resting, rate, runs: number|null }}
+ */
+export function lookNext(engine, before, after) {
+  const p = typeof engine?.lookProgress === 'function' ? engine.lookProgress(after)
+    : (() => { const s = engine.stageProgress(after); return { stage: s.stage, toNext: s.toNext, next: s.next, resting: false, rate: 1, fraction: s.next === null ? 1 : 0 }; })();
+  // 엔진 3.0: 성장 곡선대로 센 어림(runsToNextLook). 없으면 이번 달리기 증가분으로 나눈다(곡선 앞쪽이라 조금 적게 나온다).
+  const gain = (masteryAverage(after) - masteryAverage(before)) * (p.rate || 1);
+  const runs = p.next === null ? null
+    : typeof engine?.runsToNextLook === 'function' ? engine.runsToNextLook(before, after)
+      : !(gain > 1e-6) ? null : Math.max(1, Math.ceil(p.toNext / gain));
+  return { stage: p.stage, next: p.next === null ? null : p.stage + 1, toNext: p.toNext, fraction: p.fraction ?? 0, resting: !!p.resting, rate: p.rate || 1, runs };
 }
 
 /** 화면용 기록과 따로 저장한 성장 입력을 함께 읽는다. */

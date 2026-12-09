@@ -1,7 +1,7 @@
-import { clamp, GROWTH_SCALE, STAT_KEYS, statObject, sum, zeros } from './constants.js';
+import { clamp, GROWTH_SCALE, LOOK_REST, STAT_KEYS, statObject, sum, zeros } from './constants.js';
 import { GIFT } from './gift.js';
 import { dateLabel, localDay, localMidnight, monday, offsetMs, timestamp } from './dates.js';
-import { baseOf, bend, DECAY, displayStats, formOf, newBody, rawBase, rawXp, roundTenth, stageOf, START_TOTAL, unbend } from './body.js';
+import { baseOf, bend, DECAY, displayStats, formOf, newBody, rawBase, rawXp, roundTenth, stageAt, stageFloor, stageOf, START_TOTAL, unbend } from './body.js';
 import { dailyCredits, runCurve, XP_NORM } from './growth-curve.js';
 import { growthReasons } from './growth-feedback.js';
 import { cellOf, leagueOf, nextOpponentCell, power } from './ladder.js';
@@ -106,6 +106,11 @@ function calculate(sessions, asOf, lastDay, targetId, summaryDay, start = zeros(
   let lastRun = -Infinity;
   let returnUntil = -Infinity;
   let idle = 0;                // 하루 10분 이상 달린 날이 없이 지난 날 수
+  // 보이는 모습(2026-12-09): look = 외형 쪽 진척(쌓은 기본기 평균과 같은 눈금). 쉬지 않으면 쌓은 것과 늘 같다.
+  let look = 0;
+  let masteryBefore = 0;
+  let comeback = false;        // 쉼으로 한 단계 이상 내려간 뒤 아직 다시 달리지 않았다
+  let stamped = false;         // 가입 뒤 10분 이상 달린 날이 하루라도 있었다(2단계의 조건, 2026-12-09)
   let week;
   const regain = (stat, amount) => { live[stat] += amount + Math.min(xp[stat] - live[stat], (DECAY.regain - 1) * amount); };
   const firstDay = days.keys().next().value;
@@ -123,6 +128,7 @@ function calculate(sessions, asOf, lastDay, targetId, summaryDay, start = zeros(
       formAtRest = training.slice();
     }
     idle = day?.stamp ? 0 : idle + 1;
+    if (day?.stamp) stamped = true;
 
     const mean = sum(xp) / 5;
     for (let stat = 0; stat < 5; stat++) {
@@ -157,6 +163,20 @@ function calculate(sessions, asOf, lastDay, targetId, summaryDay, start = zeros(
       weekXp.fill(0);
     }
 
+    // 보이는 모습: 다시 달린 날 한 단계 → 얻은 진척의 3배(쌓은 것까지) → 오래 쉬면 21일마다 한 단계
+    const masteryNow = sum(xp.map(baseOf)) / 5;
+    const behind = look < masteryBefore;
+    if (day?.stamp && comeback) {
+      look = Math.max(look, stageFloor(stageAt(look) + 1));
+      comeback = false;
+    }
+    look = behind || look > masteryNow ? Math.min(masteryNow, look + LOOK_REST.regain * Math.max(0, masteryNow - masteryBefore)) : masteryNow;
+    if (idle > LOOK_REST.graceDays && (idle - LOOK_REST.graceDays) % LOOK_REST.stepDays === 0 && stageAt(look) > 1) {
+      look = stageFloor(stageAt(look) - 1);
+      comeback = true;
+    }
+    masteryBefore = masteryNow;
+
     strength = power(statsAt(live, training));
     peak = Math.max(peak, strength);
     cell = nextOpponentCell(cell, strength);
@@ -164,7 +184,10 @@ function calculate(sessions, asOf, lastDay, targetId, summaryDay, start = zeros(
   body.mastery = statObject(xp.map(baseOf));
   body.base = statObject(live.map(baseOf));
   body.training = statObject(training.map(formOf));
+  body.stamped = stamped;
   body.stage = stageOf(body);
+  body.lookAverage = Math.min(look, sum(xp.map(baseOf)) / 5);
+  body.visibleStage = Math.min(body.stage, stageAt(body.lookAverage));
   body.power = strength;
   body.peakPower = peak;
   body.cell = cell;
@@ -346,6 +369,9 @@ export function applyRun(body, run, recentRuns = [], options = {}) {
     : growthReasons(capped, target, overlap, current.seconds);
   return { body: after.body, gains, recognized, capped, reasons,
     rewards: { sweat: walking ? 0 : Math.max(0, sweatTotal(after.weeks) - sweatTotal(before.weeks)) },
-    stageUp: !walking && after.body.stage > before.body.stage,
+    // 외형(2026-12-09): stageUp = 처음 보는 모습으로 올랐다, stageBack = 쉬어서 내려갔던 모습이 돌아왔다. 둘 다 보이는 단계 기준.
+    stageUp: !walking && after.body.visibleStage > Math.max(before.body.visibleStage, before.body.stage),
+    stageBack: !walking && after.body.visibleStage > before.body.visibleStage && before.body.visibleStage < before.body.stage,
+    look: { from: before.body.visibleStage, to: walking ? before.body.visibleStage : after.body.visibleStage, built: after.body.stage },
     ladder: ladderChange(before.body, after.body, walking), ...feedback(target, before.battery) };
 }

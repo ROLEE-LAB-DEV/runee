@@ -11,3 +11,4 @@ import './gift.test.js';
 import './medal.test.js';
 import './pet.test.js';
 import './joined.test.js';
+import './body9.test.js';

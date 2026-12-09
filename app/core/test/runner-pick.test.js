@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import * as character from '../../character/index.js';
 import { assetUrl } from '../../character/asset-url.js';
 import { shownCharacter } from '../appearance.js';
+import { artToken } from '../../character/stage-art.js';
 import { ITEMS } from '../catalog.js';
 
 const APP = fileURLToPath(new URL('../../', import.meta.url));
@@ -48,9 +49,9 @@ test('lookForPerson: 골랐을 때 person과 옛 속성(헤어·몸 모양·얼�
   assert.equal(character.personOf({ look: picked, bodyType: 'round' }), 'round-side-part');
 });
 
-test('그림 파일: 모든 인물의 1~5단계 서기·달리기 큰 그림·작은 그림이 앱 안에 있다(옛 저장 캐릭터가 깨지지 않는다)', () => {
+test('그림 파일: 모든 인물의 1~9단계 서기·달리기 큰 그림·작은 그림이 앱 안에 있다(옛 저장 캐릭터가 깨지지 않는다)', () => {
   const missing = [];
-  for (const person of Object.keys(PEOPLE)) for (let stage = 1; stage <= 5; stage++) for (const pose of ['stand', 'run']) for (const small of [false, true]) {
+  for (const person of Object.keys(PEOPLE)) for (let stage = 1; stage <= 9; stage++) for (const pose of ['stand', 'run']) for (const small of [false, true]) {
     const url = new URL(character.resolve({ look: { person }, bodyType: PEOPLE[person].bodyType, stage }, pose).src);
     const file = small ? fileURLToPath(url).replace('.webp', '-s.webp') : fileURLToPath(url);
     if (!existsSync(file)) missing.push(file);
@@ -59,10 +60,10 @@ test('그림 파일: 모든 인물의 1~5단계 서기·달리기 큰 그림·�
 });
 
 test('그림 주소는 한 함수(assetUrl)에서 나오고 인물 묶음은 기본 묶음이다', () => {
-  const url = assetUrl('whole/m-1-stand.webp');
-  assert.ok(url.endsWith('/assets/character/whole/m-1-stand.webp'));
-  assert.equal(assetUrl('whole/m-1-stand.webp', 'base'), url);
-  assert.equal(assetUrl('whole/m-1-stand.webp', '없는-묶음'), url);   // 모르는 묶음은 기본 묶음으로
+  const url = assetUrl('whole/m-L1-stand.webp');
+  assert.ok(url.endsWith('/assets/character/whole/m-L1-stand.webp'));
+  assert.equal(assetUrl('whole/m-L1-stand.webp', 'base'), url);
+  assert.equal(assetUrl('whole/m-L1-stand.webp', '없는-묶음'), url);   // 모르는 묶음은 기본 묶음으로
   assert.equal(character.figureSrc({ look: { person: 'm' }, bodyType: 'round', stage: 1 }, 'stand'), url);
   assert.ok(character.petImageSrc('pet-dog', { pose: 'stand' }).includes('/assets/character/pet/'));
 });
@@ -76,15 +77,16 @@ test('선글라스를 껴도 안경은 그대로 그려진다(안경 덧그림�
   assert.equal(character.resolve({ ...base, look: { ...base.look, eyewear: null }, equipped: { accessory: 'acc-sunglasses' } }, 'stand').glasses, false);
 });
 
-test('내 모습 고정 2~5단계: 고른 단계의 그림이 되고, 고정이 없으면 실제 단계', () => {
-  const ch = { look: { person: 'm' }, bodyType: 'round', stage: 5, equipped: {}, bodyChangeVisible: false };
-  for (const lock of [2, 3, 4, 5]) {
+test('내 모습 고정 2~9단계: 고른 단계의 그림이 되고, 고정이 없으면 실제 단계', () => {
+  const ch = { look: { person: 'm' }, bodyType: 'round', stage: 9, equipped: {}, bodyChangeVisible: false };
+  for (const lock of [2, 3, 4, 5, 6, 7, 8, 9]) {
     const shown = shownCharacter(memory({ appearance: { lockStage: lock } }), ch);
     assert.equal(shown.stage, lock);
-    assert.ok(character.resolve(shown, 'stand').id.endsWith(`-${lock}-stand`));
-    assert.ok(character.resolve(shown, 'run').id.endsWith(`-${lock}-run`));
+    const token = artToken(lock);   // 9단계 그림이 오기 전에는 가장 닮은 옛 그림
+    assert.ok(character.resolve(shown, 'stand').id.endsWith(`-${token}-stand`));
+    assert.ok(character.resolve(shown, 'run').id.endsWith(`-${token}-run`));
   }
-  assert.equal(shownCharacter(memory({}), { ...ch, bodyChangeVisible: true }).stage, 5);
+  assert.equal(shownCharacter(memory({}), { ...ch, bodyChangeVisible: true }).stage, 9);
 });
 
 test('내 모습 고정이 닿는 화면: 인증 러너·대기 러너·대결·성장 화면 모두 shownCharacter를 거친다', () => {

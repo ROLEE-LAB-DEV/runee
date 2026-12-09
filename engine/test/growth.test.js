@@ -143,15 +143,15 @@ test('the easy bonus settles after Sunday, and mastery survives rest while train
 });
 
 test('appearance thresholds use unrounded mastery and display stats cap at 100', () => {
-  for (const [i, threshold] of [4, 10, 20, 30].entries()) {
-    const body = newBody();
+  for (const [i, threshold] of [0.01, 2, 5, 8, 12, 16, 22, 30].entries()) {
+    const body = { ...newBody(), stamped: true };   // 10분 이상 달린 날이 있는 몸(2단계 조건, 3.0)
     body.mastery = stats(threshold - 0.01);
     assert.equal(stageOf(body), i + 1);
     body.mastery = stats(threshold);
     assert.equal(stageProgress(body).stage, i + 2);
   }
-  const body = { ...newBody(), mastery: stats(100), base: stats(100), training: stats(FORM_MAX) };
-  assert.deepEqual(stageProgress(body), { stage: 5, average: 100, next: null, toNext: 0 });
+  const body = { ...newBody(), stamped: true, mastery: stats(100), base: stats(100), training: stats(FORM_MAX) };
+  assert.deepEqual(stageProgress(body), { stage: 9, average: 100, next: null, toNext: 0 });
   assert.deepEqual(displayStats(body), { ...stats(100), average: 100 });
 });
 

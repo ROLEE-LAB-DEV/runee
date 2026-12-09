@@ -34,8 +34,8 @@ test('하루 한도를 채웠거나 이미 적용한 기록은 성장량이 0이
   assert.ok(Object.values(duplicate.gains).every(value => value === 0));
 });
 
-test('숙련 평균 4·10·20·30을 넘길 때 외형 단계가 오른다', () => {
-  for (const [average, stage] of [[0, 1], [4, 1], [4.1, 2], [10.1, 3], [20.1, 4], [30.1, 5]]) {
+test('숙련 평균이 9단계 문턱(첫 달리기·2·5·8·12·16·22·30)에 닿을 때 외형 단계가 오른다', () => {
+  for (const [average, stage] of [[0, 1], [0.005, 1], [0.01, 2], [1.9, 2], [2, 3], [5, 4], [8, 5], [12, 6], [16, 7], [22, 8], [29.9, 8], [30, 9]]) {
     const mastery = Object.fromEntries(Object.keys(displayStats(body)).map(key => [key, average]));
     assert.equal(stageOf({ ...body, mastery }), stage);
   }

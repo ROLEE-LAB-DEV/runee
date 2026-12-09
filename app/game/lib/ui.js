@@ -52,7 +52,7 @@ const samples = ['m', 'w', 'f-round-bob', 'slim-buzz', 'round-short-curly', 'f-s
 export function fallbackPicture(index = 0) {
   return el('img', {
     className: 'rg-sample', alt: '', draggable: 'false', 'aria-hidden': 'true',
-    src: new URL('../../assets/character/whole/' + samples[index % samples.length] + '-3-stand-s.webp', import.meta.url).href,
+    src: new URL('../../assets/character/whole/' + samples[index % samples.length] + '-L4-stand-s.webp', import.meta.url).href,
   });
 }
 

@@ -11,7 +11,7 @@ const LOCAL_ROOT = new URL('../assets/character/', import.meta.url);
 // 묶음 이름 → 그림 폴더 주소. 'base'(기본 32명·옷 배색·펫)는 앱 안.
 export const BUNDLE_ROOTS = { base: LOCAL_ROOT };
 
-// 그림 하나의 주소. rel은 묶음 폴더 안의 경로(예: 'whole/m-1-stand.webp'). bundle을 모르면 'base'.
+// 그림 하나의 주소. rel은 묶음 폴더 안의 경로(예: 'whole/m-L1-stand.webp'). bundle을 모르면 'base'.
 export function assetUrl(rel, bundle = 'base') {
   const pack = bundle === 'base' ? urlOfFile(rel) : null;
   if (pack) return pack;

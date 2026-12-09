@@ -11,7 +11,7 @@ export const look = {
     'winter-ivory': '겨울 아이보리', 'all-black': '올블랙', 'charcoal-sage': '차콜 세이지',
     colors: '색 고르기', wear: '입기', buy: '사기', soon: '곧 열려요', earn: '달려서 받아요',
     state: { worn: '입는 중', owned: '가지고 있어요', locked: '아직 없어요' },
-    reward: { race: '4단계에 받아요', halfzip: '첫 주간 목표에 받아요' },
+    reward: { race: '7단계에 받아요', halfzip: '첫 주간 목표에 받아요' },
     sectionOutfit: '러닝복', sectionDecor: '꾸미기',
     // 완성 코디 세트(2026-11-26): 돈으로만 사는 한 벌. 결제는 아직 없다
     setTag: '완성 코디 세트', won: n => `${n.toLocaleString('ko-KR')}원`,

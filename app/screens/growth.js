@@ -6,7 +6,7 @@ import { equippedBonuses } from './wardrobe.js';
 import { moneyFree } from '../core/release.js';
 import { josa } from '../copy/josa.js';
 import { look as LOOK } from '../copy/look.js';
-import { BADGE_BOARD, HOME_GROWTH } from '../copy/ko.js';
+import { BADGE_BOARD, HOME_GROWTH, LOOK as BODY_LOOK } from '../copy/ko.js';
 import { ALL_REWARDS } from '../copy/rewards.js';
 import { reasonText } from '../copy/engine-text.js';
 import { competition as copy } from '../copy/competition.js';
@@ -75,7 +75,34 @@ export function mount(container, ctx) {
     return controller;
   }
 
-  function renderOverview(character, shown, { average, next, toNext }, body) {
+  // ── 다음 모습까지(2026-12-09): 보이는 단계 기준 네 칸과 다음 모습 미리보기. 쉬어서 낮게 보이면 조용히 한 줄. ──
+  function nextLookCard(raw, shown, progressNow, body) {
+    const lp = engine.lookProgress?.(body);
+    const next = lp ? lp.next : progressNow.next;
+    const fraction = lp ? lp.fraction : next == null ? 1 : Math.max(0, Math.min(1, progressNow.average / next));
+    const toNext = lp ? lp.toNext : progressNow.toNext;
+    const locked = !!ctx.appearance.read(store).lockStage || store.get('settings')?.bodyChangeVisible === false;
+    const resting = !!lp?.resting && !locked;
+    const filled = next == null ? 4 : Math.min(3, Math.floor(fraction * 4));
+    const cells = h('div', { class: 'rn-growth__nextcells', role: 'progressbar', 'aria-label': BODY_LOOK.nextTitle, 'aria-valuemin': 0, 'aria-valuemax': 4, 'aria-valuenow': filled,
+      style: { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' } },
+    ...[0, 1, 2, 3].map(i => h('i', { 'data-on': i < filled ? '1' : null, style: { height: '10px', borderRadius: '5px', background: i < filled ? 'var(--rn-mint, #2bb673)' : 'var(--rn-line, #e3e6ea)' } })));
+    const preview = next != null && raw && shown < 9 ? h('div', { class: 'rn-growth__nextpic', 'aria-hidden': 'true', style: { width: '72px', height: '96px', flex: '0 0 auto' } }) : null;
+    const card = h('section', { class: 'rn-card rn-stack', 'data-next-look': String(next == null ? 'top' : shown + 1) },
+      titleWithInfo(heading(BODY_LOOK.nextTitle), BODY_LOOK.nextTitle, BODY_LOOK.info),
+      next == null ? h('p', { class: 'rn-body' }, BODY_LOOK.top)
+        : h('div', { style: { display: 'flex', gap: '12px', alignItems: 'center' } }, preview,
+          h('div', { class: 'rn-stack', style: { flex: '1 1 auto' } },
+            h('p', { class: 'rn-sub' }, `${BODY_LOOK.nextPreview} · ${STAGES[shown]?.name ?? ''}`),
+            cells,
+            h('p', { class: 'rn-cap rn-num' }, resting ? BODY_LOOK.resting : BODY_LOOK.nextPoints(toNext)))),
+      resting && next == null ? h('p', { class: 'rn-cap', 'data-rest-look': 'true' }, BODY_LOOK.resting) : null);
+    if (resting) card.dataset.restLook = 'true';
+    if (preview) thumbnails.push(drawCharacter(preview, { ...raw, stage: shown + 1, bodyChangeVisible: true, equipped: { ...(raw.equipped ?? {}), pet: null } }, 96));
+    return card;
+  }
+
+  function renderOverview(character, shown, { average, next, toNext }, body, raw) {
     heroController?.destroy();
     heroController = null;
     const stageLabel = STAGES.find(entry => entry.n === shown);
@@ -99,14 +126,7 @@ export function mount(container, ctx) {
         h('p', { class: 'rn-h3' }, stageLabel?.name),
         h('p', { class: 'rn-sub' }, stageLabel?.note)));
 
-    const nextStep = h('section', { class: 'rn-card rn-stack' },
-      heading('다음 단계'),
-      next == null
-        ? h('p', { class: 'rn-body' }, HOME_GROWTH.topLook)
-        : h('div', { class: 'rn-stack' },
-          h('p', { class: 'rn-sub rn-num' }, HOME_GROWTH.nextLook(toNext)),
-          progress('다음 단계까지', average, 0, next)),
-      null);
+    const nextStep = nextLookCard(raw, shown, { average, next, toNext }, body);
 
     const ladderView = ladderCard(body);
 
@@ -235,8 +255,6 @@ export function mount(container, ctx) {
 
   // ── 내 모습 고정(B3 6-5): 성장·외형 단계·단계 이름은 그대로 오르고, 그림만 고른 모습으로 고정한다. 기본은 "자라는 대로". ──
   function renderMyLook(character, stage) {
-    thumbnails.forEach(controller => controller.destroy());
-    thumbnails = [];
     const lock = ctx.appearance.read(store).lockStage;
     const artHosts = [];
     const option = (n, label) => {
@@ -253,7 +271,7 @@ export function mount(container, ctx) {
       titleWithInfo(heading('내 모습'), '내 모습 고정', ['열린 단계 중 원하는 모습으로 그림을 고정해요.', '그림만 고정되고 성장은 그대로 이어져요. 인증·대결에도 고른 모습이 나와요.', '새 단계가 열리면 여기에 더해져요.']),
       h('ol', { class: 'rn-growth__stages', 'aria-label': '내 모습 고르기' }, options),
       h('p', { class: 'rn-cap' }, lock ? `그림은 ${lock}단계 모습으로 고정했어요. 단계 이름은 ${josa(STAGES[stage - 1].name, '이에요/예요')}.` : '캐릭터의 몸은 게임 속 표현이에요.'));
-    thumbnails = artHosts.map(([host, n]) => drawCharacter(host, { ...character, stage: n, bodyChangeVisible: true }, 96));
+    thumbnails.push(...artHosts.map(([host, n]) => drawCharacter(host, { ...character, stage: n, bodyChangeVisible: true }, 96)));
   }
 
   function renderHistory(focusIndex) {
@@ -281,13 +299,18 @@ export function mount(container, ctx) {
   }
 
   function renderAppearance() {
+    thumbnails.forEach(controller => controller.destroy());
+    thumbnails = [];
     const character = store.get('character');
     const body = readBody();
     const stageProgress = engine.stageProgress(body);
-    const real = Math.max(1, Math.min(5, Math.round(character?.stage ?? stageProgress.stage)));
+    const real = Math.max(1, Math.min(9, Math.round(character?.stage ?? stageProgress.stage)));   // 보이는 단계(쉬면 내려갈 수 있다)
+    // 열린 단계(내 모습 고르기): 쌓은 단계. 쉬어서 낮게 보여도 한 번 연 모습은 고를 수 있다.
+    const counted = engine.stageOf?.(body) ?? stageProgress.stage;
+    const built = Math.min(9, real + Math.max(0, counted - (engine.visibleStageOf?.(body) ?? counted)));
     const data = character ? ctx.shownCharacter(character) : null;
-    renderOverview(data, real, stageProgress, body);
-    renderMyLook(character, real);
+    renderOverview(data, real, stageProgress, body, character);
+    renderMyLook(character, built);
   }
 
   // ── 배지 보드(공개 + 숨은 배지), 기록 기념, 메달·내 대회 기록장 (B3 4장, 첫 시험 1차 10개) ──

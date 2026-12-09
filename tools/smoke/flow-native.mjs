@@ -106,6 +106,9 @@ export async function flowNative(page, url, step, options = {}) {
 
       answer?.click();
       page.querySelector('button[data-build="a"]')?.click();   // 체격 고르기 단계(2026-11-29): 미리 고른 것이 없어서 점검 도구가 한쪽을 누른다
+      // 체형도 그림을 보고 꼭 고른다(2026-12-02, flow.mjs와 같게. 2026-12-09에 폰 흉내 쪽에 빠진 것을 더함): 체형 탭을 열어 골라진 그림이 없으면 첫 그림을 누른다
+      const bodyTab = page.querySelector('#rn-onboarding-tab-bodyType');
+      if (bodyTab) { bodyTab.click(); const panel = page.querySelector('#rn-onboarding-tab-panel'); if (!panel?.querySelector('.rn-onboarding__picture-choice[aria-pressed="true"]')) panel?.querySelector('.rn-onboarding__picture-choice')?.click(); }
       return page.querySelector('footer button')?.textContent.trim() ?? [...page.querySelectorAll('button')].at(-1)?.textContent.trim();
     })()`)).then(next => {
       if (!['다음', '캐릭터 만들기', '나중에', '연결하지 않고 넘어가기', '연결하지 않고 시작하기', '시작하기'].includes(next)) throw new Error(`처음 설정 진행 버튼을 찾지 못했어요. (${next})`);
@@ -131,7 +134,9 @@ export async function flowNative(page, url, step, options = {}) {
         healthText = await importHealth('.rn-onboarding');
         note(`처음 설정 헬스 커넥트(평소 달리기) 결과 글: ${healthText}`);
       }
-      await advance();
+      // 첫 선물 화면이 처음 설정의 마지막 단계가 됐다(2026-12-06, 단추 '주간 목표 고르기'·'홈으로'): 이미 와 있으면 넘기지 않는다
+      const onGift = await page.eval(`[...document.querySelectorAll('#screen h1, #screen h2, #screen h3')].some(el => el.textContent.trim() === '첫 선물')`);
+      if (!onGift) await advance();
       await heading('첫 선물');
       await wait("window.runee?.store.get('app')?.onboarded", '처음 설정 저장');
       if (!healthText) throw new Error('처음 설정에서 ‘평소 달리기 수준 알아보기’ 단추를 못 찾았어요.');

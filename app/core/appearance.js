@@ -1,11 +1,12 @@
 // 겉모습 두 겹과 "내 모습 고정" (B3 1-1, 6-5).
-// store 'appearance' = { lockStage: null | 1~5, skin: { shoes: 겉모습 id | null, accessory: 겉모습 id | null } }
+// store 'appearance' = { lockStage: null | 1~9(2026-12-09부터, 옛 1~5는 저장 3판 옮기기가 바꾼다), skin: { shoes: 겉모습 id | null, accessory: 겉모습 id | null } }
 //  - 겉모습(능력치 0)은 칸에 붙는다. 의류는 character.outfit(옷 세트), 신발·액세서리는 색 바꾸기(skin-* 아이템). 성능 장비를 바꿔도 겉모습은 남는다.
 //  - lockStage: 성장·외형 단계·단계 이름은 그대로 오르고, 그림만 고른 단계 모습으로 고정한다(null이면 "자라는 대로").
-//  - lockStage === 1이면 settings.bodyChangeVisible을 false로 맞춰 둔다(이 값만 읽는 다른 방 화면이 1단계 그림을 쓰도록). 2~5 고정은
+//  - lockStage === 1이면 settings.bodyChangeVisible을 false로 맞춰 둔다(이 값만 읽는 다른 방 화면이 1단계 그림을 쓰도록). 2~9 고정은
 //    ctx.shownCharacter(character)를 쓰는 화면에서만 반영된다.
 import { ITEMS } from './catalog.js';
 import { petsPhase2 } from './features.js';
+import { STAGE_COUNT } from './stage9.js';
 
 export const SKIN_SLOTS = [['shoes', '신발', 'skinShoes'], ['accessory', '액세서리', 'skinAccessory'], ['socks', '양말', 'skinSocks']];
 // 머리 소품(2026-11-26 코디): skin.head = skinHead 아이템 id. 그림에는 아이템의 look(소품 덧그림 이름)으로 넘긴다
@@ -13,7 +14,7 @@ export const HEAD_SLOT = 'skinHead';
 
 export function read(store) {
   const a = store.get('appearance') || {};
-  return { lockStage: Number.isInteger(a.lockStage) && a.lockStage >= 1 && a.lockStage <= 5 ? a.lockStage : null, skin: { shoes: null, accessory: null, socks: null, head: null, ...(a.skin || {}) }, petWear: a.petWear ?? null, bib: a.bib === true, patch: typeof a.patch === 'string' ? a.patch : null };
+  return { lockStage: Number.isInteger(a.lockStage) && a.lockStage >= 1 && a.lockStage <= STAGE_COUNT ? a.lockStage : null, skin: { shoes: null, accessory: null, socks: null, head: null, ...(a.skin || {}) }, petWear: a.petWear ?? null, bib: a.bib === true, patch: typeof a.patch === 'string' ? a.patch : null };
 }
 export function write(store, next) { store.set('appearance', next); return next; }
 

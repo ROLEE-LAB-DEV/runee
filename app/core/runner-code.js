@@ -3,6 +3,7 @@
 //   모양: RC1-<본문 base64url>-<확인값 6자>. 확인값은 오타·손으로 고친 흔적을 거르는 용도이고 보안이 아니다(위조는 막지 못하므로 친선전은 보상이 없다).
 //   넣지 않는 것: 리그 칸, 달린 기록, 거리·시간·심박, 경로·동네·코스 이름, 달린 시각, 체중·키, 사진, 건강 기록 어떤 값도. 날짜는 만든 "주"만.
 import { friends } from '../copy/friends.js';
+import { clampStage, isStage, lookFromOld, oldLookOf } from './stage9.js';
 
 export const VERSION = 1;
 export const PREFIX = 'RC' + VERSION;
@@ -60,7 +61,8 @@ export function makeCode(input, now = new Date()) {
     v: VERSION, k: kind, n: clean(input.name) || '러너',
     p: String(input.look?.person ?? ''), h: String(input.look?.hairColor ?? 'black'),
     e: input.look?.eyewear === 'glasses' ? 1 : 0, o: String(input.outfit ?? 'basic'),
-    b: String(input.bodyType ?? ''), g: Math.max(1, Math.min(5, Math.round(Number(input.stage) || 1))), w: weekKey(now),
+    // 외형 단계(2026-12-09 9단계): g = 옛 판 앱이 읽는 옛 5단계 그림(가장 닮은 것), l = 9단계 값. 옛 판은 l을 모르고 g만 읽어 깨지지 않는다.
+    b: String(input.bodyType ?? ''), g: oldLookOf(clampStage(input.stage)), l: clampStage(input.stage), w: weekKey(now),
   };
   if (kind === 'd') {
     body.s = STAT_KEYS.map(key => tenth(input.stats?.[key] ?? 10));
@@ -98,7 +100,8 @@ function validate(data) {
   const out = {
     kind: data.k, name: clean(data.n) || '러너', person: String(data.p ?? '').slice(0, 40), hairColor: String(data.h ?? 'black').slice(0, 20),
     eyewear: data.e === 1 ? 'glasses' : 'none', outfit: String(data.o ?? 'basic').slice(0, 40), bodyType: String(data.b ?? '').slice(0, 20),
-    stage: Math.max(1, Math.min(5, Math.round(Number(data.g) || 1))), week: /^\d{4}-W\d{2}$/.test(data.w) ? data.w : null,
+    // l(9단계)이 있으면 그것, 옛 판 코드(g만)는 옛 그림과 가장 닮은 9단계 그림으로 옮긴다
+    stage: isStage(data.l) ? data.l : lookFromOld(Math.max(1, Math.min(5, Math.round(Number(data.g) || 1)))), week: /^\d{4}-W\d{2}$/.test(data.w) ? data.w : null,
   };
   if (data.k === 'd') {
     if (!Array.isArray(data.s) || data.s.length !== 5 || !Array.isArray(data.r) || data.r.length !== 5) return null;

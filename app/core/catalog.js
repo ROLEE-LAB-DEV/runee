@@ -70,7 +70,7 @@ export const ITEMS = [
   it('outfit-jacket', 'outfit', '높은 깃 러닝 재킷', 0, {}, null, '처음 설정 선물', { source: 'start', color: '#27324f', key: 'jacket', shape: true }),
   // 달려서 받는 한 벌 옷 둘(2026-11-24 5차, 사용자 결정). 능력치 0, 팔지 않는다(상점 값 없음). 같은 칸(옷)이라 배색 러닝복·재킷과 둘 중 하나만 입는다.
   //   레이스 킷: 4단계에 처음 닿으면 받는다(이미 4단계 이상이면 다음 실행 때, core/milestones.js). 하프집: 첫 주간 목표를 채우면 받는다(정해서 줌, 무작위 아님).
-  it('outfit-race', 'outfit', '레이스 킷', 0, {}, null, '4단계에 처음 오르면 받아요', { source: 'milestone', color: '#2a55c4', key: 'race', shape: true, unlock: { stage: 4 } }),
+  it('outfit-race', 'outfit', '레이스 킷', 0, {}, null, '7단계에 처음 오르면 받아요', { source: 'milestone', color: '#2a55c4', key: 'race', shape: true, unlock: { stage: 7 } }),
   it('outfit-halfzip', 'outfit', '넥워머 하프집', 0, {}, null, '첫 주간 목표를 채우면 받아요', { source: 'milestone', color: '#7a2a3a', key: 'halfzip', shape: true, unlock: { weekGoal: 1 } }),
   // 출시 새 옷 3벌(2026-11-26 사용자 결정, design/A11 "한 옷에는 한 길"). 능력치 0. 옷 하나에 얻는 길은 하나뿐이다.
   //   겨울 아이보리·올블랙: 돈으로만 사는 완성 코디 세트(옷 + 맞춘 신발·밑창·양말 색 + 머리 소품, SETS). 결제는 아직 없다(값표를 누르면 "곧 열려요", core/trial-stats.js가 센다).
@@ -92,7 +92,7 @@ export const ITEMS = [
   it('patch-finish-5k', 'patch', '5km 완주 패치', 0, {}, null, '한 번에 5km 이상 달림', { source: 'milestone', patch: true, unlock: { longestM: 5000 } }),
   it('patch-finish-10k', 'patch', '10km 완주 패치', 0, {}, null, '한 번에 10km 이상 달림', { source: 'milestone', patch: true, unlock: { longestM: 10000 } }),
   it('patch-finish-half', 'patch', '하프 완주 패치', 0, {}, null, '한 번에 21.1km 이상 달림', { source: 'milestone', patch: true, unlock: { longestM: 21097 } }),
-  it('patch-race-day', 'patch', '레이스 기념 패치', 0, {}, null, '5단계에 처음 오르면 받아요', { source: 'milestone', patch: true, unlock: { stage: 5 } }),
+  it('patch-race-day', 'patch', '레이스 기념 패치', 0, {}, null, '9단계에 처음 오르면 받아요', { source: 'milestone', patch: true, unlock: { stage: 9 } }),
   it('patch-crew-wave', 'patch', '물결 크루 패치', 0, {}, null, '땀방울 150', { source: 'shop', patch: true, sweat: 150 }),
   it('patch-crew-mountain', 'patch', '산길 크루 패치', 0, {}, null, '땀방울 150', { source: 'shop', patch: true, sweat: 150 }),
   it('patch-crew-bolt', 'patch', '러닝화 크루 패치', 0, {}, null, '땀방울 150', { source: 'shop', patch: true, sweat: 150 }),

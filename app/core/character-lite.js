@@ -21,9 +21,9 @@ const pick = (list, id, key = 'hex') => (list.find(x => x.id === id) || list[0])
 
 // 체형 폭: 단계가 오를수록 둘 다 건강하고 탄탄한 폭(1.0 근처)으로 모인다.
 function bodyWidth(bodyType, stage) {
-  const s = Math.max(1, Math.min(5, stage || 1));
+  const s = Math.max(1, Math.min(9, stage || 1));
   const from = bodyType === 'slim' ? 0.74 : 1.34;
-  return from + (1.0 - from) * ((s - 1) / 4);
+  return from + (1.0 - from) * ((s - 1) / 8);   // 외형 9단계(2026-12-09)
 }
 
 function hairPath(style, c) {

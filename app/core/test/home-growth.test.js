@@ -105,8 +105,8 @@ test('홈과 성장 화면은 같은 단계 계산 결과와 문구를 쓴다', 
   for (const file of ['home', 'growth']) {
     const source = readFileSync(new URL(`../../screens/${file}.js`, import.meta.url), 'utf8');
     assert.match(source, /stageProgress\(body\)/);
-    assert.match(source, /HOME_GROWTH\.nextLook\(toNext\)/);
-    assert.match(source, /HOME_GROWTH\.topLook/);
+    assert.match(source, /(HOME_GROWTH\.nextLook|BODY_LOOK\.nextPoints)\(toNext\)/);   // 성장 화면은 "다음 모습까지" 칸(2026-12-09)
+    assert.match(source, /HOME_GROWTH\.topLook|BODY_LOOK\.top\b/);
     assert.doesNotMatch(source, /기본기 평균 \$\{/);
   }
 });

@@ -68,7 +68,7 @@ test('무대 배경은 켜져 있다: 홈은 저녁 골목(B), 순간 배경(성
   assert.match(read('screens/medal-moment.js'), /stageBg\('medal'\)/);
 });
 
-test('가슴 패치: 7종·능력치 0, 완주 패치는 기록으로·레이스 기념은 5단계·크루는 땀방울 상점', () => {
+test('가슴 패치: 7종·능력치 0, 완주 패치는 기록으로·레이스 기념은 9단계·크루는 땀방울 상점', () => {
   const patches = ITEMS.filter(i => i.patch);
   assert.equal(patches.length, 8);   // 7종 + 테스터 기념 첫 시험 패치(2026-12-07)
   for (const p of patches) { assert.equal(p.slot, 'patch'); assert.deepEqual(p.bonus, {}); assert.ok(manifest.items[p.id], p.id); }
@@ -81,8 +81,8 @@ test('가슴 패치: 7종·능력치 0, 완주 패치는 기록으로·레이스
   assert.ok(grant([run(5200)], {}).includes('patch-finish-5k'));
   assert.ok(!grant([run(5200)], {}).includes('patch-finish-10k'));
   assert.ok(grant([run(21200)], {}).includes('patch-finish-half'));
-  assert.deepEqual(grant([], { stage: 4 }), []);
-  assert.deepEqual(grant([], { stage: 5 }), ['patch-race-day']);
+  assert.deepEqual(grant([], { stage: 8 }), []);
+  assert.deepEqual(grant([], { stage: 9 }), ['patch-race-day']);
 });
 
 test('가슴 패치와 번호표는 가슴 한 자리에 하나만: 패치를 달면 번호표가 꺼지고, 번호표를 켜면 패치가 빠진다. 가진 패치만 그려진다', () => {

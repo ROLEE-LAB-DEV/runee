@@ -1,4 +1,5 @@
 import { displayStats as bodyStats } from '../../core/engine-lite.js';
+import { stageAtAverage } from '../../core/stage9.js';
 ﻿// 임시 계산, 게임 방 engine으로 교체
 const STATS = ['cardio', 'tempo', 'endurance', 'sprint', 'legs'];
 const DAY_LIMIT_SEC = 3600;
@@ -72,5 +73,6 @@ export function displayStats(body) {
 
 export function stageOf(body) {
   const average = STATS.reduce((sum, stat) => sum + (body.mastery?.[stat] ?? 0), 0) / STATS.length;
-  return 1 + [4, 10, 20, 30].filter((threshold) => average > threshold).length;
+  const stage = stageAtAverage(average);   // 외형 9단계 문턱(core/stage9.js, 엔진 3.x와 같은 값)
+  return body?.stamped === false ? Math.min(stage, 1) : stage;   // 2단계부터는 10분 이상 달린 날이 있어야 한다(엔진 3.1)
 }

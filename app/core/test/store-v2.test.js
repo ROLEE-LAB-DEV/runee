@@ -82,7 +82,7 @@ test('옮기기: 옛 몸을 버리고 반영한 기록과 시작 몫으로 다�
   const { condition, ...rest } = expected;
   assert.deepEqual(body, rest);
   assert.deepEqual(body.start, profile.growth.start);
-  assert.equal(s.get('character').stage, Math.max(3, engine.stageOf(body))); // 옛 단계 3은 바닥
+  assert.equal(s.get('character').stage, Math.max(5, engine.stageOf(body))); // 옛 단계 3(문턱 10)은 9단계의 5(문턱 8)로 옮겨 바닥
   assert.deepEqual(s.get('gifts'), { since: NOW.toISOString(), entries: [] });
   assert.equal(s.get('app').storeVersion, STORE_VERSION);
   // 다시 열어도 다시 옮기지 않는다
@@ -103,15 +103,16 @@ test('옮기기: 외형 단계는 내려가지 않는다(옛 단계를 바닥으
   const s = memoryStore(oldState({ character: { id: 'me', name: '옛러너', bodyType: 'round', stage: 4, equipped: {} } }));
   migrate(s, engine, { now: NOW });
   const ch = s.get('character');
-  assert.ok(engine.stageOf(s.get('body')) < 4, '시험 자료는 새로 세면 4단계보다 낮아야 한다');
-  assert.equal(ch.stageFloor, 4);
-  assert.equal(ch.stage, 4);
+  // 옛 4단계(문턱 20) → 9단계의 7단계(문턱 16)
+  assert.ok(engine.stageOf(s.get('body')) < 7, '시험 자료는 새로 세면 7단계보다 낮아야 한다');
+  assert.equal(ch.stageFloor, 7);
+  assert.equal(ch.stage, 7);
   assert.equal(s.get('appearance'), null); // 내 모습 고정은 건드리지 않는다
   // 기록을 더 반영하거나 다시 열어도 바닥 아래로 내려가지 않는다
   applyRunToStore(s, engine, 'r16');
-  assert.equal(s.get('character').stage, 4);
+  assert.equal(s.get('character').stage, 7);
   refreshBody(s, engine, true, NOW);
-  assert.equal(s.get('character').stage, 4);
+  assert.equal(s.get('character').stage, 7);
   // 새로 센 단계가 옛 단계보다 높거나 같으면 바닥을 두지 않는다
   const low = memoryStore(oldState({ character: { id: 'me', stage: 1, equipped: {} } }));
   migrate(low, engine, { now: NOW });

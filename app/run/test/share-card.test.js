@@ -410,7 +410,7 @@ test('쌓인 기록은 그날 달리던 러너 한 명과 한 발 뒤의 반려�
     assert.equal(byId(sheet, 'title').text, '8주 동안 26번 달렸어요');
     assert.equal(byId(sheet, 'period').text, '첫 러닝 10.05 → 26번째 러닝 11.29');
     assert.equal(byId(sheet, 'distance').text, '쌓인 거리 128.4 km');
-    assert.equal(byId(sheet, 'stage').text, '2단계 · 동네 한 바퀴 러너');
+    assert.equal(byId(sheet, 'stage').text, '2단계 · 첫 발 뗀 러너');   // 외형 9단계 이름(2026-12-09)
     const dots = sheet.layers.filter(item => item.kind === 'day-dot');
     const columns = weeklyDays.map((_, i) => dots.filter(dot => dot.id.startsWith('stack-dot-' + i + '-')));
     assert.deepEqual(columns.map(column => column.length), weeklyDays);

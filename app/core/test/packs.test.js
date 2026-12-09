@@ -43,8 +43,8 @@ function fakeFetch(map, { failAfter = Infinity, onGet } = {}) {
   fn.calls = calls;
   return fn;
 }
-const kitFiles = (p, kit) => [1, 2].flatMap(s => ['stand', 'run'].flatMap(pose => ['', '-mask', '-cloth', '-zone'].map(x => `whole/${p}-${s}-${pose}-${kit}${x}.webp`)));
-const headFiles = (p, head) => [1, 2].flatMap(s => ['stand', 'run'].map(pose => `headwear/${p}-${s}-${pose}-${head}.webp`));
+const kitFiles = (p, kit) => [1, 2].flatMap(s => ['stand', 'run'].flatMap(pose => ['', '-mask', '-cloth', '-zone'].map(x => `whole/${p}-L${s}-${pose}-${kit}${x}.webp`)));
+const headFiles = (p, head) => [1, 2].flatMap(s => ['stand', 'run'].map(pose => `headwear/${p}-L${s}-${pose}-${head}.webp`));
 const RACE = `${person}.race`, CAP = `${person}.head-cap-black`;
 const setup = (opts = {}) => {
   const store = fakeStore({ [RACE]: kitFiles(person, 'race'), [CAP]: headFiles(person, 'cap-black') }, opts);
@@ -59,11 +59,11 @@ test('저장소 주소가 비어 있으면 지금과 같다: 모든 꾸러미가
   packs._reset({ base: '' });
   assert.equal(packs.enabled(), false);
   assert.equal(packs.ready(RACE), true);
-  assert.equal(packs.urlOfFile(`whole/${person}-2-stand-race.webp`), null);
+  assert.equal(packs.urlOfFile(`whole/${person}-L2-stand-race.webp`), null);
   const r = character.resolve(raceCh(), 'stand');
   assert.equal(r.kit, 'race');
   assert.deepEqual(r.missing, []);
-  assert.match(r.src, /assets\/character\/whole\/.+-2-stand-race\.webp$/);
+  assert.match(r.src, /assets\/character\/whole\/.+-L2-stand-race\.webp$/);
   assert.deepEqual(character.missingPacks(raceCh()), []);
   assert.deepEqual(character.packsForLook(raceCh()), []);
 });
@@ -99,7 +99,7 @@ test('받기 전 크기: 저장소 목록(packs.json)에서 받을 꾸러미만 
 
 test('받기 → 검사값 확인 → 한꺼번에 바꾸기: 받는 중에는 옛 모습, 다 맞은 뒤에만 새 옷 그림 주소', async () => {
   let midReady = null;
-  const { storage, fetchImpl } = setup({ onGet: url => { if (url.endsWith('-2-run-race-zone.webp')) midReady = packs.ready(RACE); } });
+  const { storage, fetchImpl } = setup({ onGet: url => { if (url.endsWith('-L2-run-race-zone.webp')) midReady = packs.ready(RACE); } });
   assert.equal(character.resolve(raceCh(), 'stand').kit, null, '받기 전에는 레이스 킷을 그리지 않는다');
   assert.deepEqual(character.missingPacks(raceCh()), [RACE]);
   const seen = [];
@@ -110,15 +110,15 @@ test('받기 → 검사값 확인 → 한꺼번에 바꾸기: 받는 중에는 �
   assert.ok(seen.at(-1).done === seen.at(-1).total && seen.at(-1).total > 0);
   const r = character.resolve(raceCh(), 'stand');
   assert.equal(r.kit, 'race');
-  assert.equal(r.src, `${BASE}/${RACE}/a1b2c3d4e5f6/whole/${person}-2-stand-race.webp`);   // 메모리 꼴은 저장소 주소를 그대로 쓴다(폰은 기기 안 주소)
+  assert.equal(r.src, `${BASE}/${RACE}/a1b2c3d4e5f6/whole/${person}-L2-stand-race.webp`);   // 메모리 꼴은 저장소 주소를 그대로 쓴다(폰은 기기 안 주소)
   assert.ok(![...storage.files.keys()].some(k => k.startsWith('packs/.part/')), '임시 폴더가 남지 않는다');
   assert.ok((await storage.loadIndex()).packs[RACE], '받은 목록을 저장했다');
   // 요청 주소에 이용자를 알아볼 값이 없다: 저장소/꾸러미/버전/파일 이름뿐
-  for (const url of fetchImpl.calls) assert.match(url, /^https:\/\/packs\.example\.test\/v1\/(packs\.json|[a-z0-9.-]+\/[a-f0-9]+\/(files\.json|(whole|headwear)\/[a-z0-9.-]+\.webp))$/);
+  for (const url of fetchImpl.calls) assert.match(url, /^https:\/\/packs\.example\.test\/v1\/(packs\.json|[a-z0-9.-]+\/[a-f0-9]+\/(files\.json|(whole|headwear)\/[a-zA-Z0-9.-]+\.webp))$/);   // 그림 이름에 9단계 토막 L1~L9(대문자)
 });
 
 test('검사값이 다른 파일: 세 번 받아 보고 그 꾸러미는 쓰지 않는다(옷은 그대로)', async () => {
-  const bad = `whole/${person}-1-run-race-cloth.webp`;
+  const bad = `whole/${person}-L1-run-race-cloth.webp`;
   const { fetchImpl } = setup({ corrupt: bad });
   const out = await packs.install([RACE]);
   assert.deepEqual(out.ok, []);
@@ -126,7 +126,7 @@ test('검사값이 다른 파일: 세 번 받아 보고 그 꾸러미는 쓰지 
   assert.equal(packs.ready(RACE), false);
   assert.equal(fetchImpl.calls.filter(u => u.endsWith(bad)).length, 3);
   assert.equal(character.resolve(raceCh(), 'run').kit, null);
-  assert.equal(packs.urlOfFile(`whole/${person}-1-stand-race.webp`), null);
+  assert.equal(packs.urlOfFile(`whole/${person}-L1-stand-race.webp`), null);
 });
 
 test('받다 끊김 → 다시 시도: 이미 확인한 파일은 건너뛰고 남은 것만 받는다(10번 끊겨도 깨진 옷 0)', async () => {
@@ -252,5 +252,5 @@ test('새 러너(체격별 머리 8종으로 생긴 인물)는 옷·머리 소�
   const r = character.resolve(ch, 'stand');
   assert.equal(r.head, null);
   assert.equal(r.kit, null); assert.deepEqual(r.missing.sort(), [`${fresh}.race`, `${fresh}.head-cap-black`].sort());   // 받기 전에는 기본 반팔·소품 없이
-  assert.match(r.src, new RegExp(`/whole/${fresh}-2-stand\.webp$`));
+  assert.match(r.src, new RegExp(`/whole/${fresh}-L2-stand\.webp$`));
 });

@@ -3,6 +3,7 @@
 //   whole-jacket.js가 아직 없거나 일부만 있어도 앱은 깨지지 않는다: 재킷 그림이 없는 id는 기본 옷(배색 없음)으로 그린다.
 //   whole-jacket.js가 내보내는 것: JACKET_IDS · JACKET_STATS · JACKET_CLOTH_STATS · JACKET_BIB · JACKET_GLASSES (키는 기본 그림 id 또는 "<id>-jacket" 둘 다 받는다)
 import { PEOPLE } from './whole-data.js';
+import { ART_TOKENS } from './stage-art.js';
 
 export const JACKET_OUTFIT = 'jacket';          // 카탈로그 outfit-jacket 의 key = character.outfit 값
 export const JACKET_SUFFIX = '-jacket';
@@ -58,14 +59,14 @@ export const kitNoSmall = kit => !!(kit && KITS[kit === true ? 'jacket' : kit]?.
 //   (index.js resolve, hasKit). 빠진 인물은 kitMissingPeople로 알 수 있다. 같은 날 저녁 새 18명의 옷 6벌을 넣어 지금은 모두 들어간다.
 const drawnPeople = () => Object.keys(PEOPLE).filter(person => PEOPLE[person]?.kits !== false);
 export function kitReady(kit) {
-  for (const person of drawnPeople()) for (let stage = 1; stage <= 5; stage++) for (const pose of ['stand', 'run']) {
+  for (const person of drawnPeople()) for (const stage of ART_TOKENS) for (const pose of ['stand', 'run']) {
     if (!hasKit(kit, `${person}-${stage}-${pose}`)) return false;
   }
   return true;
 }
 // 이 한 벌 옷 그림이 하나라도 빠진 인물 id (옷 그림 차례가 끝나면 [])
 export function kitMissingPeople(kit) {
-  return Object.keys(PEOPLE).filter(person => [1, 2, 3, 4, 5].some(stage => ['stand', 'run'].some(pose => !hasKit(kit, `${person}-${stage}-${pose}`))));
+  return Object.keys(PEOPLE).filter(person => ART_TOKENS.some(stage => ['stand', 'run'].some(pose => !hasKit(kit, `${person}-${stage}-${pose}`))));
 }
 
 // 이 옷 이름(ch.outfit)이 어느 한 벌 옷인가: 'race' · 'race-<배색>' → 'race'. 한 벌 옷이 아니면 null
@@ -82,9 +83,9 @@ export const hasKit = (kit, baseId) => !!kit && !!KITS[kit] && KITS[kit].data.id
 // 이 그림 id(기본)에 재킷 그림이 있는가. 칠하기 자료(머리 값)까지 있어야 쓴다 → 반쪽짜리 그림이 화면에 나가지 않는다
 export const hasJacket = baseId => hasKit('jacket', baseId);
 
-// 모든 인물 × 1~5단계 × 서기·달리기에 재킷 그림이 있는가 ("유료 옷은 모든 인물·단계·자세에서 보여야 판다", research/51 3장)
+// 모든 인물 × 모든 단계 그림(ART_TOKENS) × 서기·달리기에 재킷 그림이 있는가 ("유료 옷은 모든 인물·단계·자세에서 보여야 판다", research/51 3장)
 export function jacketReady() {
-  for (const person of drawnPeople()) for (let stage = 1; stage <= 5; stage++) for (const pose of ['stand', 'run']) {
+  for (const person of drawnPeople()) for (const stage of ART_TOKENS) for (const pose of ['stand', 'run']) {
     if (!hasJacket(`${person}-${stage}-${pose}`)) return false;
   }
   return true;

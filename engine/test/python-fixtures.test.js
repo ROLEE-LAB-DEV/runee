@@ -1,8 +1,13 @@
 ﻿import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { applyRun, battle, checkRun, rebuildBody, STAT_KEYS } from '../index.js';
+import { applyRun, battle, checkRun, rebuildBody, stageAt, STAT_KEYS } from '../index.js';
 import { bend, formOf } from '../lib/body.js';
+
+// 파이썬·sim 사례의 stage는 옛 5단계(문턱 4·10·20·30)로 적혀 있다. 그 값은 옛 문턱으로, 엔진 값은 새 9단계 문턱으로 견준다(2026-12-09).
+const legacyStage = (body) => 1 + [4, 10, 20, 30].filter((t) => STAT_KEYS.reduce((s, k) => s + body.mastery[k], 0) / 5 >= t).length;
+// 3.0: 2단계부터는 10분 이상 달린 날(도장 날)이 있어야 한다(body.stamped)
+const newStage = (body) => body.stamped === false ? 1 : stageAt(STAT_KEYS.reduce((s, k) => s + body.mastery[k], 0) / 5);
 
 const growthFixture = new URL('../../sim/v05/fixtures/growth.json', import.meta.url);
 const battleFixture = new URL('../../sim/v04/fixtures/battle.json', import.meta.url);
@@ -27,7 +32,8 @@ test('Python v05 growth fixtures', { skip: !existsSync(growthFixture) }, async (
       assert.ok(actual.base[key] <= actual.mastery[key] + 1e-12, 'base.' + key);
     }
     assert.equal(actual.condition, 50);
-    assert.equal(actual.stage, expected.stage);
+    assert.equal(legacyStage(actual), expected.stage);
+    assert.equal(actual.stage, newStage(actual));
 
     // Find the last completed accepted fixture record, which owns the Python notice list.
     const candidates = runs.filter((run) => run.source !== 'manual' &&

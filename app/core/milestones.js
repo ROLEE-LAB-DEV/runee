@@ -38,7 +38,7 @@ export function grant(store, { stage = 0 } = {}) {
     const u = it.unlock;
     const ok = (u?.stampDays && days >= u.stampDays) || (u?.runSweat && sweat >= u.runSweat)
       || (it.id === 'medal-5k' && far >= 5000) || (it.id === 'medal-10k' && far >= 10000)
-      || (u?.longestM && far >= u.longestM) || (u?.stage && stage >= u.stage) || (u?.weekGoal && weekGoalDone);   // 완주 패치(한 번에 달린 거리) · 레이스 기념 패치(5단계) · 레이스 킷(4단계) · 하프집(첫 주간 목표)
+      || (u?.longestM && far >= u.longestM) || (u?.stage && stage >= u.stage) || (u?.weekGoal && weekGoalDone);   // 완주 패치(한 번에 달린 거리) · 레이스 기념 패치(9단계) · 레이스 킷(7단계) · 하프집(첫 주간 목표). stage = 쌓은 단계(쉬어도 그대로, 2026-12-09 9단계로 옮김. 이미 받은 것은 그대로)
     if (ok) { inv.push({ id: it.id, got: new Date().toISOString(), paid: false, source: it.source }); got.push(it.id); }
   }
   if (got.length) store.set('inventory', inv);

@@ -46,7 +46,7 @@ export function runnerLooks(character, draft) {
   return new Map([[draft.me.id, { look: draft.look, sample: 0 }], ...opponents.map(({ id, name }, index) => {
     const visual = id === draft.rival?.id ? seedOf(id) % 10 : index;
     const preset = presets[visual % presets.length];
-    const look = preset ? { ...preset, name, stage: 1 + (2 + Math.floor(visual / presets.length)) % 5 } : null;
+    const look = preset ? { ...preset, name, stage: [1, 2, 4, 6, 9][(2 + Math.floor(visual / presets.length)) % 5] } : null;
     return [id, { look, sample: visual + 1 }];
   })]);
 }

@@ -76,12 +76,17 @@ export const bodyType = [
 ];
 
 // 외형 단계. 숫자는 engine.stageOf(body)가 정한다.
+// 외형 9단계(2026-12-09). 화면의 단계 이름은 app/copy/terms.js STAGES가 기준이고, 이것은 캐릭터 모듈 안 짧은 이름이다.
 export const stage = [
   { id: 1, name: '첫걸음' },
-  { id: 2, name: '몸풀기' },
-  { id: 3, name: '리듬' },
-  { id: 4, name: '탄탄' },
-  { id: 5, name: '건강한 러너' },
+  { id: 2, name: '첫 달리기' },
+  { id: 3, name: '몸풀기' },
+  { id: 4, name: '가벼운 발' },
+  { id: 5, name: '리듬' },
+  { id: 6, name: '꾸준함' },
+  { id: 7, name: '탄탄' },
+  { id: 8, name: '단단함' },
+  { id: 9, name: '건강한 러너' },
 ];
 
 // 겉모습 옷(수치 없음).

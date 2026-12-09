@@ -13,6 +13,8 @@ import { CUT_GLASSES } from './whole-cut-glasses.js';
 import { CUT_HEAD, CUT_BIB } from './whole-cut-extras.js';   // 달리기 컷의 모자 옮김·번호표 자리(2026-12-06, cut_extras.py)   // 달리기 가운데·반대 걸음 컷의 안경 자리(2026-12-06, cut_glasses.py)
 import { wholeAsset } from './asset-url.js';
 import { KITS, kitOfId, kitNoSmall, KIT_SUFFIX_RE } from './jacket.js';
+import { artToken } from './stage-art.js';
+export { artToken, ART_LEVELS, ART_TOKENS } from './stage-art.js';
 
 export const PEOPLE = DATA_PEOPLE;
 export const WHOLE_POSES = ['stand', 'run'];
@@ -83,7 +85,8 @@ export function lookForPerson(id) {
 }
 
 const RUN_CUT_POSES = ['run', 'run1b', 'run-mid', 'run2', 'run-mid2'];
-export const wholeId = (person, stage, pose) => `${person}-${Math.min(5, Math.max(1, Math.round(stage || 1)))}-${RUN_CUT_POSES.includes(pose) ? pose : 'stand'}`;   // 상반신·쉬기는 서기 그림에서. run1b·run-mid·run2·run-mid2 = 달리기 컷(run-cuts.js)
+// 외형 9단계(2026-12-09): 단계(1~9) → 그림 이름 토막은 stage-art.js(9단계 그림이 오기 전에는 가장 닮은 옛 그림)
+export const wholeId = (person, stage, pose) => `${person}-${artToken(stage)}-${RUN_CUT_POSES.includes(pose) ? pose : 'stand'}`;   // 상반신·쉬기는 서기 그림에서. run1b·run-mid·run2·run-mid2 = 달리기 컷(run-cuts.js)
 // kit: 한 벌 옷 이름('jacket'|'race'|'halfzip'), true면 재킷. 그 옷의 그림이 없는 id면 호출하는 쪽이 먼저 걸러야 한다(index.js resolve)
 export function wholeSrc(person, stage, pose, small = false, kit = false) {
   const suffix = kit ? KITS[kit === true ? 'jacket' : kit].suffix : '';

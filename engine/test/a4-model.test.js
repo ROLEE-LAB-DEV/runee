@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { applyRun, displayStats, newBody, rebuildBody, statParts, STAT_KEYS } from '../index.js';
+import { applyRun, displayStats, newBody, rebuildBody, stageAt, statParts, STAT_KEYS } from '../index.js';
 import { DECAY, FORM_MAX, SOFT, baseOf, bend, rawBase, rawXp, unbend } from '../lib/body.js';
+
+// 파이썬·sim 사례의 stage는 옛 5단계(문턱 4·10·20·30)로 적혀 있다. 그 값은 옛 문턱으로, 엔진 값은 새 9단계 문턱으로 견준다(2026-12-09).
+const legacyStage = (body) => 1 + [4, 10, 20, 30].filter((t) => STAT_KEYS.reduce((s, k) => s + body.mastery[k], 0) / 5 >= t).length;
+const newStage = (body) => stageAt(STAT_KEYS.reduce((s, k) => s + body.mastery[k], 0) / 5);
 
 // design/A4-성장모델.md 2장: 기본기(쌓은 것·지금 것) + 폼, 쉼 규칙 "나", 곡선 끝 눕히기, 시작 몫.
 const fixture = new URL('../../sim/a4/fixtures/growth-a4.json', import.meta.url);
@@ -32,7 +36,8 @@ test('sim/a4 사례와 같은 몸이 나온다(쌓은 기본기·지금 기본�
         close(body.training[key], point.training[key], id + ' ' + point.week + '주 training.' + key);
         close(stats[key], Math.round(point.stats[key] * 10) / 10, id + ' ' + point.week + '주 stat.' + key);
       }
-      assert.equal(body.stage, point.stage);
+      assert.equal(legacyStage(body), point.stage);
+      assert.equal(body.stage, newStage(body));
       assert.equal(body.condition, 50);
     }
   });
@@ -69,7 +74,7 @@ test('28일까지는 지금 기본기가 그대로이고, 그 뒤로 줄어 쌓�
     const floor = rawXp(unbend(DECAY.floor * before.mastery[key]));
     close(rawXp(unbend(half.base[key])), floor + (full - floor) / 2, 'half.' + key, 1e-6);
   }
-  assert.equal(at(200).stage, before.stage);            // 모습은 내려가지 않는다
+  assert.equal(at(200).stage, before.stage);            // 쌓은 단계는 내려가지 않는다(보이는 단계는 body9.test.js)
   assert.ok(at(200).training.tempo < 0.5);              // 폼은 거의 다 빠진다(거듭제곱 식이라 꼬리는 조금 남는다)
   assert.ok(at(200).training.tempo < before.training.tempo / 10);
 });

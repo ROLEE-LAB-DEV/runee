@@ -2,7 +2,7 @@
 /** @typedef {'front' | 'even' | 'closer'} Strategy */
 /** @typedef {{id: string, name: string, distanceM: number, kind: string, hint?: string}} Course */
 
-export const VERSION = 'runee-engine/2.9';
+export const VERSION = 'runee-engine/3.1';
 /** 달리는 발걸음으로 보는 문턱(분당 걸음 수). 기록을 읽는 쪽이 이 값 이상인 시간의 몫을 `runCadenceShare`로 넘긴다. [추정: 실제 기록으로 맞춘다] */
 export const RUN_CADENCE_SPM = 140;
 /** 달리는 발걸음의 몫이 이보다 작으면 기록 전체를 걸음으로 본다. 달리다 걷다 하는 초보의 기록(몫 0.3 안팎)은 남긴다. */
@@ -16,7 +16,16 @@ export const STAT_KEYS = Object.freeze(['cardio', 'tempo', 'endurance', 'sprint'
 export const STAT_LABELS = Object.freeze({ cardio: '심폐력', tempo: '지속력', endurance: '지구력', sprint: '스퍼트', legs: '각력' });
 export const GEAR_CAP = Object.freeze({ total: 2, perStat: 1 });
 export const GEAR_ORDER = Object.freeze(['shoes', 'top', 'accessory', 'medal', 'tattoo', 'charm', 'pet']);
-export const STAGE_THRESHOLDS = Object.freeze([4, 10, 20, 30]);
+/**
+ * 외형 9단계의 문턱(쌓은 기본기 다섯 개의 평균). 2026-12-09 사용자 결정(briefs/결정-2026-12-09-몸9단계.md).
+ * 첫 값 0.01은 "가입 뒤 성장이 붙은 첫 달리기"를 뜻한다(걷기·직접 입력·가입 전 기록은 경험치가 0이라 닿지 않는다).
+ * 3분 달리기의 평균도 약 0.04라 성장이 붙은 달리기라면 길이와 상관없이 넘는다. 0이 아닌 까닭은 소수점 찌꺼기를 막기 위해서다.
+ */
+export const STAGE_THRESHOLDS = Object.freeze([0.01, 2, 5, 8, 12, 16, 22, 30]);
+/** 외형 단계 수 */
+export const STAGE_COUNT = STAGE_THRESHOLDS.length + 1;
+/** 쉬면 보이는 모습이 되돌아가는 규칙: 도장 날(10분 이상 달린 날) 없이 28일은 그대로, 그 뒤 21일마다 한 단계, 다시 달리면 바로 한 단계 + 외형 진척 3배. */
+export const LOOK_REST = Object.freeze({ graceDays: 28, stepDays: 21, regain: 3 });
 export const STRATEGIES = Object.freeze([
   { id: 'front', label: '선행', hint: '처음부터 앞에서 달려요' },
   { id: 'even', label: '균형', hint: '고르게 달리다 막판에 힘을 써요' },

@@ -54,7 +54,7 @@ function normalize(ch) {
     ...d, ...ch,
     look: { ...d.look, ...(ch.look || {}) },
     equipped: { ...d.equipped, ...(ch.equipped || {}) },
-    stage: ch.bodyChangeVisible === false ? 1 : Math.min(5, Math.max(1, Math.round(ch.stage || 1))),
+    stage: ch.bodyChangeVisible === false ? 1 : Math.min(9, Math.max(1, Math.round(ch.stage || 1))),   // 외형 9단계(2026-12-09). 그림 이름은 whole.js artToken
   };  // 몸 변화 표현을 끄면(설정) 단계와 상관없이 고른 체형의 처음 모습(1단계)으로 그린다(본기지 결정)
 }
 
@@ -613,15 +613,15 @@ export function itemSrc(itemId) {
 }
 
 // 단계 값 꺼내기 (작은 화면의 단계 표시용). 표시 자체는 화면을 만드는 방이 붙인다.
-//   stage: 캐릭터 자료의 단계(1~5), shown: 지금 그림에 쓰인 단계(몸 변화 표현을 끄면 1)
+//   stage: 캐릭터 자료의 단계(1~9), shown: 지금 그림에 쓰인 단계(몸 변화 표현을 끄면 1)
 export function stageOf(ch) {
-  const stage = Math.min(5, Math.max(1, Math.round((ch && ch.stage) || 1)));
+  const stage = Math.min(9, Math.max(1, Math.round((ch && ch.stage) || 1)));
   const shown = ch && ch.bodyChangeVisible === false ? 1 : stage;
-  return { stage, shown, total: 5, name: opts.stage[stage - 1].name };
+  return { stage, shown, total: 9, name: opts.stage[stage - 1].name };
 }
 
 // 머리만 (작은 얼굴 그림용). 전신 그림의 얼굴 둘레를 잘라 쓴다(옛 머리 조립 그림은 없앴다, 2026-11-23).
-//   고른 머리색·피부·안경이 반영된 서 있는 그림(1~5단계 중 캐릭터의 단계)에서 머리 부분만 정사각형으로 자른다.
+//   고른 머리색·피부·안경이 반영된 서 있는 그림(1~9단계 중 캐릭터의 단계)에서 머리 부분만 정사각형으로 자른다.
 //   size: 캔버스 높이(픽셀). o.scale: image()와 같음. o.accessory는 더 이상 쓰지 않는다(머리 소품은 전신 그림에 그려져 있지 않다).
 export async function headImage(ch, o = {}) {
   const n = normalize(ch);

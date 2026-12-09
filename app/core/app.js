@@ -45,7 +45,7 @@ import * as growthProfile from './growth-profile.js';
 import { growthRun } from './run-growth-replay.js';
 import { weekCopy as copyWeekStamps, weekStamps } from './record-summary.js';
 import { engineRuns, growthCategory, isAppliedRun, isDeletedRun, isSampleRun, isVisibleRun, isWaitingRun } from './run-eligibility.js';
-import { engineOptions, growthInputs, cleanBody, isBodyV2, rebuildStoredBody, runHistoryForGrowth, stageWithFloor } from './growth-profile.js';
+import { engineOptions, growthInputs, cleanBody, isBodyV2, rebuildStoredBody, runHistoryForGrowth, stageWithFloor, builtStageWithFloor, lookNext } from './growth-profile.js';
 import { startedBeforeJoin } from './past-runs.js';
 import { migrate as migrateStore } from './migrate.js';
 import { restoreBackup } from './backup.js';
@@ -310,7 +310,8 @@ function applyRunDraft(store, engine, runId) {
   store.set('body', cleanBody(result.body));
   const before = store.get('character')?.stage || 1;
   const ch = store.get('character');
-  const after = stageWithFloor(engine, result.body, ch);
+  const after = stageWithFloor(engine, result.body, ch);              // 보이는 단계(그림·이름)
+  const built = builtStageWithFloor(engine, result.body, ch);         // 쌓은 단계(기념품 기준, 쉬어도 그대로)
   if (ch) { ch.stage = after; store.set('character', ch); }
   const appliedAt = events.appliedStamp(store);   // 행사 판정의 반영 시각(A16 2-4): 서버 시각 기준이라 폰 시계를 뒤로 돌려도 작아지지 않는다
   store.set('runs', runs.map(r => { if (r.id !== runId) return r; const { pending, ...rest } = r; return { ...rest, applied: true, appliedAt: rest.appliedAt ?? appliedAt }; }));
@@ -326,7 +327,8 @@ function applyRunDraft(store, engine, runId) {
   petLib.addTogether(store, run, sweat, engine);
   const bondUp = bondChange(bondBefore, petBondOf(store, engine));
   const history = hist.filter(entry => !runIds.includes(entry.runId));
-  const stageUp = after > before ? { from: before, to: after } : null;
+  // 단계 오름: 보이는 단계가 올랐으면. back = 쉬어서 내려갔던 모습이 돌아온 것(엔진 stageBack), first = 첫 2단계(첫 달리기 비교 연출)
+  const stageUp = after > before ? { from: before, to: after, ...(result.stageBack ? { back: true } : {}), ...(before === 1 && after >= 2 && !result.stageBack ? { first: true } : {}) } : null;
   history.push({ at: run.startedAt, runId, gains: result.gains || {}, stageUp, km: (run.distanceM || 0) / 1000 });
   store.set('history', history);
   // 엔진 문장은 이유 코드로 앱 문장(app/copy/engine-text.js)을 골라 바꿔 둔다(D1 본기지 결정 5)
@@ -338,7 +340,7 @@ function applyRunDraft(store, engine, runId) {
   const reasons = withReasonText(result.reasons || []);
   if (notices.length) { const a = store.get('app', {}) || {}; store.set('app', { ...a, lastNotice: { at: new Date().toISOString(), runId, items: notices } }); }
   { const a = store.get('app', {}) || {}; store.set('app', { ...a, lastRun: { at: new Date().toISOString(), runId, curve: result.curve || null, reasons } }); }
-  const newItems = milestones.grant(store, { stage: after });
+  const newItems = milestones.grant(store, { stage: built });
   badges.sync(store);
   try { events.sync(store); } catch (e) { console.warn('[events]', e); }   // 행사 판정: 반영이 끝난 뒤(같은 저장 묶음). 채운 행사는 선물함으로(A16 2-3)
   // 배지 수집(3·6·10개): 새 단계의 칭호·테두리·수집 선물을 한 번씩
@@ -351,7 +353,12 @@ function applyRunDraft(store, engine, runId) {
   let gifts = [], giftWeekFull = false;
   try { gifts = grantGifts(store, engine); giftWeekFull = !gifts.some(g => g.kind === 'daily') && weekFullFor(store, engine, run); }
   catch (e) { console.warn('[gifts] 선물을 정하지 못했어요', e); gifts = []; }
-  return { gifts, giftWeekFull, collection, petQueue, bondUp, newItems, notices, curve: result.curve || null, gains: result.gains || {}, reasons, capped: result.capped || {}, stageUp, ladder: result.ladder ?? null, sweat: gained, sweatFull: sweat > gained };
+  return { gifts, giftWeekFull, collection, petQueue, bondUp, newItems, notices, curve: result.curve || null, gains: result.gains || {}, reasons, capped: result.capped || {}, stageUp, look: lookInfo(engine, body, result.body), ladder: result.ladder ?? null, sweat: gained, sweatFull: sweat > gained };
+}
+
+/** 다음 모습까지(결과 화면·첫 달리기 비교 연출). 계산이 안 되면 null */
+function lookInfo(engine, before, after) {
+  try { return engine ? lookNext(engine, before, after) : null; } catch { return null; }
 }
 
 /** 이 펫의 등급(기본·특별·희귀). 엔진 표에 없으면 기본 */
@@ -514,7 +521,7 @@ function drawTabs(route, onboarded) {
 function applyLargeText() { document.body.dataset.large = store.get('settings')?.largeText ? '1' : ''; }
 
 export function settleOnStart(store, now = new Date(), engine = null) {
-  let stage = 0; try { stage = engine ? stageWithFloor(engine, store.get('body'), store.get('character')) : 0; } catch { /* 단계를 몰라도 */ }
+  let stage = 0; try { stage = engine ? builtStageWithFloor(engine, store.get('body'), store.get('character')) : 0; } catch { /* 단계를 몰라도 */ }
   milestones.grant(store, { stage });
   goalsLib.make(store, walletLib.make(store)).settle(store.get('runs', []) || [], now);
   badges.sync(store, now);

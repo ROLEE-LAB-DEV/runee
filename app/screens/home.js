@@ -2,7 +2,8 @@ import * as tester from '../core/tester.js';
 import { hasPending as inboxHasPending } from '../core/inbox.js';
 import { INBOX } from '../copy/inbox.js';
 import { TESTER } from '../copy/tester.js';
-import { GROWTH, HOME_GROWTH, LIMITS, SAVED } from '../copy/ko.js';
+import { GROWTH, HOME_GROWTH, LIMITS, LOOK, SAVED } from '../copy/ko.js';
+import { firstLookLine, lookCompare } from '../run/lib/look-compare.js';
 import { voice } from '../copy/voice.js';
 import { stageBg } from '../core/stage-bg.js';
 import { ratingText } from '../core/release.js';
@@ -188,7 +189,7 @@ export function mount(container, ctx) {
     const promotion = sum.leagueUp ? ctx.promotion?.pending?.() : null;
     const dateText = iso => labels.dateKo(new Date(iso));
     const bigStat = growthBatch.biggest(sum.gains);
-    const big = stage ? { text: GROWTH.stageUp(stage.to, labels.STAGES.find(item => item.n === stage.to)?.name) }
+    const big = stage ? { text: stage.back ? GROWTH.stageBack(stage.to) : GROWTH.stageUp(stage.to, labels.STAGES.find(item => item.n === stage.to)?.name) }
       : promotion ? { text: `${labels.leagueLabel(promotion.from)} → ${labels.leagueLabel(promotion.to)} 승급` }
         : bigStat ? { text: GROWTH.statUp(labels.STATS[bigStat.stat].name, bigStat.value) } : null;
     const copy = growthBatch.BATCH_COPY;
@@ -196,6 +197,7 @@ export function mount(container, ctx) {
       h('div', { class: 'rn-stack home-result-summary' },
         sum.from ? h('p', { class: 'rn-sub' }, copy.period(dateText(sum.from), dateText(sum.to), sum.days)) : null,
         big ? h('p', { class: 'home-stage-up' }, big.text) : null,
+        stage ? compareFor({ ...stage, first: stage.from === 1 && !stage.back }, null) : null,
         h('dl', { class: 'home-gains' }, labels.STAT_KEYS.map((key, index) => {
           const gain = sum.gains[key] ?? 0;
           const amount = h('span', { class: 'rn-num', 'aria-hidden': 'true' });
@@ -241,6 +243,13 @@ export function mount(container, ctx) {
     scheduleDraw();
   }
 
+  // 몸 모습 비교(2026-12-09): 보이는 단계가 오르면 "처음 ↔ 지금"(첫 2단계는 크게 + 다음 모습 미리보기). 고정·끄기를 쓰면 없다.
+  function compareFor(stageUp, look) {
+    if (!stageUp?.from || store.get('settings')?.bodyChangeVisible === false || store.get('appearance')?.lockStage) return null;
+    return lookCompare(ctx, { character: ctx.shownCharacter(store.get('character')), from: stageUp.from, to: stageUp.to, first: !!stageUp.first,
+      next: look?.next ? { stage: look.next, runs: look.runs } : null, size: 240 });
+  }
+
   // 쉬고 돌아온 첫 달리기 뒤의 한 줄(A5 2-2). 줄어든 숫자를 따로 보이지 않고 되찾은 몫만 말한다.
   function restLine(regainBefore, gapBefore) {
     const parts = ctx.engine.statParts?.(store.get('body'));
@@ -268,7 +277,9 @@ export function mount(container, ctx) {
     return h('div', { class: 'rn-stack home-result' },
       notice ? loadNotice(h, notice) : null,
       h('div', { class: compact ? 'rn-stack home-result-summary home-result-summary--quiet' : 'rn-stack home-result-summary' },
-        result.stageUp ? h('p', { class: 'home-stage-up' }, voice('stageUpLine', result.stageUp.to)) : null,
+        result.stageUp ? h('p', { class: 'home-stage-up' }, result.stageUp.back ? GROWTH.stageBack(result.stageUp.to) : voice('stageUpLine', result.stageUp.to)) : null,
+        compareFor(result.stageUp, result.look),
+        result.stageUp ? null : firstLookLine(ctx),   // 10분이 안 된 첫 달리기(아직 1단계, 2026-12-09)
         h('dl', { class: 'home-gains' }, labels.STAT_KEYS.map((key, index) => {
           const gain = Math.max(0, result.gains?.[key] ?? 0);
           const amount = h('span', { class: 'rn-num', 'aria-hidden': 'true' });
@@ -493,13 +504,18 @@ export function mount(container, ctx) {
     const pendingCount = ctx.pendingRuns().length;
     const newRun = runs.filter(run => isWaitingRun(run, store.get('settings')) && !run.pending)
       .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))[0];
-    const { stage, average, next, toNext } = ctx.engine.stageProgress(body);
-    const shown = Math.max(1, Math.min(5, Math.round(character?.stage ?? stage))); // 이름·단계는 진짜 단계(그림만 고정할 수 있다)
+    // 다음 모습까지(2026-12-09): 엔진 3.0이면 보이는 단계 기준(lookProgress), 아니면 쌓은 단계 기준
+    const sp = ctx.engine.stageProgress(body);
+    const lp = ctx.engine.lookProgress?.(body) ?? null;
+    const { average, next, toNext } = lp ?? sp;
+    const stage = lp?.stage ?? sp.stage;
+    const shown = Math.max(1, Math.min(9, Math.round(character?.stage ?? stage))); // 이름·단계는 보이는 단계(그림만 고정할 수 있다)
     const stageName = labels.STAGES.find(item => item.n === shown)?.name ?? labels.STAGES[0].name;
     const thresholds = ctx.engine.STAGE_THRESHOLDS ?? labels.STAGE_THRESHOLDS;
     const currentThreshold = thresholds?.[stage - 2] ?? 0;
-    const progress = next == null ? 1 : Math.max(0, Math.min(1, (average - currentThreshold) / (next - currentThreshold)));
-    const nextLabel = next == null ? HOME_GROWTH.topLook : HOME_GROWTH.nextLook(toNext);
+    const progress = next == null ? 1 : lp ? lp.fraction : Math.max(0, Math.min(1, (average - currentThreshold) / (next - currentThreshold)));
+    const restingLook = !!lp?.resting && !store.get('appearance')?.lockStage && store.get('settings')?.bodyChangeVisible !== false;
+    const nextLabel = next == null ? HOME_GROWTH.topLook : restingLook ? LOOK.resting : HOME_GROWTH.nextLook(toNext);
     const stats = ctx.engine.displayStats(body);
     const parts = ctx.engine.statParts?.(body) ?? null;
     const toRegainTotal = parts ? labels.STAT_KEYS.reduce((sum, key) => sum + parts[key].toRegain, 0) : 0;

@@ -8,7 +8,8 @@ export function masteryAvg(body) {
 }
 export function stageOf(body) {
   const a = masteryAvg(body);
-  return 1 + STAGE_THRESHOLDS.filter(t => a >= t).length;
+  const stage = 1 + STAGE_THRESHOLDS.filter(t => a >= t).length;
+  return body?.stamped === false ? Math.min(stage, 1) : stage;   // 2단계부터는 10분 이상 달린 날이 있어야 한다(엔진 3.1)
 }
 export function nextThreshold(body) {
   const a = masteryAvg(body);

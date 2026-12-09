@@ -17,7 +17,7 @@ import * as engine from './engine/index.js';
 ## 0. 공통
 
 ```js
-engine.VERSION                 // 'runee-engine/2.9' — 결과 자료에 함께 저장한다
+engine.VERSION                 // 'runee-engine/3.1' — 결과 자료에 함께 저장한다
 engine.STAT_KEYS               // ['cardio', 'tempo', 'endurance', 'sprint', 'legs']
 engine.STAT_LABELS             // { cardio: '심폐력', tempo: '지속력', endurance: '지구력', sprint: '스퍼트', legs: '각력' }
 engine.STRATEGIES              // [{ id: 'front', label: '선행', hint: '...' }, { id: 'even', label: '균형', ... }, { id: 'closer', label: '추입', ... }]
@@ -62,7 +62,9 @@ engine.GEAR_CAP                // { total: 2, perStat: 1 } — 장비 보정 상
            dayCapHit: false, perMinute: [0.6, 0.6666666666666666, /* … */],
            battery: { before: 100, after: 58, fullMinutesLeft: 0, floor: 10, step: 3 } },
   rewards: { sweat: 19 },                                   // 땀방울. wallet에 더하는 것은 부른 쪽이 한다
-  stageUp: false,                                           // 이번 기록으로 외형 단계가 올랐는지
+  stageUp: false,                                           // 이번 기록으로 처음 보는 외형 단계에 올랐는지(3.0: 보이는 단계 기준)
+  stageBack: false,                                         // 쉬어서 내려갔던 모습으로 돌아왔는지(3.0, stageUp과 따로)
+  look: { from: 1, to: 2, built: 2 },                       // 보이는 단계 앞·뒤와 쌓은 단계(3.0)
   ladder: { cell: 10, promoted: true, leagueUp: false, opponentCell: 10 }   // 내 리그 칸(가장 높이 오른 칸), 이번 기록으로 칸·리그가 올랐는지, 오늘의 상대 칸
 }
 ```
@@ -140,9 +142,21 @@ const { notices, curve } = checkRun({ id, startedAt, durationSec, distanceM, rou
 
 ## 2. 외형과 능력치 — `stageOf`, `displayStats`
 
-### `engine.stageOf(body)` → `1 | 2 | 3 | 4 | 5`
+### `engine.stageOf(body)` → `1` ~ `9` (쌓은 단계)
 
-쌓은 기본기(`mastery`) 평균이 4·10·20·30에 닿을 때 단계가 오른다. 쌓은 기본기는 줄지 않으므로 오래 쉬어도 단계는 내려가지 않는다. 체형(`bodyType`)과 관계없이 같은 문턱이다.
+**3.0(2026-12-09 사용자 결정, `briefs/결정-2026-12-09-몸9단계.md`)부터 외형은 9단계다.** 쌓은 기본기(`mastery`) 평균이 `STAGE_THRESHOLDS` = 0.01·2·5·8·12·16·22·30에 닿을 때 단계가 오른다(`STAGE_COUNT` 9). 첫 문턱이 아주 작아서 **가입 뒤 처음 10분 이상 달린 날(도장 날, 하루 합계. 걷기·손 입력·가입 전 기록 제외)에 바로 2단계**가 된다. **3.1부터 2단계 이상은 도장 날이 하루라도 있어야 한다**(`body.stamped`, 2026-12-09 본기지 결정, 쉼·복귀와 같은 기준): 3분·9분 달리기는 기본기가 쌓여도 1단계에 머문다. `stamped`가 없는 예전 몸 자료는 막지 않는다. 옛 5단계 문턱(4·10·20·30)은 새 문턱의 3·5·7·9단계 자리보다 높거나 같아서, 판을 올려도 내려가는 사람이 없다. 쌓은 기본기는 줄지 않으므로 **쌓은 단계**는 내려가지 않는다. 체형(`bodyType`)과 관계없이 같은 문턱이다. `stageAt(평균)`, `stageFloor(단계)`(그 단계의 문턱)도 내보낸다.
+
+### 보이는 단계 — `body.visibleStage`, `visibleStageOf(body)`, `lookProgress(body)`, `runsToNextLook(before, after)` (3.0)
+
+화면 그림은 **보이는 단계**를 쓴다. `calculate`가 기록 전체를 다시 셈하면서 하루마다 따라간다(`body.lookAverage`, 보이는 쪽의 기본기 평균).
+
+- 평소에는 쌓은 기본기 평균을 그대로 따른다(보이는 단계 = 쌓은 단계).
+- **쉼(`LOOK_REST`)**: 마지막 도장 날(10분 이상 달린 날) 뒤 **28일(`graceDays`)은 그대로**, 그 뒤 **21일(`stepDays`)마다 한 단계씩** 내려간다(1단계 아래로는 내려가지 않는다). 쌓은 단계·능력치·리그는 이 규칙과 관계없다.
+- **복귀**: 내려간 뒤 처음 도장 날에 **바로 한 단계** 오르고(`stageBack`), 그 뒤로는 쌓은 평균에 닿을 때까지 **3배(`regain`)** 빠르게 따라간다.
+- `visibleStage = min(쌓은 단계, stageAt(lookAverage))`. 옛 몸 자료(칸 없음)는 `visibleStageOf`가 쌓은 단계로 읽는다.
+- `lookProgress(body)` → `{ stage, built, resting, rate, average, next, toNext, fraction }`: 보이는 단계, 쌓은 단계, 되찾는 중인지, 따라가는 빠르기(1 또는 3), 다음 모습까지 남은 평균과 몫. 성장 화면의 "다음 모습까지" 칸에 쓴다.
+- `runsToNextLook(before, after)` → 이번 달리기(`before`→`after`)와 같은 달리기를 몇 번 더 하면 다음 모습에 닿는지 어림(성장 곡선대로 경험치 공간에서 셈, 되찾는 중이면 3배). 모르면 `null`.
+- `applyRun().stageUp`은 **처음 보는 단계**에 올랐을 때만(`visibleStage`가 앞의 보이는 단계와 쌓은 단계 둘 다보다 높을 때), `stageBack`은 쉬어서 내려간 모습을 되찾을 때다. 둘은 함께 참이 되지 않는다.
 
 ### `engine.displayStats(body)` → `{ cardio, tempo, endurance, sprint, legs, average }`
 
@@ -150,7 +164,7 @@ const { notices, curve } = checkRun({ id, startedAt, durationSec, distanceM, rou
 
 ### `engine.stageProgress(body)` → `{ stage, average, next, toNext }`
 
-다음 단계 문턱까지 남은 쌓은 기본기 평균. 성장 화면의 막대에 쓴다(`next`가 `null`이면 마지막 단계).
+다음 **쌓은** 단계 문턱까지 남은 쌓은 기본기 평균(`next`가 `null`이면 9단계). 그림과 맞춰 보여 줄 때는 `lookProgress`를 쓴다.
 
 ### `engine.statParts(body)` → 능력치마다 `{ floor: 10, start, base, toRegain, form }`
 
@@ -350,7 +364,7 @@ node --test engine/test/
 node --input-type=module -e "import('./engine/index.js').then(e=>console.log(Object.keys(e)))"
 ```
 
-시험은 150개다(`engine/test/index.js`가 목록). 2.0의 기본기·폼·쉼 규칙은 `sim/a4/model.mjs`의 채택안과 `sim/a4/fixtures/growth-a4.json` 8사례 49시점에서 허용 오차 0.000000001로 대조한다(`node sim/a4/make-fixtures.mjs`로 다시 만든다). 파이썬 결과와의 대조도 남아 있다: 성장은 `sim/v05/fixtures/growth.json` 34건(경험치·알림은 그대로 대조하고, 능력치는 파이썬의 숙련·단련 값을 새 식으로 옮겨 대조), 대결은 `sim/v04/fixtures/battle.json` 18건. 대조 파일이 없으면 해당 시험을 건너뛴다. 브라우저에서는 프로젝트를 제공하는 웹 서버에서 `index.js`를 ES 모듈로 가져온다.
+시험은 187개다(`engine/test/index.js`가 목록). 2.0의 기본기·폼·쉼 규칙은 `sim/a4/model.mjs`의 채택안과 `sim/a4/fixtures/growth-a4.json` 8사례 49시점에서 허용 오차 0.000000001로 대조한다(`node sim/a4/make-fixtures.mjs`로 다시 만든다). 파이썬 결과와의 대조도 남아 있다: 성장은 `sim/v05/fixtures/growth.json` 34건(경험치·알림은 그대로 대조하고, 능력치는 파이썬의 숙련·단련 값을 새 식으로 옮겨 대조), 대결은 `sim/v04/fixtures/battle.json` 18건. 대조 파일이 없으면 해당 시험을 건너뛴다. 브라우저에서는 프로젝트를 제공하는 웹 서버에서 `index.js`를 ES 모듈로 가져온다.
 
 2.0부터 `rebuildBody`는 날마다 달리기 힘을 셈해 가장 높았던 힘과 오늘의 상대 칸을 구한다. 3년치 기록(468건)에 110~260ms다. `applyRun`은 기록 앞뒤로 두 번 셈한다. 느리면 앱에서 몸을 저장해 두고 기록이 바뀔 때만 다시 부른다.
 
@@ -377,6 +391,8 @@ node --input-type=module -e "import('./engine/index.js').then(e=>console.log(Obj
 | 2026-11-19 | 1.8 | 경주 해설 36개와 결과의 다음 한 수를 추가했다. 활동 기록에 표시된 걷기·달리기 종류를 성장에서 먼저 확인한다. |
 
 | 2026-11-20 | 2.0 | **A4 성장 모델.** 능력치 = 10 + 시작 몫 + 지금 기본기 + 폼. 기본기 곡선의 끝을 눕힘(35점 위, 최대 75). 쉼 규칙 "나"(28일 뒤부터 줄고 바닥 80%, 되찾기 3배). 컨디션을 없앰(늘 50). 달리기 힘과 리그 칸(`power`, `cellOf`, `leagueOf`, `ladderAt`, `cellRoster`, `pickLineup`, `cellStanding`), `statParts`, `battleWhatIf`, `applyRun().ladder`를 더함. 몸 자료의 판은 `runee-body/2`(칸 `base`, `start`, `power`, `peakPower`, `cell`이 늘었다). 옛 몸 자료는 `rebuildBody`로 다시 만든다. |
+| 2026-12-09 | 3.1 | **2단계(첫 변화)는 도장 날에만.** 가입 뒤 10분 이상 달린 날(하루 합계)이 하루라도 있어야 쌓은 단계가 2 이상이 된다(`body.stamped`, `stageOf`·`stageProgress`). 그 전까지는 기본기가 쌓여도 1단계. 쉼·복귀의 기준과 같다. 능력치·땀방울은 3.0과 같다. |
+| 2026-12-09 | 3.0 | **외형 9단계.** 문턱 `STAGE_THRESHOLDS` = 0.01·2·5·8·12·16·22·30(`STAGE_COUNT` 9), 가입 뒤 첫 달리기에 2단계. 보이는 단계(`visibleStage`, `lookAverage`): 28일 그대로, 21일마다 한 단계 내려감, 복귀 첫 도장 날 한 단계 + 3배로 되찾음(`LOOK_REST`). `applyRun`에 `stageBack`, `look`; `stageUp`은 처음 보는 단계만. `stageAt`, `stageFloor`, `visibleStageOf`, `lookProgress`, `runsToNextLook`을 내보낸다. 능력치·대결·리그·땀방울은 2.9와 같다. 파이썬 대조는 옛 문턱으로 단계를 다시 셈해 견준다. |
 | 2026-11-22 | 2.9 | **가입 전 기록은 기준으로만.** `options.profile.joinedAt` 앞에 시작한 달리기는 성장·땀방울·도장·선물·공식 판에서 빼고 강도와 알림의 기준으로만 쓴다. `baselineFrom`, `BASELINE`, 이유 코드 `before-join`, `capped.past`. `joinedAt`을 주지 않으면 2.8과 같다. 파이썬 대조판에는 넣지 않았다(대조 사례는 `joinedAt` 없이 돈다). |
 | 2026-11-21 | 2.8 | 내 기준 속도를 모르는 동안(10분 이상 기록이 셋 모이기 전)에는 시작 기준보다 느려도 보통 강도로 본다(사용자 결정). 느린 초보의 첫 세 번의 부하가 2.7의 두 배가 된다. 그 뒤와 빠른 기록은 같다. 파이썬 대조판도 같이 고쳤다. |
 | 2026-11-21 | 2.7 | **심박은 배분에만.** 인정 부하·땀방울 등 총량은 속도(시간·거리)로 본 강도로 정하고 `zones`는 다섯 능력치로 나누는 데만 쓴다(A4 결정 7). `zones`가 있는 기록의 부하가 2.6과 달라진다(속도와 심박이 같은 강도를 가리키면 같다). 파이썬 대조판 `sim/v05/rules.py`도 같이 고쳤다. |

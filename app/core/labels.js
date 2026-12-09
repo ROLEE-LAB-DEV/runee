@@ -9,7 +9,7 @@ import { SUMMIT, LEAGUE_NAMES as LEAGUES } from '../copy/terms.js';
 import { REST, GROWTH } from '../copy/ko.js';
 
 // 성장 5단계. 줄지 않는 "쌓은 기본기 평균"이 아래 값을 넘으면 오른다(계산용).
-export const STAGE_THRESHOLDS = [4, 10, 20, 30];
+export { THRESHOLDS as STAGE_THRESHOLDS } from './stage9.js';   // 외형 9단계 문턱(엔진 3.0과 같은 값)
 export const GEAR_SLOTS = ['shoes', 'top', 'accessory'];
 export const HISTORY_SLOTS = ['medal', 'tattoo', 'charm'];
 

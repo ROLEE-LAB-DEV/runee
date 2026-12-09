@@ -104,7 +104,9 @@ test('반영된 파일의 좌표와 딸린 자료를 지운 뒤 같은 능력치
   const rewards = Object.fromEntries(['gifts', 'inventory', 'wallet', 'badges'].map(key => [key, store.get(key)]));
   assert.equal(deleteRun(store, run.id, now), true);
   assert.deepEqual(store.get('runs'), [previous]);
-  for (const key of ['cards', 'certs', 'history']) assert.deepEqual(store.get(key), []);
+  for (const key of ['cards', 'certs']) assert.deepEqual(store.get(key), []);
+  // 지운 기록의 성장 줄은 빠지고 단계 오름(첫 달리기 2단계, 2026-12-09)만 날짜와 함께 남는다
+  assert.ok((store.get('history') ?? []).every(entry => !entry.runId && entry.stageUp && Object.keys(entry).sort().join() === 'at,stageUp'));
   assert.equal(store.get('app').lastRun, undefined);
   assert.deepEqual(Object.keys(store.get('runLooks')), [previous.id]);
   assert.deepEqual(Object.keys(store.get('scenes').byRun), [previous.id]);

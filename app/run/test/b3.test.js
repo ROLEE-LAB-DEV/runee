@@ -9,7 +9,8 @@ import { GRADES, STAGES } from '../../core/labels.js';
 test('이름 체계: 등급 표지와 단계 이름', () => {
   assert.deepEqual(GRADES, ['입문', '데일리', '템포', '레이스', '한정']);
   assert.equal(STAGES[0].name, '끈 묶은 러너');
-  assert.equal(STAGES[4].name, '어디든 러너');
+  assert.equal(STAGES.length, 9);   // 외형 9단계(2026-12-09): 옛 다섯 이름은 1·3·5·7·9단계에 그대로
+  assert.deepEqual([0, 2, 4, 6, 8].map(i => STAGES[i].name), ['끈 묶은 러너', '동네 한 바퀴 러너', '강변 단골 러너', '주말 대회 러너', '어디든 러너']);
 });
 
 test('설문 성향: 합 1, 각 칸 0.15~0.3, 모두 모르면 고른 배분', () => {

@@ -48,7 +48,7 @@ test('대결 상대 대체 그림은 앱 안 전신 그림을 가리킨다(앱 �
   assert.ok(!/art\/견본세트/.test(src));
   const people = [...src.matchAll(/const samples = \[([^\]]*)\]/g)][0][1].match(/'([^']+)'/g).map(s => s.slice(1, -1));
   assert.equal(people.length, 6);
-  for (const p of people) assert.ok(existsSync(join(APP, `assets/character/whole/${p}-3-stand-s.webp`)), p);
+  for (const p of people) assert.ok(existsSync(join(APP, `assets/character/whole/${p}-L4-stand-s.webp`)), p);
 });
 
 test('배지 보상 문구에 "(준비 중)"이 없다', () => {

@@ -14,7 +14,7 @@ import { assetUrl } from '../../character/asset-url.js';
 const PEOPLE = character.WHOLE_PEOPLE;
 const person = Object.keys(PEOPLE)[0];
 const baseCh = (extra = {}, stage = 1) => ({ look: { person }, bodyType: PEOPLE[person].bodyType, stage, ...extra });
-const idOf = (p, stage, pose) => `${p}-${stage}-${pose}`;
+const idOf = (p, stage, pose) => `${p}-L${stage}-${pose}`;   // 9단계 그림 이름(2026-12-09)
 const lab = [[70, 5, -3], [75, 5, -3], [20, 8, -20], [22, 9, -22], [74, 7, -1]];
 const fake = (ids, extra = {}) => ({
   JACKET_IDS: ids,
@@ -23,7 +23,7 @@ const fake = (ids, extra = {}) => ({
   JACKET_BIB: Object.fromEntries(ids.map(id => [id, [200, 500, 130]])),
   JACKET_GLASSES: {}, ...extra,
 });
-const allIds = () => Object.keys(PEOPLE).flatMap(p => [1, 2, 3, 4, 5].flatMap(s => ['stand', 'run'].map(pose => idOf(p, s, pose))));
+const allIds = () => Object.keys(PEOPLE).flatMap(p => [1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap(s => ['stand', 'run'].map(pose => idOf(p, s, pose))));
 
 test.afterEach(() => setJacketData({}));
 
@@ -130,9 +130,9 @@ test('장착·해제와 저장: outfit 값 하나로 입고 벗고, 저장했다
   assert.equal(worn.outfit, 'jacket');
   const r = character.resolve(worn, 'run');
   assert.equal(r.jacket, true);
-  assert.ok(r.src.endsWith(`${person}-3-run-jacket.webp`));
+  assert.ok(r.src.endsWith(`${person}-L3-run-jacket.webp`));
   store.set('appearance', { lockStage: 2, skin: { shoes: null, accessory: null } });
-  assert.ok(character.resolve(shownCharacter(store, store.get('character')), 'stand').src.endsWith(`${person}-2-stand-jacket.webp`));
+  assert.ok(character.resolve(shownCharacter(store, store.get('character')), 'stand').src.endsWith(`${person}-L2-stand-jacket.webp`));
   store.set('character', { ...store.get('character'), outfit: 'basic' });
   assert.equal(character.resolve(shownCharacter(store, store.get('character')), 'stand').jacket, false);
 });
@@ -140,17 +140,17 @@ test('장착·해제와 저장: outfit 값 하나로 입고 벗고, 저장했다
 test('상점 "내 러너로 보기": 재킷을 입힌 내 러너(서기·달리기)를 만든다', () => {
   setJacketData(fake(allIds()));
   const item = ITEMS.find(i => i.id === 'outfit-jacket');
-  const data = new Map([['character', baseCh({ outfit: 'basic' }, 4)]]);
+  const data = new Map([['character', baseCh({ outfit: 'basic' }, 6)]]);
   const ctx = { store: { get: (k, f = null) => data.get(k) ?? f }, shownCharacter: ch => ch };
   const look = dressed(ctx, item);
   assert.equal(look.outfit, 'jacket');
-  for (const pose of ['stand', 'run']) assert.ok(character.resolve(look, pose).src.includes(`-4-${pose}-jacket.webp`));
+  for (const pose of ['stand', 'run']) assert.ok(character.resolve(look, pose).src.includes(`-L6-${pose}-jacket.webp`));
 });
 
 test('재킷 그림 주소는 그림 주소 한 함수(assetUrl)를 거친다', () => {
   setJacketData(fake([idOf(person, 1, 'stand')]));
   const r = character.resolve(baseCh({ outfit: 'jacket' }), 'stand');
-  assert.equal(r.src, assetUrl(`whole/${person}-1-stand-jacket.webp`));
+  assert.equal(r.src, assetUrl(`whole/${person}-L1-stand-jacket.webp`));
   assert.ok(fileURLToPath(r.src).replace(/\\/g, '/').includes('/assets/character/whole/'));
 });
 

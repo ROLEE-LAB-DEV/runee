@@ -23,7 +23,7 @@ export function summarizeBatch(results, runs, { parts = null, checked = null, st
     sweat += result.sweat ?? 0;
     if (result.capped?.day || result.capped?.week || result.capped?.distance || result.curve?.dayCapHit) capped++;
     if (result.ladder?.leagueUp) leagueUp = true;
-    if (result.stageUp) stageUp = { from: stageUp?.from ?? result.stageUp.from, to: result.stageUp.to };
+    if (result.stageUp) stageUp = { from: stageUp?.from ?? result.stageUp.from, to: result.stageUp.to, ...((stageUp ? stageUp.back : true) && result.stageUp.back ? { back: true } : {}) };   // back: 모두 쉼에서 돌아온 오름일 때만
     newItems.push(...(result.newItems ?? []));
     collection.push(...(result.collection ?? []));
   }

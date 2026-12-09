@@ -59,7 +59,7 @@ import { FRAMES, MAP_THEMES, ownedSkinIds, resolveSkins, themeName, visibleSkins
 import { fixFutureSampleRun, isSampleRouteCandidate, loadSampleRoute, sampleStartMs } from './lib/sample-route.js';
 
 const samplesUrl = new URL('samples/', import.meta.url);
-const presetUrl = { href: assetUrl('whole/w-1-run.webp') };   // 캐릭터 그림을 못 받을 때 대신 쓰는 전신 그림(2026-11-23: 옛 preset/p01 대체)
+const presetUrl = { href: assetUrl('whole/w-L1-run.webp') };   // 캐릭터 그림을 못 받을 때 대신 쓰는 전신 그림(2026-11-23: 옛 preset/p01 대체)
 const maps = createMapStore({ baseUrl: new URL('mapdata/', import.meta.url).href });
 // 지도 출처는 지도마다 다르다(2026-11-29): 화면에 보이는 지도에 적힌 출처를 쓴다(mapdraw.js creditOf).
 // replaceChildren/append는 null·false를 글자로 찍어 버린다. 비어 있는 자리는 걸러서 넘긴다.
@@ -111,7 +111,7 @@ export function growthSummary(result, {
     .filter(reason => !exclusionLine || reason?.code !== 'check-record')
     .map(reason => typeof reason === 'string' ? reason : reasonText(reason)).filter(Boolean);
   const stage = bodyChangeVisible && result.stageUp?.to
-    ? GROWTH.stageUpCheer(result.stageUp.to) : '';
+    ? (result.stageUp.back ? GROWTH.stageBackCheer(result.stageUp.to) : GROWTH.stageUpCheer(result.stageUp.to)) : '';
   return { gains, reasons, ...feedback,
     notices: exclusionLine ? feedback.notices.filter(notice => notice.code !== 'check-record') : feedback.notices,
     capMessage: feedback.hasCap ? '' : growthCapMessage(result.capped ?? {}),
@@ -267,7 +267,7 @@ async function petFinale(ctx, who) {
 async function waitingRunner(ctx) {
   const character = ctx.store.get('character');
   if (!character) return null;
-  // "내 모습 고정"(2~5단계)이 대기 그림에도 반영되게 shownCharacter를 거친다(2026-11-23). 고정이 없고 몸 변화 표현을 끈 경우만 1단계 그림.
+  // "내 모습 고정"(2~9단계)이 대기 그림에도 반영되게 shownCharacter를 거친다(2026-11-23). 고정이 없고 몸 변화 표현을 끈 경우만 1단계 그림.
   const hiddenBody = ctx.store.get('settings')?.bodyChangeVisible === false && !ctx.store.get('appearance')?.lockStage;
   const shown = ctx.shownCharacter ? ctx.shownCharacter(character) : character;
   const runner = { ...shown, bodyChangeVisible: !hiddenBody };

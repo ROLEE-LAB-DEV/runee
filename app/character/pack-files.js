@@ -9,10 +9,10 @@
 import { KITS } from './jacket.js';
 
 export const KIT_NAMES = Object.keys(KITS);
-const KIT_RE = new RegExp(`^whole/(.+)-([1-5])-(stand|run)-(${KIT_NAMES.join('|')})(?:-(?:s|mask|cloth|zone|glasses))?\\.webp$`);
-const HEAD_RE = /^headwear\/(.+)-([1-5])-(stand|run)-([a-z0-9-]+)\.webp$/;
+const KIT_RE = new RegExp(`^whole/(.+)-([1-5]|L[1-9])-(stand|run)-(${KIT_NAMES.join('|')})(?:-(?:s|mask|cloth|zone|glasses))?\\.webp$`);
+const HEAD_RE = /^headwear\/(.+)-([1-5]|L[1-9])-(stand|run)-([a-z0-9-]+)\.webp$/;   // 단계 토막: 옛 1~5 또는 9단계 L1~L9(2026-12-09)
 
-/** 그림 경로(assets/character/ 아래, 예: 'whole/m-1-stand-race.webp') → 꾸러미 id 또는 null(앱 안 그림) */
+/** 그림 경로(assets/character/ 아래, 예: 'whole/m-L1-stand-race.webp') → 꾸러미 id 또는 null(앱 안 그림) */
 export function packOfFile(rel) {
   const path = String(rel || '').replace(/^\.?\//, '');
   let m = path.match(KIT_RE);

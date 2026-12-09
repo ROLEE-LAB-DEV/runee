@@ -129,8 +129,8 @@ async function installOne(id, m, progress) {
   // 2) 파일마다: 이미 받아 둔 것은 확인만, 없거나 틀리면 받기(두 번 더). 한 번에 PARALLEL장씩 함께 받는다
   //    (2026-11-29 실기기: 한 장씩 차례로는 40장 0.7MB에 39초. 폰과 주고받는 왕복이 느려서다)
   //    함께 받아도 약속은 같다: 모두 맞은 뒤에만 3)으로 가고, 하나라도 틀리면 멈추고 임시 폴더는 남긴다(이어 받기).
-  for (const f of list.files) {
-    if (!/^(whole|headwear)\/[a-z0-9.-]+\.webp$/.test(f.n) || packOfFile(f.n) !== id) throw fail('broken', 'file not in pack: ' + f.n);
+  for (const f of list.files) {   // 그림 이름의 단계 토막 L1~L9는 대문자(9단계 그림, 2026-12-09)
+    if (!/^(whole|headwear)\/[a-zA-Z0-9.-]+\.webp$/.test(f.n) || packOfFile(f.n) !== id) throw fail('broken', 'file not in pack: ' + f.n);
   }
   const check = async (p, f) => (await storage.has(p, f.b)) && (await storage.hashOf(p)) === f.h;
   const fetchOne = async f => {

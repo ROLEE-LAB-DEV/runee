@@ -17,7 +17,7 @@ const PEOPLE = character.WHOLE_PEOPLE;
 const person = Object.keys(PEOPLE)[0];
 const baseCh = (extra = {}, stage = 1) => ({ look: { person }, bodyType: PEOPLE[person].bodyType, stage, ...extra });
 // 2026-12-05: 옷 그림이 아직 없는 인물(kits: false)은 기본 옷으로 보여서 빼고 센다. 같은 날 저녁 새 18명의 옷 6벌을 넣어 지금은 32명 모두 센다
-const allIds = () => Object.keys(PEOPLE).filter(p => PEOPLE[p].kits !== false).flatMap(p => [1, 2, 3, 4, 5].flatMap(s => ['stand', 'run'].map(pose => `${p}-${s}-${pose}`)));
+const allIds = () => Object.keys(PEOPLE).filter(p => PEOPLE[p].kits !== false).flatMap(p => [1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap(s => ['stand', 'run'].map(pose => `${p}-L${s}-${pose}`)));
 const memory = (seed = {}) => {
   const data = new Map(Object.entries(seed));
   return { get: (k, f = null) => (data.has(k) ? structuredClone(data.get(k)) : f), has: k => data.has(k), set: (k, v) => data.set(k, structuredClone(v)) };
@@ -32,12 +32,12 @@ test('한 벌 옷 이름·그림 id 읽기: race·halfzip·jacket과 그 배색 
   assert.equal(kitOfOutfit('jacket-forest'), 'jacket');
   assert.equal(kitOfOutfit('basic'), null);
   assert.equal(kitOfOutfit('river-mint'), null);
-  assert.equal(kitOfId('x-3-run-race'), 'race');
-  assert.equal(kitOfId('x-3-run'), null);
+  assert.equal(kitOfId('x-L3-run-race'), 'race');
+  assert.equal(kitOfId('x-L3-run'), null);
   assert.ok(isKitBase('race') && isKitBase('halfzip') && isKitBase('jacket') && !isKitBase('jacket-forest'));
 });
 
-test('레이스 킷·하프집 그림 자료는 32명 × 5단계 × 서기·달리기 320개가 다 있고, 파일(본그림·지도 3장)도 다 있다(작은 그림은 2026-11-26에 뺐다)', () => {
+test('레이스 킷·하프집 그림 자료는 32명 × 9단계 × 서기·달리기 576개가 다 있고, 파일(본그림·지도 3장)도 다 있다(작은 그림은 2026-11-26에 뺐다)', () => {
   for (const kit of ['race', 'halfzip']) {
     const missing = [];
     for (const id of allIds()) {
@@ -50,13 +50,13 @@ test('레이스 킷·하프집 그림 자료는 32명 × 5단계 × 서기·달�
 
 test('레이스 킷·하프집을 입으면 <id>-race·-halfzip 그림과 지도를 쓰고, 그림이 없는 id는 기본 옷으로 돌아간다', () => {
   for (const [kit, outfit] of [['race', 'race'], ['halfzip', 'halfzip']]) {
-    const r = character.resolve(baseCh({ outfit }, 4), 'run');
+    const r = character.resolve(baseCh({ outfit }, 6), 'run');
     assert.equal(r.kit, kit);
     assert.equal(r.outfit, outfit);
-    assert.ok(r.src.endsWith(`${person}-4-run${KITS[kit].suffix}.webp`), r.src);
+    assert.ok(r.src.endsWith(`${person}-L6-run${KITS[kit].suffix}.webp`), r.src);
     assert.equal(r.srcSmall, r.src);   // 작은 그림 빼기(A9 5장)
-    assert.ok(r.baseSrc.endsWith(`${person}-4-run.webp`));
-    assert.equal(character.figureSrc(baseCh({ outfit }, 4), 'run'), r.src);
+    assert.ok(r.baseSrc.endsWith(`${person}-L6-run.webp`));
+    assert.equal(character.figureSrc(baseCh({ outfit }, 6), 'run'), r.src);
   }
   setRaceData({});   // 자료가 없으면 깨지지 않고 기본 옷
   const none = character.resolve(baseCh({ outfit: 'race' }, 4), 'stand');
@@ -64,20 +64,20 @@ test('레이스 킷·하프집을 입으면 <id>-race·-halfzip 그림과 지도
   assert.ok(!none.src.includes('-race'));
 });
 
-test('레이스 킷은 4단계에 처음 닿으면, 이미 4단계 이상이면 다음 실행 때 받는다(3단계 이하는 못 받는다). 팔지 않는다', async () => {
+test('레이스 킷은 7단계(옛 4단계)에 처음 닿으면, 이미 7단계 이상이면 다음 실행 때 받는다(6단계 이하는 못 받는다). 팔지 않는다', async () => {
   const mod = await import('../../character/whole-race.js'); setRaceData(mod);
   const item = ITEMS.find(i => i.id === 'outfit-race');
-  assert.equal(item.slot, 'outfit'); assert.equal(item.key, 'race'); assert.deepEqual(item.unlock, { stage: 4 });
+  assert.equal(item.slot, 'outfit'); assert.equal(item.key, 'race'); assert.deepEqual(item.unlock, { stage: 7 });
   assert.equal(item.source, 'milestone'); assert.ok(!item.price && !item.sweat);
   assert.ok(![...SHOP.money, ...SHOP.sweat].some(p => p.id === 'outfit-race'));
   assert.ok(!STARTER_IDS.includes('outfit-race'));
   const s3 = memory({ runs: [], inventory: [] });
-  assert.ok(!milestones.grant(s3, { stage: 3 }).includes('outfit-race'));
+  assert.ok(!milestones.grant(s3, { stage: 6 }).includes('outfit-race'));
   const s4 = memory({ runs: [], inventory: [] });
-  assert.ok(milestones.grant(s4, { stage: 4 }).includes('outfit-race'));
+  assert.ok(milestones.grant(s4, { stage: 7 }).includes('outfit-race'));
   const s5 = memory({ runs: [], inventory: [] });   // 이미 5단계인 기존 이용자: 다음 실행(settleOnStart)에서 같은 길로 받는다
-  assert.ok(milestones.grant(s5, { stage: 5 }).includes('outfit-race'));
-  assert.deepEqual(milestones.grant(s5, { stage: 5 }), []);   // 두 번 주지 않는다
+  assert.ok(milestones.grant(s5, { stage: 8 }).includes('outfit-race'));
+  assert.deepEqual(milestones.grant(s5, { stage: 8 }), []);   // 두 번 주지 않는다
 });
 
 test('넥워머 하프집은 첫 주간 목표를 채우면 받는다(끝난 주 정산·이번 주 채움 모두), 목표를 안 채웠으면 못 받는다. 팔지 않는다', () => {
@@ -121,19 +121,19 @@ test('담백한 선 틀 2종: 늘 쓸 수 있고(무료) 세 비율 모두 코�
   assert.equal(resolveSkins({ frame: 'frame-cloud' }, []).frame, 'none');   // 산 틀은 그대로 가져야 쓴다
 });
 
-test('용량 안 A: 한 벌 옷 그림 합계가 줄었다(세 벌 합쳐 약 80MB 안쪽), 지도는 5비트 값만 쓴다', () => {
+test('용량 안 A: 한 벌 옷 그림 합계가 줄었다(세 벌 합쳐 5단계 때 약 80MB, 9단계 그림 뒤 약 135MB 안쪽), 지도는 5비트 값만 쓴다', () => {
   let total = 0;
   for (const f of readdirSync(WHOLE)) if (/-(jacket|race|halfzip)(-s|-mask|-cloth|-zone|-glasses)?\.webp$/.test(f)) total += statSync(join(WHOLE, f)).size;
-  assert.ok(total < 85e6, `한 벌 옷 세 벌 ${(total / 1e6).toFixed(1)}MB`);
-  assert.ok(total > 40e6);   // 그림이 빠지지 않았다(2026-12-05 저녁: 새 18명 옷까지 다시 32명 몫)
+  assert.ok(total < 150e6, `한 벌 옷 세 벌 ${(total / 1e6).toFixed(1)}MB`);
+  assert.ok(total > 75e6);   // 그림이 빠지지 않았다(2026-12-05 저녁: 새 18명 옷까지 다시 32명 몫)
 });
 
-test('옷 6벌이 32명 × 1~5단계 × 서기·달리기 모두에 있다(2026-12-05 새 18명 옷 넣음): 빠진 인물 없음, 그림 파일·칠하기 값 있음', async () => {
+test('옷 6벌이 32명 × 1~9단계 × 서기·달리기 모두에 있다(2026-12-05 새 18명 옷 넣음): 빠진 인물 없음, 그림 파일·칠하기 값 있음', async () => {
   const { kitMissingPeople, kitReady } = await import('../../character/jacket.js');
   for (const kit of ['jacket', 'race', 'halfzip', 'winter-ivory', 'charcoal-sage', 'all-black']) {
     assert.deepEqual(kitMissingPeople(kit), [], kit);
     assert.equal(kitReady(kit), true, kit);
-    for (const p of Object.keys(character.WHOLE_PEOPLE)) for (const id of [`${p}-1-stand`, `${p}-5-run`]) {
+    for (const p of Object.keys(character.WHOLE_PEOPLE)) for (const id of [`${p}-L1-stand`, `${p}-L5-run`, `${p}-L9-run`]) {
       for (const x of ['', '-mask', '-cloth', '-zone']) assert.ok(existsSync(join(WHOLE, `${id}-${kit}${x}.webp`)), `${id}-${kit}${x}`);
     }
   }
@@ -145,13 +145,13 @@ test('문구: 한 벌 옷 이름·받는 법에 가리기·커버·보정·섹�
     assert.doesNotMatch(`${item.name} ${item.how}`, /가리|커버|보정|섹시|체형/);
   }
   const src = readFileSync(join(APP, 'core/catalog.js'), 'utf8');
-  assert.ok(src.includes('4단계에 처음 오르면') && src.includes('첫 주간 목표를 채우면'));
+  assert.ok(src.includes('7단계에 처음 오르면') && src.includes('첫 주간 목표를 채우면'));
 });
 
 test('아직 없는 아이템 안내(6차): 상점 상태(hidden·later)와 받는 법이 어긋나지 않는다', () => {
   const get = id => ITEMS.find(i => i.id === id);
   assert.equal(acquireOf(get('outfit-race')).kind, 'earn');
-  assert.equal(acquireOf(get('outfit-race')).how, '4단계에 처음 오르면 받아요');
+  assert.equal(acquireOf(get('outfit-race')).how, '7단계에 처음 오르면 받아요');
   assert.equal(acquireOf(get('outfit-halfzip')).how, '첫 주간 목표를 채우면 받아요');
   for (const id of ['outfit-cherry-pink', 'outfit-dawn-slate', 'outfit-forest']) assert.equal(acquireOf(get(id)).kind, 'event', id);   // 2026-12-08 행사 전용(A16): 선물함으로만, 가졌을 때만 보인다(secret)
   for (const id of ['outfit-river-mint', 'outfit-city-mono', 'outfit-maple', 'outfit-dawn']) assert.equal(acquireOf(get(id)).kind, 'shop', id);

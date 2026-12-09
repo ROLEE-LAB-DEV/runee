@@ -1,5 +1,5 @@
 // 친구 러너 사본과 둘만의 연습 전적 (2026-11-24 친선전 1차). 이 기기에만 저장한다(store 'friends'). 서버·계정 없음.
-//   모양: { list: [{ id, name, sum, kind, got, week, look, outfit, bodyType, stage, stats, gear }], record: { [id]: { win, loss, draw, last } } }
+//   모양: { list: [{ id, name, sum, kind, got, week, look, outfit, bodyType, stage(1~9), stats, gear }], record: { [id]: { win, loss, draw, last } } }
 export const MAX_FRIENDS = 10;
 export const MIN_AGE = 14;
 

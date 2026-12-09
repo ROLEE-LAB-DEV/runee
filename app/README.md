@@ -69,7 +69,7 @@ store.transaction(draft => { /* draft.get / draft.set */ }) // 동기 작업. �
   look: { hair: 'short-up', hairColor: 'black', face: 'f1', skin: 's2', eyewear: null, beard: null },
         // 선택지 목록은 캐릭터 방의 app/character/options.js가 정한다
   bodyType: 'round',          // 'round' / 'slim'. 처음 설정에서 그림을 보고 고른다(화면에 체형 이름은 붙이지 않는다)
-  stage: 1,                   // 외형 단계 1~5. 게임 방의 engine이 body에서 계산한다
+  stage: 1,                   // 보이는 외형 단계 1~9(2026-12-09). growthProfile.stageWithFloor가 body에서 정한다(아래 23절)
   outfit: 'basic',            // 입은 옷(겉모습)
   equipped: { shoes: null, top: null, accessory: null, medal: null, tattoo: null, charm: null, pet: null }
         // 아이템 id. 수치는 캐릭터 대결에서만 반영된다
@@ -79,11 +79,14 @@ store.transaction(draft => { /* draft.get / draft.set */ }) // 동기 작업. �
 
 // store 'body' — 달려서 키운 몸 (저장 형식 2판부터 엔진 2.x의 runee-body/2. 기록으로 다시 만든 값이라 직접 고치지 않는다)
 {
-  mastery:  {...},   // 쌓은 기본기. 줄지 않는다(외형 단계의 기준)
+  mastery:  {...},   // 쌓은 기본기. 줄지 않는다(쌓은 단계의 기준)
   base:     {...},   // 지금 기본기. 오래 쉬면 천천히 줄고 mastery의 80%에서 멈춘다
   training: {...},   // 폼. 최근 6주에 달린 양
   start:    {...},   // 처음 설정의 시작 몫(profile.growth.start와 같음)
-  stage: 1, power: 10, peakPower: 10, cell: 0, asOf: '2026-11-20', version: 'runee-body/2'
+  stage: 1,          // 쌓은 단계 1~9(엔진 3.x)
+  visibleStage: 1, lookAverage: 0,   // 보이는 단계와 그 진척(오래 쉬면 내려가고 다시 달리면 빨리 돌아온다, 엔진 3.0)
+  stamped: false,    // 가입 뒤 10분 이상 달린 날이 있었는가(2단계의 조건, 엔진 3.1)
+  power: 10, peakPower: 10, cell: 0, asOf: '2026-11-20', version: 'runee-body/2'
 }
 // 화면에 보이는 능력치 = engine.displayStats(body) = 10 + start + base + training. 컨디션은 없다(2판에서 저장하지 않음)
 
@@ -128,7 +131,7 @@ character.image(characterData, pose)      // Promise<HTMLImageElement 또는 캔
 ```js
 import * as engine from '../../engine/index.js';
 engine.applyRun(body, run, recentRuns)    // → { body, gains: {cardio: +0.5, ...}, reasons: [...], capped: {...} }
-engine.stageOf(body)                      // → 외형 단계 1~5
+engine.stageOf(body)                      // → 쌓은 단계 1~9 (보이는 단계는 engine.visibleStageOf·lookProgress, 23절)
 engine.displayStats(body)                 // → 화면에 보일 능력치
 engine.battle({ entrants, course, seed }) // → 캐릭터 대결의 결과와 관전용 자료
 engine.gearBonus(equippedItems)           // → 상한을 적용한 실제 보정
@@ -248,7 +251,7 @@ ui.curveFigure(curve?)                                        // 성장 곡선 �
 **새 store 키**
 | 키 | 모양 | 쓰는 곳 |
 |---|---|---|
-| `appearance` | `{ lockStage: null\|1~5, skin: { shoes, accessory } }` | 내 모습 고정(성장·설정), 신발·액세서리 겉모습(꾸미기). 1단계 고정은 `settings.bodyChangeVisible=false`와 맞춰 둔다. |
+| `appearance` | `{ lockStage: null\|1~9, skin: { shoes, accessory } }` | 내 모습 고정(성장·설정), 신발·액세서리 겉모습(꾸미기). 1단계 고정은 `settings.bodyChangeVisible=false`와 맞춰 둔다. |
 | `badges` | `{ earned: { <id>: { at } }, revealed: [id] }` | 배지 보드. 한 번 받으면 남는다. |
 | `contestLog` | 판마다 한 줄(B3 4-6 모양, `raceId`가 같으면 한 번만) | `contestLog.sync`가 `battles`의 출전 장비를 옮긴다. 출전한 때 저장한 장비는 `gearCapturedAtEntry: true`, 알 수 없는 옛 장비는 `gearSummary: null`로 남긴다. |
 | `pets` | 기존 `{current, since, history}` + `kind, name, role('pace'\|'cheer'\|'hill'), roleChangedAt, companionSince, togetherSweat, companionWeekSweat` | 펫을 만난 주(한국 시간 월요일 기준)의 동행 몫은 `companionWeekSweat`에 저장한다. 그 주 전체 땀방울을 인정 부하 비율로 나눠 동행 몫을 다시 계산한다. |
@@ -320,7 +323,7 @@ character.render(el, ch, { pose, size, petStage, petWear })
 - **몸은 늘 기록으로 다시 만든다.** 앱을 열 때·처음 설정을 마칠 때 `refreshBody`(`ctx.refreshBody()`), 기록 하나를 반영할 때 `ctx.applyRun`(성장 반영을 한 번에 저장하는 방식은 그대로). 엔진에 넘기는 옵션은 `ctx.engineOptions(now?)` = `{ now?, profile? }`. 저장하는 몸에서는 `condition`을 뺀다(`growthProfile.cleanBody`).
 - **`profile`에 더한 칸**: `growth: { start }` — 설문 성향 `onboarding.lean`으로 A4 5장의 식(합 5점, 0.1점 단위, 남은 몫은 lean이 큰 칸부터)대로 나눈 시작 몫. `core/growth-profile.js`의 `startStats`. **설문 답(`onboarding`)이 없는 사람도 고른 몫(다섯 칸 각 1점)을 받는다(본기지 결정 11-20, A4 "모두에게 5점").** 엔진에는 늘 `profile`을 넘긴다. `joinedAt` — 가입일(ISO). 새 사람은 처음 설정을 마친 때, 옛 사람은 `starterGrant.at` → `onboarding.completedAt` → 옮긴 때. (13절 표의 "성장 계산에는 쓰지 않는다"는 이 절이 대신한다.)
 - **새 store 키 `gifts`** — 완주 선물 원장 `{ since, entries: [{ kind: 'daily'|'weekly', key: 'YYYY-MM-DD', items, pity, version, openedAt }] }`. `entries`는 같은 `kind + key`는 한 번만, 잠근 순서(날짜 순서로 연다)대로. **`since` = 선물 기능이 이 앱에서 처음 생긴 때(원장을 처음 만든 때). 선물은 가입일과 `since` 가운데 늦은 날부터 준다. 가입일이 더 이르더라도 그 앞의 지난 달린 날을 몰아 주지 않는다(본기지 결정 11-20).** 앱을 열 때 `ensureSince`가 없으면 지금으로 적는다(옛 목록 모양도 이때 바꾼다). 도우미 `core/gifts.js`(`ctx.gifts`): `normalize`(목록만 꺼냄)·`has`·`add(ledger, gift, openedAt)`(순수)·`lock(store|draft, gift)`·`read`·`readSince`·`ensureSince`·`startAt(joinedAt, since)`·`lastPity`(다음 `rollGift`에 넘길 값, 없으면 `null` → `engine.newGiftPity()`)·`pendingKeys(days, ledger, startAt(...), kind)`(시작 날짜 그날 포함 뒤이면서 원장에 없는 날짜를 날짜 순서로)·`dayKey`(한국 날짜). 언제 굴리고 무엇을 보여 줄지는 라 묶음.
-- **외형 단계는 내려가지 않는다(본기지 결정 11-20).** 옮기기 때 옛 `character.stage`가 새로 센 단계보다 높으면 `character.stageFloor`에 남기고, 보일 단계는 `growthProfile.stageWithFloor(engine, body, character)` = 둘 가운데 높은 쪽이다(`ctx.stageNow()`, `ctx.applyRun`, 앱을 열 때 모두 이것). "내 모습 고정"(`appearance.lockStage`)과는 따로다. **단계를 쓰는 화면은 `engine.stageOf(body)` 대신 `character.stage` 또는 `ctx.stageNow()`를 쓴다.**
+- **외형 단계는 내려가지 않는다(본기지 결정 11-20). [2026-12-09부터 23절이 대신한다: 쌓은 단계는 그대로, 보이는 단계는 오래 쉬면 내려간다]** 옮기기 때 옛 `character.stage`가 새로 센 단계보다 높으면 `character.stageFloor`에 남기고, 보일 단계는 `growthProfile.stageWithFloor(engine, body, character)` = 둘 가운데 높은 쪽이다(`ctx.stageNow()`, `ctx.applyRun`, 앱을 열 때 모두 이것). "내 모습 고정"(`appearance.lockStage`)과는 따로다. **단계를 쓰는 화면은 `engine.stageOf(body)` 대신 `character.stage` 또는 `ctx.stageNow()`를 쓴다.**
 - 견본(`core/sample.js`)의 기록에는 `recordingMethod`를 붙이지 않는다(`'manual'`이면 성장 0). 견본 'active'는 설문 성향(천천히 오래·숨이 먼저 참)의 시작 몫과 가장 오래된 견본 기록 날의 가입일을 가진다.
 - 시험: `app/core/test/store-v2.test.js`(시작 몫, 옮기기 셋, 옮긴 뒤 반영, 원장 둘, 견본, 기록 판정).
 - **기록 판정** `core/run-eligibility.js` `isRecordedRun`: 손 입력(`source`·`recordingMethod` `'manual'`)과 `activity` `'walk'`·`'other'`를 뺀다. 값이 없는 옛 기록은 달리기(엔진 2.2 판정과 같음, 마 묶음 제안 반영).
@@ -374,3 +377,19 @@ character.render(el, ch, { pose, size, petStage, petWear })
 - **옛 자료**: 지난 기록이 성장에 들어가 있던 자료는 앱을 열 때(`rebuildStoredBody`) 바로잡힌다. 이미 받은 땀방울·선물은 되돌리지 않는다.
 - **출처 이름**: `mobile/patches/HealthManager.kt`가 운동 기록의 `sourceId`(기록한 앱의 패키지 이름)·`sourceName`(그 앱의 이름, 못 찾으면 패키지 이름)·`device`(기기 이름)를 따로 싣는다. 앱의 기록에도 `sourceId`·`device`가 들어간다. 앱 코드에는 다른 회사의 앱 이름 표를 두지 않는다(문구 검사).
 - 시험: `core/test/past-runs.test.js`, `engine/test/joined.test.js`, `tools/smoke/flow-native.mjs`(처음 설정에서 읽은 기록이 기준으로만 들어오는지 → 가입 두 달 뒤를 흉내 내 한 장 요약).
+
+## 23. 외형 9단계 — 보이는 단계·쌓은 단계 (2026-12-09, 개발 방)
+
+결정 [`briefs/결정-2026-12-09-몸9단계.md`](../briefs/결정-2026-12-09-몸9단계.md), 결과 [`briefs/개발-몸9단계-결과.md`](../briefs/개발-몸9단계-결과.md). 엔진 쪽 식은 [`engine/README.md`](../engine/README.md) 2절.
+
+- **단계는 1~9다.** 문턱(쌓은 기본기 평균) 0.01·2·5·8·12·16·22·30. 가입 뒤 처음 10분 이상 달린 날 바로 2단계, 그 전에는 기본기가 쌓여도 1단계(엔진 3.1 `body.stamped`). 이름 9개는 `copy/terms.js` `STAGES`.
+- **두 가지 단계**
+  - **쌓은 단계** `engine.stageOf(body)` · `growthProfile.builtStageWithFloor`: 줄지 않는다. 기념품·배지(레이스 킷 7단계, 레이스 기념 패치 9단계)의 기준.
+  - **보이는 단계** `body.visibleStage` · `growthProfile.stageWithFloor` = `character.stage`: 그림과 이름에 쓴다. 마지막 10분 이상 달린 날 뒤 28일은 그대로, 그 뒤 21일마다 한 단계 내려가고, 다시 달린 날 바로 한 단계 + 3배 빠르게 되찾는다. 내려갔다는 알림·빨간 표시는 없다(쉬는 동안 "쉬는 중이에요. 다시 달리면 빨리 돌아와요" 한 줄).
+  - `ctx.applyRun` 결과의 `stageUp`은 `{ from, to, first? }`(처음 보는 단계) 또는 `{ from, to, back: true }`(쉬었다 되찾음), `look`은 다음 모습까지 `{ stage, next, toNext, fraction, resting, rate, runs }`(`growthProfile.lookNext`).
+- **`core/stage9.js`**: 단계 수·문턱, 옛 5단계 값 옮기기 표. 저장 3판(`migrate.js` `STORE_VERSION` 3)에서 `character.stage`·`stageFloor`·지난 `history`의 단계 오름은 `STAGE_FROM_OLD`(1·3·5·7·9)로, 내 모습 고정 `lockStage`·친구 사본은 그림이 가장 닮은 `LOOK_FROM_OLD`(1·2·4·6·9)로 옮긴다. 내려가는 사람은 없다.
+- **`character/stage-art.js`**: 단계 → 그림 이름 토막. `ART_LEVELS = 9`이면 `L1`~`L9`(그림 이름 `<인물>-L<n>-<자세>[-옷][-mask|-cloth|-zone|-s|-glasses].webp`, 자료 `whole-*.js`의 키도 같은 꼴). 그림 방의 9단계 그림(`art/몸9단계/out`)을 넣었다. 그림 이름을 코드에 직접 쓰지 말고 `wholeId`·`wholeSrc`·`artToken`을 거친다.
+- **달리기 컷**: 사이 단계 L2~L8의 반대 걸음 컷(run2)은 계산 그림에 팔 잔상이 있어 `character/run-cuts.js` `RUN2_OFF`로 뺀다(첫·가운데 컷으로만 달린다). L1·L9는 원본이라 쓴다. 달리기 화면·인증 카드·영상·대결 화면 모두 이 목록을 거친다.
+- **친구 코드**: `g`(옛 판이 읽는 그림 1~5)와 `l`(9단계)을 함께 싣는다. 읽을 때 `l`이 먼저.
+- **화면**: 첫 2단계는 결과 창에 "처음 ↔ 지금" 겹쳐 밀기 비교(`run/lib/look-compare.js`)와 다음 모습 미리보기·"오늘 같은 달리기로 약 N번". 10분이 안 된 첫 달리기는 "10분 넘게 달린 날, 처음으로 모습이 바뀌어요" 한 줄(`firstLookLine`). 성장 화면에 "다음 모습까지" 칸.
+- 시험: `app/core/test/body9.test.js`, `run-motion.test.js`(run2 규칙), 엔진 `engine/test/body9.test.js`. 화면 확인 `node tools/smoke/body9.mjs`, 컷 모음 `node tools/smoke/body9-cuts.mjs`.

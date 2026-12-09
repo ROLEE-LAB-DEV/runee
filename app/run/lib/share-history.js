@@ -5,7 +5,7 @@ import { isAppliedRun, isPastRun, isSampleRun } from '../../core/run-eligibility
 import { weeklyStreak } from '../../../engine/lib/growth.js';
 import { countsForShare, orderedShareRuns } from './share-rules.js';
 
-const isStage = value => Number.isInteger(value) && value >= 1 && value <= 5;
+const isStage = value => Number.isInteger(value) && value >= 1 && value <= 9;   // 외형 9단계(2026-12-09)
 const timeOf = run => Date.parse(run?.startedAt);
 const weekOf = run => kstMonday(recordDay(run));
 const offsetOf = run => (recordClock(run.startedAt, run.utcOffsetMinutes) - timeOf(run)) / 60000;
@@ -50,7 +50,8 @@ export function snapshotLook(store, who) {
 
 function stageOf(run, saved, history) {
   const reached = history.filter(event => isPromotionFor(event, run) || Date.parse(event.at) < timeOf(run));
-  if (reached.length) return Math.max(...reached.map(event => event.stageUp.to));
+  // 가장 늦은 오름의 단계(2026-12-09: 오래 쉬면 보이는 단계가 내려갔다가 다시 오르므로 가장 높은 값이 아니라 마지막 값)
+  if (reached.length) return reached.at(-1).stageUp.to;
   return history[0]?.stageUp.from ?? saved?.stage ?? 1;
 }
 

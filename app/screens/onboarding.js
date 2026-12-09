@@ -360,7 +360,7 @@ export function mount(container, ctx) {
       examples.hidden = !bodyChosen;
       if (!bodyChosen) return;
       const start = { ...draft, stage: 1 };
-      const grown = { ...draft, stage: 5 };
+      const grown = { ...draft, stage: 9 };   // 가장 높은 단계(외형 9단계)
       const levels = shownStage(start) === shownStage(grown) ? [start] : [start, grown];
       examples.replaceChildren();
       for (const data of levels) {

@@ -1,12 +1,14 @@
 // 저장 형식 옮기기(개발 5차 가, 2026-11-20). store 'app'.storeVersion 이 저장 형식의 버전이다.
 //   1(또는 없음): 엔진 1.x의 몸(mastery·training·condition)을 저장하던 판
 //   2: 엔진 2.x — 몸은 기록으로 다시 만들고(runee-body/2), 컨디션 없음, profile.growth.start·profile.joinedAt, store 'gifts' 원장
+//   3: 외형 9단계(엔진 3.0, 2026-12-09) — character.stage·stageFloor, appearance.lockStage, friends.list[].stage, history[].stageUp 을 1~9로 옮긴다
 // 옮기기는 진짜 계산 모듈(engine/)이 있을 때만 한다. 임시 계산만 있으면 옛 자료를 그대로 두고 다음에 연다.
 import { withGrowthStart, rebuildFromRuns, runHistoryForGrowth, stageWithFloor } from './growth-profile.js';
 import * as gifts from './gifts.js';
 import { markPastRuns } from './past-runs.js';
+import { lookFromOld, stageFromOld } from './stage9.js';
 
-export const STORE_VERSION = 2;
+export const STORE_VERSION = 3;
 
 export const versionOf = store => Number(store.get('app')?.storeVersion) || 1;
 
@@ -29,24 +31,52 @@ export function migrate(store, engine, { now = new Date() } = {}) {
 /** 이미 시작한 transaction 안에서 옛 자료를 옮긴다. */
 export function migrateDraft(draft, engine, now) {
   const app = draft.get('app');
+  const from = Number(app.storeVersion) || 1;
   let profile = draft.get('profile');
-  if (profile || app.onboarded) {
+  if (from < 2 && (profile || app.onboarded)) {
     profile = withGrowthStart(profile || {});
     if (!profile.joinedAt) profile = { ...profile, joinedAt: guessJoinedAt(profile, now) };
     draft.set('profile', profile);
   }
-  gifts.ensureSince(draft, now); // 선물은 이 앱에서 원장을 처음 만든 날부터
-  markPastRuns(draft); // 가입 전 기록은 기준으로만(2026-11-22)
+  if (from < 2) {
+    gifts.ensureSince(draft, now); // 선물은 이 앱에서 원장을 처음 만든 날부터
+    markPastRuns(draft); // 가입 전 기록은 기준으로만(2026-11-22)
+  }
   // 저장된 옛 몸은 버리고, 반영한 기록으로 처음부터 다시 만든다.
   const body = rebuildFromRuns(engine, runHistoryForGrowth(draft), profile, now);
   draft.set('body', body);
   const ch = draft.get('character');
   if (ch && engine.stageOf) {
-    // 옛 단계가 새로 센 단계보다 높으면 바닥으로 지킨다(외형은 내려가지 않는다)
-    const old = Number.isInteger(ch.stage) ? Math.min(5, Math.max(1, ch.stage)) : 1;
-    const next = { ...ch, ...(old > engine.stageOf(body) ? { stageFloor: Math.max(old, ch.stageFloor || 1) } : {}) };
+    // 저장된 단계·바닥이 옛 5단계 값이면(3판 전) 같은 문턱의 9단계 값으로 옮긴다(4 → 3단계, 10 → 5단계, 20 → 7단계, 30 → 9단계).
+    // 새로 센 단계보다 높으면 바닥으로 지킨다. 9단계 문턱이 옛 문턱보다 낮거나 같아 옮긴 뒤 단계가 내려가는 사람은 없다.
+    const scale = from < 3 ? stageFromOld : (n => n);
+    const old = Number.isInteger(ch.stage) ? scale(ch.stage) : 1;
+    const floor = Math.max(old, Number.isInteger(ch.stageFloor) ? scale(ch.stageFloor) : 1);
+    const { stageFloor: _old, ...rest } = ch;
+    const next = { ...rest, ...(floor > engine.stageOf(body) ? { stageFloor: floor } : {}) };
     draft.set('character', { ...next, stage: stageWithFloor(engine, body, next) });
   }
+  if (from < 3) migrateStages9(draft);
   draft.set('app', { ...app, storeVersion: STORE_VERSION });
   return true;
+}
+
+/**
+ * 3판(외형 9단계): 옛 1~5 값을 9단계 값으로 옮긴다. character.stage·stageFloor 는 migrateDraft 가 한다.
+ *   appearance.lockStage(내 모습 고정): 옛 그림과 가장 닮은 새 그림(1→1, 2→2, 3→4, 4→6, 5→9).
+ *   friends.list[].stage(받은 친구 코드의 겉모습): 같은 규칙. 친구 코드는 그림 칸(g)을 옛 값으로 주고받는다(runner-code.js).
+ *   history[].stageUp: 단계 오름 기록은 같은 문턱의 새 단계로(2→3, 3→5, 4→7, 5→9). 오른 순서는 그대로다.
+ */
+export function migrateStages9(draft) {
+  const look = draft.get('appearance');
+  if (look && Number.isInteger(look.lockStage)) draft.set('appearance', { ...look, lockStage: lookFromOld(look.lockStage) });
+  const friends = draft.get('friends');
+  if (friends && Array.isArray(friends.list)) {
+    draft.set('friends', { ...friends, list: friends.list.map(item => item && Number.isInteger(item.stage) ? { ...item, stage: lookFromOld(item.stage) } : item) });
+  }
+  const history = draft.get('history');
+  if (Array.isArray(history) && history.some(entry => entry?.stageUp)) {
+    draft.set('history', history.map(entry => entry?.stageUp && Number.isInteger(entry.stageUp.from) && Number.isInteger(entry.stageUp.to)
+      ? { ...entry, stageUp: { ...entry.stageUp, from: stageFromOld(entry.stageUp.from), to: stageFromOld(entry.stageUp.to) } } : entry));
+  }
 }

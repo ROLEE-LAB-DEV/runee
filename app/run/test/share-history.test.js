@@ -36,7 +36,7 @@ test('옛 달리기는 현재 코디의 단계만 바꾸고 네 시작 조합의
       assert.equal(entry.look.bodyType, bodyType);
       assert.equal(entry.look.stage, stage);
       const src = figureSrc(entry.look, 'run');
-      assert(src.endsWith(`/${state.character.look.person}-${stage}-run.webp`));
+      assert(src.endsWith(`/${state.character.look.person}-L${stage}-run.webp`));
       assert.equal(readFileSync(new URL(src)).toString('ascii', 8, 12), 'WEBP');
     }
     assert.equal(state.character.stage, 3);
@@ -49,7 +49,7 @@ test('내 모습 고정 중에도 쌓인 기록을 열고 고정한 그림을 �
   const fixed = stackForRun(locked, state.runs.at(-1));
   assert.deepEqual([fixed.stage, fixed.current.look.stage], [3, 2]);
   state.runLooks[state.runs.at(-1).id].look.bodyChangeVisible = false;
-  assert(figureSrc(stackForRun(locked, state.runs.at(-1)).current.look, 'run').endsWith('-2-run.webp'));
+  assert(figureSrc(stackForRun(locked, state.runs.at(-1)).current.look, 'run').endsWith('-L2-run.webp'));
   const legacy = storeOf({ ...state, settings: { bodyChangeVisible: false } });
   assert.equal(stackForRun(legacy, state.runs.at(-1)).current.look.stage, 1);
   const run = state.runs.find(run => run.id === state.history[1].runId);
