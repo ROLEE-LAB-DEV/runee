@@ -12,6 +12,7 @@ import { reasonText } from '../copy/engine-text.js';
 import { competition as copy } from '../copy/competition.js';
 import { comparisonRuns } from '../game/lib/data.js';
 import { formatTime } from '../game/lib/ui.js';
+import { TESTER_EDITION } from '../core/tester-edition.js';
 
 const HISTORY_PAGE_SIZE = 20;
 export function mount(container, ctx) {
@@ -414,7 +415,7 @@ export function mount(container, ctx) {
             e.result?.rival?.name ? h('span', { class: 'rn-item__sub' }, copy.rivalResult(e.result.rival)) : null,
             e.result?.timeSec != null ? h('span', { class: 'rn-item__sub rn-num' }, formatTime(e.result.timeSec, true)) : null),
           h('span', { class: 'rn-item__end rn-num' }, ctx.contestLog.rankText(e)))))) : null,
-      h('p', { class: 'rn-sub' }, '리그·컵 메달은 준비 중이에요.'));
+      TESTER_EDITION ? h('p', { class: 'rn-sub' }, '리그·컵 메달은 준비 중이에요.') : null);   // 정식 판은 열 수 없는 것을 알리지 않는다
     // 첫 시험 기념(core/tester.js): 받은 사람에게만. 능력치 없음, 배지 개수에 세지 않는다
     let testerSection = null;
     if (tester.hasPatch(store)) {

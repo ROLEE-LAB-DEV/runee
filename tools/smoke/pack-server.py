@@ -71,6 +71,8 @@ class Handler(SimpleHTTPRequestHandler):
         except ValueError:
             return self.reply(403)
         if not os.path.isfile(p):
+            if path == '/packs/maps.json':   # 지역 지도 판 목록(2026-12-09 앱이 묻는다): 점검용 저장소에는 지도 묶음이 없으니 빈 목록으로 답해 실패한 요청으로 세지 않게 한다
+                return self.reply(200, b'{"format": 1, "regions": {}}', 'application/json')
             return self.reply(204 if path.startswith('/__fakefs/') else 404)
         kind = 'image/webp' if p.endswith('.webp') else 'application/json' if p.endswith('.json') else 'application/octet-stream'
         with open(p, 'rb') as f:

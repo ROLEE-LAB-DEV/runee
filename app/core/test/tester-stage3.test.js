@@ -55,7 +55,7 @@ test('준비 중인 대회는 접힌 목록의 안내를 열 수 있고 참가 �
   const contests = screen('contests');
   assert.match(contests, /class: 'rn-card rn-card--flat rn-contests__record-later'/);
   assert.match(contests, /h\('div', \{ class: 'rn-contests__preview' \}, h\('div', \{ class: 'rn-item' \}, content\), guide\)/);
-  assert.match(contests, /h\('p', \{ class: 'rn-sub' \}, contest.status === 'later' \? '열릴 예정' : '신청 준비 중'\)/);
+  assert.match(contests, /h\('p', \{ class: 'rn-sub' \}, contest.status === 'later' \? '열릴 예정' : COMPETITION.recordPending\)/);
   assert.match(contests, /button\(COMPETITION.viewBattle, \(\) => goToBattle\(daily.id\)/);
 });
 

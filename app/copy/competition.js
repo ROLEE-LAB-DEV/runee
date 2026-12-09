@@ -1,5 +1,8 @@
 export const competition = {
   viewBattle: '대결 보기',
+  battlesLater: '리그·컵 대결은 다음 업데이트에서 열려요.',
+  recordsLater: '기록 대회 신청은 다음 업데이트에서 열려요.',
+  recordPending: '신청은 다음 업데이트에서 열려요.',
   viewGuide: '안내 보기',
   viewContestGuide: name => `${name} 안내 보기`,
   standing: ({ ahead, of }) => `예상 기록이 같은 리그 ${of}명 중 ${ahead}명보다 빨라요.`,

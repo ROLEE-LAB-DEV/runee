@@ -1,3 +1,4 @@
+import { TESTER_EDITION } from '../../core/tester-edition.js';
 export function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(attrs)) {
@@ -24,7 +25,7 @@ export const runnerName = (name) => name.replace(/^연습\s+/, '');
 export const closeButton = (click) => button(icon('close'), click, 'rn-btn--icon rn-btn--glass', {
   'aria-label': '닫고 출전 화면으로',
 });
-export const localNotice = () => hint('공식 결과는 이 기기에만 저장돼요. 온라인 대결은 준비 중이에요.');
+export const localNotice = () => hint(TESTER_EDITION ? '공식 결과는 이 기기에만 저장돼요. 온라인 대결은 준비 중이에요.' : '공식 결과는 이 기기에만 저장돼요.');
 
 export function formatTime(seconds, precise = false) {
   const scale = precise ? 100 : 1;

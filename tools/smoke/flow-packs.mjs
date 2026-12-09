@@ -28,6 +28,7 @@ export async function flowPacks(page, url, step, { packBase, fsBase, notes = [],
   const reload = async () => {
     await page.send('Page.reload', { ignoreCache: true });
     await wait(`Boolean(window.runee?.ctx && document.querySelector('#screen .rn-mount > *'))`, '앱 다시 열기', 20_000);
+    await page.eval('performance.setResourceTimingBufferSize(4000)');   // 앱이 파일 150여 개를 불러와 기본 칸(250)이 꽉 차면 받은 옷 그림 읽기가 기록에서 빠진다(2026-12-09)
   };
   const calls = async (plugin, method) => (await readCalls(page)).filter(c => c.plugin === plugin && (!method || c.method === method));
   // 내 가방에서 그 옷 줄을 눌러 입는다(입을 때 그림이 없으면 받기 창이 뜬다)

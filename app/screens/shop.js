@@ -5,6 +5,7 @@ import { PAID_SHOP_OPEN } from '../core/release.js';
 import { outfitCards } from './outfit-cards.js';
 import { noteSetTap, noteSweatBuy, noteWishSeen, setWish, wished, WISH_IDS } from '../core/trial-stats.js';
 import { WISH } from '../copy/tester.js';
+import { TESTER_EDITION } from '../core/tester-edition.js';
 export function mount(container, ctx) {
   const { catalog, labels, store, toast, ui, wallet } = ctx;
   const { badge, button, card, h, icon, info, INFO, itemImg, loadCss, sheet, soon } = ui;
@@ -178,7 +179,7 @@ export function mount(container, ctx) {
       priceLine(product),
       owned || product.later ? h('div', { class: 'rn-shop__badges' },
         owned ? badge('가지고 있어요', 'accent') : null,
-        product.later && !owned ? soon() : null) : null,
+        product.later && !owned ? soon(LOOK.shape.soon) : null) : null,   // 접힌 "곧 열려요" 칸 안이라 같은 말로 맞춘다(2026-12-09)
       h('div', { class: 'rn-shop__product-action' },
         SKIN_KIND(product.id) ? button('미리보기', () => previewSkin(product, owned), 'ghost block') : null,
         isWearable(item) ? button(LOOK.previewButton, () => {
@@ -296,8 +297,8 @@ export function mount(container, ctx) {
     h('details', { class: 'rn-card rn-card--flat rn-shop__later' },
       h('summary', {}, '곧 열려요'),
       h('div', { class: 'rn-stack' }, laterOutfits.el, laterGrid,
-        h('ul', { class: 'rn-list rn-shop__list' }, later.filter(name => !(name === '펫 러닝 조끼' && features.petsPhase2(store))).map(name =>
-          h('li', { class: 'rn-item' }, h('span', { class: 'rn-item__title' }, name)))))));
+        TESTER_EDITION ? h('ul', { class: 'rn-list rn-shop__list' }, later.filter(name => !(name === '펫 러닝 조끼' && features.petsPhase2(store))).map(name =>
+          h('li', { class: 'rn-item' }, h('span', { class: 'rn-item__title' }, name)))) : null)));
 
   updateBalance();
   updateProducts();

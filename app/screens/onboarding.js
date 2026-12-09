@@ -16,6 +16,7 @@ import { look as LOOK } from '../copy/look.js';
 import { INTRO_SKIP } from '../copy/ko.js';
 import { characterSetup as COPY } from '../copy/onboarding.js';
 import { FEED } from '../copy/inbox.js';
+import { TESTER_EDITION } from '../core/tester-edition.js';
 import * as eventFeed from '../core/event-feed.js';
 
 // 처음 설정의 몸 모양 고르기는 "러너 고르기"다(2026-11-23 방향 점검): 전신 그림이 있는 32명(헤어 × 몸 모양 × 시작 체형)을 완성 그림으로 보고 고른다.
@@ -392,7 +393,7 @@ export function mount(container, ctx) {
       case 'bodyType': return bodyContent();
       case 'runner': return [
         ...(canPickRunner ? [runnerChoices(), h('p', { class: 'rn-sub' }, LOOK.pickRunnerHint)] : lookContent(['hair'])),
-        redo ? null : h('p', { class: 'rn-sub' }, LOOK.photoSoon),
+        redo || !TESTER_EDITION ? null : h('p', { class: 'rn-sub' }, LOOK.photoSoon),
       ];
       case 'colors': return lookContent(colors);
       case 'height': {
@@ -525,7 +526,7 @@ export function mount(container, ctx) {
       LEGAL.privacyUrl ? h('button', { type: 'button', class: 'rn-textlink', onclick: () => { openLegalDoc(REL.privacy, LEGAL.privacyUrl, ctx.toast); } }, REL.privacy) : null,
       ...(native.isNative()
         ? [h('div', { class: 'rn-stack' }, ...healthImportBody(ctx))]
-        : [note('웹 시험판은 연결이 준비 중이에요. 견본 기록·파일·위치 기록은 쓸 수 있어요.')]),
+        : [note('웹에서는 헬스 커넥트를 쓸 수 없어요. 견본 기록·파일·위치 기록은 쓸 수 있어요.')]),
       h('p', { class: 'rn-sub' }, '성장은 오늘부터 달린 기록으로 쌓여요. 지난 기록은 평소 달리기(속도·시간·거리)를 아는 데만 써요.'),
       baselineLine(),
       h('p', { class: 'rn-sub' }, '위치·심박은 그 기능을 처음 쓸 때 물어요.'),
@@ -555,7 +556,7 @@ export function mount(container, ctx) {
   function importContent() {
     return [
       h('p', {}, '성장은 오늘부터 달린 기록으로 쌓여요.'),
-      h('p', {}, '지난 기록은 평소 달리기(속도·시간·거리)를 아는 데만 써요.' + (native.isNative() ? '' : ' 지금은 준비 중이에요.')),
+      h('p', {}, '지난 기록은 평소 달리기(속도·시간·거리)를 아는 데만 써요.' + (native.isNative() ? '' : ' 폰 앱에서 쓸 수 있어요.')),
       baselineLine(),
       h('p', { class: 'rn-sub' }, native.isNative() ? '나중에 오늘의 훈련에서도 읽을 수 있어요.' : '달릴수록 내 기준이 잡혀요.'),
     ];

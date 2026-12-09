@@ -186,7 +186,7 @@ export function mount(container, ctx0) {
     const progress = item.unlock ? ctx.milestones.progress(store, item) : null;
     const estimate = gear ? timeEstimate(item, gearForItem(item, gear, false), false) : null;
     const entry = itemRow(item, {
-      description: isOutfit ? '아직 없어요 · 상점에서 살 수 있어요' : `아직 없어요 · 받는 법: ${item.how || '준비 중이에요'}`,
+      description: isOutfit ? '아직 없어요 · 상점에서 살 수 있어요' : `아직 없어요 · 받는 법: ${item.how || LOOK.shape.earn}`,
       onclick: isOutfit ? () => ctx.navigate('shop') : null,
       extra: isOutfit ? null : [
         h('span', { class: 'rn-item__sub' }, bonusSummary(item)),
@@ -520,7 +520,7 @@ export function mount(container, ctx0) {
       return itemRow(item, {
         pressed: has ? selected : null,
         description: has ? (missingFor(item)?.length ? PACK_TEXT.needTag : selected ? '입고 있어요' : '능력치 없음')
-          : inShop ? '아직 없어요 · 상점에서 살 수 있어요' : way.kind === 'soon' ? '아직 없어요 · 곧 열려요' : LOOK.patchHow(item.how || '준비 중이에요'),
+          : inShop ? '아직 없어요 · 상점에서 살 수 있어요' : way.kind === 'soon' ? '아직 없어요 · 곧 열려요' : LOOK.patchHow(item.how || LOOK.shape.earn),
         end: selected ? icon('check') : null,
         // 아직 없는 입는 상품은 바로 상점으로 가지 않고 내 러너로 미리 보여 준다(2026-11-23). 상점에서 안 파는 것은 상점 단추를 두지 않는다.
         onclick: has ? () => { choose(item); closeSheet?.(); } : isWearable(item)

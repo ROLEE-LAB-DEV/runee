@@ -39,10 +39,10 @@ export async function flowNative(page, url, step, options = {}) {
   };
   const progress = "document.querySelector('.rn-onboarding__dots')?.getAttribute('aria-label')";
   // 헬스 커넥트 단추: 처음 설정 중에는 '평소 달리기 수준 알아보기', 가입한 뒤에는 '달린 기록 가져오기'
-  const HEALTH_BUTTONS = ['평소 달리기 수준 알아보기', '달린 기록 가져오기'];
+  const HEALTH_BUTTONS = ['평소 달리기 수준 알아보기', '달린 기록 가져오기', '워치 기록 가져오기'];   // 2026-12-04부터 달리기 탭의 단추 이름은 '워치 기록 가져오기'(copy/track.js watchTitle)
   const isHealthButton = `(b => ${JSON.stringify(HEALTH_BUTTONS)}.includes(b.textContent.trim()))`;
   // 가져오기 단추 바로 아래 글(화면에 role=status 가 여럿이라 단추 기준으로 찾는다)
-  const status = `(() => { const b = [...document.querySelectorAll('button')].find(${isHealthButton}); return b?.parentElement.querySelector('[role="status"]')?.textContent.trim() ?? ''; })()`;
+  const status = `(() => { const b = [...document.querySelectorAll('button')].find(${isHealthButton}); return (b?.parentElement.querySelector('[role="status"]') ?? b?.closest('.j4-run-compact')?.querySelector('p.rn-item__sub[role="status"]'))?.textContent.trim() ?? ''; })()`;   // 달리기 탭의 작은 배치(2026-12-04)는 결과 글이 단추 옆 칸 밖에 있다
   const calls = async (plugin, method) => (await readCalls(page)).filter(c => c.plugin === plugin && (!method || c.method === method));
   /** 달리기 탭 → (기록이 이미 있으면 가장 최근 기록 화면이 열리므로) 기록 추가 화면 */
   const openImport = async () => {
@@ -154,7 +154,10 @@ export async function flowNative(page, url, step, options = {}) {
       const runs = await page.eval(`(window.runee.store.get('runs') ?? []).filter(r => r.source === 'health').map(r => ({ id: r.id, d: r.distanceM, s: r.durationSec, m: r.recordingMethod, at: r.startedAt, src: r.sourceName }))`);
       note(`가져온 기록 ${runs.length}개 · 손 입력 ${runs.filter(r => r.m === 'manual').length}개 · ${runs.map(r => `${r.src}:${Math.round(r.d)}m:${r.m}`).join(', ')}`);
       if (fakePhone) {
-        if (runs.some(r => r.d < 100)) throw new Error('너무 짧은 기록(60m)이 들어왔어요.');
+        // 2026-12-04부터 너무 짧은 기록(300m 아래·2분 아래)은 지우지 않고 남기되 성장·목표에 세지 않는다(core/run-eligibility.js). 그래서 "없어야 한다"가 아니라 "반영 대기에 없어야 한다"로 본다.
+        const shortWaiting = await page.eval(`(async () => { const { isWaitingRun } = await import(new URL('./core/run-eligibility.js', location.href));
+          const settings = window.runee.store.get('settings'); return (window.runee.store.get('runs') ?? []).filter(r => r.source === 'health' && r.distanceM < 100 && isWaitingRun(r, settings)).length; })()`);
+        if (shortWaiting) throw new Error('너무 짧은 기록(60m)이 성장 반영 대기에 들어왔어요.');
         if (runs.some(r => r.d >= 15000)) throw new Error('달리기가 아닌 기록(자전거)이 들어왔어요.');
         if (runs.length < 7) throw new Error(`가져온 기록이 적어요. (${runs.length}개, 기대 8개 안팎)`);
         const near = runs.filter((a, i) => runs.some((b, j) => i < j && Math.abs(Date.parse(a.at) - Date.parse(b.at)) < 5 * 60_000));
@@ -229,10 +232,10 @@ export async function flowNative(page, url, step, options = {}) {
   await group(async () => {
     await step('위치 기록 시작', true, async () => {
       await openImport();
-      await control('시작', '#screen');
+      await control('달리기 시작', '#screen');
       await continueNotice();
       // 첫 위치가 오기 전에는 "위치 신호를 잡는 중이에요"가 보인다(copy/track.js waiting). 가짜 경로는 다음 단계에서 넣으므로 둘 다 시작으로 본다
-      await wait("/위치를 기록하고 있어요|위치 신호를 잡는 중이에요/.test(document.querySelector('#screen')?.textContent ?? '')", '위치 기록 시작 글', 15_000);
+      await wait("/위치를 기록하고 있어요|위치 신호를 잡는 중이에요/.test(document.body.textContent ?? '')", '위치 기록 시작 글', 15_000);
     });
     await step('위치 기록 중(가짜 경로)', true, async () => {
       const points = makeRoute({ km: routeKm, stepM: routeStepM });
@@ -243,10 +246,11 @@ export async function flowNative(page, url, step, options = {}) {
       note(`가짜 위치 서비스가 넘긴 점: ${drains.at(-1)?.info?.total ?? 0}개 (넘긴 횟수 ${drains.length})${drains.length ? ' · 마지막 ' + JSON.stringify(drains.at(-1).info.last) : ''}`);
     });
     await step('위치 기록 끝 → 저장', true, async () => {
-      // 종료는 두 번 누른다(첫 누름은 확인 글로 바뀐다, 2026-11-25 기록 방 copy/track.js stopAsk)
-      await control('종료', '#screen');
-      const { track } = await import('../../app/copy/track.js').catch(() => ({ track: null }));
-      await control(track?.stopAsk ?? '한 번 더 누르면 끝내요', '#screen');
+      // 종료는 길게 누르거나 두 번 누른다(2026-12-04 달리는 중 화면, run/lib/hold-button.js). 점검은 3초 안에 두 번 누른다.
+      const pressed = await page.eval(`(() => { const b = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === '종료' && x.getClientRects().length); if (!b) return false; b.click(); setTimeout(() => b.click(), 400); return true; })()`);
+      if (!pressed) throw new Error('달리는 중 화면에서 ‘종료’ 단추를 못 찾았어요.');
+      // 점검용 가짜 길(0.5km·약 1분 43초)은 2분·300m보다 짧아서 "그래도 저장" 확인이 뜬다(core/run-eligibility.js SHORT_RUN_*)
+      await control('그래도 저장', '#screen', true, 8_000);
       await wait(`(window.runee.store.get('runs') ?? []).some(r => r.source === 'gps')`, '달린 길 저장', 15_000);
       recorded = true;
     });
@@ -322,7 +326,7 @@ export async function flowNative(page, url, step, options = {}) {
       })()`);
       await wait("window.runee.store.get('settings')?.musicVolume === 65", '배경음악 크기 저장');
     });
-    for (const [label, what] of [['백업 파일 만들기', '백업 파일'], ['요약 내려받기', '기록 요약']]) {
+    for (const [label, what] of [['백업 파일 만들기', '백업 파일'], ['기록 요약 내려받기', '기록 요약']]) {
       await step(`${what} 내보내기`, true, async () => {
         await clearCalls(page);
         await control(label, '#screen');

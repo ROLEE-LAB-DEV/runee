@@ -247,7 +247,7 @@ export const CONTESTS = [
       desc: '매일 열려요. 능력치와 장비로 겨뤄요.', rewards: ['땀방울 1위 10 · 2위 8 · 3위 6 · 그 외 4 (3경기 모두 하면 +3)'], who: '누구나' }),
   c({ id: 'rookie', kind: 'battle', name: '신인전', when: '언제든', status: 'soon',
       desc: '시작 8주 안의 러너끼리 겨뤄요.', rewards: ['신인 칭호(기념)'], who: '시작 8주 이내' }),
-  c({ id: 'start-cup', kind: 'battle', name: '스타트 컵', when: '준비 중', status: 'soon',
+  c({ id: 'start-cup', kind: 'battle', name: '스타트 컵', when: '다음 업데이트', status: 'soon',
       desc: '처음 나가기 좋은 컵이에요. ' + '능력치와 장비로 겨뤄요.', rewards: ['메달(첫 우승)', '칭호'], who: '누구나' }),
   c({ id: 'weekly-league', kind: 'battle', name: '주간 리그', when: '매주', status: 'soon',
       desc: '한 주 동안 같은 리그 러너들과 겨뤄요.', rewards: ['리그 칭호'], who: '누구나' }),
@@ -279,7 +279,7 @@ export const CONTESTS = [
   c({ id: 'minimap', kind: 'record', name: '미니맵 그림 대회', status: 'later', period: '10월', distance: '자유',
       desc: '달린 길로 그림을 그려요. 출발·도착 가리기는 항상 켜져요.', how: '인증 이미지를 올려 참가', rewards: ['인증 틀'] }),
   c({ id: 'brand-cup', kind: 'record', name: '브랜드 컵', status: 'later', period: '나중에 열릴 예정', distance: '미정',
-      desc: '협찬사 이름이 붙는 대회예요(가상).', how: '준비 중', rewards: ['브랜드 메달'], reviewing: ['실물·쿠폰'] }),
+      desc: '협찬사 이름이 붙는 대회예요(가상).', how: '열리면 이곳에서 알려요', rewards: ['브랜드 메달'], reviewing: ['실물·쿠폰'] }),
 ];
 export const contestById = id => CONTESTS.find(x => x.id === id);
 

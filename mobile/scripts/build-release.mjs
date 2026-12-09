@@ -65,5 +65,5 @@ const out = join(mobile, 'out', 'runee-release.aab');
 copyFileSync(aab, out);
 console.log(`AAB: ${out} (${statSync(out).size.toLocaleString('en-US')}바이트, ${(statSync(out).size / 1048576).toFixed(1)}MiB)`);
 // 서명 확인(열쇠로 서명됐는지)
-const verify = spawnSync(join(env.JAVA_HOME, 'bin', 'jarsigner'), ['-J-Duser.language=en', '-verify', out], { env, encoding: 'utf8' });
+const verify = spawnSync(join(env.JAVA_HOME, 'bin', 'jarsigner'), ['-J-Duser.language=en', '-verify', out], { env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 console.log(verify.status === 0 && /jar verified/.test(verify.stdout) ? '서명 확인: 통과' : '서명 확인: 실패 — 위 출력을 확인하세요.');

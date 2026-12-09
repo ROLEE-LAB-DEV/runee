@@ -4,6 +4,9 @@ import * as eventsLib from '../core/events.js';
 import { kstDay } from '../core/kst.js';
 import { EVENTS, FEED } from '../copy/inbox.js';
 import * as eventFeed from '../core/event-feed.js';
+import { TESTER_EDITION } from '../core/tester-edition.js';
+// 정식 판(TESTER_EDITION=false)은 서버가 없어 열 수 없는 대결·대회를 단추로 늘어놓지 않고 한 줄로만 알린다(2026-12-09 출시 다듬기 1).
+const PUBLIC = !TESTER_EDITION;
 const TABS = [['battle', '캐릭터 대결'], ['record', '기록 대회']];
 const BATTLE_NOTE = '캐릭터 대결 보상은 게임 안에서만 써요.';
 const BATTLE_INFO = ['보상은 땀방울·칭호·메달·스킨처럼 게임 안에서만 써요.', '대결은 능력치와 장비로 겨뤄요.'];
@@ -108,7 +111,8 @@ export function mount(container, ctx) {
         h('h2', { class: 'rn-h2' }, '지금 나갈 수 있는 대결'),
         card(h('div', { class: 'rn-list' }, openNow.map(rowOf))))
         : daily ? null : empty('지금 열린 대결이 없어요', null, null, 'ui/empty-no-contest.png'),
-      laterGroup(soonList, contests => h('div', { class: 'rn-list' }, contests.map(rowOf))),
+      PUBLIC ? (soonList.length ? h('p', { class: 'rn-sub' }, COMPETITION.battlesLater) : null)
+        : laterGroup(soonList, contests => h('div', { class: 'rn-list' }, contests.map(rowOf))),
       h('div', { class: 'rn-row' }, h('div', { style: { flex: '1', minWidth: '0' } }, note(BATTLE_NOTE)), info('대결 보상과 수치', BATTLE_INFO)),
     ];
   }
@@ -125,6 +129,7 @@ export function mount(container, ctx) {
   }
 
   function recordList() {
+    if (PUBLIC) return [h('p', { class: 'rn-sub' }, COMPETITION.recordsLater)];
     if (!records.length) return [empty('열리는 기록 대회가 없어요', null, null, 'ui/empty-no-contest.png')];
 
     const [featured, ...upcoming] = records.filter(contest => contest.status !== 'later');
@@ -229,11 +234,11 @@ export function mount(container, ctx) {
         return;
       }
 
-      updateCount();
+      if (!PUBLIC) updateCount();
       panel.replaceChildren(...[
         h('p', { class: 'rn-sub' }, '실제로 달린 기록으로 참가하는 대회예요.'),
         eventSection(),
-        count,
+        PUBLIC ? null : count,
         ...recordList(),
         note(RECORD_NOTE)].filter(Boolean));
     }
@@ -322,7 +327,7 @@ export function mount(container, ctx) {
       unsubscribe = store.subscribe('entries', updateInterest);
       page.append(interest, note('관심 등록은 이 기기에 저장돼요. 알림은 폰 앱에서 받을 수 있어요.', 'bell'));
     } else {
-      page.append(h('p', { class: 'rn-sub' }, contest.status === 'later' ? '열릴 예정' : '신청 준비 중'));
+      page.append(h('p', { class: 'rn-sub' }, contest.status === 'later' ? '열릴 예정' : COMPETITION.recordPending));
     }
   }
 

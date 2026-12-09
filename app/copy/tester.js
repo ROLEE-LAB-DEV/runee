@@ -22,7 +22,7 @@ export const TESTER = {
 
 // 결제 없는 수요 신청(core/trial-stats.js의 wish). 결제·구매 버튼은 없다.
 export const WISH = {
-  section: '준비 중이에요',
+  section: '나오면 알려 드려요',
   lead: '아직 살 수 없어요. 나오면 알려 드릴까요?',
   ask: '나오면 알려 줘',
   asked: '신청했어요',

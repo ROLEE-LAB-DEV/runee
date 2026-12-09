@@ -43,14 +43,11 @@ export const setJacketData = (mod = {}) => setKitData('jacket', mod);
 export const setRaceData = (mod = {}) => setKitData('race', mod);
 export const setHalfzipData = (mod = {}) => setKitData('halfzip', mod);
 
-let loaded = {};
-try { loaded = await import('./whole-jacket.js'); } catch { loaded = {}; }   // 파일이 아직 없으면 재킷은 꺼진 채로 돈다
-setJacketData(loaded);
-try { setRaceData(await import('./whole-race.js')); } catch { setRaceData({}); }
-try { setHalfzipData(await import('./whole-halfzip.js')); } catch { setHalfzipData({}); }
-try { setKitData('winter-ivory', await import('./whole-winter-ivory.js')); } catch { setKitData('winter-ivory', {}); }
-try { setKitData('charcoal-sage', await import('./whole-charcoal-sage.js')); } catch { setKitData('charcoal-sage', {}); }
-try { setKitData('all-black', await import('./whole-all-black.js')); } catch { setKitData('all-black', {}); }
+// 2026-12-09: 한 벌 옷 자료 6개(합쳐 약 800KB)를 하나씩 기다리지 않고 한꺼번에 불러온다(처음 화면이 뜨기까지 줄이기, briefs/개발-출시다듬기-1-결과.md).
+//   파일이 없거나 깨져도 그 옷만 꺼진 채로 돈다(각자 따로 받는다).
+const kitFile = { jacket: './whole-jacket.js', race: './whole-race.js', halfzip: './whole-halfzip.js', 'winter-ivory': './whole-winter-ivory.js', 'charcoal-sage': './whole-charcoal-sage.js', 'all-black': './whole-all-black.js' };
+const kitLoads = await Promise.all(Object.entries(kitFile).map(async ([kit, file]) => [kit, await import(file).catch(() => ({}))]));
+for (const [kit, mod] of kitLoads) setKitData(kit, mod);
 export { setKitData };
 // 작은 그림을 싣지 않은 한 벌 옷인가(그 옷은 작은 크기에서도 본그림을 줄여 쓴다)
 export const kitNoSmall = kit => !!(kit && KITS[kit === true ? 'jacket' : kit]?.noSmall);
