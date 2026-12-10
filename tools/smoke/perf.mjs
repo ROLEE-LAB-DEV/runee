@@ -130,17 +130,21 @@ try {
     await control('인증 만들기', '#screen'); await wait(routeReady('share'), '인증 만들기', 30_000);
     await wait(`(() => { const box = document.querySelector('.j4-confirm input'); if (!box) return false; if (!box.checked) box.click(); return box.checked; })()`, '가려진 결과 확인', 30_000);
     const made = async (chipLabel, key, timeout) => {
-      if (chipLabel) await control(chipLabel, '.rn-chips');
+      if (chipLabel) {
+        // 2026-12-10: "영상을 GIF로"는 "더 고치기"(접힌 칸) 안에 있다. 열고 누른다.
+        if (chipLabel === '영상을 GIF로') await page.eval(`document.querySelector('.j4-share-more')?.setAttribute('open', '')`);
+        await control(chipLabel, chipLabel === '영상을 GIF로' ? '.j4-share-controls' : '.rn-chips');
+      }
       await page.eval('window.__runeeProfile = true; window.__runeeGifTimings = null');
       const t0 = Date.now();
       await control('저장', 'body', true, 30_000);
       // 허락 안내 창이 뜨면 계속
       const state = await wait(`(() => {
         const done = document.querySelector('.j4-result h3')?.textContent;
-        if (done && /만들기 완료/.test(done)) return 'done';
+        if (done && /만들었어요|만들기 완료/.test(done)) return 'done';   // 2026-12-10: 완료 글이 "만들기 완료"에서 "그림을 만들었어요"(copy/share.js made)로 바뀌어 있었다
         const go = [...document.querySelectorAll('#device .rn-sheet button')].find(x => x.textContent.trim() === '계속' && x.getClientRects().length);
         if (go) { go.click(); return false; }
-        const msg = document.querySelector('.j4-caption[role=status]')?.textContent ?? '';
+        const msg = [...document.querySelectorAll('.j4-caption[role=status], .j4-share-footer [role=status]')].filter(e => !e.hidden).map(e => e.textContent.trim()).filter(Boolean).join(' / ');   // 숨은 "러너 그림을 불러오는 중"은 빼고
         window.__lastMsg = msg;
         if (/못했어요|저장할 수 없어요/.test(msg)) return 'fail:' + msg;
         return false;
@@ -157,7 +161,7 @@ try {
     if (!gifOnly) await made(null, '그림', 60_000);
     if (!values['skip-video'] && !gifOnly) await made('영상', '영상', 240_000);
     if (values.profile) { await page.send('Profiler.enable'); await page.send('Profiler.setSamplingInterval', { interval: 500 }); await page.send('Profiler.start'); }
-    await made('GIF', 'GIF', 240_000);
+    await made('영상을 GIF로', 'GIF', 240_000);   // 2026-12-10: 칩 이름이 "GIF"에서 "영상을 GIF로"(copy/share.js gifFormat)로 바뀌어 있었다
     if (values['save-gif']) {
       await page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
       const total = await page.eval(`(async () => { const img = document.querySelector('img[alt="만든 GIF"]'); if (!img) return 0; const blob = await (await fetch(img.src)).blob(); window.__b64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(blob); }); return window.__b64.length; })()`);

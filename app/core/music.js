@@ -1,7 +1,7 @@
 // 배경음악은 화면과 독립적으로 재생한다. 설정 값은 기존 settings에 저장한다.
 import { androidMusic } from './native.js';
 
-export const DEFAULT_MUSIC_VOLUME = 35;
+export const DEFAULT_MUSIC_VOLUME = 85;   // 2026-12-10: 35에서 올림. 파일 평균 -18.5dB × (0.35×MAX_GAIN)로 실제 약 -40dB이라 효과음보다 20dB쯤 작았다
 const OVERLAP = 1.5;
 const MAX_GAIN = 0.24;
 export const TRACKS = ['bgm-1.m4a', 'bgm-2.m4a', 'bgm-3.m4a', 'bgm-4.m4a'];

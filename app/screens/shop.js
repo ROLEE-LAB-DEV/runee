@@ -190,6 +190,9 @@ export function mount(container, ctx) {
 
   // 결제 없는 수요 신청(2026-12-07, A15 8장 3번): 코디 세트·편의 패스. 결제·구매 버튼은 없고 "나오면 알려 줘"만 둔다.
   // 신청은 이 기기에만 남고(core/trial-stats.js), 이용자가 "문제 보내기"로 보낼 때만 전해진다. 처리방침의 "수집 안 함"은 그대로다.
+  // 값(원화)은 시험판에서만 보인다. 정식 판은 결제가 없어서 값이 보이면 오해를 산다(출시 점검표 6-10). 이름과 "나오면 알려 줘"는 그대로 둔다.
+  const wishPrice = item => (TESTER_EDITION ? item.price + ' · ' : '');
+  const wishSub = (item, asked) => (TESTER_EDITION ? item.price + (asked ? ' · ' + WISH.asked : '') : (asked ? WISH.asked : ''));
   const wishList = h('ul', { class: 'rn-list rn-shop__list' });
   function openWish(id) {
     const item = WISH.items[id];
@@ -199,7 +202,7 @@ export function mount(container, ctx) {
     closeSheet = sheet({
       title: item.name,
       body: h('div', { class: 'rn-stack' },
-        h('p', { class: 'rn-h3 rn-num' }, item.price + ' · ' + WISH.lead),
+        h('p', { class: 'rn-h3 rn-num' }, wishPrice(item) + WISH.lead),
         h('ul', { class: 'rn-list' }, item.lines.map(line => h('li', { class: 'rn-sub' }, '· ' + line))),
         h('p', { class: 'rn-sub' }, item.none),
         ...WISH.how.map(line => h('p', { class: 'rn-cap' }, line))),
@@ -220,7 +223,7 @@ export function mount(container, ctx) {
         h('span', { class: 'rn-item__body' },
           h('span', { class: 'rn-item__title' }, item.name),
           h('span', { class: 'rn-item__sub' }, item.short),
-          h('span', { class: 'rn-item__sub rn-num' }, item.price + (wished(store, id) ? ' · ' + WISH.asked : ''))),
+          wishSub(item, wished(store, id)) ? h('span', { class: 'rn-item__sub rn-num' }, wishSub(item, wished(store, id))) : null),
         h('span', { class: 'rn-item__end' }, WISH.more)));
     }));
   }

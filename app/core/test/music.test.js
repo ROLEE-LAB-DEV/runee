@@ -33,7 +33,7 @@ test('첫 입력과 배경음악 설정으로 재생을 제어하고 토글·크
     assert.deepEqual(calls, [true]);
     store.set('settings', { ...store.get('settings'), musicVolume: 0 });
     assert.deepEqual(calls, [true, false]);
-    assert.equal(musicVolume(), 35);
+    assert.equal(musicVolume(), 85);   // 저장값이 없으면 새 기본값(85), 만진 사람의 값은 그대로(위 65·0)
   } finally {
     delete globalThis.localStorage;
   }
