@@ -118,6 +118,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 ThreadingHTTPServer.allow_reuse_address = False
+ThreadingHTTPServer.request_queue_size = 128   # 느린 PC에서 연결 거절(대기줄 5개)을 막는다
 server = ThreadingHTTPServer(('127.0.0.1', PORT), Handler)
 print(f'pack-server http://127.0.0.1:{PORT}', flush=True)
 server.serve_forever()

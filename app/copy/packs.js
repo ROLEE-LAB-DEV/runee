@@ -38,6 +38,21 @@ export const packs = {
   restoreTitle: '입은 옷 그림 받기',
   restoreBody: '이 폰에는 입은 옷 그림이 아직 없어요.',
   restoreNow: '그림을 받기 전에는 기본 반팔로 보여요.',
+  // 몸 꾸러미(2026-12-10): 내 러너의 새 모습(4~9단계) 그림. 묻지 않고 받는다(약 2.5MB). 못 받아도 가진 그림으로 보인다
+  body: {
+    loading: '새 모습 그림을 받는 중이에요.',
+    loadingSub: '받기 전에는 가장 가까운 모습으로 보여요.',
+    failed: { offline: '새 모습 그림을 받지 못했어요.', space: '저장 공간이 모자라 새 모습 그림을 받지 못했어요.', broken: '받은 새 모습 그림이 온전하지 않았어요.', missing: '새 모습 그림을 아직 받을 수 없어요.', other: '새 모습 그림을 받지 못했어요.' },
+    failedSub: '지금은 가장 가까운 모습으로 보여요. 연결되면 다시 받을 수 있어요.',
+    retry: '다시 받기',
+    // 설정 > 받은 그림 자료
+    settingsTitle: '받은 그림 자료',
+    settingsHint: '내 러너의 새 모습 그림이에요. 4단계부터 쓰는 그림을 이 폰에 받아 둬요.',
+    settingsName: '내 러너 새 모습(4~9단계)',
+    state: { ready: '받았어요', loading: '받는 중', waiting: '와이파이에서 받아요', idle: '아직 안 받았어요', failed: '받지 못했어요' },
+    settingsGet: '받기',
+    settingsNone: '이 판은 그림이 앱 안에 모두 있어요.',
+  },
   // 헤어·체형을 바꿀 때: 입은 옷을 새 러너로 받아야 바꿀 수 있다
   hairTitle: '새 러너의 옷 그림 받기',
   hairAsk: bytes => `가진 옷을 새 러너로 보려면 그림 ${mb(bytes)}를 받아요.`,

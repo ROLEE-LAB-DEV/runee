@@ -14,7 +14,10 @@
 //   크기표.md                           인물 × 옷 크기 표
 //   v(버전)는 파일 이름·내용으로 정한 값(내용이 같으면 같은 v). 그림이 바뀌면 새 v 폴더가 생겨, 이미 받은 사람의 옛 꾸러미와 섞이지 않는다.
 //
-// 꼴: 낱개 파일 그대로(한 파일로 묶지 않는다). 까닭은 mobile/꾸러미-저장소-올리기.md 1장.
+// 꼴: 옷 6벌·머리 소품 꾸러미는 낱개 파일 그대로(한 파일로 묶지 않는다). 까닭은 mobile/꾸러미-저장소-올리기.md 1장.
+//   몸 꾸러미(<인물>.body, 2026-12-10): 기본 반팔 L4~L9 그림 144장을 파일 하나로 묶는다(app/character/body-pack.js 형식).
+//   낱장으로 올리면 저장소 파일 수 한도(무료 2만 개)를 넘기 때문이다. <id>/<v>/pack.body 한 개만 둔다(files.json 없음, 머리 글이 목록이다).
+//   packs.json 칸: { v, bytes: 파일 크기, count: 그림 수, list: 파일 전체 SHA-256, format: 'body' }. 옛 앱은 이 칸을 찾지 않으므로 영향이 없다.
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync, mkdirSync, rmSync, writeFileSync, linkSync, copyFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -24,6 +27,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const assets = join(root, 'app', 'assets', 'character');
 const out = join(root, 'mobile', 'out', 'packs');
 const { packOfFile, parsePack } = await import(pathToFileURL(join(root, 'app', 'character', 'pack-files.js')).href);
+const { encodeBody, BODY_FILE } = await import(pathToFileURL(join(root, 'app', 'character', 'body-pack.js')).href);
 
 const sha = buf => createHash('sha256').update(buf).digest('hex');
 
@@ -74,9 +78,17 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   const index = { format: 1, made: new Date().toISOString(), packs: {} };
-  let linked = 0, copied = 0;
+  let linked = 0, copied = 0, bodies = 0;
   for (const [id, files] of [...packs.entries()].sort(([a], [b]) => a.localeCompare(b))) {
     const v = versionOf(files), dir = join(out, id, v);
+    if (parsePack(id)?.kind === 'body') {   // 몸 꾸러미: 파일 하나로 묶는다
+      mkdirSync(dir, { recursive: true });
+      const buf = Buffer.from(encodeBody(id, v, files.map(f => ({ n: f.n, h: f.h, bytes: readFileSync(f.abs) }))));
+      writeFileSync(join(dir, BODY_FILE), buf);
+      index.packs[id] = { v, bytes: buf.length, count: files.length, list: sha(buf), format: 'body' };
+      bodies++;
+      continue;
+    }
     for (const f of files) {
       const to = join(dir, f.n);
       mkdirSync(dirname(to), { recursive: true });
@@ -88,5 +100,6 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   }
   writeFileSync(join(out, 'packs.json'), JSON.stringify(index));
   writeFileSync(join(out, '크기표.md'), `# 인물 꾸러미 크기 (MB, ${index.made})\n\n꾸러미 ${t.count}개 · 파일 ${t.files}개 · 합계 ${mb(t.all)}MB\n\n${t.md}\n`);
+  if (bodies) console.log(`몸 꾸러미 ${bodies}개(파일 하나씩): ${[...Object.entries(index.packs)].filter(([, e]) => e.format === 'body').reduce((s, [, e]) => s + e.bytes, 0) / 1048576 | 0}MB`);
   console.log(`만들기 끝: ${out} (하드 링크 ${linked}개, 복사 ${copied}개) · packs.json ${(statSync(join(out, 'packs.json')).size / 1024).toFixed(1)}KB`);
 }

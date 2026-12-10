@@ -79,6 +79,12 @@ writeFileSync(join(out, '_headers'), [
 ].join('\n'));
 files++;
 
+// 몸 꾸러미(2026-12-10): 인물마다 파일 하나(<id>.body). 낱장으로 풀어 올리지 않으므로 파일 수는 사람 수만큼만 는다
+{
+  let n = 0, b = 0;
+  (function count(dir) { for (const name of readdirSync(dir)) { const p = join(dir, name), st = statSync(p); if (st.isDirectory()) count(p); else if (name.endsWith('.body')) { n++; b += st.size; } } })(join(out, 'v1'));
+  if (n) console.log(`몸 꾸러미 ${n}개(파일 하나씩) · ${(b / 1048576).toFixed(1)}MB`);
+}
 console.log(`차림 끝: ${out}`);
 console.log(`파일 ${files}개 (한도 ${LIMIT_FILES}) · ${(bytes / 1048576).toFixed(1)}MB · 가장 큰 파일 ${(biggest / 1024).toFixed(0)}KB (한도 25MiB)`);
 if (files > LIMIT_FILES || biggest > LIMIT_BYTES) { console.error('한도를 넘는다. 올리지 않는다.'); process.exit(1); }

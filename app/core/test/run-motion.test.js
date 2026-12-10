@@ -137,7 +137,7 @@ test('컷 그림이 없거나 차림을 똑같이 못 그리면 한 장으로', 
   const none = { first: false, mid: false, run2: false, mid2: false };
   // 2026-12-05 밤부터 32명 × 모든 단계(2026-12-09부터 L1~L9) 컷 그림이 있다 → 그림 없는 경우는 목록을 비워서 본다
   { const undo0 = setCutIds([]); try { assert.deepEqual(character.runCutsOf({ ...userChar, stage: 2 }), none, '그림 없는 단계'); } finally { undo0(); } }
-  assert.deepEqual(character.runCutsOf({ ...userChar, stage: 2 }), { ...none, mid: true }, '2단계는 run2를 빼고 첫·가운데(9단계 사이 단계, 2026-12-09)');
+  assert.deepEqual(character.runCutsOf({ ...userChar, stage: 2 }), { ...none, mid: true, run2: true }, '2단계도 run2를 쓴다(9단계 사이 단계 run2 다시 만들기, 2026-12-10)');
   // 2026-12-06: 머리 소품·번호표도 컷 자료(whole-cut-extras.js)가 있으면 컷으로 달린다
   assert.deepEqual(character.runCutsOf({ ...userChar, head: 'cap-black' }), character.runCutsOf(userChar), '머리 소품');
   { const r = character.resolve({ ...userChar, bib: '1024' }, 'run');
@@ -165,35 +165,33 @@ test('단계 비교 보기: 단계만 바꾸고 원래 자료는 그대로, 컷 
   assert.deepEqual(views.map(v => v.stage), [1, 5, 9]);
   assert.ok(views.every(v => v.look === userChar.look && v.equipped === userChar.equipped), '인물·머리 색·신발 그대로');
   assert.deepEqual(userChar, before, '원래 자료는 바뀌지 않는다');
-  assert.equal(cutLabel(character.runCutsOf(views[1])), '2컷');   // 5단계(사이 단계)는 run2 없이 첫·가운데(2026-12-09)
-  assert.equal(cutLabel(character.runCutsOf({ ...userChar, stage: 2 })), '2컷');   // 2026-12-09: 사이 단계(L2~L8)는 run2를 빼고 첫·가운데
+  assert.equal(cutLabel(character.runCutsOf(views[1])), '3컷 4박');   // 5단계(사이 단계)도 run2를 쓴다(2026-12-10)
+  assert.equal(cutLabel(character.runCutsOf({ ...userChar, stage: 2 })), '3컷 4박');   // 2026-12-10: 사이 단계(L2~L8)도 세 컷
   assert.equal(cutLabel(character.runCutsOf({ ...userChar, stage: 9 })), '3컷 4박');
   assert.equal(cutLabel({ first: false, mid: false, run2: false, mid2: false }), '컷 없음');
   assert.equal(cutLabel({ mid: true, run2: true, mid2: true }), '4컷');
 });
 
-test('9단계 사이 단계(L2~L8)는 반대 걸음 컷(run2)을 쓰지 않고, L1·L9는 원본이라 쓴다(2026-12-09 본기지 결정, 잔상)', async () => {
-  const { RUN2_OFF, hasCutId } = await import('../../character/run-cuts.js');
+test('9단계는 모든 단계(L1~L9)가 반대 걸음 컷(run2)까지 세 컷으로 달린다(2026-12-10 run2 다시 만들기)', async () => {
+  const { hasCutId } = await import('../../character/run-cuts.js');
   for (let stage = 1; stage <= 9; stage++) {
     const has = character.runCutsOf({ ...userChar, stage });
-    const edge = stage === 1 || stage === 9;
-    assert.equal(has.run2, edge, stage + '단계 run2');
-    assert.equal(has.mid, true, stage + '단계 가운데 컷은 그대로');
-    // 달리기 박자도 run2를 건너뛴다(첫 → 가운데 → 첫 → 가운데)
+    assert.equal(has.run2, true, stage + '단계 run2');
+    assert.equal(has.mid, true, stage + '단계 가운데 컷');
+    // 달리기 박자에 run2가 들어간다(첫 → 가운데 → 둘째 → 가운데)
     const beats = Array.from({ length: 16 }, (_, i) => cutAt(i / 16, has));
-    assert.equal(beats.includes('run2'), edge, stage + '단계 박자');
+    assert.ok(beats.includes('run2'), stage + '단계 박자에 run2');
     assert.ok(beats.includes('run-mid'), stage + '단계 박자에 가운데 컷');
   }
-  // 자료에는 그림이 있지만(그림 방 결과 그대로) 목록에서만 뺀다. 인증 카드·영상·대결(runFrames)은 이 목록을 거친다
+  // 목록(컷 id)에도 32명 × L1~L9 run2가 모두 있고, 그림 파일(본·-s·겹 그림·안경)이 모두 있다. 인증 카드·영상·대결(runFrames)은 이 목록을 거친다
   const people = Object.keys(character.WHOLE_PEOPLE);
   for (const p of people) for (let s = 1; s <= 9; s++) {
     const id = `${p}-L${s}-run2`;
     assert.ok(IDS.includes(id), id + ' 자료');
-    assert.equal(hasCutId(id), s === 1 || s === 9, id);
-    assert.equal(RUN2_OFF.test(id), s > 1 && s < 9);
+    assert.equal(hasCutId(id), true, id + ' 목록');
+    for (const suf of ['', '-s', '-cloth', '-mask', '-zone', '-glasses']) assert.ok(existsSync(new URL(`../../assets/character/whole/${id}${suf}.webp`, import.meta.url)), id + suf + ' 그림');
   }
-  // 움직임 컷 그림(인증 영상·대결 화면이 쓰는 runFrames의 바탕)도 같은 규칙: 사이 단계에서는 run2 그림을 부르지 않는다
   const r = character.resolve({ ...userChar, stage: 5 }, 'run');
   assert.ok(r.baseId.endsWith('-L5-run'));
-  assert.equal(character.runCutsOf({ ...userChar, stage: 5 }).run2, false);
+  assert.equal(character.runCutsOf({ ...userChar, stage: 5 }).run2, true);
 });

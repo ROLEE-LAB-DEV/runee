@@ -14,6 +14,7 @@ import { CUT_HEAD, CUT_BIB } from './whole-cut-extras.js';   // 달리기 컷의
 import { wholeAsset } from './asset-url.js';
 import { KITS, kitOfId, kitNoSmall, KIT_SUFFIX_RE } from './jacket.js';
 import { artToken } from './stage-art.js';
+import { bodyArtStage } from './packs.js';
 export { artToken, ART_LEVELS, ART_TOKENS } from './stage-art.js';
 
 export const PEOPLE = DATA_PEOPLE;
@@ -86,7 +87,8 @@ export function lookForPerson(id) {
 
 const RUN_CUT_POSES = ['run', 'run1b', 'run-mid', 'run2', 'run-mid2'];
 // 외형 9단계(2026-12-09): 단계(1~9) → 그림 이름 토막은 stage-art.js(9단계 그림이 오기 전에는 가장 닮은 옛 그림)
-export const wholeId = (person, stage, pose) => `${person}-${artToken(stage)}-${RUN_CUT_POSES.includes(pose) ? pose : 'stand'}`;   // 상반신·쉬기는 서기 그림에서. run1b·run-mid·run2·run-mid2 = 달리기 컷(run-cuts.js)
+// 몸 꾸러미(2026-12-10): L4~L9 기본 반팔을 APK에서 뺀 판에서 그 인물의 몸 꾸러미가 아직 없으면 가진 가장 가까운 아래 단계(L3) 그림으로 그린다(packs.js bodyArtStage)
+export const wholeId = (person, stage, pose) => `${person}-${artToken(bodyArtStage(person, stage))}-${RUN_CUT_POSES.includes(pose) ? pose : 'stand'}`;   // 상반신·쉬기는 서기 그림에서. run1b·run-mid·run2·run-mid2 = 달리기 컷(run-cuts.js)
 // kit: 한 벌 옷 이름('jacket'|'race'|'halfzip'), true면 재킷. 그 옷의 그림이 없는 id면 호출하는 쪽이 먼저 걸러야 한다(index.js resolve)
 export function wholeSrc(person, stage, pose, small = false, kit = false) {
   const suffix = kit ? KITS[kit === true ? 'jacket' : kit].suffix : '';

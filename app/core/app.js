@@ -600,6 +600,7 @@ export async function start() {
   window.runee = { store, navigate, get ctx() { return ctx; } }; // 점검용
   await render();
   setTimeout(packNotice, 1500);
+  startBodyPacks();
   startEventFeed();
 }
 
@@ -633,6 +634,39 @@ async function showNoticeOnce(now = new Date()) {
     eventFeed.markShown(store, notice, now);
     openNotice(ctx, notice);
   } catch (e) { console.warn('[notice]', e); } finally { noticeOpen = false; }
+}
+
+/**
+ * 몸 꾸러미(2026-12-10, briefs/개발-run2넣기-몸꾸러미.md): 내 러너의 기본 반팔 L4~L9 그림을 조용히 받아 둔다(묻는 창 없음, 약 2.5MB, 설정의 받은 그림 자료에서 보인다).
+ * 받는 때: 앱을 열 때 · 인물이 바뀌었을 때(처음 설정을 마친 뒤 포함) · 단계가 오를 때 · 연결이 돌아왔을 때. 이미 L4 이상이면 바로, 아니면 모바일 데이터일 때 와이파이를 기다린다.
+ * 받는 동안·못 받았을 때 그림은 가진 가장 가까운 아래 단계(L3)로 보인다(character/packs.js bodyArtStage). 몸 꾸러미를 안 쓰는 판(L4~L9가 앱 안)에서는 아무것도 안 한다.
+ */
+let bodyShown = null;
+function startBodyPacks() {
+  const P = shared?.character?.packs;
+  if (!P?.bodyPacked?.() || !P.ensureBody) return;
+  const mine = () => {
+    const ch = store.get('character');
+    if (!ch || !store.get('app')?.onboarded) return null;
+    return { person: shared.character.personOf?.(ch), stage: Number(ch.stage) || 1 };
+  };
+  const seek = () => {
+    const me = mine();
+    if (!me?.person) return;
+    P.ensureBody(me.person, { needNow: me.stage >= 4 }).catch(e => console.warn('[body-pack]', e));
+  };
+  // 받기가 끝나 그림이 바뀌면 지금 화면을 한 번 다시 그린다(달리기·처음 설정 중이거나 창이 열려 있으면 다음 화면 전환 때 반영)
+  bodyShown = mine()?.person && P.bodyReady(mine().person);
+  P.onChange(() => {
+    const me = mine();
+    const now = !!me?.person && P.bodyReady(me.person);
+    if (now && !bodyShown && !ui.topLayer?.() && !['run', 'onboarding'].includes(document.body.dataset.route)) render();
+    bodyShown = now;
+  });
+  store.subscribe('character', seek);
+  store.subscribe('app', seek);   // 처음 설정을 마치는 순간(onboarded)
+  window.addEventListener('online', seek);
+  seek();
 }
 
 /** 입은 옷·머리 소품의 그림이 이 폰에 없으면 받을지 한 번 묻는다(앱을 열 때·백업을 되살린 뒤). 받으면 화면을 다시 그린다 */

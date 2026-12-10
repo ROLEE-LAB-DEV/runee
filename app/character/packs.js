@@ -15,9 +15,19 @@
 //        · 시작 전에 남은 공간을 본다(알 수 있을 때). 모자라면 받지 않고 'space'.
 //   prune(keepPeople)      그 인물들 밖의 꾸러미를 지운다(헤어·체형을 바꾼 뒤 옛 인물 몫 정리)
 //   onChange(fn)           꾸러미가 새로 들어오거나 빠지면 부른다(화면 다시 그리기)
+//
+// 몸 꾸러미(2026-12-10, briefs/개발-run2넣기-몸꾸러미.md): 인물 하나의 기본 반팔 L4~L9 그림(약 2.5MB, 144장)을 파일 하나(<인물>.body, 형식은 body-pack.js)로 묶어 올린 꾸러미.
+//   기본 반팔 L1~L3은 늘 앱 안이고, 이 꾸러미를 쓰는 판(bodyPacked: APK에서 L4~L9를 뺀 판)에서만 아래가 일한다.
+//   bodyPacked()           이 판이 몸 꾸러미를 쓰는가(저장소 주소가 있고 pack-config.js BODY_PACKED가 true)
+//   bodyReady(person)      그 인물의 L4~L9를 지금 그릴 수 있는가(몸 꾸러미를 안 쓰는 판은 늘 true)
+//   bodyArtStage(person, stage)  그림으로 쓸 단계. 아직 못 받았으면 L4 이상은 가진 가장 가까운 아래 단계(L3)로 그린다(깨진 그림·빈칸 없이)
+//   ensureBody(person, { needNow })  조용히 받는다(묻는 창 없음). 모바일 데이터이고 아직 급하지 않으면(L3 이하) 와이파이를 기다린다. 크기는 한 인물 2.2~2.8MB
+//   bodyStatus(person)     { state: 'ready'|'idle'|'loading'|'waiting'|'failed', reason? } (화면 안내·설정의 받은 자료 목록이 읽는다)
+//   받는 순서: 파일 하나 받기 → 전체 SHA-256(packs.json의 list) 맞추기 → 그림마다 SHA-256 맞추며 풀기(임시 폴더) → 한꺼번에 바꾸기. 옷 꾸러미와 같은 저장 방식(packs/<id>@<v>/…)이다.
 // 받는 요청에는 이용자를 알아볼 값을 넣지 않는다: 주소는 <저장소>/<꾸러미 id>/<버전>/<파일 이름>뿐이다.
-import { PACK_BASE_URL } from './pack-config.js';
-import { packOfFile, parsePack, kitPackId, headPackId, safePackId } from './pack-files.js';
+import { PACK_BASE_URL, BODY_PACKED } from './pack-config.js';
+import { packOfFile, parsePack, kitPackId, headPackId, bodyPackId, safePackId, BODY_FIRST_STAGE } from './pack-files.js';
+import { decodeBody, BODY_FILE } from './body-pack.js';
 
 const PART = 'packs/.part';
 const TRIES = 3;
@@ -62,14 +72,60 @@ export function init(opts = {}) {
 }
 
 export function ready(id) { return !enabled() || !!index.packs[id]; }
+
+// ── 몸 꾸러미 ───────────────────────────────────────────────
+/** 이 판이 몸 꾸러미를 쓰는가: 저장소 주소가 있고, 기본 반팔 L4~L9를 APK에서 뺀 판일 때만(점검 도구는 globalThis.RUNEE_BODY_PACKED) */
+export const bodyPacked = () => enabled() && !!(globalThis.RUNEE_BODY_PACKED ?? BODY_PACKED);
+export const bodyReady = person => !bodyPacked() || !!index.packs[bodyPackId(person)];
+/** 그림으로 쓸 단계: 몸 꾸러미가 아직 없으면 L4 이상은 가진 가장 가까운 아래 단계(L3). 능력치·대결 계산과 상관없는 그림 선택이다 */
+export function bodyArtStage(person, stage) {
+  const s = Number(stage) || 1;
+  return s >= BODY_FIRST_STAGE && !bodyReady(person) ? BODY_FIRST_STAGE - 1 : s;
+}
+const bodyStates = new Map();   // 인물 → { state: 'loading'|'waiting'|'failed', reason? }
+const bodyJobs = new Map();
+export function bodyStatus(person) {
+  if (!bodyPacked() || bodyReady(person)) return { state: 'ready' };
+  return bodyStates.get(person) ?? { state: 'idle' };
+}
+async function cellularNow() { try { return (await import('../core/native-packs.js')).onCellular(); } catch { return null; } }
+/**
+ * 그 인물의 몸 꾸러미를 묻지 않고 받는다(작아서, 받은 자료는 설정에서 볼 수 있다). 겹쳐 부르면 하나만 돈다.
+ * needNow: 이 인물이 지금 L4 이상이라 바로 필요하다. 아니면(미리 받기) 모바일 데이터일 때 와이파이를 기다린다(cellular로 덮어쓸 수 있다).
+ * → { ok: true } | { ok: false, reason: 'waiting'|'offline'|'space'|'broken'|'missing'|'other' }
+ */
+export function ensureBody(person, { needNow = false, cellular } = {}) {
+  if (!bodyPacked() || !person) return Promise.resolve({ ok: true });
+  if (bodyJobs.has(person)) return bodyJobs.get(person);
+  const id = bodyPackId(person);
+  const job = (async () => {
+    await init();
+    if (ready(id)) { bodyStates.delete(person); return { ok: true }; }
+    if (!needNow && (cellular === undefined ? await cellularNow() : cellular) === true) {
+      bodyStates.set(person, { state: 'waiting' }); emit();
+      return { ok: false, reason: 'waiting' };
+    }
+    bodyStates.set(person, { state: 'loading' }); emit();
+    const result = await install([id]);
+    if (result.ok.includes(id)) { bodyStates.delete(person); return { ok: true }; }   // install이 emit한다
+    const reason = result.failed[0]?.reason || 'other';
+    bodyStates.set(person, { state: 'failed', reason }); emit();
+    return { ok: false, reason };
+  })().finally(() => bodyJobs.delete(person));
+  bodyJobs.set(person, job);
+  return job;
+}
 export const kitReadyFor = (person, kit) => !kit || ready(kitPackId(person, kit));
 export const headReadyFor = (person, head) => !head || ready(headPackId(person, head));
 export const installedIds = () => Object.keys(index.packs);
+/** 받은 꾸러미의 크기(바이트) 또는 null(설정의 받은 자료 목록용) */
+export const installedBytes = id => index.packs[id]?.bytes ?? null;
 
 /** 받은 꾸러미의 그림이면 기기 안 주소. 꾸러미가 아닌 그림이거나 아직 안 받았으면 null */
 export function urlOfFile(rel) {
   if (!enabled() || !storage) return null;
   const id = packOfFile(rel);
+  if (id?.endsWith('.body') && !bodyPacked()) return null;   // 그림이 앱 안에 다 있는 판(개발·시험)은 늘 앱 안 그림
   const e = id && index.packs[id];
   return e ? storage.urlOf(e, rel) : null;
 }
@@ -110,7 +166,57 @@ function reasonOf(error) {
 }
 const fail = (reason, message) => Object.assign(new Error(message || reason), { reason });
 
+/** 몸 꾸러미 하나: 파일 하나를 받아 전체 SHA-256을 맞추고, 그림마다 SHA-256을 맞추며 풀어 임시 폴더에 쓴 뒤 한꺼번에 바꾼다 */
+async function installBodyOne(id, m, progress) {
+  const meta = m.packs[id];
+  if (!meta || !safePackId(id) || !/^[a-f0-9]{6,40}$/.test(meta.v) || !/^[a-f0-9]{64}$/.test(String(meta.list)) || !(meta.bytes > 0)) throw fail('missing', 'not in packs.json: ' + id);
+  if (index.packs[id]?.v === meta.v) { progress(meta.bytes); return; }
+  const base = baseUrl(), src = `${base}/${id}/${meta.v}/`;
+  const file = `${PART}/${id}@${meta.v}.body`, part = `${PART}/${id}@${meta.v}`, final = `packs/${id}@${meta.v}`;
+  // 1) 파일 하나 받기: 이미 받아 둔 것(끊긴 뒤 다시)은 크기·검사값이 맞으면 건너뛴다
+  let bytes = null;
+  for (let t = 0; t < TRIES && !bytes; t++) {
+    if (!(await storage.has(file, meta.bytes))) await storage.download(`${src}${BODY_FILE}`, file);
+    const buf = await storage.readBytes(file);
+    if (buf.length === Number(meta.bytes) && await hashBytes(buf) === meta.list) bytes = buf;
+    else await storage.remove(file);
+  }
+  if (!bytes) throw fail('broken', 'body file hash mismatch: ' + id);
+  // 2) 머리 글 확인 → 그림마다 확인하며 풀기(처음부터. 반쯤 푼 임시 폴더는 버린다)
+  let body;
+  try { body = decodeBody(bytes); } catch (error) { await storage.remove(file); throw fail('broken', String(error?.message)); }
+  if (body.id !== id || body.v !== meta.v) { await storage.remove(file); throw fail('broken', 'body header mismatch: ' + id); }
+  for (const f of body.files) {
+    if (!/^whole\/[a-zA-Z0-9.-]+\.webp$/.test(f.n) || packOfFile(f.n) !== id) throw fail('broken', 'file not in pack: ' + f.n);
+  }
+  await storage.remove(part);
+  let next = 0, firstError = null;
+  const worker = async () => {
+    while (!firstError && next < body.files.length) {
+      const f = body.files[next++];
+      try {
+        const slice = bytes.subarray(f.start, f.start + f.b);
+        if (await hashBytes(slice) !== f.h) throw fail('broken', 'file hash mismatch: ' + f.n);
+        await storage.writeBytes(`${part}/${f.n}`, slice);
+      } catch (error) { firstError ??= error; }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(PARALLEL, body.files.length) }, worker));
+  if (firstError) { await storage.remove(part).catch(() => {}); throw firstError; }
+  await storage.writeBytes(`${part}/files.json`, new TextEncoder().encode(JSON.stringify({ id, v: meta.v, files: body.files.map(({ n, b, h }) => ({ n, b, h })) })));
+  // 3) 한꺼번에 바꾸기(옷 꾸러미와 같다). 받은 파일 하나는 푼 뒤 지운다
+  const old = index.packs[id];
+  await storage.remove(final);
+  await storage.move(part, final);
+  index.packs[id] = { v: meta.v, dir: final, src, bytes: meta.bytes, at: Date.now(), kind: 'body' };   // kind: 저장소에 낱장이 없다(메모리 저장 꼴이 푼 바이트로 주소를 만든다)
+  await storage.saveIndex(index);
+  await storage.remove(file).catch(() => {});
+  if (old && old.dir !== final) await storage.remove(old.dir);
+  progress(meta.bytes);
+}
+
 async function installOne(id, m, progress) {
+  if (parsePack(id)?.kind === 'body') return installBodyOne(id, m, progress);
   const meta = m.packs[id];
   if (!meta || !safePackId(id) || !/^[a-f0-9]{6,40}$/.test(meta.v)) throw fail('missing', 'not in packs.json: ' + id);
   if (index.packs[id]?.v === meta.v) { progress(meta.bytes); return; }
@@ -164,10 +270,11 @@ async function installOne(id, m, progress) {
   if (old && old.dir !== final) await storage.remove(old.dir);
 }
 
-async function hashText(text) {
-  const d = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+async function hashBytes(bytes) {
+  const d = await globalThis.crypto.subtle.digest('SHA-256', bytes);
   return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
+const hashText = text => hashBytes(new TextEncoder().encode(text));
 
 /** 꾸러미를 받는다. 한 번에 하나의 받기만 돈다(겹쳐 부르면 차례를 기다린다) */
 export function install(ids, { onProgress } = {}) {
@@ -226,6 +333,7 @@ export function packsFor(person, { kits = [], heads = [] } = {}) {
 /** 시험용: 상태를 처음으로 */
 export function _reset({ storage: s = null, base } = {}) {
   storage = s; index = { format: 1, packs: {} }; manifest = null; started = null; queue = Promise.resolve();
+  bodyStates.clear(); bodyJobs.clear();
   if (base !== undefined) globalThis.RUNEE_PACK_BASE = base;
 }
 export const _state = () => ({ index, manifest, storage });

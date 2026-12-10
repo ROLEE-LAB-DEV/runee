@@ -361,7 +361,9 @@ export function mount(container, ctx) {
       examples.hidden = !bodyChosen;
       if (!bodyChosen) return;
       const start = { ...draft, stage: 1 };
-      const grown = { ...draft, stage: 9 };   // 가장 높은 단계(외형 9단계)
+      // 가장 높은 단계(외형 9단계). 몸 꾸러미를 쓰는 판에서 이 러너의 꾸러미를 아직 못 받았으면 앱 안에 있는 3단계까지(인터넷 없이도 되게, 2026-12-10)
+      const P = character.packs, person = character.personOf?.(draft);
+      const grown = { ...draft, stage: P?.bodyPacked?.() && person && !P.bodyReady(person) ? 3 : 9 };
       const levels = shownStage(start) === shownStage(grown) ? [start] : [start, grown];
       examples.replaceChildren();
       for (const data of levels) {

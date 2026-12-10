@@ -6,6 +6,7 @@ import { GROWTH } from '../../copy/ko.js';
 import { stageBg } from '../../core/stage-bg.js';
 import { formatKm } from './geo.js';
 import { firstLookLine, lookCompare } from './look-compare.js';
+import { bodyNotice } from './body-notice.js';
 
 const standUrl = { href: assetUrl('whole/w-L1-stand.webp') };   // 캐릭터 그림 주소를 못 받을 때 대신 쓰는 전신 그림(옛 preset/p01 대체)
 
@@ -111,6 +112,7 @@ export function showGrowthMoment({ ctx, result, summary, runId, distanceM, signa
   }) : null;
   // 10분이 안 된 첫 달리기(아직 1단계): "10분 넘게 달린 날, 처음으로 모습이 바뀌어요" 한 줄(2026-12-09)
   const laterLine = !baselineOnly && !stage ? firstLookLine(ctx) : null;
+  const newLookLine = baselineOnly ? null : bodyNotice(ctx);   // 새 모습 그림(몸 꾸러미)을 아직 못 받았을 때만(2026-12-10)
   // 2026-12-06: 색칠·소품 전의 원본(또는 다른 사람의 대신 그림)이 먼저 보였다가 완성 그림으로 바뀌어 "캐릭터가 변한다"고 보였다.
   //   완성 그림이 올 때까지 원본은 숨기고, 못 오면(1.5초) 그때 원본을 보인다. 대신 그림(standUrl)은 원본 주소조차 없을 때만.
   const waitingFigure = h('img', { src: ownFigure(ctx) || standUrl.href, alt: '내 캐릭터', style: { visibility: 'hidden' } });
@@ -171,6 +173,7 @@ export function showGrowthMoment({ ctx, result, summary, runId, distanceM, signa
       growthBatteryLine(summary, sequence.quiet),
       summary.activityLine && h('p', { class: 'j4-caption' }, summary.activityLine),
       laterLine,
+      newLookLine,
       compare || h('div', { class: 'j4-moment-stage' },
         stage && h('div', { class: 'j4-moment-rays', 'aria-hidden': 'true' }),
         h('div', { class: 'rn-stage__floor', 'aria-hidden': 'true' }), stand),

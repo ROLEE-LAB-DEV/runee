@@ -4,6 +4,7 @@ import { INBOX } from '../copy/inbox.js';
 import { TESTER } from '../copy/tester.js';
 import { GROWTH, HOME_GROWTH, LIMITS, LOOK, SAVED } from '../copy/ko.js';
 import { firstLookLine, lookCompare } from '../run/lib/look-compare.js';
+import { bodyNotice } from '../run/lib/body-notice.js';
 import { voice } from '../copy/voice.js';
 import { stageBg } from '../core/stage-bg.js';
 import { ratingText } from '../core/release.js';
@@ -280,6 +281,7 @@ export function mount(container, ctx) {
         result.stageUp ? h('p', { class: 'home-stage-up' }, result.stageUp.back ? GROWTH.stageBack(result.stageUp.to) : voice('stageUpLine', result.stageUp.to)) : null,
         compareFor(result.stageUp, result.look),
         result.stageUp ? null : firstLookLine(ctx),   // 10분이 안 된 첫 달리기(아직 1단계, 2026-12-09)
+        bodyNotice(ctx),   // 새 모습 그림(몸 꾸러미)을 아직 못 받았을 때만(2026-12-10)
         h('dl', { class: 'home-gains' }, labels.STAT_KEYS.map((key, index) => {
           const gain = Math.max(0, result.gains?.[key] ?? 0);
           const amount = h('span', { class: 'rn-num', 'aria-hidden': 'true' });

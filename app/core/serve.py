@@ -22,6 +22,8 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
 class StrictServer(ThreadingHTTPServer):
     # 윈도에서는 기본값이 다른 프로그램이 쓰는 포트에도 겹쳐 붙을 수 있어서 끈다
     allow_reuse_address = False
+    # 기본 대기줄(5)이 차면 윈도는 연결을 거절해, 느린 PC에서 크롬이 모듈을 여럿 한꺼번에 부를 때 ERR_CONNECTION_REFUSED가 난다
+    request_queue_size = 128
 
 
 def answering(port):

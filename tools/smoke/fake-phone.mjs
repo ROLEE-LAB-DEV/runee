@@ -8,6 +8,8 @@ function install(platform, opts = {}) {
   // 내 인물 꾸러미(2026-11-28): sessionStorage __packBase 가 있으면 그 주소를 저장소로 쓴다(tools/smoke/flow-packs.mjs가 켠다).
   //   가짜 폰 자료 폴더(Directory.Data)는 opts.fsBase 의 pack-server.py /__fakefs/ 에 둔다(새로 고침해도 남는다).
   try { const b = sessionStorage.getItem('__packBase'); if (b) window.RUNEE_PACK_BASE = b; } catch { /* 없음 */ }
+  //   몸 꾸러미(2026-12-10): sessionStorage __bodyPacked 가 있으면 "기본 반팔 L4~L9를 앱 밖에서 받는 판"처럼 돈다(tools/smoke/body-pack.mjs가 켠다).
+  try { if (sessionStorage.getItem('__bodyPacked')) window.RUNEE_BODY_PACKED = true; } catch { /* 없음 */ }
   const fsBase = opts.fsBase || null;
   const fsUrl = (path, kind = '__fakefs') => `${fsBase}/${kind}/DATA/${String(path).replace(/^\/+/, '')}`;
   const b64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };

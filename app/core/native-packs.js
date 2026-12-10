@@ -13,6 +13,8 @@
 //   has(path, bytes)           그 파일이 그 크기로 있는가
 //   download(url, path)        받아서 path에 쓴다(실패하면 throw)
 //   readText(path)             글로 읽기
+//   readBytes(path)            바이트로 읽기(Uint8Array). 몸 꾸러미(파일 하나로 묶은 것)를 풀 때 쓴다
+//   writeBytes(path, bytes)    바이트를 파일로 쓰기(폴더는 알아서 만든다). 몸 꾸러미의 그림 한 장씩
 //   hashOf(path)               SHA-256(16진수)
 //   remove(path)               파일 또는 폴더(안까지) 지우기. 없으면 조용히
 //   move(from, to)             폴더 이름 바꾸기(받은 꾸러미를 한꺼번에 바꿀 때)
@@ -37,6 +39,11 @@ async function sha256Hex(bytes) {
 }
 const fromBase64 = b64 => { const s = atob(String(b64)); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
 const parent = path => path.split('/').slice(0, -1).join('/');
+function toBase64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
 
 /** 폰(감싸기 안)의 저장 꼴. Filesystem 플러그인이 없으면 null */
 export async function nativeStorage(env) {
@@ -86,6 +93,8 @@ export async function nativeStorage(env) {
       await fs.writeFile({ path, directory: DATA, data: btoa(s), recursive: true });
     },
     readText,
+    async readBytes(path) { return fromBase64((await fs.readFile({ path, directory: DATA })).data); },
+    async writeBytes(path, bytes) { await mkdir(parent(path)); await fs.writeFile({ path, directory: DATA, data: toBase64(bytes), recursive: true }); },
     async hashOf(path) { return sha256Hex(fromBase64((await fs.readFile({ path, directory: DATA })).data)); },
     remove,
     async move(from, to) { await mkdir(parent(to)); await fs.rename({ from, to, directory: DATA, toDirectory: DATA }); },
@@ -96,13 +105,23 @@ export async function nativeStorage(env) {
 /** 브라우저(개발)·시험용 가벼운 꼴. 받은 파일은 메모리에만 잠깐 두고, 그림은 저장소 주소(entry.src)에서 바로 읽는다 */
 export function memoryStorage({ fetchImpl = globalThis.fetch?.bind(globalThis), persist = null, freeBytes = null } = {}) {
   const files = new Map();   // path → Uint8Array
+  const blobUrls = new Map();   // path → { f, href } (urlOf가 만든 주소)
   let saved = null;
   return {
     kind: persist ? 'web' : 'memory',
     files,
     async loadIndex() { try { return persist ? JSON.parse(persist.getItem(WEB_KEY) || 'null') : structuredClone(saved); } catch { return null; } },
     async saveIndex(obj) { if (persist) persist.setItem(WEB_KEY, JSON.stringify(obj)); else saved = structuredClone(obj); },
-    urlOf(entry, name) { return `${entry.src}${name}`; },
+    urlOf(entry, name) {
+      // 몸 꾸러미는 저장소에 낱장이 없다(파일 하나로 올린다): 푼 그림이 메모리에 있으면 그 바이트로 주소를 만든다(점검·시험용 대체)
+      const path = `${entry.dir}/${name}`, f = files.get(path);
+      if (entry.kind === 'body' && f && typeof URL?.createObjectURL === 'function' && typeof Blob === 'function') {
+        let url = blobUrls.get(path);
+        if (!url || url.f !== f) { url = { f, href: URL.createObjectURL(new Blob([f], { type: 'image/webp' })) }; blobUrls.set(path, url); }
+        return url.href;
+      }
+      return `${entry.src}${name}`;
+    },
     async has(path, bytes) { const f = files.get(path); return !!f && (bytes == null || f.length === Number(bytes)); },
     async download(url, path) {
       const res = await fetchImpl(url, { cache: 'no-store' });
@@ -110,6 +129,8 @@ export function memoryStorage({ fetchImpl = globalThis.fetch?.bind(globalThis), 
       files.set(path, new Uint8Array(await res.arrayBuffer()));
     },
     async readText(path) { const f = files.get(path); if (!f) throw new Error('not found: ' + path); return new TextDecoder().decode(f); },
+    async readBytes(path) { const f = files.get(path); if (!f) throw new Error('not found: ' + path); return f; },
+    async writeBytes(path, bytes) { files.set(path, bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)); },
     async hashOf(path) { const f = files.get(path); if (!f) throw new Error('not found: ' + path); return sha256Hex(f); },
     async remove(path) { for (const k of [...files.keys()]) if (k === path || k.startsWith(path + '/')) files.delete(k); },
     async move(from, to) { for (const [k, v] of [...files.entries()]) if (k.startsWith(from + '/')) { files.delete(k); files.set(to + k.slice(from.length), v); } },

@@ -1,7 +1,7 @@
 // 웹 앱(app/, engine/)을 감싸기용 폴더(mobile/www)로 복사한다. 시험·개발용 파일은 뺀다.
 // 쓰는 법: node scripts/sync-web.mjs   (mobile 폴더에서)
 // 웹 앱 원본은 고치지 않고, 복사본(www)은 늘 지우고 다시 만든다(손으로 고치지 않는다).
-import { cpSync, rmSync, mkdirSync, writeFileSync, readdirSync, statSync } from 'node:fs';
+import { cpSync, rmSync, mkdirSync, writeFileSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { applyPlist, privacyHtml } from './apply-permission-copy.mjs';
@@ -9,6 +9,8 @@ import { applyPatches } from './apply-patches.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
+// 몸 꾸러미(2026-12-10): 저장소 주소가 있을 때는 기본 반팔의 L4~L9 그림(app/character/pack-files.js BODY_RE)도 APK에서 빼고, 복사본의 pack-config.js BODY_PACKED를 true로 바꿔
+//   앱이 "L4~L9는 앱 안에 없다"는 것을 알게 한다(받기 전에는 L3 그림). 소스의 BODY_PACKED는 늘 false다.
 // 내 인물 꾸러미(2026-11-28): 저장소 주소(app/character/pack-config.js PACK_BASE_URL)가 있을 때만 기본 반팔 밖의 옷 6벌·머리 소품 그림을 APK에서 뺀다.
 //   주소가 비어 있으면 지금처럼 모두 싣는다(되돌리기 = 주소를 비우고 다시 빌드). 시험으로 주소 없이 계산만: node scripts/sync-web.mjs --packs-dry
 const { PACK_BASE_URL } = await import(pathToFileURL(join(root, 'app', 'character', 'pack-config.js')).href);
@@ -17,13 +19,17 @@ const dryPacks = process.argv.includes('--packs-dry');
 const packsOn = !!String(process.env.RUNEE_PACK_BASE ?? PACK_BASE_URL ?? '').trim();
 const PACK_PREFIX = 'app/assets/character/';
 const isPackFile = rel => rel.startsWith(PACK_PREFIX) && !!packOfFile(rel.slice(PACK_PREFIX.length));
+const isBodyFile = rel => rel.startsWith(PACK_PREFIX) && (packOfFile(rel.slice(PACK_PREFIX.length)) ?? '').endsWith('.body');
 if (dryPacks) {
-  let n = 0, b = 0;
+  let n = 0, b = 0, bn = 0, bb = 0;
   for (const dir of ['whole', 'headwear']) for (const name of readdirSync(join(root, PACK_PREFIX, dir))) {
-    if (!isPackFile(`${PACK_PREFIX}${dir}/${name}`)) continue;
-    n++; b += statSync(join(root, PACK_PREFIX, dir, name)).size;
+    const rel = `${PACK_PREFIX}${dir}/${name}`;
+    if (!isPackFile(rel)) continue;
+    const size = statSync(join(root, PACK_PREFIX, dir, name)).size;
+    n++; b += size;
+    if (isBodyFile(rel)) { bn++; bb += size; }
   }
-  console.log(`저장소 주소가 있으면 APK에서 빠질 그림: ${n}개, ${(b / 1048576).toFixed(1)}MB (지금 주소: ${packsOn ? '있음' : '비어 있음 = 모두 실음'})`);
+  console.log(`저장소 주소가 있으면 APK에서 빠질 그림: ${n}개, ${(b / 1048576).toFixed(1)}MB (이 가운데 몸 꾸러미 ${bn}개, ${(bb / 1048576).toFixed(1)}MB) (지금 주소: ${packsOn ? '있음' : '비어 있음 = 모두 실음'})`);
   process.exit(0);
 }
 
@@ -38,10 +44,15 @@ const skipDir = new Set(['test', 'tools', 'legacy-ts', 's4', 's25']);       // �
 const skipFile = /(\.md|\.bat|\.py)$|(^|\/)dev\.html$|(^|\/)check-.*\.html$/;
 const skipPath = [/^app\/assets\/character\/s(4|25)\//, /^app\/character\/packs\/s(4|25)\./];
 
-let packSkipped = 0, packBytes = 0;
+let packSkipped = 0, packBytes = 0, bodySkipped = 0, bodyBytes = 0;
 function keep(rel, isDir) {
   if (skipPath.some(re => re.test(rel + (isDir ? '/' : '')))) return false;
-  if (packsOn && !isDir && isPackFile(rel)) { packSkipped++; packBytes += statSync(join(root, rel)).size; return false; }
+  if (packsOn && !isDir && isPackFile(rel)) {
+    const size = statSync(join(root, rel)).size;
+    packSkipped++; packBytes += size;
+    if (isBodyFile(rel)) { bodySkipped++; bodyBytes += size; }
+    return false;
+  }
   const name = rel.split('/').pop();
   if (isDir) return !skipDir.has(name);
   return !skipFile.test(rel);
@@ -58,6 +69,13 @@ for (const dir of ['app', 'engine']) {
       return keep(rel, statSync(src).isDirectory());
     },
   });
+}
+// 몸 꾸러미를 쓰는 판: 복사본에서만 BODY_PACKED를 true로(앱이 L4~L9를 앱 밖에서 받는 줄 안다)
+if (packsOn) {
+  const cfg = join(www, 'app', 'character', 'pack-config.js');
+  const text = readFileSync(cfg, 'utf8');
+  if (!/export const BODY_PACKED = false;/.test(text)) { console.error('pack-config.js에서 BODY_PACKED 줄을 찾지 못했어요.'); process.exit(1); }
+  writeFileSync(cfg, text.replace(/export const BODY_PACKED = false;/, 'export const BODY_PACKED = true;'));
 }
 // 빌드 단계가 없는 앱이 폰 플러그인을 부를 수 있게 @capacitor/core 의 단독 실행판을 넣는다(app/core/native.js가 필요할 때만 불러 온다).
 mkdirSync(join(www, 'app', 'vendor'), { recursive: true });
@@ -76,4 +94,4 @@ writeFileSync(join(www, 'privacypolicy.html'), privacyHtml());
 let bytes = 0, files = 0;
 (function walk(d) { for (const n of readdirSync(d)) { const p = join(d, n), s = statSync(p); if (s.isDirectory()) walk(p); else { bytes += s.size; files++; } } })(www);
 console.log(`www 만들기 끝: 파일 ${files}개, ${(bytes / 1048576).toFixed(1)}MB`);
-if (packsOn) console.log(`내 인물 꾸러미: 옷 그림 ${packSkipped}개(${(packBytes / 1048576).toFixed(1)}MB)는 APK에 싣지 않았어요. 저장소에 같은 판(node scripts/make-packs.mjs)이 올라가 있어야 해요.`);
+if (packsOn) console.log(`내 인물 꾸러미: 그림 ${packSkipped}개(${(packBytes / 1048576).toFixed(1)}MB)는 APK에 싣지 않았어요(이 가운데 몸 꾸러미 ${bodySkipped}개, ${(bodyBytes / 1048576).toFixed(1)}MB). 저장소에 같은 판(node scripts/make-packs.mjs)이 올라가 있어야 해요.`);

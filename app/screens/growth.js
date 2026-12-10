@@ -11,6 +11,7 @@ import { ALL_REWARDS } from '../copy/rewards.js';
 import { reasonText } from '../copy/engine-text.js';
 import { competition as copy } from '../copy/competition.js';
 import { comparisonRuns } from '../game/lib/data.js';
+import { bodyNotice } from '../run/lib/body-notice.js';
 import { formatTime } from '../game/lib/ui.js';
 import { TESTER_EDITION } from '../core/tester-edition.js';
 
@@ -97,7 +98,8 @@ export function mount(container, ctx) {
             h('p', { class: 'rn-sub' }, `${BODY_LOOK.nextPreview} · ${STAGES[shown]?.name ?? ''}`),
             cells,
             h('p', { class: 'rn-cap rn-num' }, resting ? BODY_LOOK.resting : BODY_LOOK.nextPoints(toNext)))),
-      resting && next == null ? h('p', { class: 'rn-cap', 'data-rest-look': 'true' }, BODY_LOOK.resting) : null);
+      resting && next == null ? h('p', { class: 'rn-cap', 'data-rest-look': 'true' }, BODY_LOOK.resting) : null,
+      bodyNotice(ctx));   // 새 모습 그림(몸 꾸러미)을 아직 못 받았을 때만(2026-12-10)
     if (resting) card.dataset.restLook = 'true';
     if (preview) thumbnails.push(drawCharacter(preview, { ...raw, stage: shown + 1, bodyChangeVisible: true, equipped: { ...(raw.equipped ?? {}), pet: null } }, 96));
     return card;

@@ -30,11 +30,11 @@ async function stop(child, tree = false) {
   if (!child || child.closed) return;
   if (tree && child.process.pid) {
     const killer = launch('taskkill.exe', ['/PID', String(child.process.pid), '/T', '/F']);
-    await Promise.race([killer.done, delay(3_000, undefined, { ref: false })]);
+    await Promise.race([killer.done, delay(8_000, undefined, { ref: false })]);   // 느린 PC에서는 3초가 모자랐다(2026-12-10)
   } else {
     child.process.kill();
   }
-  if (!await Promise.race([child.done, delay(5_000, false, { ref: false })])) {
+  if (!await Promise.race([child.done, delay(15_000, false, { ref: false })])) {
     throw new Error(`프로세스 종료 실패 (PID ${child.process.pid})`);
   }
 }

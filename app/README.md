@@ -389,7 +389,18 @@ character.render(el, ch, { pose, size, petStage, petWear })
   - `ctx.applyRun` 결과의 `stageUp`은 `{ from, to, first? }`(처음 보는 단계) 또는 `{ from, to, back: true }`(쉬었다 되찾음), `look`은 다음 모습까지 `{ stage, next, toNext, fraction, resting, rate, runs }`(`growthProfile.lookNext`).
 - **`core/stage9.js`**: 단계 수·문턱, 옛 5단계 값 옮기기 표. 저장 3판(`migrate.js` `STORE_VERSION` 3)에서 `character.stage`·`stageFloor`·지난 `history`의 단계 오름은 `STAGE_FROM_OLD`(1·3·5·7·9)로, 내 모습 고정 `lockStage`·친구 사본은 그림이 가장 닮은 `LOOK_FROM_OLD`(1·2·4·6·9)로 옮긴다. 내려가는 사람은 없다.
 - **`character/stage-art.js`**: 단계 → 그림 이름 토막. `ART_LEVELS = 9`이면 `L1`~`L9`(그림 이름 `<인물>-L<n>-<자세>[-옷][-mask|-cloth|-zone|-s|-glasses].webp`, 자료 `whole-*.js`의 키도 같은 꼴). 그림 방의 9단계 그림(`art/몸9단계/out`)을 넣었다. 그림 이름을 코드에 직접 쓰지 말고 `wholeId`·`wholeSrc`·`artToken`을 거친다.
-- **달리기 컷**: 사이 단계 L2~L8의 반대 걸음 컷(run2)은 계산 그림에 팔 잔상이 있어 `character/run-cuts.js` `RUN2_OFF`로 뺀다(첫·가운데 컷으로만 달린다). L1·L9는 원본이라 쓴다. 달리기 화면·인증 카드·영상·대결 화면 모두 이 목록을 거친다.
+- **달리기 컷**: 모든 단계(L1~L9)가 세 컷(첫 → 가운데 → 둘째 → 가운데)으로 달린다. 사이 단계 L2~L8의 반대 걸음 컷(run2)은 12-09에 팔 잔상 때문에 `RUN2_OFF`로 뺐다가, 12-10에 그림 방이 팔 자세 묶음 안에서 다시 계산한 그림(120칸 × 6종)과 숫자 표를 넣고 `RUN2_OFF`를 지웠다(`briefs/그림-run2-다시-결과.md`). 달리기 화면·인증 카드·영상·대결 화면 모두 `character/run-cuts.js` 목록(`hasCutId` → `runCutsOf`·`runFrames`)을 거친다.
 - **친구 코드**: `g`(옛 판이 읽는 그림 1~5)와 `l`(9단계)을 함께 싣는다. 읽을 때 `l`이 먼저.
 - **화면**: 첫 2단계는 결과 창에 "처음 ↔ 지금" 겹쳐 밀기 비교(`run/lib/look-compare.js`)와 다음 모습 미리보기·"오늘 같은 달리기로 약 N번". 10분이 안 된 첫 달리기는 "10분 넘게 달린 날, 처음으로 모습이 바뀌어요" 한 줄(`firstLookLine`). 성장 화면에 "다음 모습까지" 칸.
 - 시험: `app/core/test/body9.test.js`, `run-motion.test.js`(run2 규칙), 엔진 `engine/test/body9.test.js`. 화면 확인 `node tools/smoke/body9.mjs`, 컷 모음 `node tools/smoke/body9-cuts.mjs`.
+
+## 24. 몸 꾸러미 — 높은 단계(L4~L9) 기본 반팔 그림을 앱 밖에서 받기 (2026-12-10, 개발 방)
+
+지시 [`briefs/개발-run2넣기-몸꾸러미.md`](../briefs/개발-run2넣기-몸꾸러미.md), 결과 [`briefs/개발-run2넣기-몸꾸러미-결과.md`](../briefs/개발-run2넣기-몸꾸러미-결과.md). 사이 단계 그림이 APK를 키워서, 인물마다 L4~L9 기본 반팔 그림(144장)을 파일 하나로 묶어 저장소에서 받는다.
+
+- **켜짐**: `character/pack-config.js`의 `BODY_PACKED`가 `true`일 때만. 소스는 늘 `false`(그림이 앱 안에 다 있음). `mobile/scripts/sync-web.mjs`가 저장소 주소가 있는 빌드의 복사본에서만 `true`로 바꾸고 L4~L9 그림을 APK에서 뺀다. 시험은 `window.RUNEE_BODY_PACKED`로 켠다.
+- **형식**: `character/body-pack.js` — `RNBODY1\n` + 머리 길이(u32) + 머리 글(JSON: id·v·그림 목록 이름/길이/SHA-256) + 그림 바이트 이어 붙임. 저장소에는 `v1/<인물>.body/<v>/pack.body` 한 개, `packs.json` 칸은 `{ v, bytes, count, list(파일 전체 SHA-256), format:'body' }`. 옷·머리 꾸러미 형식은 그대로(옛 앱은 이 칸을 찾지 않는다).
+- **받기**: `character/packs.js` `ensureBody(person, { needNow })`. 파일 하나 받기 → 전체 해시 → 그림마다 해시 확인하며 기기 폴더에 풀기 → 한꺼번에 바꾸기. 앱을 열 때·인물/단계가 바뀔 때·연결이 돌아올 때 `core/app.js` `startBodyPacks`가 조용히 받는다(묻는 창 없음). 이미 4단계 이상이면 바로, 아니면 모바일 데이터일 때만 와이파이를 기다린다.
+- **못 받았을 때**: `bodyArtStage`가 가진 가장 가까운 아래 단계(최소 L3)로 그린다(`character/whole.js` `wholeId`). 그림은 깨지지 않고, 성장 화면·결과 창·단계 오름 연출에 안내 한 줄과 "다시 받기"(`run/lib/body-notice.js`)가 뜬다. 능력치·대결·기록은 영향 없다. 처음 설정의 "다 큰 모습" 예시는 못 받았으면 3단계까지.
+- **설정 > 받은 그림 자료**(`screens/pack-settings.js`): 받은 사실·크기·다시 받기.
+- 시험: `app/core/test/body-pack.test.js`, 폰 흉내 `node tools/smoke/body-pack.mjs`(① 새로 깔고 받기 ② 인터넷 없이 L5 → L3 + 안내 ③ 받은 뒤 L5). 꾸러미 만들기는 `node mobile/scripts/make-packs.mjs`.
