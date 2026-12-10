@@ -88,12 +88,13 @@ export function lookForPerson(id) {
 const RUN_CUT_POSES = ['run', 'run1b', 'run-mid', 'run2', 'run-mid2'];
 // 외형 9단계(2026-12-09): 단계(1~9) → 그림 이름 토막은 stage-art.js(9단계 그림이 오기 전에는 가장 닮은 옛 그림)
 // 몸 꾸러미(2026-12-10): L4~L9 기본 반팔을 APK에서 뺀 판에서 그 인물의 몸 꾸러미가 아직 없으면 가진 가장 가까운 아래 단계(L3) 그림으로 그린다(packs.js bodyArtStage)
-export const wholeId = (person, stage, pose) => `${person}-${artToken(bodyArtStage(person, stage))}-${RUN_CUT_POSES.includes(pose) ? pose : 'stand'}`;   // 상반신·쉬기는 서기 그림에서. run1b·run-mid·run2·run-mid2 = 달리기 컷(run-cuts.js)
+// 미리보기(preview, 처음 설정 "다 큰 모습" 예시)만 앱 안에 남긴 L9 서기 그림을 쓴다(packs.js bodyArtStage). 홈·결과·달리기 본 그림은 늘 위 규칙
+export const wholeId = (person, stage, pose, preview = false) => `${person}-${artToken(bodyArtStage(person, stage, RUN_CUT_POSES.includes(pose) ? pose : 'stand', preview))}-${RUN_CUT_POSES.includes(pose) ? pose : 'stand'}`;   // 상반신·쉬기는 서기 그림에서. run1b·run-mid·run2·run-mid2 = 달리기 컷(run-cuts.js)
 // kit: 한 벌 옷 이름('jacket'|'race'|'halfzip'), true면 재킷. 그 옷의 그림이 없는 id면 호출하는 쪽이 먼저 걸러야 한다(index.js resolve)
-export function wholeSrc(person, stage, pose, small = false, kit = false) {
+export function wholeSrc(person, stage, pose, small = false, kit = false, preview = false) {
   const suffix = kit ? KITS[kit === true ? 'jacket' : kit].suffix : '';
   if (kitNoSmall(kit)) small = false;   // 작은 그림을 싣지 않은 옷은 본그림을 준다(그리는 쪽이 줄인다)
-  return wholeAsset(person, `${wholeId(person, stage, pose)}${suffix}${small ? '-s' : ''}.webp`);
+  return wholeAsset(person, `${wholeId(person, stage, pose, preview)}${suffix}${small ? '-s' : ''}.webp`);
 }
 export const maskSrc = id => wholeAsset(personOfId(id), `${id}-mask.webp`);
 // 한 벌 옷 그림 id(<id>-jacket·-race·-halfzip)는 같은 규칙으로 파일이 붙는다. 안경은 따로 만든 안경(<이름>_GLASSES)이 있으면 그것, 없으면 기본 그림의 안경 덧그림을 쓴다

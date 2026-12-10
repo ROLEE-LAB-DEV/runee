@@ -3,6 +3,7 @@
 //   ① 새로 깔고 처음 설정을 마친 뒤: 내 인물의 몸 꾸러미를 묻지 않고 받는다(파일 하나, 낱장 요청 없음). 설정 > 받은 그림 자료에 보인다
 //   ② 인터넷 없이 L5 인물을 연다: 그림은 L3으로 보이고(L4~L9 그림 요청 없음), 성장 화면에 새 모습 그림 안내 한 줄 + 다시 받기
 //   ③ 연결이 돌아와 다시 받으면: 안내가 사라지고 그림이 받은 몸 꾸러미의 L5로 바뀐다
+//   ④ 새로 깔고 인터넷 없이 처음 설정을 하면: "다 큰 모습" 예시가 9단계(앱 안에 남긴 L9 서기 그림)로 보인다
 // 먼저 node mobile/scripts/make-packs.mjs 로 꾸러미(몸 꾸러미 포함)를 만들어 둔다.
 // 쓰는 법: node tools/smoke/body-pack.mjs [--out 폴더]   (크롬은 browser.mjs가 확장 끄기·임시 프로필로 띄우고 끝나면 지운다)
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -162,6 +163,116 @@ await withPackServer(repo, async server => {
       if (broken) throw new Error(`깨진 그림 ${broken}개`);
       note(`L5 그림 ${own.length}장을 받은 폴더에서 읽음`);
       await shot('3-성장-L5그림-받은뒤.png');
+    });
+
+    // ④ 새로 깔고 인터넷 없이 처음 설정: "다 큰 모습" 예시가 9단계로 보인다(앱 안에 남긴 L9 서기 그림, 2026-12-10 뒷정리)
+    await step('④ 인터넷 없이 처음 설정을 하면 "다 큰 모습" 예시가 9단계로 보인다', async () => {
+      await wipeDevice();
+      await seed({ app: { onboarded: false, storeVersion: 3, introSeen: true }, settings: { sound: false, vibration: false } });
+      await page.send('Network.enable', { maxPostDataSize: 0 });
+      await page.send('Network.setBlockedURLs', { urls: [`${packBase}/*`] });
+      await page.eval('window.runee.navigate("onboarding")');
+      await route('onboarding');
+      let shown = false;
+      for (let i = 0; i < 16 && !shown; i++) {   // 체형을 고르는 화면까지 tools/smoke/flow.mjs의 처음 설정과 같은 입력으로 넘긴다
+        await delay(450);
+        const state = await page.eval(`(() => {
+          const page = document.querySelector('.rn-onboarding');
+          const examples = () => page.querySelector('.rn-onboarding__body-examples:not([hidden])');
+          if (examples()) return { done: true };
+          const name = page.querySelector('#rn-onboarding-name');
+          const answer = page.querySelector('[role="group"] button.rn-choice:not(.rn-onboarding__picture-choice)');
+          const birth = [...page.querySelectorAll('.rn-friends__birth-row select')];
+          if (birth.length === 3) { const year = String(new Date().getFullYear() - 30); [[birth[0], year], [birth[1], '5'], [birth[2], '5']].forEach(([select, value]) => { select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })); }); }
+          if (name) { name.value = '점검러너'; name.dispatchEvent(new Event('input', { bubbles: true })); }
+          answer?.click();
+          page.querySelector('button[data-build="a"]')?.click();
+          const bodyTab = page.querySelector('#rn-onboarding-tab-bodyType');
+          if (bodyTab && !page.dataset.smokeBody) { bodyTab.click(); page.querySelector('.rn-onboarding__picture-choice')?.click(); page.dataset.smokeBody = '1'; }
+          if (examples()) return { done: true };
+          return { done: false, next: page.querySelector('footer button')?.textContent.trim() ?? '' };
+        })()`);
+        if (state.done) { shown = true; break; }
+        if (state.next) await click(state.next, '.rn-onboarding', 15_000);
+      }
+      if (!shown) throw new Error('체형을 고르는 화면의 예시 칸까지 가지 못했어요.');
+      await delay(1500);   // 예시 그림이 그려진다
+      const info = await page.eval(`(() => {
+        const minis = [...document.querySelectorAll('.rn-onboarding__body-examples .rn-onboarding__mini')];
+        const res = performance.getEntriesByType('resource').map(e => e.name);
+        return {
+          labels: minis.map(m => m.textContent.replace(/\\s+/g, ' ').trim()),
+          pictures: minis.map(m => { const slot = m.querySelector('.rn-onboarding__picture'); const c = slot?.querySelector('canvas,img'); return { text: slot?.textContent.trim() ?? '', w: c ? (c.width || c.naturalWidth || 0) : 0, loading: slot?.hasAttribute('data-loading') }; }),
+          l9: res.filter(n => /-L9-stand(-s|-mask|-glasses|-cloth|-zone)?\\.webp/.test(n)),
+          outside: res.filter(n => n.endsWith('.webp') && (n.includes('/__fakefs/') || n.startsWith(${JSON.stringify(packBase)}))),
+          packed: window.runee.ctx.character.packs.bodyPacked(),
+        };
+      })()`);
+      note('④ ' + JSON.stringify(info));
+      if (!info.packed) throw new Error('몸 꾸러미를 쓰는 판으로 돌지 않았어요.');
+      if (info.labels.length !== 2 || !/^1단계/.test(info.labels[0]) || !/^9단계/.test(info.labels[1])) throw new Error('예시가 1단계·9단계가 아니에요: ' + info.labels.join(' | '));
+      if (info.pictures.some(x => x.loading || x.text === '—' || !x.w)) throw new Error('예시 그림이 안 그려졌어요: ' + JSON.stringify(info.pictures));
+      if (!info.l9.length) throw new Error('앱 안의 L9 서기 그림을 부르지 않았어요.');
+      if (info.outside.length) throw new Error('꾸러미 저장소·기기 폴더에서 그림을 불렀어요: ' + info.outside.join(', '));
+      await page.send('Network.setBlockedURLs', { urls: [] });
+      await page.send('Network.disable');
+      await page.eval("document.querySelector('.rn-onboarding__body-examples').scrollIntoView({ block: 'center' })");
+      await delay(500);
+      await shot('4-처음설정-다큰모습-9단계.png');
+    });
+
+    // ⑤ 자동 받기를 끈 채(설정 bodyPackAuto: false): 받지 않고, 안내의 "다시 받기"를 누르면 그 한 번만 받는다. 설정은 꺼진 채 그대로(2026-12-10 사용자 결정 A안)
+    const calls = async () => (await readCalls(page)).filter(c => c.plugin === 'Filesystem' && c.method === 'downloadFile').map(c => c.info.url);
+    await step('⑤ 자동 받기를 끄면 받지 않고, 안내의 "다시 받기"는 한 번만 받는다', async () => {
+      await wipeDevice();
+      await seed({ ...five(), settings: { sound: false, vibration: false, bodyPackAuto: false } });
+      await clearCalls(page);
+      await go('#/growth');
+      await route('growth');
+      await wait("Boolean(document.querySelector('[data-body-notice=\"off\"]'))", '새 모습 그림 안내(받지 않음)', 30_000);
+      await delay(4000);   // 자동으로 받으려는 시도가 있었다면 이 사이에 나온다
+      const idle = await calls();
+      const info = await page.eval(`(() => { const c = window.runee.ctx.character, ch = window.runee.ctx.shownCharacter(window.runee.store.get('character'));
+        const r = c.resolve(ch, 'stand'); const n = document.querySelector('[data-body-notice]');
+        return { baseId: r.baseId, notice: n.textContent.replace(/\\s+/g, ' ').trim(), retry: Boolean(n.querySelector('[data-control="body-retry"]')), status: ${P}.bodyStatus(${JSON.stringify(PERSON)}).state }; })()`);
+      note('⑤ 끈 채 열기: ' + JSON.stringify({ ...info, downloads: idle.length }));
+      if (idle.length) throw new Error('자동 받기를 껐는데 받으려 했어요: ' + idle.join(', '));
+      if (!info.baseId.endsWith('-L3-stand') || info.status !== 'off' || !info.retry || !/받지 않았어요/.test(info.notice)) throw new Error('끈 상태의 안내가 아니에요: ' + JSON.stringify(info));
+      await page.eval("document.querySelector('[data-body-notice]').scrollIntoView({ block: 'center' })");
+      await delay(600);
+      await shot('5-자동받기끔-안내한줄.png');
+      // 직접 누른 "다시 받기": 그 한 번만 받는다(packs.json + 파일 하나), 설정은 꺼진 채
+      await click('다시 받기', '[data-body-notice]', 15_000);
+      await wait(`${P}.bodyReady(${JSON.stringify(PERSON)}) === true`, '몸 꾸러미 받기', 60_000);
+      await wait("!document.querySelector('[data-body-notice]')", '안내가 사라짐', 20_000);
+      const urls = await calls();
+      note('⑤ 다시 받기 뒤 받기 요청: ' + urls.join(' · '));
+      if (urls.length !== 2 || !urls[0].endsWith('packs.json') || !urls[1].endsWith('/pack.body')) throw new Error('한 번만(packs.json + 파일 하나) 받아야 해요: ' + urls.join(', '));
+      const still = await page.eval("window.runee.store.get('settings')?.bodyPackAuto");
+      if (still !== false) throw new Error('다시 받기가 설정을 바꿨어요: ' + still);
+    });
+    await step('⑥ 설정에서 스위치를 켜면 바로 받는다(꺼 둔 채 못 받은 5단계 인물)', async () => {
+      await wipeDevice();
+      await seed({ ...five(), settings: { sound: false, vibration: false, bodyPackAuto: false } });
+      await clearCalls(page);
+      await go('#/settings');
+      await route('settings');
+      await wait("Boolean(document.querySelector('#rn-setting-bodyPackAuto'))", '자동 받기 스위치');
+      const before = await page.eval("({ checked: document.querySelector('#rn-setting-bodyPackAuto').checked, state: document.querySelector('[data-body-pack]').dataset.bodyPackState ?? document.querySelector('[data-body-pack-state]')?.dataset.bodyPackState })");
+      note('⑥ 켜기 전: ' + JSON.stringify(before));
+      if (before.checked !== false) throw new Error('꺼 둔 설정이 스위치에 안 보여요.');
+      await page.eval("document.querySelector('[data-body-pack]').scrollIntoView({ block: 'center' })");
+      await delay(500);
+      await shot('6-설정-자동받기-꺼짐.png');
+      await page.eval("document.querySelector('#rn-setting-bodyPackAuto').click()");
+      await wait(`${P}.bodyReady(${JSON.stringify(PERSON)}) === true`, '켠 뒤 몸 꾸러미 받기', 60_000);
+      const set = await page.eval("window.runee.store.get('settings')?.bodyPackAuto");
+      if (set !== true) throw new Error('스위치를 켜도 설정이 안 바뀌었어요: ' + set);
+      await delay(600);
+      const text = await page.eval("document.querySelector('[data-body-pack]').textContent.replace(/\\s+/g, ' ').trim()");
+      note('⑥ 켠 뒤: ' + text);
+      if (!/받았어요/.test(text)) throw new Error('설정에 받은 사실이 안 보여요: ' + text);
+      await shot('6-설정-자동받기-켠뒤.png');
     });
     await writeFile(join(outDir, '기록.txt'), notes.join('\n') + '\n');   // 크롬 정리가 늦어 끝에서 실패해도 기록은 남긴다
   });

@@ -63,7 +63,8 @@ export function resolve(ch, pose = 'stand', size = 400) {
   ch = normalize(ch);
   if (!POSES.includes(pose)) pose = 'stand';
   const person = personOf(ch);
-  const P = WHOLE_PEOPLE[person], id = wholeId(person, ch.stage, pose);
+  const preview = !!ch.artPreview;   // 처음 설정 "다 큰 모습" 예시만(저장하지 않는 임시 자료): 앱 안에 남긴 L9 서기 그림을 쓴다(packs.js bodyArtStage)
+  const P = WHOLE_PEOPLE[person], id = wholeId(person, ch.stage, pose, preview);
   // 안경은 선글라스를 껴도 그대로 둔다(2026-11-23). 선글라스 겉모습이 생기면 안경 덧그림의 렌즈 색만 바꿔 쓸 자리: r.lens
   // 높은 깃 재킷(ch.outfit = 'jacket'): 재킷 그림이 있는 id면 그 그림·지도·자료를 쓰고, 없으면 기본 옷으로 그린다(깨지지 않는다)
   //   레이스 킷('race')·하프집('halfzip')도 같다. 한 벌 옷 이름이면 그 옷의 그림이 있는 id에서만 쓴다.
@@ -91,7 +92,7 @@ export function resolve(ch, pose = 'stand', size = 400) {
   // 가슴 패치(ch.patch = 카탈로그 patch-* id)는 번호표와 같은 자리라 하나만 그린다(패치가 먼저). 번호표 자리가 없는 그림이면 달지 않는다.
   const patch = ch.patch && /^patch-[a-z0-9-]+$/.test(ch.patch) && bibOf(rid) ? ch.patch : null;
   const bib = !patch && ch.bib && bibOf(rid) ? String(ch.bib).slice(0, 5) : null;
-  return { whole: true, person, id: rid, baseId: id, jacket, kit, patch, missing, soleHex, socksHex, head, src: wholeSrc(person, ch.stage, pose, false, kit), srcSmall: wholeSrc(person, ch.stage, pose, true, kit), baseSrc: wholeSrc(person, ch.stage, pose), baseSrcSmall: wholeSrc(person, ch.stage, pose, true), pose, character: ch,
+  return { whole: true, person, id: rid, baseId: id, jacket, kit, patch, missing, soleHex, socksHex, head, src: wholeSrc(person, ch.stage, pose, false, kit, preview), srcSmall: wholeSrc(person, ch.stage, pose, true, kit, preview), baseSrc: wholeSrc(person, ch.stage, pose, false, false, preview), baseSrcSmall: wholeSrc(person, ch.stage, pose, true, false, preview), pose, character: ch,
     hairColor, skin, baseSkin: P.skin, glasses, lens: null, outfit, shoeHex, bib, exactLook: (ch.look.eyewear !== 'glasses' || glasses) };
 }
 

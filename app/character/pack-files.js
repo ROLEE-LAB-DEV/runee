@@ -5,7 +5,7 @@
 //   꾸러미 = 인물 × 옷 하나:
 //     <인물>.<옷>        whole/<인물>-<단계>-<stand|run>-<옷>[-s|-mask|-cloth|-zone|-glasses].webp   (옷 6벌: jacket·race·halfzip·winter-ivory·charcoal-sage·all-black)
 //     <인물>.head-<소품>  headwear/<인물>-<단계>-<stand|run>-<소품>.webp                           (머리 소품: beanie-ivory·cap-black·cap-cream …)
-//     <인물>.body        whole/<인물>-L<4~9>-<stand|run|run-mid|run2>[-s|-mask|-cloth|-zone|-glasses].webp   (몸 꾸러미, 2026-12-10: 기본 반팔 L4~L9를 파일 하나로 묶은 것. 형식은 body-pack.js)
+//     <인물>.body        whole/<인물>-L<4~9>-<stand|run|run-mid|run2>[-s|-mask|-cloth|-zone|-glasses].webp   (몸 꾸러미, 2026-12-10: 기본 반팔 L4~L9를 파일 하나로 묶은 것. 형식은 body-pack.js. 단 L9 서기의 작은 그림·겹 그림 5장은 처음 설정 예시용으로 앱 안에 남긴다)
 //   그 밖의 그림(기본 반팔의 L1~L3, 번호표, 펫)은 꾸러미가 아니다 = 늘 앱 안.
 import { KITS } from './jacket.js';
 
@@ -15,6 +15,11 @@ const HEAD_RE = /^headwear\/(.+)-([1-5]|L[1-9])-(stand|run)-([a-z0-9-]+)\.webp$/
 /** 몸 꾸러미에 드는 가장 낮은 단계. 그보다 낮은 단계(L1~L3) 기본 반팔은 늘 앱 안이다 */
 export const BODY_FIRST_STAGE = 4;
 const BODY_RE = /^whole\/(.+)-L([4-9])-(?:stand|run|run1b|run-mid|run-mid2|run2)(?:-(?:s|mask|cloth|zone|glasses))?\.webp$/;
+/** 앱 안에 남기는 "다 큰 모습" 미리보기 그림(2026-12-10): 기본 반팔 L9 서기의 작은 그림(-s, 예시가 52px로 그리는 그림)과 그 겹 그림(칠할 자리·옷 자리·신발 자리·안경) 5장.
+ *  몸 꾸러미에는 넣지 않는다(같은 그림이 두 곳에 있지 않게). 미리보기(처음 설정 예시)에만 쓴다. 큰 본 그림(L9-stand.webp)은 예시가 쓰지 않으므로(작은 크기는 늘 -s) 몸 꾸러미에 둔다 */
+export const BODY_PREVIEW_STAGE = 9;
+const PREVIEW_RE = /^whole\/(.+)-L9-stand-(?:s|mask|cloth|zone|glasses)\.webp$/;
+export const isBodyPreviewFile = rel => PREVIEW_RE.test(String(rel || '').replace(/^\.?\//, ''));
 
 /** 그림 경로(assets/character/ 아래, 예: 'whole/m-L1-stand-race.webp') → 꾸러미 id 또는 null(앱 안 그림) */
 export function packOfFile(rel) {
@@ -23,6 +28,7 @@ export function packOfFile(rel) {
   if (m) return `${m[1]}.${m[4]}`;
   m = path.match(HEAD_RE);
   if (m) return `${m[1]}.head-${m[4]}`;
+  if (PREVIEW_RE.test(path)) return null;   // L9 서기 미리보기 그림(작은 그림·겹 그림)은 앱 안(KIT_RE에 걸리는 옷 그림은 위에서 이미 걸러졌다)
   m = path.match(BODY_RE);
   if (m) return `${m[1]}.body`;
   return null;

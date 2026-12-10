@@ -16,7 +16,7 @@ export function bodyNotice(ctx) {
 
   const box = h('div', { class: 'rn-stack', 'data-body-notice': 'true', role: 'status', 'aria-live': 'polite', style: { textAlign: 'center' } });
   let wasConnected = false;
-  const retry = () => { P.ensureBody(person, { needNow: true }); draw(); };
+  const retry = () => { P.ensureBody(person, { needNow: true, manual: true }); draw(); };   // 이용자가 누른 받기: 자동 받기가 꺼져 있어도 이 한 번은 받는다
   const draw = () => {
     const status = P.bodyStatus(person);
     if (status.state === 'ready') { box.remove(); off?.(); return; }
@@ -25,6 +25,11 @@ export function bodyNotice(ctx) {
       box.replaceChildren(
         h('p', { class: 'j4-caption' }, T.body.failed[status.reason] ?? T.body.failed.other),
         h('p', { class: 'j4-caption' }, T.body.failedSub),
+        h('button', { type: 'button', class: 'rn-btn rn-btn--sm', 'data-control': 'body-retry', onclick: retry }, T.body.retry));
+    } else if (status.state === 'off') {   // 자동 받기를 꺼 둔 채: 받지 않고 알리기만(다시 받기를 눌러야 받는다)
+      box.replaceChildren(
+        h('p', { class: 'j4-caption' }, T.body.off),
+        h('p', { class: 'j4-caption' }, T.body.offSub),
         h('button', { type: 'button', class: 'rn-btn rn-btn--sm', 'data-control': 'body-retry', onclick: retry }, T.body.retry));
     } else {
       box.replaceChildren(h('p', { class: 'j4-caption' }, T.body.loading), h('p', { class: 'j4-caption' }, T.body.loadingSub));

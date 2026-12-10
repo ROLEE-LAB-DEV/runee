@@ -4,10 +4,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readdirSync } from 'node:fs';
+import { readdirSync, statSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as packs from '../../character/packs.js';
-import { packOfFile, parsePack, bodyPackId, safePackId, BODY_FIRST_STAGE } from '../../character/pack-files.js';
+import { packOfFile, parsePack, bodyPackId, safePackId, isBodyPreviewFile, BODY_FIRST_STAGE, BODY_PREVIEW_STAGE } from '../../character/pack-files.js';
 import { encodeBody, decodeBody, BODY_FILE, BODY_MAGIC } from '../../character/body-pack.js';
 import { memoryStorage } from '../native-packs.js';
 import * as character from '../../character/index.js';
@@ -20,7 +20,8 @@ const other = Object.keys(PEOPLE)[1];
 const sha = b => createHash('sha256').update(b).digest('hex');
 const bytes = (seed, n = 300) => Uint8Array.from({ length: n }, (_, i) => (i * 7 + String(seed).length * 13 + String(seed).charCodeAt(String(seed).length - 1)) % 256);
 
-const bodyNames = p => [4, 5, 6, 7, 8, 9].flatMap(s => ['stand', 'run', 'run-mid', 'run2'].flatMap(pose => ['', '-s', '-mask', '-cloth', '-zone', '-glasses'].map(x => `whole/${p}-L${s}-${pose}${x}.webp`)));
+// 몸 꾸러미에 드는 그림: L4~L9 × 4자세 × 6종 − L9 서기의 작은 그림·겹 그림(그 5장은 처음 설정 예시용으로 앱 안에 남긴다) = 144 − 5 = 139장
+const bodyNames = p => [4, 5, 6, 7, 8, 9].flatMap(s => ['stand', 'run', 'run-mid', 'run2'].flatMap(pose => ['', '-s', '-mask', '-cloth', '-zone', '-glasses'].map(x => `whole/${p}-L${s}-${pose}${x}.webp`))).filter(n => !isBodyPreviewFile(n));
 /** 가짜 저장소: 인물별 몸 꾸러미(make-packs.mjs와 같은 꼴)와 packs.json */
 function fakeStore(people, { version = 'b0d1e2f3a4c5', corrupt = null, truncate = false } = {}) {
   const map = new Map(), index = { format: 1, packs: {} };
@@ -81,6 +82,7 @@ test('파일 꼴: 묶고 풀면 그대로, 머리·크기·검사값이 틀리�
 test('파일 나누기: L4~L9 기본 반팔은 몸 꾸러미, L1~L3·옷·머리 소품·번호표는 그대로', () => {
   assert.equal(BODY_FIRST_STAGE, 4);
   for (const s of [4, 5, 9]) for (const x of ['stand', 'run', 'run-mid', 'run2']) for (const v of ['', '-s', '-mask', '-cloth', '-zone', '-glasses']) {
+    if (s === 9 && x === 'stand' && v !== '') continue;   // L9 서기의 작은 그림·겹 그림은 몸 꾸러미 밖(아래 시험). 큰 본 그림은 꾸러미
     assert.equal(packOfFile(`whole/f-round-bob-L${s}-${x}${v}.webp`), 'f-round-bob.body', `L${s} ${x}${v}`);
   }
   for (const s of [1, 2, 3]) assert.equal(packOfFile(`whole/f-round-bob-L${s}-run2-cloth.webp`), null, `L${s}는 앱 안`);
@@ -90,16 +92,42 @@ test('파일 나누기: L4~L9 기본 반팔은 몸 꾸러미, L1~L3·옷·머리
   assert.deepEqual(parsePack('m.body'), { person: 'm', kind: 'body', name: 'body' });
   assert.equal(bodyPackId('f-slim-top-bun'), 'f-slim-top-bun.body');
   assert.ok(safePackId(bodyPackId('f-slim-top-bun')));
-  // 실제 그림 폴더: L4~L9 기본 반팔은 인물마다 144장이고 모두 그 인물의 몸 꾸러미에 든다. L1~L3 기본 반팔은 하나도 안 든다
+  // 실제 그림 폴더: L4~L9 기본 반팔은 인물마다 144장이고, 그 가운데 L9 서기의 작은 그림·겹 그림 5장(미리보기용)을 뺀 139장이 그 인물의 몸 꾸러미에 든다. L1~L3 기본 반팔은 하나도 안 든다
   const dir = fileURLToPath(new URL('../../assets/character/whole/', import.meta.url));
   const per = new Map();
   for (const name of readdirSync(dir)) {
     const id = packOfFile('whole/' + name);
     if (id?.endsWith('.body')) per.set(id, (per.get(id) ?? 0) + 1);
-    else if (/-L[4-9]-/.test(name) && !id) assert.fail(`${name}: L4~L9 그림이 어느 꾸러미에도 안 든다`);
+    else if (/-L[4-9]-/.test(name) && !id && !isBodyPreviewFile('whole/' + name)) assert.fail(`${name}: L4~L9 그림이 어느 꾸러미에도 안 든다`);
   }
   assert.equal(per.size, Object.keys(PEOPLE).length);
-  for (const [id, n] of per) assert.equal(n, 144, id);
+  for (const [id, n] of per) assert.equal(n, 139, id);
+});
+
+test('L9 서기의 작은 그림·겹 그림 5장은 몸 꾸러미 밖: 앱 안에 남고, 같은 그림이 두 곳에 없다(큰 본 그림은 꾸러미)', () => {
+  assert.equal(BODY_PREVIEW_STAGE, 9);
+  for (const v of ['-s', '-mask', '-cloth', '-zone', '-glasses']) {
+    const rel = `whole/f-round-bob-L9-stand${v}.webp`;
+    assert.equal(packOfFile(rel), null, rel);
+    assert.equal(isBodyPreviewFile(rel), true, rel);
+  }
+  // 큰 본 그림(예시가 쓰지 않는다)·달리기·다른 단계·옷 그림은 그대로
+  assert.equal(packOfFile('whole/f-round-bob-L9-stand.webp'), 'f-round-bob.body');
+  assert.equal(isBodyPreviewFile('whole/f-round-bob-L9-stand.webp'), false);
+  assert.equal(packOfFile('whole/f-round-bob-L9-run.webp'), 'f-round-bob.body');
+  assert.equal(packOfFile('whole/f-round-bob-L8-stand.webp'), 'f-round-bob.body');
+  assert.equal(packOfFile('whole/f-round-bob-L9-stand-race.webp'), 'f-round-bob.race');
+  assert.equal(isBodyPreviewFile('whole/f-round-bob-L9-run.webp'), false);
+  // 실제 그림 폴더: 32명 모두 5장이 앱 안에 있고, 그 그림은 어느 꾸러미에도 안 든다. 합계 크기(2~4MB 어림)를 확인한다
+  const dir = fileURLToPath(new URL('../../assets/character/whole/', import.meta.url));
+  let n = 0, total = 0;
+  for (const name of readdirSync(dir)) {
+    if (!isBodyPreviewFile('whole/' + name)) continue;
+    n += 1; total += statSync(dir + name).size;
+    assert.equal(packOfFile('whole/' + name), null, name);
+  }
+  assert.equal(n, Object.keys(PEOPLE).length * 5);
+  assert.ok(total > 0.8e6 && total < 5e6, `미리보기용 L9 서기 그림 ${n}장 ${total}바이트`);
 });
 
 test('몸 꾸러미를 안 쓰는 판(BODY_PACKED false)은 지금과 같다: 단계 그대로, 늘 준비됨, 그림 주소는 앱 안', () => {
@@ -152,10 +180,10 @@ test('받기 → 전체 검사 → 그림마다 검사하며 풀기 → 한꺼�
   assert.equal(packs.installedBytes(bodyPackId(person)), index.packs[bodyPackId(person)].bytes);
   // 요청: packs.json + 파일 하나뿐(낱장 요청 없음)
   assert.deepEqual(fetchImpl.calls.map(u => u.replace(BASE, '')), ['/packs.json', `/${person}.body/b0d1e2f3a4c5/${BODY_FILE}`]);
-  // 푼 그림 144장 + files.json이 받은 꾸러미 폴더에 있고, 받은 파일 한 개와 임시 폴더는 지웠다
+  // 푼 그림 139장 + files.json이 받은 꾸러미 폴더에 있고, 받은 파일 한 개와 임시 폴더는 지웠다
   const dir = `packs/${person}.body@b0d1e2f3a4c5`;
   const keys = [...storage.files.keys()];
-  assert.equal(keys.filter(k => k.startsWith(dir + '/whole/')).length, 144);
+  assert.equal(keys.filter(k => k.startsWith(dir + '/whole/')).length, 139);
   assert.ok(storage.files.has(`${dir}/files.json`));
   assert.equal(keys.filter(k => k.startsWith('packs/.part/')).length, 0);
   // 그림 고르기: L5가 되고 주소는 받은 그림(메모리 저장 꼴은 바이트로 만든 주소)
@@ -265,4 +293,86 @@ test('옷 꾸러미와 섞여도 문제없다: 몸 꾸러미를 못 받은 L6에
   setup();
   // 옷 꾸러미(낱장)는 L1~L9가 모두 들어 있지만, 몸이 L3로 그려지는 동안 옷도 L3 이름으로 같이 그려 한 장면 안에서 단계가 섞이지 않는다
   assert.equal(character.resolve(ch(6, person, { outfit: 'race' }), 'stand').baseId, `${person}-L3-stand`);
+});
+
+// ───── 뒷정리(2026-12-10, briefs/개발-몸꾸러미-뒷정리.md) ─────
+test('미리보기만 L9 서기: 처음 설정 예시(artPreview)는 L9, 내 러너 본 그림은 꾸러미를 받기 전까지 L3', () => {
+  setup();   // 몸 꾸러미를 쓰는 판 + 아직 못 받음
+  const grown = { ...ch(9), artPreview: true };
+  const r = character.resolve(grown, 'stand');
+  assert.equal(r.baseId, `${person}-L9-stand`);
+  assert.match(r.src, /whole\/.+-L9-stand\.webp$/);
+  assert.match(r.srcSmall, /-L9-stand-s\.webp$/);
+  assert.equal(packs.urlOfFile(`whole/${person}-L9-stand.webp`), null, 'L9 서기는 꾸러미가 아니라 앱 안 그림');
+  // 같은 단계의 본 그림(미리보기 표시 없음)은 L3
+  assert.equal(character.resolve(ch(9), 'stand').baseId, `${person}-L3-stand`);
+  assert.equal(wholeId(person, 9, 'stand'), `${person}-L3-stand`);
+  // 서기·달리기 단계가 섞이지 않는다: 미리보기여도 달리기 컷은 L3, 9단계 아닌 단계도 L3
+  for (const pose of ['run', 'run-mid', 'run2']) assert.equal(wholeId(person, 9, pose, true), `${person}-L3-${pose}`, pose);
+  assert.equal(wholeId(person, 6, 'stand', true), `${person}-L3-stand`);
+  assert.equal(character.resolve({ ...ch(6), artPreview: true }, 'stand').baseId, `${person}-L3-stand`);
+  assert.equal(character.resolve({ ...ch(9), artPreview: true }, 'run').baseId, `${person}-L3-run`);
+  // 몸 꾸러미를 받은 뒤에는 미리보기도 본 그림도 L9(서기는 앱 안 그림 그대로)
+  packs._reset({ storage: memoryStorage({ fetchImpl: fakeFetch(fakeStore([person]).map) }), base: BASE });
+});
+
+test('처음 설정 "다 큰 모습" 예시는 9단계(L9)로 만든다(소스 확인)', () => {
+  const src = readFileSync(fileURLToPath(new URL('../../screens/onboarding.js', import.meta.url)), 'utf8');
+  assert.match(src, /const grown = \{ \.\.\.draft, stage: 9, artPreview: true \};/);
+  assert.doesNotMatch(src, /bodyReady\(person\) \? 3 : 9/, '꾸러미를 못 받았다고 3단계로 낮추지 않는다');
+});
+
+test('자동 받기를 끄면 ensureBody가 받지 않는다. 이용자가 누른 "다시 받기"(manual)는 받는다', async () => {
+  const { fetchImpl } = setup();
+  let auto = false;
+  packs.setBodyAutoSource(() => auto);
+  assert.equal(packs.bodyAuto(), false);
+  assert.deepEqual(packs.bodyStatus(person), { state: 'off' });
+  // 앱을 열 때·단계가 오를 때의 자동 받기: 4단계 이상이어도 받지 않고 요청도 0
+  const a = await packs.ensureBody(person, { needNow: true });
+  assert.deepEqual([a.ok, a.reason], [false, 'off']);
+  const b = await packs.ensureBody(person, { needNow: false, cellular: false });
+  assert.deepEqual([b.ok, b.reason], [false, 'off']);
+  assert.equal(fetchImpl.calls.length, 0, '꺼져 있으면 저장소에 아무것도 묻지 않는다');
+  assert.equal(packs.bodyReady(person), false);
+  assert.equal(wholeId(person, 7, 'stand'), `${person}-L3-stand`, '못 받은 동안은 L3 그림');
+  // 끈 채로 직접 누른 "다시 받기": 그 한 번은 받는다(모바일 데이터여도 기다리지 않는다)
+  const c = await packs.ensureBody(person, { needNow: true, manual: true, cellular: true });
+  assert.equal(c.ok, true);
+  assert.equal(packs.bodyReady(person), true);
+  assert.deepEqual(packs.bodyStatus(person), { state: 'ready' });
+  assert.equal(packs.bodyAuto(), false, '설정은 꺼진 채 그대로');
+  assert.equal(fetchImpl.calls.length, 2, 'packs.json + 몸 꾸러미 한 개');
+  // 직접 누른 받기가 실패하면 그 실패를 보여 준다(꺼짐 표시로 덮지 않는다)
+  const off = setup([person], { offline: true });
+  packs.setBodyAutoSource(() => false);
+  const d = await packs.ensureBody(person, { needNow: true, manual: true });
+  assert.deepEqual([d.ok, d.reason], [false, 'offline']);
+  assert.deepEqual(packs.bodyStatus(person), { state: 'failed', reason: 'offline' });
+  void off;
+  // 다시 켜면 자동으로 받는다. 기다리던 표시는 설정을 바꿀 때 거둔다
+  setup();
+  auto = true;
+  packs.setBodyAutoSource(() => auto);
+  const w = await packs.ensureBody(person, { needNow: false, cellular: true });
+  assert.equal(w.reason, 'waiting');
+  auto = false;
+  packs.bodyAutoChanged();
+  assert.deepEqual(packs.bodyStatus(person), { state: 'off' });
+  auto = true;
+  assert.equal((await packs.ensureBody(person, { needNow: true })).ok, true);
+});
+
+test('자동 받기 설정 쪽: 기본 켜짐(설정이 없으면 켜짐), 설정 화면·안내·앱이 같은 키(settings.bodyPackAuto)를 쓴다', () => {
+  packs._reset({ base: BASE });
+  assert.equal(packs.bodyAuto(), true, '원본 기본: 켜짐');
+  packs.setBodyAutoSource(() => { throw new Error('읽기 실패'); });
+  assert.equal(packs.bodyAuto(), true, '설정을 못 읽으면 켜짐');
+  const read = f => readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8');
+  assert.match(read('../app.js'), /bodyPackAuto !== false/);
+  const ps = read('../../screens/pack-settings.js');
+  assert.match(ps, /bodyPackAuto: input\.checked/);
+  assert.match(ps, /prefs\?\.bodyPackAuto !== false/);
+  assert.match(ps, /ensureBody\(p, \{ needNow: true, manual: true \}\)/, '설정의 받기 단추는 직접 누른 받기');
+  assert.match(read('../../run/lib/body-notice.js'), /ensureBody\(person, \{ needNow: true, manual: true \}\)/, '안내의 다시 받기도');
 });

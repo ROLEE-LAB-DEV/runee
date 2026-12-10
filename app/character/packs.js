@@ -20,13 +20,17 @@
 //   기본 반팔 L1~L3은 늘 앱 안이고, 이 꾸러미를 쓰는 판(bodyPacked: APK에서 L4~L9를 뺀 판)에서만 아래가 일한다.
 //   bodyPacked()           이 판이 몸 꾸러미를 쓰는가(저장소 주소가 있고 pack-config.js BODY_PACKED가 true)
 //   bodyReady(person)      그 인물의 L4~L9를 지금 그릴 수 있는가(몸 꾸러미를 안 쓰는 판은 늘 true)
-//   bodyArtStage(person, stage)  그림으로 쓸 단계. 아직 못 받았으면 L4 이상은 가진 가장 가까운 아래 단계(L3)로 그린다(깨진 그림·빈칸 없이)
-//   ensureBody(person, { needNow })  조용히 받는다(묻는 창 없음). 모바일 데이터이고 아직 급하지 않으면(L3 이하) 와이파이를 기다린다. 크기는 한 인물 2.2~2.8MB
-//   bodyStatus(person)     { state: 'ready'|'idle'|'loading'|'waiting'|'failed', reason? } (화면 안내·설정의 받은 자료 목록이 읽는다)
+//   bodyArtStage(person, stage, pose, preview)  그림으로 쓸 단계. 아직 못 받았으면 L4 이상은 가진 가장 가까운 아래 단계(L3)로 그린다(깨진 그림·빈칸 없이).
+//        preview(처음 설정 "다 큰 모습" 예시처럼 미리보기에만)이면 앱 안에 남긴 L9 서기 그림을 그대로 쓴다(2026-12-10). 내 러너 본 그림(홈·결과·달리기)은 늘 위 규칙
+//   ensureBody(person, { needNow, manual })  조용히 받는다(묻는 창 없음). 모바일 데이터이고 아직 급하지 않으면(L3 이하) 와이파이를 기다린다. 크기는 한 인물 2.2~2.8MB
+//        자동 받기(설정 > 받은 그림 자료 "새 모습 그림 자동으로 받기", 기본 켜짐, 2026-12-10 사용자 결정 A안)가 꺼져 있으면 받지 않는다(reason 'off').
+//        manual: true = 이용자가 직접 누른 "다시 받기"/"받기". 꺼져 있어도 그 한 번은 받는다(설정은 그대로 꺼진 채)
+//   setBodyAutoSource(fn)  자동 받기 설정을 읽는 함수(app.js가 설정 자료에서 읽게 건다. 안 걸면 켜짐). bodyAuto() · bodyAutoChanged() (설정을 바꿨을 때 알림)
+//   bodyStatus(person)     { state: 'ready'|'idle'|'loading'|'waiting'|'off'|'failed', reason? } (화면 안내·설정의 받은 자료 목록이 읽는다)
 //   받는 순서: 파일 하나 받기 → 전체 SHA-256(packs.json의 list) 맞추기 → 그림마다 SHA-256 맞추며 풀기(임시 폴더) → 한꺼번에 바꾸기. 옷 꾸러미와 같은 저장 방식(packs/<id>@<v>/…)이다.
 // 받는 요청에는 이용자를 알아볼 값을 넣지 않는다: 주소는 <저장소>/<꾸러미 id>/<버전>/<파일 이름>뿐이다.
 import { PACK_BASE_URL, BODY_PACKED } from './pack-config.js';
-import { packOfFile, parsePack, kitPackId, headPackId, bodyPackId, safePackId, BODY_FIRST_STAGE } from './pack-files.js';
+import { packOfFile, parsePack, kitPackId, headPackId, bodyPackId, safePackId, BODY_FIRST_STAGE, BODY_PREVIEW_STAGE } from './pack-files.js';
 import { decodeBody, BODY_FILE } from './body-pack.js';
 
 const PART = 'packs/.part';
@@ -78,30 +82,46 @@ export function ready(id) { return !enabled() || !!index.packs[id]; }
 export const bodyPacked = () => enabled() && !!(globalThis.RUNEE_BODY_PACKED ?? BODY_PACKED);
 export const bodyReady = person => !bodyPacked() || !!index.packs[bodyPackId(person)];
 /** 그림으로 쓸 단계: 몸 꾸러미가 아직 없으면 L4 이상은 가진 가장 가까운 아래 단계(L3). 능력치·대결 계산과 상관없는 그림 선택이다 */
-export function bodyArtStage(person, stage) {
+export function bodyArtStage(person, stage, pose = 'stand', preview = false) {
   const s = Number(stage) || 1;
+  if (preview && pose === 'stand' && s === BODY_PREVIEW_STAGE) return s;   // 미리보기만: 앱 안에 남긴 L9 서기 그림(pack-files.js PREVIEW_RE)
   return s >= BODY_FIRST_STAGE && !bodyReady(person) ? BODY_FIRST_STAGE - 1 : s;
+}
+// 자동 받기 설정(settings.bodyPackAuto, 기본 켜짐). 끄면 이용자가 누른 "다시 받기"만 받는다
+let autoSource = () => true;
+export function setBodyAutoSource(fn) { autoSource = typeof fn === 'function' ? fn : () => true; }
+export const bodyAuto = () => { try { return autoSource() !== false; } catch { return true; } };
+/** 자동 받기 설정이 바뀌었다: 기다리던 표시를 거두고 화면에 알린다 */
+export function bodyAutoChanged() {
+  for (const [person, st] of [...bodyStates]) if (st.state === 'waiting') bodyStates.delete(person);
+  emit();
 }
 const bodyStates = new Map();   // 인물 → { state: 'loading'|'waiting'|'failed', reason? }
 const bodyJobs = new Map();
 export function bodyStatus(person) {
   if (!bodyPacked() || bodyReady(person)) return { state: 'ready' };
-  return bodyStates.get(person) ?? { state: 'idle' };
+  const st = bodyStates.get(person);
+  if (st?.state === 'loading') return st;
+  if (!bodyAuto()) return st?.state === 'failed' ? st : { state: 'off' };   // 자동 받기를 끈 동안은 "꺼짐"(직접 눌러 받다 못 받았으면 그 실패)
+  return st ?? { state: 'idle' };
 }
 async function cellularNow() { try { return (await import('../core/native-packs.js')).onCellular(); } catch { return null; } }
 /**
  * 그 인물의 몸 꾸러미를 묻지 않고 받는다(작아서, 받은 자료는 설정에서 볼 수 있다). 겹쳐 부르면 하나만 돈다.
  * needNow: 이 인물이 지금 L4 이상이라 바로 필요하다. 아니면(미리 받기) 모바일 데이터일 때 와이파이를 기다린다(cellular로 덮어쓸 수 있다).
- * → { ok: true } | { ok: false, reason: 'waiting'|'offline'|'space'|'broken'|'missing'|'other' }
+ * manual: 이용자가 직접 누른 받기("다시 받기"). 자동 받기가 꺼져 있어도 받고, 와이파이를 기다리지 않는다.
+ * 자동 받기가 꺼져 있고 manual이 아니면 받지 않는다(처리방침의 "끌 수 있다"). 받는 중인 것은 끝까지 받는다.
+ * → { ok: true } | { ok: false, reason: 'off'|'waiting'|'offline'|'space'|'broken'|'missing'|'other' }
  */
-export function ensureBody(person, { needNow = false, cellular } = {}) {
+export function ensureBody(person, { needNow = false, cellular, manual = false } = {}) {
   if (!bodyPacked() || !person) return Promise.resolve({ ok: true });
   if (bodyJobs.has(person)) return bodyJobs.get(person);
   const id = bodyPackId(person);
   const job = (async () => {
     await init();
     if (ready(id)) { bodyStates.delete(person); return { ok: true }; }
-    if (!needNow && (cellular === undefined ? await cellularNow() : cellular) === true) {
+    if (!manual && !bodyAuto()) return { ok: false, reason: 'off' };   // 자동 받기 꺼짐: 아무것도 보내지 않는다
+    if (!manual && !needNow && (cellular === undefined ? await cellularNow() : cellular) === true) {
       bodyStates.set(person, { state: 'waiting' }); emit();
       return { ok: false, reason: 'waiting' };
     }
@@ -334,6 +354,7 @@ export function packsFor(person, { kits = [], heads = [] } = {}) {
 export function _reset({ storage: s = null, base } = {}) {
   storage = s; index = { format: 1, packs: {} }; manifest = null; started = null; queue = Promise.resolve();
   bodyStates.clear(); bodyJobs.clear();
+  autoSource = () => true;
   if (base !== undefined) globalThis.RUNEE_PACK_BASE = base;
 }
 export const _state = () => ({ index, manifest, storage });

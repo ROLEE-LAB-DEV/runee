@@ -15,7 +15,7 @@
 //   v(버전)는 파일 이름·내용으로 정한 값(내용이 같으면 같은 v). 그림이 바뀌면 새 v 폴더가 생겨, 이미 받은 사람의 옛 꾸러미와 섞이지 않는다.
 //
 // 꼴: 옷 6벌·머리 소품 꾸러미는 낱개 파일 그대로(한 파일로 묶지 않는다). 까닭은 mobile/꾸러미-저장소-올리기.md 1장.
-//   몸 꾸러미(<인물>.body, 2026-12-10): 기본 반팔 L4~L9 그림 144장을 파일 하나로 묶는다(app/character/body-pack.js 형식).
+//   몸 꾸러미(<인물>.body, 2026-12-10): 기본 반팔 L4~L9 그림을 파일 하나로 묶는다(app/character/body-pack.js 형식). L9 서기의 작은 그림·겹 그림 5장(처음 설정 예시용)은 앱 안에 남기므로 빼서 인물당 139장이다(pack-files.js PREVIEW_RE).
 //   낱장으로 올리면 저장소 파일 수 한도(무료 2만 개)를 넘기 때문이다. <id>/<v>/pack.body 한 개만 둔다(files.json 없음, 머리 글이 목록이다).
 //   packs.json 칸: { v, bytes: 파일 크기, count: 그림 수, list: 파일 전체 SHA-256, format: 'body' }. 옛 앱은 이 칸을 찾지 않으므로 영향이 없다.
 import { createHash } from 'node:crypto';

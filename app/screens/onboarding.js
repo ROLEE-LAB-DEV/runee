@@ -361,9 +361,9 @@ export function mount(container, ctx) {
       examples.hidden = !bodyChosen;
       if (!bodyChosen) return;
       const start = { ...draft, stage: 1 };
-      // 가장 높은 단계(외형 9단계). 몸 꾸러미를 쓰는 판에서 이 러너의 꾸러미를 아직 못 받았으면 앱 안에 있는 3단계까지(인터넷 없이도 되게, 2026-12-10)
-      const P = character.packs, person = character.personOf?.(draft);
-      const grown = { ...draft, stage: P?.bodyPacked?.() && person && !P.bodyReady(person) ? 3 : 9 };
+      // 가장 높은 단계(외형 9단계). 몸 꾸러미를 쓰는 판에서도 처음 설정 예시는 앱 안에 남긴 9단계 서기 그림으로 보여 준다(인터넷 없이도 되게, 2026-12-10).
+      // artPreview: 이 예시(저장하지 않는 임시 자료)에서만 쓰는 표시. 내 러너 본 그림(홈·결과·달리기)은 꾸러미를 받기 전까지 3단계 그림 그대로다
+      const grown = { ...draft, stage: 9, artPreview: true };
       const levels = shownStage(start) === shownStage(grown) ? [start] : [start, grown];
       examples.replaceChildren();
       for (const data of levels) {

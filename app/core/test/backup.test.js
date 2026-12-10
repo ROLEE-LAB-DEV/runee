@@ -152,3 +152,14 @@ test('복원한 선물 원장을 보고 같은 날 선물을 다시 주지 않�
   assert.deepEqual(store.get('gifts'), backup.data.gifts);
   assert.deepEqual(store.get('wallet'), backup.data.wallet);
 });
+
+test('새 모습 그림 자동 받기 끄기(settings.bodyPackAuto)는 백업·복원에 함께 들어간다', t => {
+  withStorage(t);
+  load({ ...runnerState(), settings: { bodyPackAuto: false, sound: true } });
+  rebuildStoredBody(store, engine, now);
+  const backup = readBackup(JSON.stringify(makeBackup(store, { now })));
+  load(EMPTY_STATE);
+  restoreBackup(store, engine, backup, { now });
+  assert.equal(store.get('settings').bodyPackAuto, false);
+  assert.equal(store.get('settings').sound, true);
+});

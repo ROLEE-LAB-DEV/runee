@@ -49,8 +49,14 @@ export const packs = {
     settingsTitle: '받은 그림 자료',
     settingsHint: '내 러너의 새 모습 그림이에요. 4단계부터 쓰는 그림을 이 폰에 받아 둬요.',
     settingsName: '내 러너 새 모습(4~9단계)',
-    state: { ready: '받았어요', loading: '받는 중', waiting: '와이파이에서 받아요', idle: '아직 안 받았어요', failed: '받지 못했어요' },
+    state: { ready: '받았어요', loading: '받는 중', waiting: '와이파이에서 받아요', idle: '아직 안 받았어요', off: '자동으로 받지 않아요', failed: '받지 못했어요' },
     settingsGet: '받기',
+    // 새 모습 그림 자동으로 받기(기본 켜짐): 끄면 직접 눌러야만 받는다
+    autoLabel: '새 모습 그림 자동으로 받기',
+    autoHint: '끄면 받기를 누를 때만 받아요.',
+    // 자동 받기를 끈 채 안내 한 줄이 나올 때
+    off: '새 모습 그림을 받지 않았어요.',
+    offSub: '지금은 가장 가까운 모습으로 보여요. 받으면 바로 바뀌어요.',
     settingsNone: '이 판은 그림이 앱 안에 모두 있어요.',
   },
   // 헤어·체형을 바꿀 때: 입은 옷을 새 러너로 받아야 바꿀 수 있다

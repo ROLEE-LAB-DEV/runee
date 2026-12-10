@@ -548,6 +548,7 @@ export async function start() {
   ensureInitialState();
   shared = await modules.loadShared();
   // 내 인물 꾸러미(2026-11-28): 받아 둔 옷 그림 목록을 기기에서 읽는다(통신 없음). 저장소 주소가 비어 있으면 아무것도 안 한다
+  try { shared.character.packs?.setBodyAutoSource?.(() => store.get('settings')?.bodyPackAuto !== false); } catch (e) { console.warn('[packs] auto source failed', e); }   // 새 모습 그림 자동 받기(설정, 기본 켜짐): 첫 화면을 그리기 전에 건다
   try { await shared.character.packs?.init?.(); } catch (e) { console.warn('[packs] init failed', e); }
   if (shared.status.engine === 'real') {
     try { migrateStore(store, shared.engine); } catch (e) { console.warn('[migrate] 저장 형식을 옮기지 못했어요', e); }
@@ -638,6 +639,7 @@ async function showNoticeOnce(now = new Date()) {
 
 /**
  * 몸 꾸러미(2026-12-10, briefs/개발-run2넣기-몸꾸러미.md): 내 러너의 기본 반팔 L4~L9 그림을 조용히 받아 둔다(묻는 창 없음, 약 2.5MB, 설정의 받은 그림 자료에서 보인다).
+ * 설정 > 받은 그림 자료의 "새 모습 그림 자동으로 받기"(settings.bodyPackAuto, 기본 켜짐)를 끄면 자동으로는 받지 않는다. 이용자가 누른 "다시 받기"만 받는다(2026-12-10 사용자 결정 A안).
  * 받는 때: 앱을 열 때 · 인물이 바뀌었을 때(처음 설정을 마친 뒤 포함) · 단계가 오를 때 · 연결이 돌아왔을 때. 이미 L4 이상이면 바로, 아니면 모바일 데이터일 때 와이파이를 기다린다.
  * 받는 동안·못 받았을 때 그림은 가진 가장 가까운 아래 단계(L3)로 보인다(character/packs.js bodyArtStage). 몸 꾸러미를 안 쓰는 판(L4~L9가 앱 안)에서는 아무것도 안 한다.
  */
@@ -665,6 +667,14 @@ function startBodyPacks() {
   });
   store.subscribe('character', seek);
   store.subscribe('app', seek);   // 처음 설정을 마치는 순간(onboarded)
+  let auto = P.bodyAuto?.() !== false;
+  store.subscribe('settings', () => {   // 자동 받기를 켜거나 끄면: 화면 안내를 고치고, 켠 순간 바로 받아 본다
+    const now = P.bodyAuto?.() !== false;
+    if (now === auto) return;
+    auto = now;
+    P.bodyAutoChanged?.();
+    if (now) seek();
+  });
   window.addEventListener('online', seek);
   seek();
 }
