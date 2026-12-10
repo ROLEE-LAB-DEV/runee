@@ -11,8 +11,9 @@ import { ALL_REWARDS } from '../copy/rewards.js';
 import { reasonText } from '../copy/engine-text.js';
 import { competition as copy } from '../copy/competition.js';
 import { comparisonRuns } from '../game/lib/data.js';
-import { bodyNotice } from '../run/lib/body-notice.js';
+import { bodyNotice, newLookGap, lookGetBox } from '../run/lib/body-notice.js';
 import { formatTime } from '../game/lib/ui.js';
+import { packs as PACKS_COPY } from '../copy/packs.js';
 import { TESTER_EDITION } from '../core/tester-edition.js';
 
 const HISTORY_PAGE_SIZE = 20;
@@ -89,7 +90,12 @@ export function mount(container, ctx) {
     const cells = h('div', { class: 'rn-growth__nextcells', role: 'progressbar', 'aria-label': BODY_LOOK.nextTitle, 'aria-valuemin': 0, 'aria-valuemax': 4, 'aria-valuenow': filled,
       style: { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' } },
     ...[0, 1, 2, 3].map(i => h('i', { 'data-on': i < filled ? '1' : null, style: { height: '10px', borderRadius: '5px', background: i < filled ? 'var(--rn-mint, #2bb673)' : 'var(--rn-line, #e3e6ea)' } })));
-    const preview = next != null && raw && shown < 9 ? h('div', { class: 'rn-growth__nextpic', 'aria-hidden': 'true', style: { width: '72px', height: '96px', flex: '0 0 auto' } }) : null;
+    const wantsPreview = next != null && raw && shown < 9;
+    // 다음 모습 그림이 이 폰에 없으면(몸 꾸러미 전) 다른 단계 그림으로 대신하지 않고 흐린 자리 + 받기(2026-12-10)
+    const gap = wantsPreview ? newLookGap(ctx, shown + 1, { preview: true }) : { missing: false };
+    const preview = wantsPreview ? h('div', { class: 'rn-growth__nextpic' + (gap.missing ? ' rn-growth__nextpic--missing' : ''), 'aria-hidden': 'true', 'data-look-gap': gap.missing ? '1' : null,
+      style: gap.missing ? { width: '72px', height: '96px', flex: '0 0 auto', border: '2px dashed rgba(128, 128, 128, 0.45)', borderRadius: '12px', background: 'rgba(128, 128, 128, 0.14)' } : { width: '72px', height: '96px', flex: '0 0 auto' } }) : null;
+    const getBox = gap.missing ? lookGetBox(ctx, gap.person, { onReady: renderAppearance }) : null;
     const card = h('section', { class: 'rn-card rn-stack', 'data-next-look': String(next == null ? 'top' : shown + 1) },
       titleWithInfo(heading(BODY_LOOK.nextTitle), BODY_LOOK.nextTitle, BODY_LOOK.info),
       next == null ? h('p', { class: 'rn-body' }, BODY_LOOK.top)
@@ -97,11 +103,12 @@ export function mount(container, ctx) {
           h('div', { class: 'rn-stack', style: { flex: '1 1 auto' } },
             h('p', { class: 'rn-sub' }, `${BODY_LOOK.nextPreview} · ${STAGES[shown]?.name ?? ''}`),
             cells,
-            h('p', { class: 'rn-cap rn-num' }, resting ? BODY_LOOK.resting : BODY_LOOK.nextPoints(toNext)))),
+            h('p', { class: 'rn-cap rn-num' }, resting ? BODY_LOOK.resting : BODY_LOOK.nextPoints(toNext)),
+            getBox)),
       resting && next == null ? h('p', { class: 'rn-cap', 'data-rest-look': 'true' }, BODY_LOOK.resting) : null,
       bodyNotice(ctx));   // 새 모습 그림(몸 꾸러미)을 아직 못 받았을 때만(2026-12-10)
     if (resting) card.dataset.restLook = 'true';
-    if (preview) thumbnails.push(drawCharacter(preview, { ...raw, stage: shown + 1, bodyChangeVisible: true, equipped: { ...(raw.equipped ?? {}), pet: null } }, 96));
+    if (preview && !gap.missing) thumbnails.push(drawCharacter(preview, { ...raw, stage: shown + 1, bodyChangeVisible: true, artPreview: shown + 1 === 9, equipped: { ...(raw.equipped ?? {}), pet: null } }, 96));
     return card;
   }
 
@@ -260,19 +267,30 @@ export function mount(container, ctx) {
   function renderMyLook(character, stage) {
     const lock = ctx.appearance.read(store).lockStage;
     const artHosts = [];
+    // 그림이 이 폰에 없는 단계(몸 꾸러미 전)는 고를 수 없다. 이미 그 단계로 고정해 둔 사람은 그대로(가장 가까운 그림으로 보임)
+    const gaps = new Set();
+    let gapPerson = null;
     const option = (n, label) => {
       const active = (lock ?? null) === n;
-      const art = n && character ? h('div', { class: 'rn-growth__thumb', 'aria-hidden': 'true' }) : null;
-      if (art) artHosts.push([art, n]);
+      const gap = n && character ? newLookGap(ctx, n) : { missing: false };
+      const blocked = gap.missing && !active;
+      if (blocked) { gaps.add(n); gapPerson = gap.person; }
+      const art = n && character ? h('div', { class: 'rn-growth__thumb', 'aria-hidden': 'true',
+        style: blocked ? { border: '2px dashed rgba(128, 128, 128, 0.45)', borderRadius: '12px', background: 'rgba(128, 128, 128, 0.14)' } : null }) : null;
+      if (art && !blocked) artHosts.push([art, n]);
       return h('li', {}, h('button', {
         type: 'button', class: 'rn-choice rn-growth__lookchoice', 'aria-pressed': String(active), 'data-control': 'look-' + (n ?? 'auto'),
-        onclick: () => { if (!active) { ctx.appearance.setLock(store, n); ctx.toast(n ? `${n}단계 모습으로 고정했어요` : '성장에 맞춰 보여요'); } },
+        disabled: blocked || null, 'aria-disabled': blocked ? 'true' : null, 'data-look-gap': blocked ? '1' : null,
+        onclick: () => { if (!active && !blocked) { ctx.appearance.setLock(store, n); ctx.toast(n ? `${n}단계 모습으로 고정했어요` : '성장에 맞춰 보여요'); } },
       }, art, h('strong', {}, label)));
     };
     const options = [option(null, '성장에 맞춰'), ...STAGES.filter(entry => entry.n <= stage).map(entry => option(entry.n, `${entry.n}단계`))];
+    const lockedGap = !!(lock && character && newLookGap(ctx, lock).missing);
     bodyDisplay.replaceChildren(
       titleWithInfo(heading('내 모습'), '내 모습 고정', ['열린 단계 중 원하는 모습으로 그림을 고정해요.', '그림만 고정되고 성장은 그대로 이어져요. 인증·대결에도 고른 모습이 나와요.', '새 단계가 열리면 여기에 더해져요.']),
       h('ol', { class: 'rn-growth__stages', 'aria-label': '내 모습 고르기' }, options),
+      ...(gaps.size ? [lookGetBox(ctx, gapPerson, { onReady: renderAppearance, note: PACKS_COPY.body.lockMissing })] : []),
+      ...(lockedGap ? [h('p', { class: 'rn-cap', 'data-look-locked-missing': 'true' }, PACKS_COPY.body.lockedMissing)] : []),
       h('p', { class: 'rn-cap' }, lock ? `그림은 ${lock}단계 모습으로 고정했어요. 단계 이름은 ${josa(STAGES[stage - 1].name, '이에요/예요')}.` : '캐릭터의 몸은 게임 속 표현이에요.'));
     thumbnails.push(...artHosts.map(([host, n]) => drawCharacter(host, { ...character, stage: n, bodyChangeVisible: true }, 96)));
   }

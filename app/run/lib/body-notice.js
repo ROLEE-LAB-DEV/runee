@@ -5,6 +5,46 @@
 import { h } from '../../core/ui.js';
 import { packs as T } from '../../copy/packs.js';
 
+/**
+ * 성장 화면 미리보기용: 그 단계(stage)의 그림이 이 폰에 없는가. 없으면 다른 단계 그림으로 대신하지 않고 흐린 자리를 쓴다(2026-12-10).
+ * preview: 앱 안에 남긴 L9 서기 그림을 쓸 수 있는 미리보기(처음 설정 "다 큰 모습"과 같은 규칙)
+ * → { missing, person }
+ */
+export function newLookGap(ctx, stage, { preview = false } = {}) {
+  const P = ctx?.character?.packs;
+  if (!P?.bodyPacked?.() || (Number(stage) || 1) < 4) return { missing: false, person: null };
+  if (preview && Number(stage) === 9) return { missing: false, person: null };
+  const raw = ctx.store?.get('character');
+  const person = raw ? ctx.character.personOf?.(ctx.shownCharacter ? ctx.shownCharacter(raw) : raw) : null;
+  return { missing: !!person && !P.bodyReady(person), person };
+}
+
+/**
+ * 흐린 자리 옆의 안내 + "받기" 단추. 이용자가 누른 받기이므로 자동 받기가 꺼져 있어도 이 한 번은 받는다.
+ * 받는 중이면 단추 대신 받는 중 안내, 다 받으면 onReady를 한 번 부르고 스스로 지워진다. note: 안내 문구(기본 previewMissing)
+ */
+export function lookGetBox(ctx, person, { onReady, note } = {}) {
+  const P = ctx.character.packs;
+  const box = h('div', { class: 'rn-stack', 'data-look-missing': 'true', role: 'status', 'aria-live': 'polite' });
+  let wasConnected = false, done = false;
+  const get = () => { P.ensureBody(person, { needNow: true, manual: true }); draw(); };
+  const draw = () => {
+    const st = P.bodyStatus(person);
+    if (st.state === 'ready') { if (!done) { done = true; off?.(); if (box.isConnected) onReady?.(); } return; }
+    box.dataset.lookMissing = st.state;
+    box.replaceChildren(
+      h('p', { class: 'rn-cap' }, st.state === 'loading' ? T.body.loading : (note ?? T.body.previewMissing)),
+      st.state === 'loading' ? null : h('button', { type: 'button', class: 'rn-btn rn-btn--sm', 'data-control': 'look-get', onclick: get }, T.body.previewGet));
+  };
+  const off = P.onChange?.(() => {
+    if (box.isConnected) wasConnected = true;
+    else if (wasConnected) { done = true; off?.(); return; }   // 화면이 바뀌어 지워졌다
+    draw();
+  });
+  draw();
+  return box;
+}
+
 export function bodyNotice(ctx) {
   const P = ctx?.character?.packs;
   if (!P?.bodyPacked?.()) return null;

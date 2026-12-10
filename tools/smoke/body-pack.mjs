@@ -17,7 +17,8 @@ import { installFakePhone, readCalls, clearCalls } from './fake-phone.mjs';
 import { withPackServer } from './flow-packs.mjs';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
-const { values } = parseArgs({ options: { out: { type: 'string' } } });
+const { values } = parseArgs({ options: { out: { type: 'string' }, edition: { type: 'string', default: 'tester' } } });   // --edition public: 정식 판 모양(TESTER_EDITION=false, RELEASE=true)으로 돈다(2026-12-10)
+if (!['tester', 'public'].includes(values.edition)) throw new Error('--edition은 tester 또는 public이에요.');
 const outDir = values.out ? resolve(values.out) : fileURLToPath(new URL('./결과/몸꾸러미/', import.meta.url));
 const DAY = 86_400_000;
 const PERSON = 'f-round-bob';
@@ -33,6 +34,12 @@ await withPackServer(repo, async server => {
   await withBrowser(repo, 412, 915, new AbortController().signal, async (page, _browser, url) => {
     // Network 영역은 켜 두면 1MB가 넘는 PUT(몸 꾸러미를 푼 그림을 쓰는 것이 아니라 받은 파일을 가짜 폴더에 두는 것)에서 연결이 닫힌다 → ②에서만 켜고 ③ 전에 끈다
     await Promise.all([page.send('Page.enable'), page.send('Runtime.enable')]);
+    if (values.edition === 'public') {
+      const body = { 'tester-edition.js': "export const TESTER_EDITION = false;\nexport const TESTER_UNTIL = '2027-03-01';\n", 'release-flag.js': 'export const RELEASE = true;\n' };   // build-release.mjs가 복사본에 쓰는 값과 같다
+      page.onEvent = (m, p) => { if (m === 'Fetch.requestPaused') page.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/javascript' }, { name: 'Cache-Control', value: 'no-store' }], body: Buffer.from(body[Object.keys(body).find(n => p.request.url.includes('core/' + n))] ?? '').toString('base64') }).catch(() => {}); };
+      await page.send('Fetch.enable', { patterns: [{ urlPattern: '*core/tester-edition.js*' }, { urlPattern: '*core/release-flag.js*' }] });
+      note('정식 판 모양으로 돌림(TESTER_EDITION=false, RELEASE=true)');
+    }
     await installFakePhone(page, 'android', { fsBase });
     const wait = (expression, description, timeout) => until(async () => {
       try { return await page.eval(expression); } catch (error) { if (!/context was destroyed|Cannot find context/i.test(error.message)) throw error; return false; }
@@ -138,6 +145,25 @@ await withPackServer(repo, async server => {
       if (files.length) throw new Error('L4~L9 그림을 요청했어요: ' + files.join(', '));
       const broken = await page.eval("[...document.querySelectorAll('#screen img')].filter(i => i.complete && i.naturalWidth === 0).length");
       if (broken) throw new Error(`깨진 그림 ${broken}개`);
+      // 다음 모습(6단계) 미리보기·내 모습 고정: 없는 단계 그림은 다른 단계 그림으로 대신하지 않고 흐린 자리 + 안내 + 받기(2026-12-10, 출시 다듬기 3)
+      const gap = await page.eval(`(() => {
+        const next = document.querySelector('[data-next-look]'), slot = next?.querySelector('[data-look-gap="1"]');
+        const lock = [...document.querySelectorAll('.rn-growth__lookchoice')].map(b => ({ c: b.dataset.control, off: b.disabled, gap: b.dataset.lookGap === '1', drawn: Boolean(b.querySelector('canvas,img')) }));
+        return { nextStage: next?.dataset.nextLook, slot: Boolean(slot), slotDrawn: Boolean(slot?.querySelector('canvas,img')), nextText: next?.querySelector('[data-look-missing]')?.textContent.replace(/\\s+/g, ' ').trim(), nextGet: Boolean(next?.querySelector('[data-control="look-get"]')),
+          lock, lockText: document.querySelector('.rn-growth__stages')?.parentElement.querySelector('[data-look-missing]')?.textContent.replace(/\\s+/g, ' ').trim() };
+      })()`);
+      note('② 미리보기 칸: ' + JSON.stringify(gap));
+      if (gap.nextStage !== '6' || !gap.slot || gap.slotDrawn || !gap.nextGet || !/새 모습 그림을 받으면 보여요/.test(gap.nextText ?? '')) throw new Error('다음 모습 미리보기가 흐린 자리 + 안내 + 받기가 아니에요: ' + JSON.stringify(gap));
+      const lockGap = gap.lock.filter(x => x.gap);
+      if (lockGap.length !== 2 || lockGap.some(x => !x.off || x.drawn)) throw new Error('내 모습 고정: 그림 없는 4·5단계는 막히고 그림을 그리지 않아야 해요: ' + JSON.stringify(gap.lock));
+      if (gap.lock.find(x => x.c === 'look-auto')?.off || gap.lock.filter(x => !x.gap && x.c !== 'look-auto').some(x => x.off)) throw new Error('"성장에 맞춰"와 3단계 이하는 고를 수 있어야 해요.');
+      if (!/새 모습 그림을 받으면 고를 수 있어요/.test(gap.lockText ?? '')) throw new Error('내 모습 고정 안내가 없어요: ' + gap.lockText);
+      await page.eval("document.querySelector('[data-next-look]').scrollIntoView({ block: 'center' })");
+      await delay(500);
+      await shot('2-성장-다음모습-흐린자리.png');
+      await page.eval("document.querySelector('.rn-growth__stages').scrollIntoView({ block: 'center' })");
+      await delay(500);
+      await shot('2-성장-내모습고정-막힌칸.png');
       await page.eval("document.querySelector('[data-body-notice]').scrollIntoView({ block: 'center' })");
       await delay(1200);
       await shot('2-성장-L3그림-안내한줄.png');
@@ -162,6 +188,12 @@ await withPackServer(repo, async server => {
       const broken = await page.eval("[...document.querySelectorAll('#screen img')].filter(i => i.complete && i.naturalWidth === 0).length");
       if (broken) throw new Error(`깨진 그림 ${broken}개`);
       note(`L5 그림 ${own.length}장을 받은 폴더에서 읽음`);
+      const after = await page.eval(`(() => { const next = document.querySelector('[data-next-look]'); return { gap: document.querySelectorAll('[data-look-gap], [data-look-missing]').length, nextDrawn: Boolean(next?.querySelector('.rn-growth__nextpic canvas, .rn-growth__nextpic img')), off: [...document.querySelectorAll('.rn-growth__lookchoice')].filter(b => b.disabled).length }; })()`);
+      note('③ 받은 뒤 미리보기: ' + JSON.stringify(after));
+      if (after.gap || !after.nextDrawn || after.off) throw new Error('받은 뒤에도 흐린 자리·막힌 칸이 남았거나 6단계 그림이 안 그려졌어요: ' + JSON.stringify(after));
+      await page.eval("document.querySelector('[data-next-look]').scrollIntoView({ block: 'center' })");
+      await delay(500);
+      await shot('3-성장-다음모습-받은뒤.png');
       await shot('3-성장-L5그림-받은뒤.png');
     });
 
@@ -273,6 +305,26 @@ await withPackServer(repo, async server => {
       note('⑥ 켠 뒤: ' + text);
       if (!/받았어요/.test(text)) throw new Error('설정에 받은 사실이 안 보여요: ' + text);
       await shot('6-설정-자동받기-켠뒤.png');
+    });
+    // ⑦ 자동 받기를 끈 채: 성장 화면 다음 모습 칸의 "받기"는 누른 것이니 그 한 번은 받고(설정은 꺼진 채), 그 칸이 바로 바뀐다
+    await step('⑦ 자동 받기를 끈 채 다음 모습 칸의 "받기"를 누르면 한 번 받고 칸이 바뀐다', async () => {
+      await wipeDevice();
+      await seed({ ...five(), settings: { sound: false, vibration: false, bodyPackAuto: false } });
+      await clearCalls(page);
+      await go('#/growth');
+      await route('growth');
+      await wait("Boolean(document.querySelector('[data-next-look] [data-control=\"look-get\"]'))", '다음 모습 칸의 받기', 30_000);
+      await delay(3000);
+      if ((await calls()).length) throw new Error('자동 받기를 껐는데 받으려 했어요.');
+      await click('받기', '[data-next-look]', 15_000);
+      await wait(`${P}.bodyReady(${JSON.stringify(PERSON)}) === true`, '몸 꾸러미 받기', 60_000);
+      await wait("!document.querySelector('[data-look-gap], [data-look-missing]')", '흐린 자리가 사라짐', 20_000);
+      await delay(1200);
+      const urls = await calls();
+      if (urls.length !== 2 || !urls[0].endsWith('packs.json') || !urls[1].endsWith('/pack.body')) throw new Error('한 번만(packs.json + 파일 하나) 받아야 해요: ' + urls.join(', '));
+      if ((await page.eval("window.runee.store.get('settings')?.bodyPackAuto")) !== false) throw new Error('받기가 설정을 바꿨어요.');
+      if (!await page.eval("Boolean(document.querySelector('[data-next-look] .rn-growth__nextpic canvas, [data-next-look] .rn-growth__nextpic img'))")) throw new Error('받은 뒤 6단계 그림이 안 그려졌어요.');
+      note('⑦ 받기 요청: ' + urls.join(' · '));
     });
     await writeFile(join(outDir, '기록.txt'), notes.join('\n') + '\n');   // 크롬 정리가 늦어 끝에서 실패해도 기록은 남긴다
   });

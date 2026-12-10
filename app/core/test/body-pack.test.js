@@ -376,3 +376,41 @@ test('자동 받기 설정 쪽: 기본 켜짐(설정이 없으면 켜짐), 설�
   assert.match(ps, /ensureBody\(p, \{ needNow: true, manual: true \}\)/, '설정의 받기 단추는 직접 누른 받기');
   assert.match(read('../../run/lib/body-notice.js'), /ensureBody\(person, \{ needNow: true, manual: true \}\)/, '안내의 다시 받기도');
 });
+
+// 성장 화면 미리보기(2026-12-10, briefs/개발-출시다듬기-3.md): 그림이 없는 단계는 다른 단계 그림으로 대신하지 않는다
+test('newLookGap: 몸 꾸러미 전에는 4단계 이상이 "그림 없음", 3단계 이하·L9 미리보기·받은 뒤·꾸러미를 안 쓰는 판은 있음', async () => {
+  const { newLookGap } = await import('../../run/lib/body-notice.js');
+  setup();
+  const raw = ch(5);
+  const ctx = { store: { get: key => (key === 'character' ? raw : null) }, character: { packs, personOf: character.personOf } };
+  assert.deepEqual([4, 6, 8, 9].map(n => newLookGap(ctx, n).missing), [true, true, true, true], '꾸러미 전: 4~9단계 모두 없음(고르기용)');
+  assert.deepEqual([1, 2, 3].map(n => newLookGap(ctx, n).missing), [false, false, false], '3단계 이하는 앱 안에 늘 있음');
+  assert.equal(newLookGap(ctx, 9, { preview: true }).missing, false, '미리보기의 L9는 앱 안에 남긴 서기 그림');
+  assert.equal(newLookGap(ctx, 7, { preview: true }).missing, true, '미리보기여도 L9 밖은 없음');
+  assert.equal(newLookGap(ctx, 6).person, person);
+  // 다른 단계 그림으로 대신하지 않는다는 것은 화면 쪽 약속: 그림 자리를 비우고 다시 그리지 않는다(growth.js)
+  const src = readFileSync(fileURLToPath(new URL('../../screens/growth.js', import.meta.url)), 'utf8');
+  assert.match(src, /if \(preview && !gap\.missing\) thumbnails\.push\(drawCharacter\(preview/, '다음 모습: 그림이 없으면 그리지 않는다');
+  assert.match(src, /if \(art && !blocked\) artHosts\.push/, '내 모습 고정: 막힌 칸은 그리지 않는다');
+  assert.match(src, /disabled: blocked \|\| null/, '내 모습 고정: 그림 없는 단계는 고를 수 없다');
+  assert.match(src, /const blocked = gap\.missing && !active;/, '이미 그 단계로 고정한 사람은 풀지 않는다');
+  // 받은 뒤: 모두 있음
+  await packs.ensureBody(person, { needNow: true });
+  assert.deepEqual([4, 9].map(n => newLookGap(ctx, n).missing), [false, false]);
+  // 꾸러미를 안 쓰는 판(그림이 앱 안에 다 있음)
+  setup([person], { packed: false });
+  assert.equal(newLookGap(ctx, 6).missing, false);
+});
+
+test('"받기"는 이용자가 누른 것(manual): 자동 받기가 꺼져 있어도 받고, 설정은 꺼진 채 그대로', async () => {
+  const { fetchImpl } = setup();
+  packs.setBodyAutoSource(() => false);
+  const src = readFileSync(fileURLToPath(new URL('../../run/lib/body-notice.js', import.meta.url)), 'utf8');
+  assert.match(src, /const get = \(\) => \{ P\.ensureBody\(person, \{ needNow: true, manual: true \}\)/, '성장 화면의 받기 단추는 직접 누른 받기');
+  assert.equal((await packs.ensureBody(person, { needNow: true })).ok, false, '자동은 받지 않음');
+  assert.equal(fetchImpl.calls.length, 0);
+  assert.equal((await packs.ensureBody(person, { needNow: true, manual: true })).ok, true, '누르면 받음');
+  assert.equal(packs.bodyReady(person), true);
+  assert.equal(packs.bodyAuto(), false);
+  packs.setBodyAutoSource(() => true);
+});

@@ -18,6 +18,7 @@ async function main() {
   const { values } = parseArgs({ options: {
     width: { type: 'string', default: '360' },
     only: { type: 'string' },
+    edition: { type: 'string', default: 'tester' },   // tester(비공개 시험 판) | public(정식 판). mobile/scripts/build-release.mjs의 --edition과 같은 값(2026-12-10)
     native: { type: 'boolean' },          // 폰 앱(Capacitor) 흉내 모드
     'no-packs': { type: 'boolean' },      // 폰 흉내에서 내 인물 꾸러미 흐름을 건너뛴다
     phone: { type: 'boolean' },           // 실제 폰의 웹뷰에 연결(tools/phone)
@@ -31,19 +32,20 @@ async function main() {
   } });
   if (values.help) {
     console.log(`node tools/smoke/run.mjs [--width 360|412] [--only ${screens.join(',')}]
-node tools/smoke/run.mjs --native [--width 412] [--km 0.5]   (폰 앱 흉내)
+node tools/smoke/run.mjs --native [--width 412] [--km 0.5] [--edition tester|public]   (폰 앱 흉내. 정식 판 리허설은 --edition public)
 [--style sport|cozy]   (화면 스타일을 정해 두고 점검)
 [--scale 3]   (기기 배율. 그림 점검의 흐림을 폰처럼)
 node tools/smoke/run.mjs --phone   (USB로 꽂은 폰의 runee 웹뷰, tools/phone/README.md)`);
     return;
   }
+  if (!['tester', 'public'].includes(values.edition)) throw new Error('--edition은 tester 또는 public이에요.');
   const mode = values.phone ? 'phone' : values.native ? 'native' : 'web';
   if (values.style && !['sport', 'cozy'].includes(values.style)) throw new Error('--style은 sport 또는 cozy예요.');
   let width = Number(values.width);
   let height = sizes[width];
   if (mode !== 'phone' && !height) throw new Error('--width는 360 또는 412를 지정해 주세요.');
   const outDir = values.out ? resolve(values.out) : output;
-  const prefix = mode === 'web' ? '화면' : mode === 'native' ? '폰흉내' : '폰';
+  const prefix = mode === 'web' ? '화면' : mode === 'native' ? (values.edition === 'public' ? '정식흉내' : '폰흉내') : '폰';
   const notes = [];
   const only = values.only === undefined ? null : new Set(values.only.split(',').map(id => id.trim()));
   if (only && [...only].some(id => !screens.includes(id))) throw new Error(`--only 화면 이름: ${screens.join(', ')}`);
@@ -67,6 +69,18 @@ node tools/smoke/run.mjs --phone   (USB로 꽂은 폰의 runee 웹뷰, tools/pho
     const withPacks = mode === 'native' && !values['no-packs'] ? run => withPackServer(repo, run) : run => run(null);
     await withPacks(packServer => withTarget(async (page, browser, url) => {
       const events = monitor(page);
+      if (values.edition === 'public' && mode !== 'phone') {
+        // 정식 판 모양: 앱이 읽는 판 스위치 둘(core/tester-edition.js의 TESTER_EDITION=false, core/release-flag.js의 RELEASE=true)만 바꿔 돌려준다(build-release.mjs가 복사본에 하는 일과 같다. 원본 파일은 건드리지 않는다)
+        const monitorEvent = page.onEvent;
+        const body = { 'tester-edition.js': "export const TESTER_EDITION = false;\nexport const TESTER_UNTIL = '2027-03-01';\n", 'release-flag.js': 'export const RELEASE = true;\n' };   // build-release.mjs가 복사본에 쓰는 값과 같다
+        page.onEvent = (method, params) => {
+          if (method !== 'Fetch.requestPaused') return monitorEvent(method, params);
+          const text = body[Object.keys(body).find(name => params.request.url.includes('core/' + name))];
+          page.send('Fetch.fulfillRequest', { requestId: params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/javascript' }, { name: 'Cache-Control', value: 'no-store' }],
+            body: Buffer.from(text ?? '').toString('base64') }).catch(() => {});
+        };
+        await page.send('Fetch.enable', { patterns: [{ urlPattern: '*core/tester-edition.js*' }, { urlPattern: '*core/release-flag.js*' }] });
+      }
       const startup = newRow('브라우저 초기화');
       events.begin(startup);
       await Promise.all(['Page', 'Runtime', 'Log', 'Network'].map(domain => page.send(`${domain}.enable`)));
@@ -129,9 +143,10 @@ node tools/smoke/run.mjs --phone   (USB로 꽂은 폰의 runee 웹뷰, tools/pho
   }
 
   if (notes.length) rows.push({ name: '관찰 기록', errors: [], requests: new Set(), notes });
+  if (values.edition === 'public' && mode !== 'phone') notes.push('정식 판 모양으로 돌림(TESTER_EDITION=false, RELEASE=true).');
   const title = { web: '앱 자동 흐름 점검', native: '앱 자동 흐름 점검 · 폰 앱 흉내(가짜 Capacitor)', phone: '앱 자동 흐름 점검 · 실제 폰 웹뷰' }[mode];
   const { markdown, issueCount } = report(rows, width, height, only, { title });
-  const reportName = { web: '최근.md', native: '최근-폰흉내.md', phone: '흐름점검.md' }[mode];
+  const reportName = { web: '최근.md', native: values.edition === 'public' ? '최근-폰흉내-정식판.md' : '최근-폰흉내.md', phone: '흐름점검.md' }[mode];
   await mkdir(outDir, { recursive: true });
   for (const [name, data] of images) await writeFile(join(outDir, name), data);
   for (const name of await readdir(outDir)) {
