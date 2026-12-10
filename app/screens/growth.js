@@ -95,7 +95,8 @@ export function mount(container, ctx) {
     const gap = wantsPreview ? newLookGap(ctx, shown + 1, { preview: true }) : { missing: false };
     const preview = wantsPreview ? h('div', { class: 'rn-growth__nextpic' + (gap.missing ? ' rn-growth__nextpic--missing' : ''), 'aria-hidden': 'true', 'data-look-gap': gap.missing ? '1' : null,
       style: gap.missing ? { width: '72px', height: '96px', flex: '0 0 auto', border: '2px dashed rgba(128, 128, 128, 0.45)', borderRadius: '12px', background: 'rgba(128, 128, 128, 0.14)' } : { width: '72px', height: '96px', flex: '0 0 auto' } }) : null;
-    const getBox = gap.missing ? lookGetBox(ctx, gap.person, { onReady: renderAppearance }) : null;
+    const notice = bodyNotice(ctx);   // 새 모습 그림(몸 꾸러미)을 아직 못 받았을 때만(2026-12-10). "내 모습 고정"까지 반영한 단계로 정해진다
+    const getBox = gap.missing ? lookGetBox(ctx, gap.person, { onReady: renderAppearance, button: !notice }) : null;   // 같은 카드에 본 그림 안내의 "다시 받기"가 있으면 단추는 그 하나만
     const card = h('section', { class: 'rn-card rn-stack', 'data-next-look': String(next == null ? 'top' : shown + 1) },
       titleWithInfo(heading(BODY_LOOK.nextTitle), BODY_LOOK.nextTitle, BODY_LOOK.info),
       next == null ? h('p', { class: 'rn-body' }, BODY_LOOK.top)
@@ -106,7 +107,7 @@ export function mount(container, ctx) {
             h('p', { class: 'rn-cap rn-num' }, resting ? BODY_LOOK.resting : BODY_LOOK.nextPoints(toNext)),
             getBox)),
       resting && next == null ? h('p', { class: 'rn-cap', 'data-rest-look': 'true' }, BODY_LOOK.resting) : null,
-      bodyNotice(ctx));   // 새 모습 그림(몸 꾸러미)을 아직 못 받았을 때만(2026-12-10)
+      notice);
     if (resting) card.dataset.restLook = 'true';
     if (preview && !gap.missing) thumbnails.push(drawCharacter(preview, { ...raw, stage: shown + 1, bodyChangeVisible: true, artPreview: shown + 1 === 9, equipped: { ...(raw.equipped ?? {}), pet: null } }, 96));
     return card;

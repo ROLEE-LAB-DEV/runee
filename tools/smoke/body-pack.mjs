@@ -149,11 +149,11 @@ await withPackServer(repo, async server => {
       const gap = await page.eval(`(() => {
         const next = document.querySelector('[data-next-look]'), slot = next?.querySelector('[data-look-gap="1"]');
         const lock = [...document.querySelectorAll('.rn-growth__lookchoice')].map(b => ({ c: b.dataset.control, off: b.disabled, gap: b.dataset.lookGap === '1', drawn: Boolean(b.querySelector('canvas,img')) }));
-        return { nextStage: next?.dataset.nextLook, slot: Boolean(slot), slotDrawn: Boolean(slot?.querySelector('canvas,img')), nextText: next?.querySelector('[data-look-missing]')?.textContent.replace(/\\s+/g, ' ').trim(), nextGet: Boolean(next?.querySelector('[data-control="look-get"]')),
+        return { nextStage: next?.dataset.nextLook, slot: Boolean(slot), slotDrawn: Boolean(slot?.querySelector('canvas,img')), nextText: next?.querySelector('[data-look-missing]')?.textContent.replace(/\\s+/g, ' ').trim(), nextGet: Boolean(next?.querySelector('[data-control="look-get"]')), nextButtons: [...(next?.querySelectorAll('button') ?? [])].filter(b => b.textContent.trim()).length,
           lock, lockText: document.querySelector('.rn-growth__stages')?.parentElement.querySelector('[data-look-missing]')?.textContent.replace(/\\s+/g, ' ').trim() };
       })()`);
       note('② 미리보기 칸: ' + JSON.stringify(gap));
-      if (gap.nextStage !== '6' || !gap.slot || gap.slotDrawn || !gap.nextGet || !/새 모습 그림을 받으면 보여요/.test(gap.nextText ?? '')) throw new Error('다음 모습 미리보기가 흐린 자리 + 안내 + 받기가 아니에요: ' + JSON.stringify(gap));
+      if (gap.nextStage !== '6' || !gap.slot || gap.slotDrawn || gap.nextGet || gap.nextButtons !== 1 || !/새 모습 그림을 받으면 보여요/.test(gap.nextText ?? '')) throw new Error('다음 모습 미리보기가 흐린 자리 + 안내 + 받기가 아니에요: ' + JSON.stringify(gap));
       const lockGap = gap.lock.filter(x => x.gap);
       if (lockGap.length !== 2 || lockGap.some(x => !x.off || x.drawn)) throw new Error('내 모습 고정: 그림 없는 4·5단계는 막히고 그림을 그리지 않아야 해요: ' + JSON.stringify(gap.lock));
       if (gap.lock.find(x => x.c === 'look-auto')?.off || gap.lock.filter(x => !x.gap && x.c !== 'look-auto').some(x => x.off)) throw new Error('"성장에 맞춰"와 3단계 이하는 고를 수 있어야 해요.');
@@ -307,16 +307,21 @@ await withPackServer(repo, async server => {
       await shot('6-설정-자동받기-켠뒤.png');
     });
     // ⑦ 자동 받기를 끈 채: 성장 화면 다음 모습 칸의 "받기"는 누른 것이니 그 한 번은 받고(설정은 꺼진 채), 그 칸이 바로 바뀐다
-    await step('⑦ 자동 받기를 끈 채 다음 모습 칸의 "받기"를 누르면 한 번 받고 칸이 바뀐다', async () => {
+    await step('⑦ 자동 받기를 끈 채 다음 모습 카드의 단추는 "다시 받기" 하나, 누르면 한 번 받고 흐린 자리가 그림으로 바뀐다', async () => {
       await wipeDevice();
       await seed({ ...five(), settings: { sound: false, vibration: false, bodyPackAuto: false } });
       await clearCalls(page);
       await go('#/growth');
       await route('growth');
-      await wait("Boolean(document.querySelector('[data-next-look] [data-control=\"look-get\"]'))", '다음 모습 칸의 받기', 30_000);
+      await wait("Boolean(document.querySelector('[data-next-look] [data-control=\"body-retry\"]'))", '다음 모습 카드의 다시 받기', 30_000);
+      const btns = await page.eval("[...document.querySelectorAll('[data-next-look] button')].map(b => b.textContent.trim()).filter(Boolean)");
+      if (btns.length !== 1 || btns[0] !== '다시 받기') throw new Error('카드 안 단추는 "다시 받기" 하나여야 해요: ' + btns.join(' | '));
+      await page.eval("document.querySelector('[data-next-look]').scrollIntoView({ block: 'start' })");
+      await delay(500);
+      await shot('7-성장-다음모습카드-단추하나.png');
       await delay(3000);
       if ((await calls()).length) throw new Error('자동 받기를 껐는데 받으려 했어요.');
-      await click('받기', '[data-next-look]', 15_000);
+      await click('다시 받기', '[data-next-look]', 15_000);
       await wait(`${P}.bodyReady(${JSON.stringify(PERSON)}) === true`, '몸 꾸러미 받기', 60_000);
       await wait("!document.querySelector('[data-look-gap], [data-look-missing]')", '흐린 자리가 사라짐', 20_000);
       await delay(1200);
@@ -325,6 +330,17 @@ await withPackServer(repo, async server => {
       if ((await page.eval("window.runee.store.get('settings')?.bodyPackAuto")) !== false) throw new Error('받기가 설정을 바꿨어요.');
       if (!await page.eval("Boolean(document.querySelector('[data-next-look] .rn-growth__nextpic canvas, [data-next-look] .rn-growth__nextpic img'))")) throw new Error('받은 뒤 6단계 그림이 안 그려졌어요.');
       note('⑦ 받기 요청: ' + urls.join(' · '));
+    });
+    // ⑧ 본 그림 안내가 없는 경우(3단계 사람의 다음 모습 4단계): 다음 모습 칸의 "받기" 단추를 그대로 둔다
+    await step('⑧ 3단계 인물(본 그림 안내 없음)은 다음 모습 칸에 "받기"가 있다', async () => {
+      await wipeDevice();
+      await seed({ ...base({ character: character(3) }), settings: { sound: false, vibration: false, bodyPackAuto: false } });
+      await go('#/growth');
+      await route('growth');
+      await wait("Boolean(document.querySelector('[data-next-look] [data-control=\"look-get\"]'))", '다음 모습 칸의 받기', 30_000);
+      const info = await page.eval("({ notice: Boolean(document.querySelector('[data-body-notice]')), btns: [...document.querySelectorAll('[data-next-look] button')].map(b => b.textContent.trim()).filter(Boolean), stage: document.querySelector('[data-next-look]').dataset.nextLook })");
+      note('⑧ ' + JSON.stringify(info));
+      if (info.notice || info.stage !== '4' || info.btns.length !== 1 || info.btns[0] !== '받기') throw new Error('3단계 사람: 안내 없이 "받기" 하나여야 해요: ' + JSON.stringify(info));
     });
     await writeFile(join(outDir, '기록.txt'), notes.join('\n') + '\n');   // 크롬 정리가 늦어 끝에서 실패해도 기록은 남긴다
   });

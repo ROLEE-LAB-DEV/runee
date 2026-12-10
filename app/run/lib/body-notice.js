@@ -23,7 +23,7 @@ export function newLookGap(ctx, stage, { preview = false } = {}) {
  * 흐린 자리 옆의 안내 + "받기" 단추. 이용자가 누른 받기이므로 자동 받기가 꺼져 있어도 이 한 번은 받는다.
  * 받는 중이면 단추 대신 받는 중 안내, 다 받으면 onReady를 한 번 부르고 스스로 지워진다. note: 안내 문구(기본 previewMissing)
  */
-export function lookGetBox(ctx, person, { onReady, note } = {}) {
+export function lookGetBox(ctx, person, { onReady, note, button = true } = {}) {   // button: false면 단추 없이 안내만(같은 카드에 본 그림 안내의 "다시 받기"가 있을 때)
   const P = ctx.character.packs;
   const box = h('div', { class: 'rn-stack', 'data-look-missing': 'true', role: 'status', 'aria-live': 'polite' });
   let wasConnected = false, done = false;
@@ -34,7 +34,7 @@ export function lookGetBox(ctx, person, { onReady, note } = {}) {
     box.dataset.lookMissing = st.state;
     box.replaceChildren(
       h('p', { class: 'rn-cap' }, st.state === 'loading' ? T.body.loading : (note ?? T.body.previewMissing)),
-      st.state === 'loading' ? null : h('button', { type: 'button', class: 'rn-btn rn-btn--sm', 'data-control': 'look-get', onclick: get }, T.body.previewGet));
+      ...(st.state === 'loading' || !button ? [] : [h('button', { type: 'button', class: 'rn-btn rn-btn--sm', 'data-control': 'look-get', onclick: get }, T.body.previewGet)]));
   };
   const off = P.onChange?.(() => {
     if (box.isConnected) wasConnected = true;

@@ -414,3 +414,16 @@ test('"받기"는 이용자가 누른 것(manual): 자동 받기가 꺼져 있�
   assert.equal(packs.bodyAuto(), false);
   packs.setBodyAutoSource(() => true);
 });
+
+test('다음 모습 카드: 본 그림 안내(다시 받기)가 같이 보이면 다음 모습 칸에 받기 단추가 없다(단추는 카드에 하나)', () => {
+  const read = f => readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8');
+  const growth = read('../../screens/growth.js');
+  // 단추를 뺄지는 본 그림 안내가 실제로 떴는지로 정한다("내 모습 고정"으로 보이는 단계가 성장 단계와 달라도 단추가 둘이거나 없지 않게)
+  assert.match(growth, /const notice = bodyNotice\(ctx\);/, '본 그림 안내를 먼저 만든다');
+  assert.match(growth, /lookGetBox\(ctx, gap\.person, \{ onReady: renderAppearance, button: !notice \}\)/, '안내가 있으면 단추 없이 안내만');
+  const notice = read('../../run/lib/body-notice.js');
+  assert.match(notice, /\{ onReady, note, button = true \} = \{\}/, '옵션 기본은 단추 있음(3단계 사람의 다음 모습 4단계)');
+  assert.match(notice, /st\.state === 'loading' \|\| !button \? \[\] : \[h\('button'/, 'button:false면 단추를 그리지 않는다');
+  // bodyNotice가 보이는 조건: 보이는 단계 4 이상 + 꾸러미 전
+  assert.match(notice, /\(shown\.stage \|\| 1\) < 4 \|\| P\.bodyReady\(person\)\) return null/);
+});
