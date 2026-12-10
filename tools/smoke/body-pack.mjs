@@ -334,10 +334,24 @@ await withPackServer(repo, async server => {
     // ⑧ 본 그림 안내가 없는 경우(3단계 사람의 다음 모습 4단계): 다음 모습 칸의 "받기" 단추를 그대로 둔다
     await step('⑧ 3단계 인물(본 그림 안내 없음)은 다음 모습 칸에 "받기"가 있다', async () => {
       await wipeDevice();
-      await seed({ ...base({ character: character(3) }), settings: { sound: false, vibration: false, bodyPackAuto: false } });
-      await go('#/growth');
-      await route('growth');
-      await wait("Boolean(document.querySelector('[data-next-look] [data-control=\"look-get\"]'))", '다음 모습 칸의 받기', 30_000);
+      // 기록을 몇 주 쌓아 보이는 단계가 3이 되는 사람을 찾는다(앱이 기록으로 단계를 다시 계산하므로 저장값만 3으로는 안 된다)
+      let stage3 = false;
+      for (const weeks of [1, 2, 3, 4, 5]) {
+        const some = [];
+        for (let w = 0; w < weeks; w++) for (const d of [0, 2, 4]) some.push(run(now - DAY - (weeks - 1 - w) * 7 * DAY - (4 - d) * DAY));
+        await seed({ ...base({ runs: some, character: character(3) }), settings: { sound: false, vibration: false, bodyPackAuto: false } });
+        await go('#/growth');
+        await route('growth');
+        await delay(800);
+        const shown = await page.eval("document.querySelector('[data-next-look]')?.dataset.nextLook");
+        note(`⑧ 기록 ${weeks}주 → 다음 모습 ${shown}단계`);
+        if (shown === '4') { stage3 = true; break; }
+      }
+      if (!stage3) throw new Error('보이는 단계가 3인 사람을 만들지 못했어요.');
+      await wait("Boolean(document.querySelector('[data-next-look] [data-control=\"look-get\"]'))", '다음 모습 칸의 받기', 30_000).catch(async error => {
+        note('⑧ 상태: ' + JSON.stringify(await page.eval("({ next: document.querySelector('[data-next-look]')?.dataset.nextLook, stage: window.runee.store.get('character')?.stage, packed: window.runee.ctx.character.packs.bodyPacked(), btns: [...document.querySelectorAll('[data-next-look] button')].map(b => b.textContent.trim()), html: document.querySelector('[data-next-look]')?.innerText.slice(0, 200) })")));
+        throw error;
+      });
       const info = await page.eval("({ notice: Boolean(document.querySelector('[data-body-notice]')), btns: [...document.querySelectorAll('[data-next-look] button')].map(b => b.textContent.trim()).filter(Boolean), stage: document.querySelector('[data-next-look]').dataset.nextLook })");
       note('⑧ ' + JSON.stringify(info));
       if (info.notice || info.stage !== '4' || info.btns.length !== 1 || info.btns[0] !== '받기') throw new Error('3단계 사람: 안내 없이 "받기" 하나여야 해요: ' + JSON.stringify(info));

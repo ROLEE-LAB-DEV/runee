@@ -98,6 +98,7 @@ export function bodyAutoChanged() {
 }
 const bodyStates = new Map();   // 인물 → { state: 'loading'|'waiting'|'failed', reason? }
 const bodyJobs = new Map();
+const bodyJobManual = new Map();   // 인물 → 그 일이 이용자가 누른 받기인가
 export function bodyStatus(person) {
   if (!bodyPacked() || bodyReady(person)) return { state: 'ready' };
   const st = bodyStates.get(person);
@@ -115,7 +116,11 @@ async function cellularNow() { try { return (await import('../core/native-packs.
  */
 export function ensureBody(person, { needNow = false, cellular, manual = false } = {}) {
   if (!bodyPacked() || !person) return Promise.resolve({ ok: true });
-  if (bodyJobs.has(person)) return bodyJobs.get(person);
+  if (bodyJobs.has(person)) {
+    // 자동으로 시작한 일(받지 않고 끝날 수 있음)이 도는 중에 이용자가 받기를 눌렀으면, 그 일이 끝난 뒤 눌린 받기를 다시 한다(눌렀는데 아무 일도 없는 일을 막는다)
+    if (manual && !bodyJobManual.get(person)) return bodyJobs.get(person).then(() => ensureBody(person, { needNow, cellular, manual }));
+    return bodyJobs.get(person);
+  }
   const id = bodyPackId(person);
   const job = (async () => {
     await init();
@@ -131,8 +136,9 @@ export function ensureBody(person, { needNow = false, cellular, manual = false }
     const reason = result.failed[0]?.reason || 'other';
     bodyStates.set(person, { state: 'failed', reason }); emit();
     return { ok: false, reason };
-  })().finally(() => bodyJobs.delete(person));
+  })().finally(() => { bodyJobs.delete(person); bodyJobManual.delete(person); });
   bodyJobs.set(person, job);
+  bodyJobManual.set(person, !!manual);
   return job;
 }
 export const kitReadyFor = (person, kit) => !kit || ready(kitPackId(person, kit));

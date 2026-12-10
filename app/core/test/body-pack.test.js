@@ -427,3 +427,15 @@ test('다음 모습 카드: 본 그림 안내(다시 받기)가 같이 보이면
   // bodyNotice가 보이는 조건: 보이는 단계 4 이상 + 꾸러미 전
   assert.match(notice, /\(shown\.stage \|\| 1\) < 4 \|\| P\.bodyReady\(person\)\) return null/);
 });
+
+test('자동으로 시작한 일이 도는 중에 이용자가 받기를 눌러도 눌린 받기는 받는다(자동 받기 꺼짐)', async () => {
+  const { fetchImpl } = setup();
+  packs.setBodyAutoSource(() => false);
+  const auto = packs.ensureBody(person, { needNow: true });          // 자동: 꺼져 있어 받지 않고 끝난다
+  const click = packs.ensureBody(person, { needNow: true, manual: true });   // 같은 순간 이용자가 누름
+  assert.equal((await auto).reason, 'off');
+  assert.equal((await click).ok, true, '눌렀는데 아무 일도 없으면 안 된다');
+  assert.equal(packs.bodyReady(person), true);
+  assert.equal(fetchImpl.calls.length, 2);
+  packs.setBodyAutoSource(() => true);
+});
