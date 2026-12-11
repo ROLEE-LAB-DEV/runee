@@ -56,3 +56,5 @@ node tools/maptiles/refresh.mjs --report mobile/out/refresh-report.md
 - 판(`v`)은 내용 해시라서 원자료·변환이 같으면 판도 같다 → 서버에서는 바뀐 권역 폴더만 새로 생긴다. 비교표의 "상태"가 `그대로`인 권역은 올려도 새 파일이 없다.
 - **서버에는 올리지 않는다.** 올리는 것은 사람이 한다: `npx wrangler pages deploy mobile/out/pages --project-name <프로젝트> --branch main`.
 - 돌리는 동안 `app/run/mapdata/regions.json`·`regions.js`를 다시 쓴다(권역마다). 그 시간에는 이 파일을 읽는 다른 작업(시험·점검)을 돌리지 마세요(윈도에서 쓰기가 막혀 실패한 적이 있다).
+- **갱신 주기(2026-12-11 본기지 결정):** OpenFreeMap 새 판이 나오면 분기에 한 번 `refresh.mjs --build <새 판>`을 돌리고, 비교표를 본 뒤 올린다.
+- **정식 판(`--edition public`) 빌드**는 `mobile/scripts/public-maps.mjs`로 복사본(www)에서 앱에 든 쿠알라룸푸르 시험 지도 16칸(9.4MB)을 빼고 서울만 남긴다(한국 밖 = 길·캐릭터만). 시험 판은 그대로다.

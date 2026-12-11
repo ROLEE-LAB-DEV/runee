@@ -156,3 +156,44 @@ test('앱에 든 진짜 지도 파일로: 서울·쿠알라룸푸르는 앱에 �
   }
   assert.deepEqual(outsideApp(urls), [], '앱 밖으로 나간 요청 0건(권역 저장소 포함)');
 });
+
+test('정식 판 묶음(복사본)에서는 쿠알라룸푸르 시험 지도가 빠지고 서울만 남으며, 시험 판 원본은 그대로다', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, existsSync, copyFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { trimBundledMaps } = await import('../../../mobile/scripts/public-maps.mjs');
+  const src = fileURLToPath(new URL('../mapdata/tiles/index.json', import.meta.url));
+  const original = JSON.parse(readFileSync(src, 'utf8'));
+  assert.deepEqual(original.areas.map(a => a.id), ['seoul', 'kuala-lumpur'], '시험 판(원본)은 해외 시험용 지도를 그대로 둔다');
+  const www = mkdtempSync(join(tmpdir(), 'runee-public-maps-'));
+  try {
+    const tiles = join(www, 'app', 'run', 'mapdata', 'tiles');
+    mkdirSync(join(tiles, '13'), { recursive: true });
+    copyFileSync(src, join(tiles, 'index.json'));
+    for (const key of Object.keys(original.tiles)) {   // 칸 파일은 빈 모양만(지우는지 보려고)
+      mkdirSync(join(tiles, '13', key.split('/')[0]), { recursive: true });
+      writeFileSync(join(tiles, '13', `${key}.json`), '{}');
+    }
+    const result = await trimBundledMaps(www, { log: () => {} });
+    assert.deepEqual(result.removedAreas, ['kuala-lumpur']);
+    assert.equal(result.removedTiles, 16);
+    const index = JSON.parse(readFileSync(join(tiles, 'index.json'), 'utf8'));
+    assert.deepEqual(index.areas.map(a => a.id), ['seoul']);
+    assert.equal(Object.keys(index.tiles).length, 126);
+    assert.ok(Object.keys(index.tiles).every(key => Number(key.split('/')[0]) > 6900), '서울 칸만 남는다');
+    assert.ok(Object.keys(index.tiles).every(key => existsSync(join(tiles, '13', `${key}.json`))), '남은 칸 파일은 모두 있다');
+    assert.equal(existsSync(join(tiles, '13', '6408')), false, '쿠알라룸푸르 칸 폴더가 묶음에 없다');
+    assert.ok(readdirSync(join(tiles, '13')).every(name => Number(name) > 6900));
+    // 이 묶음을 앱처럼 읽으면 쿠알라룸푸르는 지도 없음(권역에도 없음), 서울은 앱에 든 지도
+    const maps = createMapStore({ baseUrl: 'https://app.test/mapdata/', storage: null, regions: null,
+      fetchFn: async url => {
+        const file = String(url).replace('https://app.test/mapdata/', join(www, 'app', 'run', 'mapdata') + '/');
+        try { const text = readFileSync(file, 'utf8'); return { ok: true, status: 200, json: async () => JSON.parse(text) }; } catch { return { ok: false, status: 404, json: async () => null }; }
+      } });
+    const kl = await maps.getMapFor(KUALA_LUMPUR, { allowNetwork: true, coarsePoints: KUALA_LUMPUR });
+    assert.equal(kl.map, null);
+    assert.equal(kl.reason, 'no-coverage');
+    assert.equal((await maps.coverageAt(3.1478, 101.6953)).covered, false);
+  } finally { rmSync(www, { recursive: true, force: true }); }
+  const build = readFileSync(fileURLToPath(new URL('../../../mobile/scripts/build-release.mjs', import.meta.url)), 'utf8');
+  assert.match(build, /edition === 'public'\)\s*await[^\n]*trimBundledMaps/, '정식 판 빌드에서만 부른다');
+});

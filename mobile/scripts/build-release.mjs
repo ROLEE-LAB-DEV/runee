@@ -49,6 +49,8 @@ writeFileSync(join(mobile, 'www', 'app', 'core', 'release-flag.js'), 'export con
   writeFileSync(editionPath, next);
   console.log(`판 종류: ${edition === 'tester' ? '비공개 시험 판(테스터 기념품 줌)' : '정식 판(테스터 기념품 새로 안 줌)'}`);
 }
+// 정식 판만: 앱에 든 한국 밖 시험 지도(쿠알라룸푸르)를 복사본에서 뺀다 → 한국 밖은 길·캐릭터만(2026-12-11 본기지 결정). 시험 판은 그대로 둔다.
+if (edition === 'public') await (await import('./public-maps.mjs')).trimBundledMaps(join(mobile, 'www'));
 // 원스토어 개발자 인증 파일: 원스토어가 알려 준 adi-registration.properties를 mobile/store-files/ 에 두면 AAB의 assets/ 맨 위에 넣는다(없으면 건너뜀)
 const adiSource = join(mobile, 'store-files', 'adi-registration.properties');
 const adiTarget = join(mobile, 'android', 'app', 'src', 'main', 'assets', 'adi-registration.properties');
