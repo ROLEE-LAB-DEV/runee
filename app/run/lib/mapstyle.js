@@ -4,7 +4,9 @@
 //   board   : 동네 보드판. 굵은 테두리 도로, 아래로 그림자 진 건물, 나무 점 공원, 잔물결 물.
 //   paper   : 종이 지도. 종이 결, 연필로 두 번 그은 듯한 선, 빗금 물, 점선 산책길.
 //   diorama : 미니어처 마을. 테두리 없이 부드러운 음영, 옆면이 보이는 건물, 둥근 나무, 물가 거품.
-// 이용자 화면·상점에는 내놓지 않는다. 켜는 길은 개발용뿐이다:
+// 이용자 길(2026-12-11 사용자 결정): diorama는 상점 지도 테마 "미니어처 마을"(skins.js MAP_THEMES, theme.js의 diorama 테마)로 산다.
+//   그 테마에는 mapStyle: 'diorama'가 붙어 있어, drawScene이 테마를 보고 이 그림 방식을 탄다. 앱 기본은 flat 그대로다.
+// board·paper는 이용자 화면·상점에 내놓지 않는다. 아래는 개발용 길이다:
 //   - 주소 뒤 ?mapStyle=board (index.html?mapStyle=paper#/home 이나 #/home?mapStyle=diorama 도 된다). 저장하지 않으므로 새로 열면 flat.
 //   - 코드에서 setMapStyle('board') 또는 drawScene(..., { options: { mapStyle: 'board' } }).
 // 출시 빌드(RELEASE)에서는 주소 스위치를 읽지 않는다.
@@ -24,10 +26,12 @@ export function mapStyleFromUrl(search = globalThis.location?.search ?? '', hash
   return isMapStyle(value) ? value : null;
 }
 
-let current = DEFAULT_MAP_STYLE;
-if (!RELEASE) {
-  try { current = mapStyleFromUrl() ?? DEFAULT_MAP_STYLE; } catch { current = DEFAULT_MAP_STYLE; }
+/** 처음 켜질 방식: 출시 빌드면 주소를 읽지 않고 늘 flat, 아니면 주소 스위치 값(없으면 flat) */
+export function initialMapStyle({ release = RELEASE, search, hash } = {}) {
+  if (release) return DEFAULT_MAP_STYLE;
+  try { return mapStyleFromUrl(search, hash) ?? DEFAULT_MAP_STYLE; } catch { return DEFAULT_MAP_STYLE; }
 }
+let current = initialMapStyle();
 export const getMapStyle = () => current;
 export function setMapStyle(style) {
   current = isMapStyle(style) ? style : DEFAULT_MAP_STYLE;
@@ -71,7 +75,7 @@ const OWN = {
   },
 };
 
-const BASE_THEMES = new Set(['어두운 테마', '밝은 테마']);
+const BASE_THEMES = new Set(['어두운 테마', '밝은 테마', '미니어처 마을']);
 
 // 다른 색 테마(야경·새벽·노을·눈길·스포츠)일 때는 그 테마의 지도 색에서 시안의 색을 끌어낸다(밤은 밤대로).
 function derived(theme) {
@@ -322,9 +326,9 @@ export function drawStyledOsm(ctx, map, screen, mpp, ui, colors, geo) {
         fillWith(ctx, rgba(p.building, 0.92));
         strokeWith(ctx, p.ink, Math.max(0.6, ui * 1.2), 0.6);   // 속도 예산 때문에 건물은 한 번만 긋는다(도로만 두 번)
       } else {
-        // 미니어처: 바닥 그림자 → 옆면(세 겹) → 윗면
-        trace(ctx, buildings, screen, true, lift * 1.8, lift * 2.6);
-        fillWith(ctx, rgba(p.shadow, 0.24));
+        // 미니어처: 옆면 → 윗면(두 겹).
+        // 속도 예산(2026-12-11 다시 잼): 빽빽한 도심 인증 그림이 flat의 1.34~1.35배라, 옆면 아래에 깔던 바닥 그림자 한 겹을 뺐다(→ 약 1.2배).
+        //   인증 그림·영상의 지도 바탕은 한 장을 크게 그려 두고 잘라 쓰므로, 영상의 다가간 장면도 같은 그림이다(장면 크기로 나눌 수 없다).
         trace(ctx, buildings, screen, true, 0, lift * 1.4);
         fillWith(ctx, rgba(p.buildingSide));
         trace(ctx, buildings, screen, true);

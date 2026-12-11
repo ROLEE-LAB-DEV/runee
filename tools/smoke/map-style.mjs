@@ -5,6 +5,8 @@
 //   결과: tools/smoke/결과/지도시안/ (견줌판 JPEG 긴 변 2400 이하, 속도.json, 속도.md)
 //         briefs/지도-우리스타일-시안-그림/ (커밋할 작은 판, 긴 변 1600 이하)
 //   --themes: 색 테마(야경·새벽·노을·눈길)와 함께 그린 판을 한 장 더 만든다.
+//   --speed-only: 견줌판을 만들지 않고 flat과 diorama 속도만 잰다(2026-12-11 미니어처 마을 상점 테마). diorama는 실제 앱처럼
+//                 상점 테마 'diorama'(theme.js)로 그린다. 결과는 tools/smoke/결과/지도미니어처/속도.md·속도.json, briefs 폴더는 건드리지 않는다.
 // 크롬은 하나만, 포그라운드로 띄운다. 메모리 여유가 1.5GB 아래면 돌리지 않는다.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -13,15 +15,15 @@ import { freemem } from 'node:os';
 import { withBrowser, until } from './browser.mjs';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
-const outDir = fileURLToPath(new URL('./결과/지도시안/', import.meta.url));
+const outDir = fileURLToPath(new URL(process.argv.includes('--speed-only') ? './결과/지도미니어처/' : './결과/지도시안/', import.meta.url));
 const briefDir = fileURLToPath(new URL('../../briefs/지도-우리스타일-시안-그림/', import.meta.url));
 const { values } = parseArgs({ options: {
-  slow: { type: 'string', default: '4' }, runs: { type: 'string', default: '5' }, themes: { type: 'boolean' },
+  slow: { type: 'string', default: '4' }, runs: { type: 'string', default: '5' }, themes: { type: 'boolean' }, 'speed-only': { type: 'boolean' },
 } });
 if (freemem() / 1024 ** 3 < 1.5) { console.log('메모리 여유가 1.5GB 아래라 미뤄요.'); process.exit(2); }
 
 // ---- 페이지 안에서 도는 부분 ----
-async function inPage({ routes, runs, slowLabel, themeBoard }) {
+async function inPage({ routes, runs, slowLabel, themeBoard, speedOnly }) {
   const at = path => new URL(path, location.href).href;
   const [md, ms, geo, gpx, card, sc, live, runIndex] = await Promise.all([
     import(at('./run/lib/mapdraw.js')), import(at('./run/lib/mapstyle.js')), import(at('./run/lib/geo.js')),
@@ -31,7 +33,10 @@ async function inPage({ routes, runs, slowLabel, themeBoard }) {
   await sc.loadShareFonts?.();
   const ctxApp = window.runee.ctx;
   const sprite = await runIndex.runnerSprite(ctxApp, { forShare: true, withPet: false });
-  const STYLES = ms.MAP_STYLES;
+  const STYLES = speedOnly ? ['flat', 'diorama'] : ms.MAP_STYLES;
+  // --speed-only: 상점 테마로 산 미니어처 마을은 색 테마 'diorama'로 그려진다(인증·달리는 중 모두). flat은 지금 앱 기본(인증 light, 달리는 중 game)
+  const shareThemeOf = style => (speedOnly && style === 'diorama' ? 'diorama' : undefined);
+  const liveThemeOf = style => (speedOnly && style === 'diorama' ? 'diorama' : 'game');
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const tick = () => new Promise(res => setTimeout(res, 0));
   const step = text => { window.__mapStyleStep = `${Math.round(performance.now() / 1000)}s ${text}`; };
@@ -67,7 +72,7 @@ async function inPage({ routes, runs, slowLabel, themeBoard }) {
     const t = performance.now();
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     md.drawScene(ctx, { w: LIVE_W, h: LIVE_H, view, map: r.map, theme, options: { frame: false, compass: false, scaleBar: false, names: false } });
-    live.drawLiveRoute(ctx, shown, view, LIVE_W, LIVE_H);
+    live.drawLiveRoute(ctx, shown, view, LIVE_W, LIVE_H, theme === 'diorama');
     ctx.getImageData(0, 0, 1, 1);
     return { c, ms: performance.now() - t };
   }
@@ -99,8 +104,8 @@ async function inPage({ routes, runs, slowLabel, themeBoard }) {
     for (let i = 0; i < runs; i++) {
       step(`${r.id} 재기 ${i + 1}/${runs}`);
       for (const style of STYLES) {   // 차례를 섞어 한쪽만 데워지지 않게
-        speed[r.id][style].share.push(shareStill(r, style).ms); await tick();
-        speed[r.id][style].live.push(liveFrame(r, style).ms); await tick();
+        speed[r.id][style].share.push(shareStill(r, style, shareThemeOf(style)).ms); await tick();
+        speed[r.id][style].live.push(liveFrame(r, style, liveThemeOf(style)).ms); await tick();
       }
     }
     for (const style of STYLES) {
@@ -151,6 +156,7 @@ async function inPage({ routes, runs, slowLabel, themeBoard }) {
     return c;
   }
   const boards = {};
+  if (speedOnly) { ms.setMapStyle('flat'); window.__mapStyleBoards = boards; return { speed: strip0(speed), boards: {} }; }
   for (const r of loaded) {
     const b = await board(r, STYLES.map(style => ({ style, label: `${NAMES[style]} (${style})` })), `지도 그림 방식 시안 — ${r.title}`);
     boards[r.id] = { big: await jpeg(b, 2400), small: await jpeg(b, 1600) };
@@ -163,7 +169,8 @@ async function inPage({ routes, runs, slowLabel, themeBoard }) {
     boards.themes = { big: await jpeg(b, 2400), small: await jpeg(b, 1600) };
   }
   ms.setMapStyle('flat');
-  const strip = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).map(([s, x]) => [s, { shareMs: x.shareMs, liveMs: x.liveMs, shareMin: Math.round(Math.min(...x.share)), liveMin: Math.round(Math.min(...x.live)), share: x.share.map(Math.round), live: x.live.map(Math.round) }]))]));
+  const strip = o => strip0(o);
+  function strip0(o) { return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).map(([s, x]) => [s, { shareMs: x.shareMs, liveMs: x.liveMs, shareMin: Math.round(Math.min(...x.share)), liveMin: Math.round(Math.min(...x.live)), share: x.share.map(Math.round), live: x.live.map(Math.round) }]))])); }
   window.__mapStyleBoards = boards;
   return { speed: strip(speed), boards: Object.fromEntries(Object.entries(boards).map(([k, v]) => [k, { big: { w: v.big.w, h: v.big.h }, small: { w: v.small.w, h: v.small.h } }])) };
 }
@@ -174,7 +181,7 @@ const routes = [
 ];
 
 await mkdir(outDir, { recursive: true });
-await mkdir(briefDir, { recursive: true });
+if (!values['speed-only']) await mkdir(briefDir, { recursive: true });
 const slow = Number(values.slow);
 await withBrowser(repo, 412, 915, new AbortController().signal, async (page, browser, url) => {
   await Promise.all(['Page', 'Runtime'].map(d => page.send(`${d}.enable`)));
@@ -186,7 +193,7 @@ await withBrowser(repo, 412, 915, new AbortController().signal, async (page, bro
   await page.send('Page.navigate', { url: url + '#/home' });
   await wait(routeReady('home'), '홈');
   await page.send('Emulation.setCPUThrottlingRate', { rate: slow });
-  await page.eval(`window.__mapStyle = null; (${inPage})(${JSON.stringify({ routes, runs: Number(values.runs), slowLabel: slow, themeBoard: Boolean(values.themes) })}).then(r => { window.__mapStyle = { ok: r }; }, e => { window.__mapStyle = { error: String(e?.stack ?? e) }; }); true`);
+  await page.eval(`window.__mapStyle = null; (${inPage})(${JSON.stringify({ routes, runs: Number(values.runs), slowLabel: slow, themeBoard: Boolean(values.themes), speedOnly: Boolean(values['speed-only']) })}).then(r => { window.__mapStyle = { ok: r }; }, e => { window.__mapStyle = { error: String(e?.stack ?? e) }; }); true`);
   let last = '';
   const done = await until(async () => {
     try {

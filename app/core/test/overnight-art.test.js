@@ -122,7 +122,7 @@ test('지도 테마 3종(새벽·노을·눈길): 팔레트·고르기 목록·�
     assert.equal(SHOP.sweat.find(p => p.id === id).price, SHOP.sweat.find(p => p.id === 'frame-night-s').price);
     assert.ok(manifest.items[id], id);
   }
-  assert.equal(MAP_THEMES.length, 5);
+  assert.equal(MAP_THEMES.length, 6);   // 2026-12-11: 미니어처 마을(코드로 그린 아이콘, map-theme-diorama.test.js)이 더해졌다
   assert.deepEqual(themes.dawn.osm.water, [143, 184, 232]);   // #8fb8e8
   assert.deepEqual(themes.sunset.route_done, [245, 197, 66]);  // #f5c542
 });

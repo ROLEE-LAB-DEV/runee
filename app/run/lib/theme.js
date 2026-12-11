@@ -308,7 +308,18 @@ const snow = {
   }
 };
 
-export const themes = { game, light, night, sport, dawn, sunset, snow };
+// 미니어처 마을(상점 지도 테마 "훈련 지도 · 미니어처 마을", 2026-12-11): 밝은 테마의 글자·km 표시·나침반 색을 그대로 쓰고,
+// 지도는 mapstyle.js의 diorama 그림 방식과 그 고유 색(밝은 낮 지도)으로 그린다. mapStyle이 붙은 테마는 drawScene이 그 그림 방식을 탄다.
+const diorama = {
+  ...light,
+  "name": "미니어처 마을",
+  "mapStyle": "diorama",
+  "map_bg": [232, 224, 200],
+  "map_bg2": [220, 210, 186],
+  "osm": { ...light.osm, "land": [232, 224, 200], "credit": [90, 80, 80] }
+};
+
+export const themes = { game, light, night, sport, dawn, sunset, snow, diorama };
 
 // Color channels in the theme arrays use the same 0?255 range as the templates.
 export function css([r, g, b, a = 255], alphaMul = 1) {

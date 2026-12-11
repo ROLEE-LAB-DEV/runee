@@ -125,7 +125,9 @@ export function mount(container, ctx) {
     closeSheet = sheet({
       title: `${product.name} 미리보기`,
       body: h('div', { class: 'rn-stack rn-shop__preview' }, canvas, caption, toggle,
-        h('p', { class: 'rn-sub' }, kind === 'frame' ? '산 틀은 인증 만들기에서 고를 수 있어요.' : '산 지도 테마는 인증 만들기와 오늘의 훈련 지도에서 고를 수 있어요.')),
+        h('p', { class: 'rn-sub' }, kind === 'frame' ? '산 틀은 인증 만들기에서 고를 수 있어요.'
+          : skins.MAP_THEMES.find(t => t.id === skinId)?.mapStyle ? '산 지도 테마는 인증 만들기에서 고를 수 있어요. 고르면 오늘의 훈련 지도와 달리는 중 지도도 이 모습이 돼요.'
+          : '산 지도 테마는 인증 만들기와 오늘의 훈련 지도에서 고를 수 있어요.')),
       actions: previewActions(product, owned),
     });
     draw();
@@ -173,8 +175,15 @@ export function mount(container, ctx) {
       : product.later || owned ? null : buyButton(product);
     if (applyable) buy.setAttribute('aria-label', `${product.name} ${buy.textContent}`);
 
+    const art = h('div', { class: 'rn-slot rn-shop__art', 'aria-hidden': 'true' }, itemImg(item));
+    // 그림 파일 없이 코드로 그리는 지도 테마 아이콘(미니어처 마을, 2026-12-11)
+    if (isSkinProduct(product.id)) import('../run/lib/skins.js').then(skins => {
+      if (!skins.MAP_THEMES.some(t => t.id === product.id && t.codeIcon)) return;
+      const canvas = h('canvas', { width: 192, height: 192, class: 'rn-shop__code-icon' });
+      if (skins.drawMapThemeIcon(canvas.getContext('2d'), product.id, 192, 192)) art.replaceChildren(h('span', { class: 'rn-item-img' }, canvas));
+    }).catch(() => { /* 아이콘 없이 첫 글자 */ });
     return h('article', { class: 'rn-card rn-card--flat rn-shop__product' },
-      h('div', { class: 'rn-slot rn-shop__art', 'aria-hidden': 'true' }, itemImg(item)),
+      art,
       h('h3', { class: 'rn-h3' }, product.name),
       priceLine(product),
       owned || product.later ? h('div', { class: 'rn-shop__badges' },

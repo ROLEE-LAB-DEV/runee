@@ -25,6 +25,9 @@ export const MAP_THEMES = [
   { id: 'frame-map-dawn', name: '새벽', theme: 'dawn' },
   { id: 'frame-map-sunset', name: '노을', theme: 'sunset' },
   { id: 'frame-map-snow', name: '눈길', theme: 'snow' },
+  // 미니어처 마을(2026-12-11 사용자 결정, 땀방울 상점, 다른 지도 테마와 같은 값): 색 테마 'diorama'(theme.js)에 그림 방식이 붙어 있다.
+  //   고르면 인증 그림·영상·오늘의 훈련 지도·달리는 중 지도가 밝은 미니어처 마을 지도로 그려진다. 아이콘은 그림 파일 없이 코드로 그린다(drawMapThemeIcon).
+  { id: 'frame-map-diorama', name: '미니어처 마을', theme: 'diorama', mapStyle: 'diorama', codeIcon: true },
 ];
 export const SKIN_IDS = [...FRAMES, ...MAP_THEMES].filter(x => !x.owned).map(x => x.id);
 /** 고르는 목록에 보일 항목: 보상(reward) 틀은 가졌을 때만, 나머지는 늘 */
@@ -46,6 +49,13 @@ export function resolveSkins(saved, inventory) {
   return { frame, theme };
 }
 export const themeName = id => MAP_THEMES.find(t => t.id === id)?.theme ?? 'game';
+/** 고른 지도 테마의 그림 방식. 고르지 않았거나 가지지 않은 테마, 그림 방식이 없는 테마는 'flat'(지금 모습) */
+export function mapStyleOfSkins(saved, inventory) {
+  const { theme } = resolveSkins(saved, inventory);
+  return MAP_THEMES.find(t => t.id === theme)?.mapStyle ?? 'flat';
+}
+/** 달리는 중 지도에 쓸 색 테마: 그림 방식이 붙은 테마(미니어처 마을)만 바꾸고, 나머지는 지금처럼 'game'(어두운 지도) */
+export const liveThemeName = theme => (theme && MAP_THEMES.some(t => t.theme === theme && t.mapStyle) ? theme : 'game');
 
 export function watchMapTheme(store, signal, redraw) {
   let saved = store.get('skins');
@@ -67,6 +77,65 @@ export function watchMapTheme(store, signal, redraw) {
     signal.addEventListener('abort', () => { offSkins(); offInventory(); }, { once: true });
   }
   return () => current;
+}
+
+// ---- 코드로 그린 지도 테마 아이콘 (그림 파일 없이, 다른 지도 테마 아이콘처럼 세운 지도 카드 한 장) ----
+/** 상점 카드에 쓸 아이콘을 ctx에 그린다. 아는 테마면 true */
+export function drawMapThemeIcon(ctx, id, w, h) {
+  if (id !== 'frame-map-diorama') return false;
+  const k = Math.min(w, h) / 100;
+  const cw = 58 * k, ch = 86 * k, x0 = (w - cw) / 2, y0 = (h - ch) / 2;
+  const P = (x, y) => [x0 + x * cw, y0 + y * ch];
+  ctx.save();
+  // 카드 그림자와 두께
+  ctx.fillStyle = 'rgba(70,64,80,.18)';
+  ctx.beginPath(); ctx.roundRect(x0 + 3 * k, y0 + 4 * k, cw, ch, 9 * k); ctx.fill();
+  ctx.fillStyle = '#e9dcc4';
+  ctx.beginPath(); ctx.roundRect(x0, y0, cw, ch, 9 * k); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(x0 + 3 * k, y0 + 3 * k, cw - 6 * k, ch - 6 * k, 7 * k); ctx.clip();
+  // 땅
+  const ground = ctx.createLinearGradient(x0, y0, x0 + cw * 0.3, y0 + ch);
+  ground.addColorStop(0, 'rgb(232,224,200)'); ground.addColorStop(1, 'rgb(220,210,186)');
+  ctx.fillStyle = ground; ctx.fillRect(x0, y0, cw, ch);
+  const curve = (pts, color, width) => {
+    ctx.beginPath(); ctx.moveTo(...P(...pts[0]));
+    for (let i = 1; i < pts.length; i += 2) ctx.quadraticCurveTo(...P(...pts[i]), ...P(...pts[i + 1]));
+    ctx.strokeStyle = color; ctx.lineWidth = width * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+  };
+  // 큰길(그림자 → 길)
+  for (const road of [[[0, 0.62], [0.5, 0.56], [1, 0.66]], [[0.62, 0], [0.56, 0.5], [0.66, 1]]]) {
+    ctx.save(); ctx.translate(0, 1.4 * k); curve(road, 'rgba(70,64,80,.16)', 7); ctx.restore();
+    curve(road, 'rgb(248,243,232)', 6);
+  }
+  // 강(물가 거품 → 물)
+  const river = [[0.08, -0.05], [0.34, 0.2], [0.14, 0.42], [-0.06, 0.62], [0.1, 1.05]];
+  curve(river, 'rgba(234,248,250,.9)', 15);
+  curve(river, 'rgb(120,186,208)', 11);
+  // 공원과 둥근 나무
+  ctx.fillStyle = 'rgb(188,214,150)';
+  ctx.beginPath(); ctx.ellipse(...P(0.78, 0.82), 15 * k, 10 * k, -0.3, 0, Math.PI * 2); ctx.fill();
+  for (const [x, y, r] of [[0.7, 0.8, 3.4], [0.84, 0.76, 3], [0.8, 0.88, 3.2], [0.32, 0.86, 3], [0.9, 0.36, 2.8]]) {
+    const [cx, cy] = P(x, y);
+    ctx.fillStyle = 'rgba(74,116,70,.55)'; ctx.beginPath(); ctx.arc(cx + 0.8 * k, cy + 1.2 * k, r * k, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgb(120,170,94)'; ctx.beginPath(); ctx.arc(cx, cy, r * k, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(178,214,134,.9)'; ctx.beginPath(); ctx.arc(cx - r * 0.3 * k, cy - r * 0.35 * k, r * 0.45 * k, 0, Math.PI * 2); ctx.fill();
+  }
+  // 옆면이 보이는 작은 건물
+  for (const [x, y, bw, bh, tall] of [[0.74, 0.1, 10, 8, 4], [0.86, 0.22, 8, 7, 3], [0.36, 0.08, 9, 7, 3], [0.74, 0.4, 9, 8, 5], [0.42, 0.7, 8, 6, 3]]) {
+    const [bx, by] = P(x, y);
+    ctx.fillStyle = 'rgba(70,64,80,.2)'; ctx.fillRect(bx + 1.5 * k, by + 1.5 * k, bw * k, (bh + tall) * k);
+    ctx.fillStyle = 'rgb(204,188,170)'; ctx.fillRect(bx, by + bh * k, bw * k, tall * k);
+    ctx.fillStyle = 'rgb(252,247,238)'; ctx.fillRect(bx, by, bw * k, bh * k);
+  }
+  // 달린 길(진한 테두리 → 주황)
+  const run = [[0.2, 0.94], [0.5, 0.82], [0.48, 0.6], [0.46, 0.36], [0.78, 0.3]];
+  curve(run, 'rgb(64,40,46)', 5.4);
+  curve(run, 'rgb(255,98,52)', 3.2);
+  const [ex, ey] = P(0.78, 0.3);
+  ctx.fillStyle = 'rgb(255,98,52)'; ctx.strokeStyle = 'rgb(64,40,46)'; ctx.lineWidth = 1.4 * k;
+  ctx.beginPath(); ctx.arc(ex, ey, 3.2 * k, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.restore();
+  return true;
 }
 
 // ---- 틀 그리기 (카드 좌표: 폭 1080, 가장자리 안쪽 56px 안은 글이 있으니 바깥 40px 띠에만 그린다) ----

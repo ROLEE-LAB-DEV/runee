@@ -81,3 +81,6 @@
 .rn-shop__wish .rn-item__end { color: var(--c-primary-ink); font-weight: 700; }
 .rn-shop__wish { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
 .rn-shop__wish .rn-item__body { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+
+/* 코드로 그린 지도 테마 아이콘(미니어처 마을) */
+.rn-shop__art .rn-shop__code-icon { width: 100%; height: 100%; object-fit: contain; }

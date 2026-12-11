@@ -874,7 +874,8 @@ export function drawScene(ctx, { w, h, view, map, theme = 'game', route, progres
   if (view.gridOnly || route?.hideAll || route?.allHidden) map = null;
   const baseColors = typeof theme === 'string' ? (themes[theme] ?? themes.game) : (theme ?? themes.game);
   // 지도 그림 방식(mapstyle.js). 기본 flat이면 지금과 같은 색·같은 그리기 길을 탄다.
-  const mapStyle = resolveMapStyle(options.mapStyle);
+  // 넘겨받은 값 → 테마에 붙은 방식(상점 "미니어처 마을" 테마) → 개발용 스위치 순서로 정한다.
+  const mapStyle = resolveMapStyle(options.mapStyle ?? baseColors.mapStyle);
   const styled = mapStyle !== 'flat';
   const colors = styled ? styledTheme(baseColors, mapStyle) : baseColors;
   const ui = options.ui ?? clamp(Math.min(w, h) / 960, 0.42, 1.5);

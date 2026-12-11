@@ -99,6 +99,23 @@ body[data-large="1"] .j4-live-banner { font-size: 1.15rem; }
   font-weight: 800;
 }
 .j4-live-map > button { top: 8px; right: 8px; }
+/* 미니어처 마을 지도 테마(2026-12-11): 달리는 중 지도가 밝은 낮 지도가 되므로 지도 위에 얹힌 글자 띠·단추를 밝은 바탕용으로 바꾼다.
+   대비(WCAG): 글자 #2b2326 / 띠 #fffbf2 14.8:1, 단추 글자 / #fffaf0 14.7:1, 단추 테두리 #6b5b52 / 땅 4.3:1, 초점 테두리 #b3431a / 단추 5.4:1.
+   지도 밖 화면(숫자·멈춤·끝내기·안내 띠)은 어두운 바탕 그대로다. */
+.j4-live-map[data-map-style="diorama"] { background: #e8e0c8; }
+.j4-live-map[data-map-style="diorama"] .j4-live-map-metrics {
+  background: rgba(255, 251, 242, .96);
+  color: #2b2326;
+  border: 1px solid #7a6a60;
+  box-shadow: 0 1px 3px rgba(43, 35, 38, .25);
+}
+.j4-live .j4-live-map[data-map-style="diorama"] > .rn-btn {
+  background: #fffaf0;
+  color: #2b2326;
+  border-color: #6b5b52;
+  box-shadow: 0 1px 3px rgba(43, 35, 38, .25);
+}
+.j4-live .j4-live-map[data-map-style="diorama"] > .rn-btn:focus-visible { outline-color: #b3431a; }
 
 @property --j4-hold-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 @keyframes j4-fill-hold { to { --j4-hold-angle: 360deg; } }

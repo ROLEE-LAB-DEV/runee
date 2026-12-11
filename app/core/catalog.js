@@ -191,6 +191,7 @@ export const SHOP = {
     { id: 'frame-map-dawn', name: '훈련 지도 · 새벽', price: 200, cat: '꾸미기' },
     { id: 'frame-map-sunset', name: '훈련 지도 · 노을', price: 200, cat: '꾸미기' },
     { id: 'frame-map-snow', name: '훈련 지도 · 눈길', price: 200, cat: '꾸미기' },
+    { id: 'frame-map-diorama', name: '훈련 지도 · 미니어처 마을', price: 200, cat: '꾸미기' },   // 2026-12-11 사용자 결정: 지도 그림 방식 '미니어처 마을'(겉모습만, 능력치 0, 돈으로 팔지 않음). 앱 기본 지도는 그대로
     { id: 'patch-crew-wave', name: '물결 크루 패치', price: 150, cat: '패치' },
     { id: 'patch-crew-mountain', name: '산길 크루 패치', price: 150, cat: '패치' },
     { id: 'patch-crew-bolt', name: '러닝화 크루 패치', price: 150, cat: '패치' },

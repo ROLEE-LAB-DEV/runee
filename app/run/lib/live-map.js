@@ -2,7 +2,9 @@ import { h, button } from '../../core/ui.js';
 import { LIVE_RUN } from '../../copy/live-run.js';
 import { createMapStore } from './mapstore.js';
 import { drawScene, panView, project } from './mapdraw.js';
+import { themes } from './theme.js';
 import { cellsAround } from './maptiles.js';
+import { liveThemeName } from './skins.js';
 
 export const MAP_INTERVAL_MS = 2500;
 const PIXELS = 4;
@@ -39,7 +41,11 @@ export function projectLiveRoute(points, view, w, h) {
   return path;
 }
 
-export function drawLiveRoute(ctx, points, view, w, h) {
+// 밝은 미니어처 마을 지도에서는 인증 그림과 같은 진한 주황 길로 그린다(어두운 지도는 지금 색 그대로)
+const ROUTE_INK = { casing: '#11131c', core: '#ffad85' };
+const ROUTE_INK_LIGHT = { casing: '#40282e', core: '#ff6234' };
+export function drawLiveRoute(ctx, points, view, w, h, light = false) {
+  const ink = light ? ROUTE_INK_LIGHT : ROUTE_INK;
   const path = projectLiveRoute(points, view, w, h);
   if (!path.length) return 0;
   ctx.beginPath();
@@ -49,17 +55,17 @@ export function drawLiveRoute(ctx, points, view, w, h) {
   }
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = '#11131c';
+  ctx.strokeStyle = ink.casing;
   ctx.lineWidth = 8;
   ctx.stroke();
-  ctx.strokeStyle = '#ffad85';
+  ctx.strokeStyle = ink.core;
   ctx.lineWidth = 4;
   ctx.stroke();
 
   const start = path[0], last = path.at(-1);
   ctx.beginPath();
   ctx.arc(start.x, start.y, 6, 0, 2 * Math.PI);
-  ctx.fillStyle = '#11131c';
+  ctx.fillStyle = ink.casing;
   ctx.fill();
   ctx.lineWidth = 2;
   ctx.strokeStyle = '#fff';
@@ -67,7 +73,7 @@ export function drawLiveRoute(ctx, points, view, w, h) {
 
   ctx.beginPath();
   ctx.arc(last.x, last.y, 5, 0, 2 * Math.PI);
-  ctx.fillStyle = '#ffad85';
+  ctx.fillStyle = ink.core;
   ctx.fill();
   ctx.stroke();
   ctx.font = '24px sans-serif';
@@ -77,12 +83,22 @@ export function drawLiveRoute(ctx, points, view, w, h) {
   return path.length;
 }
 
-export function createLiveMap({ native, peekMap, signal, toggle }) {
+// mapTheme: 고른 지도 테마의 색 테마 이름을 돌려주는 함수(skins.js watchMapTheme). 그림 방식이 붙은 테마(미니어처 마을)만 달리는 중 지도에 쓰고,
+// 나머지는 지금처럼 어두운 지도('game')다. 밝은 지도일 때는 element에 data-map-style을 달아 위에 얹힌 글자·단추 색을 맞춘다(live.css).
+export function createLiveMap({ native, peekMap, signal, toggle, mapTheme }) {
   const canvas = h('canvas', { role: 'img', 'aria-label': LIVE_RUN.mapLabel });
   const text = h('span', { class: 'j4-live-map-metrics', 'aria-hidden': 'true' });
   const locate = button(LIVE_RUN.locate, () => { following = true; locate.hidden = true; render(); }, 'sm');
   locate.hidden = true;
   const element = h('div', { class: 'j4-live-map', hidden: true }, canvas, text, locate);
+  let theme;
+  function applyTheme() {
+    theme = liveThemeName(mapTheme?.());
+    const style = themes[theme]?.mapStyle;
+    if (style) element.dataset.mapStyle = style;
+    else delete element.dataset.mapStyle;
+  }
+  applyTheme();
   const maps = createMapStore({ baseUrl: new URL('../mapdata/', import.meta.url).href, fetchFn: liveMapReader({ native }) });
   let points = [];
   let drawn;
@@ -131,8 +147,8 @@ export function createLiveMap({ native, peekMap, signal, toggle }) {
       canvas.height = Math.round(h * dpr);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawScene(ctx, { w, h, view, map, theme: 'game', options: { frame: false, compass: false, scaleBar: false, names: false } });
-    drawLiveRoute(ctx, route, view, w, h);
+    drawScene(ctx, { w, h, view, map, theme, options: { frame: false, compass: false, scaleBar: false, names: false } });
+    drawLiveRoute(ctx, route, view, w, h, Boolean(themes[theme]?.mapStyle));
     return true;
   }
 
@@ -225,6 +241,12 @@ export function createLiveMap({ native, peekMap, signal, toggle }) {
           last?.lat === fix?.lat && last?.lon === fix?.lon)) return;
       points = next;
       schedule();
+    },
+    /** 고른 지도 테마가 바뀌었을 때 다시 칠한다 */
+    retheme() {
+      const before = theme;
+      applyTheme();
+      if (theme !== before) paint();
     },
     readout(value) { if (text.textContent !== value) text.textContent = value; },
     show(on) {

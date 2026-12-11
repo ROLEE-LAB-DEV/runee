@@ -2,7 +2,7 @@
 import { prepareRoute } from './geo.js';
 import { parseRouteFile } from './gpx.js';
 import { renderStill, shareRoute } from './card.js';
-import { themeName } from './skins.js';
+import { MAP_THEMES, themeName } from './skins.js';
 
 const samplesUrl = new URL('../samples/', import.meta.url);
 let samplePrepared;
@@ -15,6 +15,19 @@ async function loadSample() {
   if (!parsed.ok) throw new Error('견본 길을 읽지 못했어요');
   samplePrepared = { prepared: prepareRoute(parsed.points), sample };
   return samplePrepared;
+}
+
+// 그림 방식이 붙은 지도 테마(미니어처 마을)는 바탕 무늬가 지도 자료에서 나오므로, 견본 길에는 앱에 들어 있는 견본 지도를 깐다.
+// 다른 테마는 지금처럼 지도 없이 격자 바탕이다. 견본 지도를 못 읽으면 지도 없이 그린다.
+const mapUrl = new URL('../mapdata/', import.meta.url);
+const sampleMaps = new Map();
+function loadSampleMap(sample) {
+  if (!sample?.mapId) return Promise.resolve(null);
+  if (!sampleMaps.has(sample.mapId)) {
+    sampleMaps.set(sample.mapId, fetch(new URL(sample.mapId + '.json', mapUrl)).then(r => (r.ok ? r.json() : null))
+      .then(map => (map?.layers && Array.isArray(map.bbox) ? map : null)).catch(() => null));
+  }
+  return sampleMaps.get(sample.mapId);
 }
 
 /** 내 기록 가운데 경로가 있는 가장 최근 것(없으면 null) */
@@ -32,6 +45,7 @@ export async function drawSkinPreview(canvas, { skin = {}, run = null, character
   let prepared;
   let isSampleRoute = false;
   let fake;
+  let map = null;
   if (run) {
     prepared = prepareRoute(run.route);
     fake = { id: 'preview-' + run.id, distanceM: run.distanceM || prepared.totalM, durationSec: run.durationSec || prepared.durationSec, startedAt: run.startedAt };
@@ -39,11 +53,12 @@ export async function drawSkinPreview(canvas, { skin = {}, run = null, character
     const loaded = await loadSample();
     prepared = loaded.prepared;
     isSampleRoute = true;
+    if (MAP_THEMES.find(t => t.id === skin.theme)?.mapStyle) map = await loadSampleMap(loaded.sample);
     fake = { id: 'preview-sample', distanceM: prepared.totalM, durationSec: prepared.durationSec || 1800, startedAt: new Date().toISOString() };
   }
   const route = shareRoute(fake, prepared, { hideEndsM: run ? 200 : 0 });
   renderStill(ctx, {
-    run: fake, route, scene: null, map: null, theme: themeName(skin.theme), frame: skin.frame ?? 'none',
+    run: fake, route, scene: null, map, theme: themeName(skin.theme), frame: skin.frame ?? 'none',
     nickname: '', growth: null, runnerType: null, isSampleRoute,
     size: [canvas.width, canvas.height], character,
     options: { showPlace: false, reducedMotion: true },

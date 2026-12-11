@@ -7,6 +7,7 @@ import { LONG_STOP_PROMPT_SEC, STOP_DRIFT_DIAMETER_M } from './auto-pause.js';
 import { kmCrossed, kmVibrationEnabled, livePace } from './live-metrics.js';
 import { bindHoldButton, HOLD_MS } from './hold-button.js';
 import { createLiveMap } from './live-map.js';
+import { watchMapTheme } from './skins.js';
 
 // 화면을 갈아 끼워도 기록과 시계, km 알림은 앱 안에서 하나만 유지한다.
 export function createLiveRun(recorder, ctx, { native, peekMap }) {
@@ -193,7 +194,10 @@ export function mountLiveScreen(ctx, signal, live, actions) {
   const pace = metric(COPY.pace, COPY.paceUnit);
   const average = metric(COPY.average, COPY.paceUnit);
   numbers.append(distance.item, time.item, pace.item, average.item);
-  const map = createLiveMap({ native: live.native, peekMap: live.peekMap, signal, toggle });
+  // 상점에서 산 지도 테마 가운데 그림 방식이 붙은 것(미니어처 마을)을 고르면 달리는 중 지도도 그 모습으로 그린다(2026-12-11)
+  let map;
+  const chosenTheme = ctx.store ? watchMapTheme(ctx.store, signal, () => map?.retheme()) : () => null;
+  map = createLiveMap({ native: live.native, peekMap: live.peekMap, signal, toggle, mapTheme: chosenTheme });
   const metrics = h('div', { class: 'j4-live-metrics', role: 'group' }, numbers, map.element);
   const noticeSlot = h('div', { style: { display: 'contents' } });
   const panel = h('section', { class: 'j4-live', 'aria-label': COPY.title, style: { '--j4-hold-time': `${HOLD_MS}ms` } },
