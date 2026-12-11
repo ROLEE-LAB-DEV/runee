@@ -15,6 +15,11 @@
 @keyframes pm-glow { 0% { box-shadow: 0 0 0 0 rgba(255, 200, 90, 0); } 40% { box-shadow: 0 0 40px 12px rgba(255, 200, 90, .55); } 100% { box-shadow: 0 0 0 0 rgba(255, 200, 90, 0); } }
 @media (prefers-reduced-motion: reduce) { .pm--rare .pm__stage { animation: none; } }
 .pm-card { padding: var(--sp-3); }
+.pm-card__pics { display: flex; justify-content: center; align-items: flex-end; gap: var(--sp-2); padding: var(--sp-2) 0 0; border-radius: var(--r-lg, 16px); background: radial-gradient(ellipse at 50% 100%, rgba(255, 214, 160, .45) 0%, transparent 70%); }
+.pm-card__pics .pm-pic { width: auto; flex: 0 1 30%; overflow: hidden; }
+.pm-card__pics + .pm-card__title { margin-top: var(--sp-1); }
+.pm-card__title { margin: 0; text-align: center; font-weight: var(--fw-heavy); }
+.pm-card__sub { margin: 0; text-align: center; }
 
 /* 도감 */
 .pd { display: grid; gap: var(--sp-3); }

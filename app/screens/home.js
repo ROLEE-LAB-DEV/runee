@@ -584,7 +584,7 @@ export function mount(container, ctx) {
           label: name, onclick: () => { repickLegacy(store, id, ctx.engine, ctx.pets.isOpen); draw(); },
         })),
       }), 'block') : null,
-      ctx.pets.card({ compact: true }),   // 친구가 기다려요(건너뛴 만남이 있을 때만)
+      ctx.pets.card({ compact: true, home: true }),   // 친구가 기다려요(건너뛴 만남이 있을 때만)
       league,
       weekCard(week, runs, store.get('app')?.onboardedAt, recommended.destination !== 'goals'),
       noticeCard(now),

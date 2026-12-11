@@ -48,6 +48,37 @@ export function traitSentence(ctx, id) {
   return first ? STAT_LINE[first] : '';
 }
 
+/** 기본 만남마다 까닭 한 줄(엔진 BASIC_MEETS의 순서: 첫 주 만남 → 주간 목표 → 인증 사흘) */
+const BASIC_SUB = {
+  first: '함께 달릴 친구 하나를 골라요. 남은 친구도 차례로 만나요.',
+  second: '주간 목표를 처음 채워서 만날 수 있어요.',
+  third: '인증을 사흘 남겨서 만날 수 있어요.',
+};
+
+/**
+ * 만날 차례 하나의 말과 그림(A7 5장 "달리고 돌아오는 길에 세 친구가 기다린다"). 결과 화면·홈·만나는 장면이 같은 말을 쓴다.
+ * @returns {{ title: string, sub: string, ids: string[], which: string | null, next: string | null }} ids = 기다리는 친구(그림이 열린 것만)
+ */
+export function meetCopy(ctx, entry) {
+  if (!entry) return null;
+  if (entry.kind !== 'basic') {
+    const item = ctx.catalog.itemById(entry.id);
+    const how = ctx.engine.PETS.find(pet => pet.id === entry.id)?.how ?? '';
+    return { title: `${josa(item?.name ?? '새 친구', '이/가')} 기다려요`, sub: how ? `조건을 채웠어요 · ${how}` : '', ids: [entry.id], which: null, next: null };
+  }
+  const state = ctx.pet.read(ctx.store);
+  const basics = ctx.engine.PETS.filter(pet => pet.tier === 'basic');
+  const ownedBasic = basics.filter(pet => state.owned[pet.id]).length;   // 옛 한 마리 자료의 펫도 첫 만남으로 센다(A7 5장)
+  const ids = basics.filter(pet => !state.owned[pet.id] && ctx.pets.isOpen(pet.id)).map(pet => pet.id);
+  const meets = ctx.engine.BASIC_MEETS ?? [];
+  const which = meets[ownedBasic]?.id ?? 'first';
+  return {
+    title: ownedBasic === 0 ? '돌아오는 길에 친구들이 기다려요' : '새 친구가 기다려요',
+    sub: BASIC_SUB[which] ?? '', ids, which,
+    next: ids.length > 1 ? meets[ownedBasic + 1]?.how ?? null : null,
+  };
+}
+
 export function openPetMeet(ctx, entry, { onDone } = {}) {
   if (!entry) return null;
   loadCss(import.meta.url, 'pet-meet.css');
@@ -76,15 +107,17 @@ export function openPetMeet(ctx, entry, { onDone } = {}) {
   function pickStep() {
     const meets = ctx.pets.sync().meets;
     const choices = meets.basic.choices.filter(ctx.pets.isOpen);
+    const copy = meetCopy(ctx, entry);
     body.replaceChildren(
-      h('h3', { class: 'pm__title' }, '새 펫을 만날 수 있어요'),
-      h('p', { class: 'rn-sub' }, '마음에 드는 친구를 골라요.'),
+      h('h3', { class: 'pm__title' }, copy.title),
+      h('p', { class: 'rn-sub', style: { textAlign: 'center' } }, '마음에 드는 친구 하나를 골라요.'),
       h('div', { class: 'pm__grid', role: 'group', 'aria-label': '친구' }, choices.map(id => {
         const item = ctx.catalog.itemById(id);
         const btn = h('button', { type: 'button', class: 'rn-choice pm__choice', 'aria-label': item?.name, onclick: () => { petId = id; nameStep(); } },
           petPicture(ctx, id, { size: 110 }), h('strong', {}, item?.name ?? id));
         return btn;
-      })));
+      })),
+      copy.next ? h('p', { class: 'rn-cap', style: { textAlign: 'center' } }, `남은 친구는 다음 만남(${copy.next})에 만나요.`) : null);
     body.querySelector('button.pm__choice')?.focus({ preventScroll: true });
   }
 
@@ -134,19 +167,27 @@ export function openPetMeet(ctx, entry, { onDone } = {}) {
       ui.button('집에 두기', () => finish(false), 'block'));
   }
 
+  // 기본 만남에서 고를 친구가 하나뿐이면(셋째 만남) 고르기를 건너뛰고 그 친구를 바로 만난다
+  const only = isBasic && !petId ? meetCopy(ctx, entry).ids : null;
+  if (only?.length === 1) petId = only[0];
   isBasic && !petId ? pickStep() : nameStep();
-  close = sheet({ title: '', body, actions: [{ label: '나중에' }] });   // 어느 단계에서든 나중에를 누르면 홈에 "친구가 기다려요"로 남는다
+  // 어느 단계에서든 나중에를 누르면 홈에 "친구가 기다려요"로 남는다. 고르기 전에는 펫 없이 달린다(불이익 없음, A7 3장)
+  close = sheet({ title: '', body, actions: [{ label: '나중에', onclick: () => { ctx.toast?.('홈에서 언제든 다시 만날 수 있어요'); } }] });
   return close;
 }
 
 /** 결과·홈에 끼우는 카드: 만날 차례가 있을 때 한 줄과 단추. 없으면 null. 만난 뒤에는 저절로 사라진다. */
-export function petMeetCard(ctx, { compact = false } = {}) {
+export function petMeetCard(ctx, { compact = false, home = false } = {}) {   // home: 홈 화면의 카드(건너뛴 만남이 남은 자리, A7 5장 "친구가 기다려요")
   const queue = ctx.pets.queue();
   if (!queue.length) return null;
+  loadCss(import.meta.url, 'pet-meet.css');
   const first = queue[0];
-  const text = first.kind === 'basic' ? '새 펫을 만날 수 있어요' : `${ctx.catalog.itemById(first.id)?.name ?? '새 친구'}가 기다려요`;
-  const card = h('section', { class: 'rn-card rn-card--tinted rn-stack pm-card' },
-    h('p', { class: compact ? 'rn-body' : 'rn-h3' }, first.kind === 'basic' ? text : `${josa(ctx.catalog.itemById(first.id)?.name ?? '새 친구', '이/가')} 기다려요`),
+  const copy = meetCopy(ctx, first);
+  // 장면: 기다리는 친구들의 그림(기본 만남이면 아직 못 만난 기본 친구 모두, 특별·희귀면 그 친구) + 제목 + 까닭 한 줄. 기한·재촉 없음
+  const card = h('section', { class: 'rn-card rn-card--tinted rn-stack pm-card', 'aria-label': copy.title },
+    copy.ids.length ? h('div', { class: 'pm-card__pics', 'aria-hidden': 'true' }, copy.ids.slice(0, 3).map(id => petPicture(ctx, id, { size: compact ? 64 : 84 }))) : null,
+    h('p', { class: (compact ? 'rn-body' : 'rn-h3') + ' pm-card__title' }, home && first.kind === 'basic' ? '친구가 기다려요' : copy.title),
+    copy.sub ? h('p', { class: 'rn-cap pm-card__sub' }, copy.sub) : null,
     ctx.ui.button('만나러 가기', () => ctx.pets.openMeet(first, { onDone: () => card.remove() }), 'primary block'));
   return card;
 }

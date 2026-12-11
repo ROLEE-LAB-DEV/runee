@@ -702,16 +702,23 @@ export function mount(container, ctx0) {
         h('span', { class: 'pd__how rn-num' }, statText(id, own)),
         state.active === id ? badge('함께 달려요', 'accent') : null);
     }
-    const queued = state.queue.find(q => q.id === id);
     const basic = entryMeta.tier === 'basic';
-    const bar = !basic && info ? h('div', { class: 'rn-progress', role: 'progressbar', 'aria-label': `${item?.name} 진행`, 'aria-valuemin': 0, 'aria-valuemax': info.need, 'aria-valuenow': info.have }, h('i', {})) : null;
-    bar?.style.setProperty('--val', info ? info.have / info.need : 0);
+    // 기본 친구: 기본 만남이 기다리고 있으면 이 친구를 골라 바로 만난다. 아니면 다음 기본 만남의 진행(예: 인증 저장 1 / 3일)
+    const basicQueued = basic && open ? state.queue.find(q => q.kind === 'basic') : null;
+    const queued = state.queue.find(q => q.id === id) ?? (basicQueued ? { ...basicQueued, id } : null);
+    const nextMeet = basic && !basicQueued ? meets.basic.next : null;
+    const nextNeed = nextMeet ? engine.BASIC_MEETS?.find(meet => meet.id === nextMeet.id)?.need ?? 0 : 0;
+    const progress = basic ? (nextMeet && nextNeed ? { have: nextNeed - nextMeet.left, need: nextNeed } : null) : info;
+    const bar = progress ? h('div', { class: 'rn-progress', role: 'progressbar', 'aria-label': `${item?.name} 진행`, 'aria-valuemin': 0, 'aria-valuemax': progress.need, 'aria-valuenow': progress.have }, h('i', {})) : null;
+    bar?.style.setProperty('--val', progress ? progress.have / progress.need : 0);
     return h('div', { class: 'pd__card', role: 'group', 'aria-label': item?.name },
       ctx.petPicture(id, { size: 96, silhouette: true }),
       h('span', { class: 'pd__name' }, item?.name ?? id),
       h('span', { class: 'pd__tier' }, TIER_NAME[entryMeta.tier]),
-      h('span', { class: 'pd__how' }, basic ? '기본 친구 만남에서 골라요' : info?.how ?? ''),
-      basic ? (meets.basic.next ? h('span', { class: 'pd__how' }, `다음 만남: ${meets.basic.next.how}`) : null) : h('span', { class: 'pd__how rn-num' }, `${info?.have ?? 0} / ${info?.need ?? 0}`),
+      basicQueued ? null : h('span', { class: 'pd__how' }, basic ? '기본 친구 만남에서 골라요' : info?.how ?? ''),
+      basic ? (basicQueued ? h('span', { class: 'pd__how' }, '지금 만날 수 있어요')
+        : nextMeet ? h('span', { class: 'pd__how rn-num' }, `다음 만남: ${nextMeet.how}${nextNeed > 1 ? ` · ${nextNeed - nextMeet.left} / ${nextNeed}` : ''}`) : null)
+        : h('span', { class: 'pd__how rn-num' }, `${info?.have ?? 0} / ${info?.need ?? 0}`),
       bar,
       !open ? h('span', { class: 'pd__soon' }, '곧 만날 수 있어요') : null,
       queued ? ui.button('만나러 가기', () => ctx.pets.openMeet(queued), 'primary sm') : null);
