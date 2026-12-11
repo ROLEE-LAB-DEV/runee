@@ -44,3 +44,15 @@ node mobile/scripts/stage-pages.mjs
   - 광역시 둘레가 시·도 경계(4)로 안 들어온 곳(광주 등)이 있어, 광역시 둘레 시·군·구 청사를 씨앗으로 더 넣었다. 경계 가까운 칸은 이웃 시·도로 잡힐 수 있다(지역 이름 안내용이라 받는 범위에는 영향이 적다).
 - `region-packs.mjs [--only busan,jeju]`: 권역마다 그 칸들의 z14를 읽어 `build.mjs`와 같은 변환(군사 구역 빼기·출처 포함)을 하고, 물(바다)뿐인 칸은 뺀 뒤 **한 줄 = 칸 하나인 gzip 파일**(`<권역>-<n>.ndjson.gz`, 22MiB 넘으면 나눔)로 쓴다. 판(`v`)은 내용의 SHA-256 앞 12자리. 결과 `mobile/out/maps/maps.json`(판 목록) + `mobile/out/maps/maps/<권역>/<v>/…`. 끝나면 `regions.json/js`의 권역마다 받을 크기(`bytes`)·판을 적는다.
 - `stage-pages.mjs`가 `mobile/out/maps/`를 `mobile/out/pages/v1/` 아래로 옮긴다(`/v1/maps.json` 5분 캐시, 판 폴더는 1년).
+
+### 새 판을 한 명령으로 (2026-12-11, 결과 `briefs/개발-지도공급-마무리-결과.md`)
+
+```powershell
+node tools/maptiles/refresh.mjs --report mobile/out/refresh-report.md
+```
+
+- 순서: 디스크 여유 확인(15GB 아래면 멈춤, `--force`로 넘김) → `regions.mjs`(`--skip-table`로 건너뜀) → `region-packs.mjs`를 `mobile/out/maps-next/`에 새로 만듦 → 이전 판(`mobile/out/maps/maps.json`)과 권역별 비교표(상태·판·크기·칸) → `maps-next`를 `maps`로 바꿔 놓기 → `stage-pages.mjs`(`--no-stage`로 건너뜀). 도중에 실패하면 지금 올릴 수 있는 `mobile/out/maps`는 그대로다.
+- `--only busan,jeju`: 그 권역만 다시 만들고 나머지는 이전 묶음을 그대로 깐다. `--build <행성 파일 판>`: 원자료 판을 바꿈(기본 `20261122_124456_pt`).
+- 판(`v`)은 내용 해시라서 원자료·변환이 같으면 판도 같다 → 서버에서는 바뀐 권역 폴더만 새로 생긴다. 비교표의 "상태"가 `그대로`인 권역은 올려도 새 파일이 없다.
+- **서버에는 올리지 않는다.** 올리는 것은 사람이 한다: `npx wrangler pages deploy mobile/out/pages --project-name <프로젝트> --branch main`.
+- 돌리는 동안 `app/run/mapdata/regions.json`·`regions.js`를 다시 쓴다(권역마다). 그 시간에는 이 파일을 읽는 다른 작업(시험·점검)을 돌리지 마세요(윈도에서 쓰기가 막혀 실패한 적이 있다).

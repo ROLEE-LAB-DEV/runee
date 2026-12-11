@@ -4,11 +4,11 @@ import { setTimeout as delay } from 'node:timers/promises';
 const START = { latitude: 37.5285, longitude: 126.9340 };   // 여의도 한강공원 부근(가짜)
 
 /** km 길이, stepM 간격의 점 목록 */
-export function makeRoute({ km = 3, stepM = 12 } = {}) {
+export function makeRoute({ km = 3, stepM = 12, start = START } = {}) {
   const points = [];
   const total = Math.max(2, Math.round((km * 1000) / stepM));
-  let lat = START.latitude;
-  let lon = START.longitude;
+  let lat = start.latitude;
+  let lon = start.longitude;
   for (let i = 0; i < total; i++) {
     const heading = Math.sin(i / 40) * 0.5;            // 라디안, 동쪽 기준 좌우로 완만하게
     lat += (stepM * Math.sin(heading)) / 111_320;

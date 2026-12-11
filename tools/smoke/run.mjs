@@ -7,6 +7,7 @@ import { withBrowser } from './browser.mjs';
 import { firstLine, measure, monitor, report } from './lib.mjs';
 import { flow } from './flow.mjs';
 import { flowNative } from './flow-native.mjs';
+import { flowRegion } from './flow-region.mjs';
 import { installFakePhone } from './fake-phone.mjs';
 import { flowPacks, withPackServer } from './flow-packs.mjs';
 
@@ -20,6 +21,7 @@ async function main() {
     only: { type: 'string' },
     edition: { type: 'string', default: 'tester' },   // tester(비공개 시험 판) | public(정식 판). mobile/scripts/build-release.mjs의 --edition과 같은 값(2026-12-10)
     native: { type: 'boolean' },          // 폰 앱(Capacitor) 흉내 모드
+    'no-region': { type: 'boolean' },     // 폰 흉내의 지도 공급 흐름(부산 받기·비행기 모드)을 건너뜀
     'no-packs': { type: 'boolean' },      // 폰 흉내에서 내 인물 꾸러미 흐름을 건너뛴다
     phone: { type: 'boolean' },           // 실제 폰의 웹뷰에 연결(tools/phone)
     km: { type: 'string', default: '0.5' },
@@ -127,6 +129,9 @@ node tools/smoke/run.mjs --phone   (USB로 꽂은 폰의 runee 웹뷰, tools/pho
       };
       if (mode === 'native') {
         await flowNative(page, url, step, { fakePhone: true, routeKm: Number(values.km), routeStepM: Number(values['step-m']), routeIntervalMs: Number(values['interval-ms']), notes });
+        if (!values['no-region']) {
+          try { await flowRegion(page, browser, url, step, { routeKm: Number(values.km), routeStepM: Number(values['step-m']), routeIntervalMs: Number(values['interval-ms']), notes }); } catch (error) { if (error.name !== 'SmokeStepError') throw error; }
+        }
         if (packServer) {
           try { await flowPacks(page, url, step, { ...packServer, notes }); } catch (error) { if (error.name !== 'SmokeStepError') throw error; }
         } else notes.push('꾸러미 흐름은 건너뜀: mobile/out/packs/packs.json 이 없어요(node mobile/scripts/make-packs.mjs).');

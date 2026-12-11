@@ -3,6 +3,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 export const firstLine = value => String(value ?? '').split(/\r?\n/, 1)[0];
 export const md = value => String(value).replace(/[<>|]/g, character => ({ '<': '&lt;', '>': '&gt;', '|': '&#124;' })[character]);
 
+// 지도 공급 점검(flow-region.mjs)용: 앱 주소(localhost) 밖으로 나간 요청을 모두 적고, 일부러 막은 주소(비행기 모드 흉내)의 실패는 오류로 세지 않는다.
+export const external = { urls: [], blocked: [] };
+const isExpectedBlock = url => Boolean(url) && external.blocked.some(prefix => String(url).startsWith(prefix));
+
 export function monitor(page) {
   const requests = new Map();
   let active;
@@ -10,6 +14,7 @@ export function monitor(page) {
   page.onEvent = (event, data) => {
     if (event === 'Network.requestWillBeSent') {
       requests.set(data.requestId, { url: data.request.url, row: active });
+      if (!/^(https?:\/\/(localhost|127\.0\.0\.1)[:/]|data:|blob:)/.test(data.request.url)) external.urls.push(data.request.url);
       lastChange = Date.now();
     }
     if (event === 'Network.responseReceived' && data.response.status >= 400) {
@@ -23,6 +28,7 @@ export function monitor(page) {
       if (event === 'Network.loadingFailed') {
         // Chrome denies the app's save download. The blob preview is verified separately.
         if (data.canceled && request?.url.startsWith('blob:')) return;
+        if (isExpectedBlock(request?.url)) return;   // 비행기 모드 흉내로 일부러 막은 주소
         (request?.row ?? active)?.requests.add(`${data.errorText} ${request?.url ?? data.requestId}`);
       }
     }
@@ -35,6 +41,7 @@ export function monitor(page) {
     }
     if (event === 'Log.entryAdded' && data.entry.level === 'error') {
       const { text, url } = data.entry;
+      if (isExpectedBlock(url) && /ERR_BLOCKED_BY_CLIENT/.test(text)) return;
       active?.errors.push(firstLine(text) + (url ? ` (${url})` : ''));
     }
   };
