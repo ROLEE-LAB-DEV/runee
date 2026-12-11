@@ -4,142 +4,204 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>러니 — 러닝이 즐거워지는 동반 성장 게임</title>
-<!-- 초안(2026-11-19). 게시하지 않음. 외부 글꼴·라이브러리·분석 도구·외부 요청 없음. 그림은 앱 화면과 인증 견본. -->
+<title>러니 – 러닝이 즐거워지는 동반 성장 게임</title>
+<meta name="description" content="뛰면 내 러너가 자라요. 10분 넘게 달린 첫날부터 모습이 바뀌고, 오늘 달린 길은 영상으로 남겨요.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="러니 – 러닝이 즐거워지는 동반 성장 게임">
+<meta property="og:description" content="뛰면 내 러너가 자라요. 10분 넘게 달린 첫날부터 모습이 바뀌고, 오늘 달린 길은 영상으로 남겨요.">
+<meta property="og:image" content="[게시 주소]/img/s1.webp">
+<meta property="og:url" content="[게시 주소]/">
+<!-- 새 판(2026-12-11). 게시하지 않음. 외부 글꼴·라이브러리·분석 도구·외부 요청 없음. 그림은 스토어 새 판 7장(줄인 것).
+     게시할 때 바꿀 자리: ① 맨 위 "초안" 띠 지우기 ② [폼 주소] ③ [게시 주소](og:image·og:url) ④ [폼 서비스]·[보관 기간]·[운영자 연락처] ⑤ robots noindex 정하기 -->
 <style>
   :root {
-    --bg: #fffaf3; --ink: #2b2420; --sub: #6b5f57; --line: #eadfd2;
-    --sun1: #ff8a3d; --sun2: #ffc94d; --mint: #2fb79a; --card: #ffffff;
+    --bg: #fffaf3; --ink: #2b2420; --sub: #5f544c; --line: #eadfd2;
+    --sun1: #ff8a3d; --sun2: #ffc94d; --card: #ffffff; --link: #a24a00;
   }
   * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
   body { margin: 0; font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-         background: var(--bg); color: var(--ink); line-height: 1.6; }
-  .wrap { max-width: 920px; margin: 0 auto; padding: 0 20px; }
-  .draft { background: #2b2420; color: #fff; text-align: center; font-size: 13px; padding: 6px 10px; }
-  header { padding: 18px 0; display: flex; align-items: center; gap: 10px; }
-  .logo { width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(135deg, var(--sun1), var(--sun2));
-          color: #fff; font-weight: 800; font-size: 22px; display: grid; place-items: center; }
-  .name { font-weight: 800; font-size: 20px; }
-  .name small { font-weight: 500; color: var(--sub); font-size: 13px; margin-left: 4px; }
-  .hero { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 28px; align-items: center; padding: 28px 0 40px; }
-  h1 { font-size: clamp(28px, 5vw, 44px); line-height: 1.25; margin: 0 0 14px; }
+         background: var(--bg); color: var(--ink); line-height: 1.65; word-break: keep-all; overflow-wrap: anywhere; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+  .draft { background: #2b2420; color: #fff; text-align: center; font-size: 13px; padding: 8px 12px; }
+  header { padding: 16px 0; display: flex; align-items: center; gap: 10px; }
+  header img { width: 40px; height: 40px; border-radius: 10px; display: block; }
+  .name { font-weight: 800; font-size: 20px; line-height: 1.2; }
+  .name small { display: block; font-weight: 500; color: var(--sub); font-size: 13px; }
+  a { color: var(--link); }
+  .hero { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 28px; align-items: center; padding: 20px 0 40px; }
+  h1 { font-size: clamp(27px, 6vw, 44px); line-height: 1.25; margin: 0 0 14px; }
   .lead { color: var(--sub); font-size: 17px; margin: 0 0 22px; }
-  .btn { display: inline-block; background: linear-gradient(135deg, var(--sun1), var(--sun2)); color: #fff; font-weight: 700;
-         padding: 13px 22px; border-radius: 999px; text-decoration: none; border: 0; font-size: 16px; cursor: pointer; }
-  .visual { display: block; width: 100%; border-radius: 18px; background: #f5e9dc; }
-  .hero-visual { max-height: 520px; width: auto; max-width: 100%; margin: auto; }
-  .card-visual { height: 220px; object-fit: contain; }
-  section { padding: 34px 0; border-top: 1px solid var(--line); }
-  h2 { font-size: 26px; margin: 0 0 18px; }
-  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
-  .card h3 { margin: 12px 0 6px; font-size: 18px; }
-  .card p { margin: 0; color: var(--sub); font-size: 15px; }
-  .status { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-  .status ul { margin: 0; padding-left: 18px; }
-  .tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; margin-bottom: 8px; }
-  .tag.now { background: #dff6ef; color: #17725f; }
-  .tag.soon { background: #fff0d6; color: #9a5b00; }
-  .promise li { margin-bottom: 6px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 22px;
+         background: linear-gradient(135deg, var(--sun1), var(--sun2)); color: #2b2420; font-weight: 800; font-size: 16px;
+         border-radius: 999px; text-decoration: none; border: 0; cursor: pointer; font-family: inherit; }
+  .btn.ghost { background: #fff; border: 2px solid #2b2420; }
+  .shot { display: block; width: 100%; height: auto; border-radius: 18px; background: #2a1d4a; aspect-ratio: 9 / 16; }
+  .hero .shot { max-width: 300px; margin: 0 auto; }
+  section { padding: 38px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 26px; line-height: 1.3; margin: 0 0 8px; }
+  .sub { color: var(--sub); margin: 0 0 22px; }
+  .step { display: grid; grid-template-columns: 240px 1fr; gap: 26px; align-items: center; margin: 0 0 34px; }
+  .step:nth-of-type(even) { grid-template-columns: 1fr 240px; }
+  .step:nth-of-type(even) .shot { order: 2; }
+  .step .shot { max-width: 240px; }
+  .step.noimg, .step.noimg:nth-of-type(even) { grid-template-columns: 1fr; }
+  .step h3 { font-size: 21px; margin: 0 0 8px; line-height: 1.35; }
+  .step p { margin: 0 0 8px; color: var(--sub); }
+  .num { display: inline-block; font-size: 12px; font-weight: 800; background: #2b2420; color: #fff; padding: 1px 10px; border-radius: 999px; margin-bottom: 6px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; }
+  .promise { margin: 0; padding-left: 20px; }
+  .promise li { margin-bottom: 8px; }
+  .note { font-size: 14px; color: var(--sub); }
+  ol.how { margin: 0 0 14px; padding-left: 22px; }
+  ol.how li { margin-bottom: 8px; }
   form { display: grid; gap: 12px; max-width: 520px; }
   label { font-weight: 600; font-size: 15px; }
-  input[type=email], select { width: 100%; padding: 11px 12px; border: 1px solid #d9c8b6; border-radius: 12px; font-size: 16px; background: #fff; }
-  .check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; font-size: 14px; color: var(--sub); }
+  input[type=email], select { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid #b9a592; border-radius: 12px; font-size: 16px; background: #fff; color: var(--ink); font-family: inherit; }
+  .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: 14px; color: var(--sub); padding: 6px 0; }
+  .check input { width: 24px; height: 24px; flex: none; margin: 0; }
   .privacy { font-size: 13px; color: var(--sub); background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
   .privacy table { border-collapse: collapse; width: 100%; }
   .privacy td { border-top: 1px solid var(--line); padding: 6px 4px; vertical-align: top; }
-  .privacy td:first-child { width: 34%; font-weight: 600; color: var(--ink); }
-  #done { display: none; background: #dff6ef; color: #17725f; padding: 12px 14px; border-radius: 12px; }
-  footer { padding: 26px 0 40px; color: var(--sub); font-size: 13px; border-top: 1px solid var(--line); }
+  .privacy tr:first-child td { border-top: 0; }
+  .privacy td:first-child { width: 32%; font-weight: 600; color: var(--ink); }
+  .slot { background: #fff0d6; padding: 0 4px; border-radius: 4px; color: #6b3d00; }
+  #done { display: none; background: #dff6ef; color: #0f5a4a; padding: 12px 14px; border-radius: 12px; }
+  footer { padding: 26px 0 44px; color: var(--sub); font-size: 14px; border-top: 1px solid var(--line); }
   @media (max-width: 720px) {
-    .hero, .three, .status { grid-template-columns: 1fr; }
-    .hero-visual { max-height: 420px; }
+    .hero, .step, .step:nth-of-type(even) { grid-template-columns: 1fr; }
+    .step:nth-of-type(even) .shot { order: 0; }
+    .hero .shot { max-width: 260px; }
+    .step .shot { max-width: 240px; margin: 0 auto; }
+    .btns .btn { flex: 1 1 100%; }
   }
 </style>
 </head>
 <body>
-<div class="draft">초안 — 게시 전 검토용입니다. 사전등록은 실제로 보내지지 않습니다.</div>
+<div class="draft">초안 — 게시 전 검토용입니다. 소식 받기 칸은 실제로 보내지지 않습니다.</div>
 
 <div class="wrap">
   <header>
-    <div class="logo" aria-hidden="true">r.</div>
+    <img src="img/icon.webp" alt="" width="40" height="40">
     <div class="name">러니<small>러닝이 즐거워지는 동반 성장 게임</small></div>
   </header>
 
-  <!-- 머리말: 읽어보기.md 2장의 세 안 중 1안. 다른 안은 data-alt에 적어 둠 -->
+  <!-- 머리말: 스토어 새 판(12-10) 첫 장 메시지. 다른 안은 data-alt에 적어 둠 -->
   <div class="hero">
     <div>
-      <h1 data-alt2="빨리보다 꾸준히. 나에게 맞게 달린 만큼 자라는 러너" data-alt3="달린 만큼 자라는 내 러너 캐릭터">오늘 달린 길,<br>내 러너가 다시 달려요</h1>
-      <p class="lead">실제로 달린 기록으로 캐릭터를 키우고, 오늘 달린 길을 캐릭터가 지도 위에서 달리는 인증으로 남기고, 키운 캐릭터로 대결에 나가는 러닝 게임이에요. 빠른 사람이 아니라, 나에게 맞게 꾸준히 달리는 사람이 자라요.</p>
-      <a class="btn" href="#signup">출시 소식 받기</a>
+      <h1 data-alt1="오늘 달린 길, 내 러너가 다시 달려요" data-alt2="빨리보다 꾸준히. 나에게 맞게 달린 만큼 자라는 러너">뛰면 내 러너가<br>자라요</h1>
+      <p class="lead">10분 넘게 달린 첫날부터 내 러너의 모습이 바뀌어요. 오늘 달린 길은 내 러너가 지도 위에서 다시 달리고, 영상으로 남겨요. 빠른 사람이 아니라, 나에게 맞게 꾸준히 달리는 사람이 자라요.</p>
+      <div class="btns">
+        <!-- 게시할 때 이 단추의 주소를 [폼 주소]로 바꾸거나, 아래 폼 칸을 그 폼으로 바꾼다 -->
+        <a class="btn" href="#signup" data-form-url="[폼 주소]">출시 소식 받기</a>
+        <a class="btn ghost" href="#test">지금 시험에 참여하기</a>
+      </div>
     </div>
-    <img class="visual hero-visual" src="img/인증.webp" alt="지도에 표시된 달린 길을 러너와 강아지가 함께 달리는 인증 견본">
+    <img class="shot" src="img/s1.webp" width="720" height="1280" alt="첫 달리기 뒤 결과 화면. 내 러너의 처음 모습과 지금 모습을 나란히 견줘 볼 수 있어요.">
   </div>
 
   <section>
-    <h2>이렇게 써요</h2>
-    <div class="three">
-      <div class="card">
-        <img class="visual card-visual" src="img/처음설정.webp" alt="달리기 습관을 묻는 처음 설정 설문 화면">
-        <h3>1. 나만의 러너 만들기</h3>
-        <p>짧은 설문으로 시작 모습을 추천받아요. 그림을 보고 바꿀 수도 있어요.</p>
+    <h2>이렇게 달라져요</h2>
+    <p class="sub">달리고, 자라고, 남기고, 함께해요.</p>
+
+    <div class="step noimg">
+      <div>
+        <span class="num">첫날</span>
+        <h3>첫 달리기부터 모습이 바뀌어요</h3>
+        <p>10분 넘게 달린 첫날, 내 러너의 모습이 바로 한 단계 바뀌어요. 결과 화면에서 "처음"과 "지금"을 나란히 견줘 볼 수 있어요.</p>
+        <p class="note">캐릭터 모습은 게임 속 표현이에요. 실제 몸을 재거나 판단하지 않아요.</p>
       </div>
-      <div class="card">
-        <img class="visual card-visual" src="img/오늘의훈련.webp" alt="오늘 달린 길과 기록을 보여 주는 지도 화면">
-        <h3>2. 달리고, 자라고, 인증하기</h3>
-        <p>쓰던 러닝앱 그대로 달리세요. 오늘 달린 길을 내 러너와 반려동물이 지도 위에서 다시 달리고, 그림·영상으로 저장해 바로 공유해요. 출발·도착 근처는 기본으로 가려요.</p>
+    </div>
+
+    <div class="step">
+      <img class="shot" src="img/s4.webp" width="720" height="1280" loading="lazy" alt="성장 화면. 달린 만큼 자란 러너와 5단계 표시">
+      <div>
+        <span class="num">9단계</span>
+        <h3>달린 만큼 9단계로 자라요</h3>
+        <p>모습은 모두 9단계예요. 달린 만큼 천천히 다음 모습으로 자라요. 처음 설정에서 체격과 러너 모습, 머리색은 내가 골라요.</p>
+        <p>하루에 많이 달린다고 끝없이 오르지 않아요. 하루·주간 한도가 있어요.</p>
       </div>
-      <div class="card">
-        <img class="visual card-visual" src="img/대결.webp" alt="언덕 코스에서 러너들이 옆으로 달리는 캐릭터 대결 화면">
-        <h3>3. 키운 캐릭터로 대결</h3>
-        <p>달려서 키운 능력치와 장비로 다른 러너 캐릭터들과 겨뤄요. 코스와 작전을 고르고, 왜 이겼는지(졌는지)까지 보여 줘요.</p>
+    </div>
+
+    <div class="step">
+      <img class="shot" src="img/s2.webp" width="720" height="1280" loading="lazy" alt="동네 지도 위에 오늘 달린 길이 그려지고 러너와 반려동물이 달리는 화면">
+      <div>
+        <span class="num">미니맵 인증</span>
+        <h3>오늘 달린 길을 내 러너가</h3>
+        <p>쓰던 러닝앱·워치 그대로 달리세요. 기록을 열면 내 러너가 오늘 달린 길을 지도 위에서 달려요.</p>
+        <p>마음에 드는 장면을 그림·영상·GIF로 저장하고 바로 보낼 수 있어요. 공유할 때 출발·도착 근처는 기본으로 가려져요.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <img class="shot" src="img/s3.webp" width="720" height="1280" loading="lazy" alt="인증 만들기 화면. 기록 크게 카드와 저장·공유하기 단추">
+      <div>
+        <span class="num">공유</span>
+        <h3>그림·영상으로 바로 보내기</h3>
+        <p>이미지·스티커·영상 가운데 고르고, 기록을 크게 보여 주는 카드나 지도 카드로 꾸며요. 저장하고 바로 공유해요. 출발·도착 근처는 가려서 보내요.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <img class="shot" src="img/s6.webp" width="720" height="1280" loading="lazy" alt="꾸미기 화면. 옷장과 함께 달리는 반려동물">
+      <div>
+        <span class="num">반려동물</span>
+        <h3>갈아입히고 함께 달리기</h3>
+        <p>신발·옷·액세서리를 갈아입히고, 함께 달릴 반려동물 한 마리를 골라 이름을 지어 주세요. 함께 달린 만큼 자라요.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <img class="shot" src="img/s5.webp" width="720" height="1280" loading="lazy" alt="캐릭터 대결 화면. 5km 코스와 능력치, 장비 효과">
+      <div>
+        <span class="num">대결·행사</span>
+        <h3>키운 러너로 한 판</h3>
+        <p>키운 러너가 코스 위에서 라이벌들과 겨뤄요. 결과는 능력치와 장비, 작전으로 정해져요. 대결 보상은 게임 안에서만 쓰여요.</p>
+        <p class="note">이용자끼리 겨루는 대결과 기록 행사는 준비 중이에요. 열리는 때와 모양은 정해지는 대로 알려 드려요.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <img class="shot" src="img/s7.webp" width="720" height="1280" loading="lazy" alt="완주 선물을 연 화면. 장비 한 개와 확률 보기">
+      <div>
+        <span class="num">달린 날</span>
+        <h3>달린 날의 완주 선물</h3>
+        <p>달린 날에는 무료 "완주 선물"을 받아요. 내용은 무작위이고, 확률과 보장은 선물 화면에 공개해요. 돈이나 광고로 선물을 더 받거나 다시 고를 수 없어요.</p>
       </div>
     </div>
   </section>
 
   <section>
     <h2>약속</h2>
-    <ul class="promise">
-      <li><strong>능력치가 붙은 장비도 돈으로 팔지 않아요.</strong> 상점은 겉모습만 팔아요.</li>
-      <li><strong>느린 사람도 똑같이 자라요.</strong> 빠르기가 아니라 나에게 힘든 정도와 달린 시간으로 자라요.</li>
-      <li><strong>무리하게 만들지 않아요.</strong> 하루에 자랄 수 있는 양에 상한이 있어요. 오래 달린다고 끝없이 자라지 않아요.</li>
-      <li><strong>반려동물도 함께 키워요.</strong> 함께 달리고 꾸밀 수 있어요.</li>
-      <li><strong>배지와 메달을 모아요.</strong> 달린 추억을 남겨요.</li>
-      <li><strong>쉬어도 괜찮아요.</strong> 쉬는 날에 벌이 없고, 키운 모습은 한꺼번에 사라지지 않아요.</li>
-      <li><strong>달린 길은 내 폰 안에서 다뤄요.</strong> 공유할 때 출발·도착 가리기가 기본으로 켜져 있어요.</li>
-      <li><strong>건강 기록을 광고나 판매 권유에 쓰지 않아요.</strong></li>
-      <li>캐릭터의 몸과 능력치는 게임 표현이에요. 실제 몸이나 건강 상태를 잰 값이 아니에요.</li>
-    </ul>
+    <div class="card">
+      <ul class="promise">
+        <li><strong>몸 능력치는 달려서만 올라요.</strong> 능력치가 붙은 장비는 돈으로 팔지 않아요. 상점은 겉모습만 팔아요.</li>
+        <li><strong>달린 기록과 길은 내 폰 안에서 다뤄요.</strong> 공유할 때 출발·도착 가리기가 기본으로 켜져 있어요.</li>
+        <li><strong>건강 기록을 광고나 판매 권유에 쓰지 않아요.</strong></li>
+        <li><strong>쉬는 날은 벌이 아니에요.</strong> 달린 날에만 도장이 찍혀요. 오래 쉬면 모습이 천천히 처음 쪽으로 돌아갈 수 있지만, 다시 달리면 금방 되찾아요. 받은 선물과 배지는 그대로예요.</li>
+        <li>캐릭터의 몸과 능력치는 게임 표현이에요. 실제 몸이나 건강 상태를 판단하지 않아요. 몸 상태가 좋지 않을 때는 쉬어 가세요.</li>
+      </ul>
+    </div>
   </section>
 
-  <section>
-    <h2>지금 되는 것 / 준비 중</h2>
-    <div class="status">
-      <div class="card">
-        <span class="tag now">만들어 둔 것</span>
-        <ul>
-          <li>캐릭터 만들기와 꾸미기, 함께 달리는 반려동물</li>
-          <li>워치·러닝앱 기록 자동으로 가져오기(안드로이드 헬스 커넥트)</li>
-          <li>오늘 달린 길을 지도 위에서 다시 보기</li>
-          <li>인증 그림·짧은 영상·GIF 만들기</li>
-          <li>연습 상대와 캐릭터 대결</li>
-        </ul>
-      </div>
-      <div class="card">
-        <span class="tag soon">준비 중</span>
-        <ul>
-          <li>안드로이드 앱 출시(먼저 나와요), 아이폰은 그 뒤</li>
-          <li>친구 맺기와 다른 이용자와의 대결</li>
-          <li>실제 기록으로 겨루는 기록 대회</li>
-          <li>계절 이벤트와 새 러닝복</li>
-        </ul>
-      </div>
+  <section id="test">
+    <h2>지금 시험 중이에요</h2>
+    <p class="sub">구글 플레이 비공개 시험을 하고 있어요. 안드로이드 폰이 먼저예요. 정식 출시는 2027년 초를 목표로 준비해요.</p>
+    <div class="card">
+      <ol class="how">
+        <li><a href="https://groups.google.com/g/runee-test">시험 그룹에 가입</a>해요.</li>
+        <li><a href="https://play.google.com/apps/testing/app.runee.game">테스터 되기</a> 페이지에서 참여해요.</li>
+        <li>구글 플레이에서 앱을 설치해요.</li>
+      </ol>
+      <p class="note" style="margin:0">쓰는 폰은 안드로이드이고 헬스 커넥트가 있어야 해요. 아이폰은 안드로이드 다음이에요. 시험 중에는 그림과 기능이 바뀔 수 있어요.</p>
     </div>
-    <p style="color:var(--sub);font-size:14px;margin-top:12px">그림과 기능은 바뀔 수 있어요. 안드로이드 앱은 2027년 초 출시를 목표로 준비하고 있어요.</p>
   </section>
 
   <section id="signup">
     <h2>출시 소식 받기</h2>
+    <p class="sub">출시와 시험 소식을 한 번씩 보내 드려요.</p>
+    <!-- 게시할 때: 이 폼 대신 [폼 주소]의 폼을 쓰거나 연결한다. 지금은 아무것도 보내지 않는다 -->
     <form id="f" novalidate>
       <div>
         <label for="email">이메일</label>
@@ -153,27 +215,28 @@
           <option>아이폰</option>
         </select>
       </div>
-      <label class="check"><input type="checkbox" id="adult" required> 만 19세 이상이에요. (필수)</label>
-      <label class="check"><input type="checkbox" id="agree" required> 아래 내용을 읽었고, 출시 소식을 받기 위한 개인정보 수집·이용에 동의해요. (필수)</label>
-      <label class="check"><input type="checkbox" id="beta"> 시험판이 열리면 참가 안내도 받을게요. (선택)</label>
+      <label class="check"><input type="checkbox" id="adult" required> <span>만 19세 이상이에요. (필수)</span></label>
+      <label class="check"><input type="checkbox" id="agree" required> <span>아래 내용을 읽었고, 출시 소식을 받기 위한 개인정보 수집·이용에 동의해요. (필수)</span></label>
+      <label class="check"><input type="checkbox" id="beta"> <span>시험 참가 안내도 받을게요. (선택)</span></label>
       <div class="privacy">
         <table>
           <tr><td>받는 것</td><td>이메일, (선택) 쓰는 폰 종류</td></tr>
-          <tr><td>왜</td><td>출시·시험판 소식을 한 번씩 보내려고요. 광고 대행이나 다른 회사에 넘기지 않아요.</td></tr>
-          <tr><td>언제까지</td><td>정식 출시 소식을 보낸 뒤 <span>[미정: 3개월]</span> 안에, 또는 그만 받겠다고 하시면 바로 지워요.</td></tr>
-          <tr><td>보관하는 곳</td><td><span>[미정: 폼 서비스 이름과 그 회사의 보관 국가]</span></td></tr>
+          <tr><td>왜</td><td>출시·시험 소식을 한 번씩 보내려고요. 광고 대행이나 다른 회사에 넘기지 않아요. 받기를 원하실 때만 체크해 주세요.</td></tr>
+          <tr><td>언제까지</td><td>정식 출시 소식을 보낸 뒤 <span class="slot">[보관 기간]</span> 안에, 또는 그만 받겠다고 하시면 바로 지워요.</td></tr>
+          <tr><td>보관하는 곳</td><td><span class="slot">[폼 서비스]</span> (보관 국가 포함)</td></tr>
           <tr><td>거부하면</td><td>동의하지 않으셔도 돼요. 다만 소식을 보내 드릴 수 없어요.</td></tr>
-          <tr><td>문의·삭제 요청</td><td><span>[미정: 운영자 연락처]</span></td></tr>
+          <tr><td>문의·삭제 요청</td><td><span class="slot">[운영자 연락처]</span></td></tr>
         </table>
       </div>
       <button class="btn" type="submit">소식 받기</button>
-      <div id="done" role="status">초안이라 실제로 보내지지 않았어요. 게시할 때 폼 서비스와 연결해요.</div>
+      <div id="done" role="status"></div>
     </form>
   </section>
 
   <footer>
-    러니 · 운영자 <span>[미정]</span> · 문의 <span>[미정]</span><br>
-    이 페이지는 초안이에요. 개인정보처리방침과 이용약관은 정식 서비스 전에 따로 공개해요.
+    러니 · 운영자 로앤리파트너스 · 문의 <a href="mailto:ronleepartners@naver.com">ronleepartners@naver.com</a><br>
+    <a href="https://docs.google.com/document/d/e/2PACX-1vRjF1RUrumRUBS12kKpU-UNW34nSyYmIrIyU3cBxgafvaE42nmWzhEWo-kjx4mYekUODuoAPuWN5N89/pub">개인정보처리방침</a><br>
+    러니는 운동을 지시하거나 건강 상태를 판단하지 않아요.
   </footer>
 </div>
 
