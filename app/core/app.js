@@ -342,7 +342,10 @@ function applyRunDraft(store, engine, runId) {
   { const a = store.get('app', {}) || {}; store.set('app', { ...a, lastRun: { at: new Date().toISOString(), runId, curve: result.curve || null, reasons } }); }
   const newItems = milestones.grant(store, { stage: built });
   badges.sync(store);
-  try { events.sync(store); } catch (e) { console.warn('[events]', e); }   // 행사 판정: 반영이 끝난 뒤(같은 저장 묶음). 채운 행사는 선물함으로(A16 2-3)
+  // 행사 판정: 반영이 끝난 뒤(같은 저장 묶음). 채운 행사는 선물함으로(A16 2-3).
+  // 이 반영으로 새로 채운 기록 행사는 결과 화면에 조용한 한 줄로 알린다(eventsDone, 2026-12-11). 선물함은 같은 줄을 두 번 넣지 않으니 채운 그 달리기에만 온다
+  let eventsDone = [];
+  try { eventsDone = (events.sync(store).added ?? []).filter(entry => entry.from === 'event'); } catch (e) { console.warn('[events]', e); }
   // 배지 수집(3·6·10개): 새 단계의 칭호·테두리·수집 선물을 한 번씩
   let collection = [];
   try { collection = medalsLib.grantCollection(store, engine); } catch (e) { console.warn('[collection]', e); }
@@ -353,7 +356,7 @@ function applyRunDraft(store, engine, runId) {
   let gifts = [], giftWeekFull = false;
   try { gifts = grantGifts(store, engine); giftWeekFull = !gifts.some(g => g.kind === 'daily') && weekFullFor(store, engine, run); }
   catch (e) { console.warn('[gifts] 선물을 정하지 못했어요', e); gifts = []; }
-  return { gifts, giftWeekFull, collection, petQueue, bondUp, newItems, notices, curve: result.curve || null, gains: result.gains || {}, reasons, capped: result.capped || {}, stageUp, look: lookInfo(engine, body, result.body), ladder: result.ladder ?? null, sweat: gained, sweatFull: sweat > gained };
+  return { eventsDone, gifts, giftWeekFull, collection, petQueue, bondUp, newItems, notices, curve: result.curve || null, gains: result.gains || {}, reasons, capped: result.capped || {}, stageUp, look: lookInfo(engine, body, result.body), ladder: result.ladder ?? null, sweat: gained, sweatFull: sweat > gained };
 }
 
 /** 다음 모습까지(결과 화면·첫 달리기 비교 연출). 계산이 안 되면 null */

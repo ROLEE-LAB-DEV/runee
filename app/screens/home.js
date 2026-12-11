@@ -4,6 +4,7 @@ import { INBOX } from '../copy/inbox.js';
 import { TESTER } from '../copy/tester.js';
 import { GROWTH, HOME_GROWTH, LIMITS, LOOK, SAVED } from '../copy/ko.js';
 import { firstLookLine, lookCompare } from '../run/lib/look-compare.js';
+import { eventDoneNote } from '../run/lib/growth-moment.js';
 import { bodyNotice } from '../run/lib/body-notice.js';
 import { voice } from '../copy/voice.js';
 import { stageBg } from '../core/stage-bg.js';
@@ -11,7 +12,7 @@ import { ratingText } from '../core/release.js';
 import * as growthBatch from '../core/growth-batch.js';
 import { josa } from '../copy/josa.js';
 import { reasonText } from '../copy/engine-text.js';
-import { recentLevelThree, selectNotices } from '../run/lib/notices.js';
+import { recentLevelThree, selectNotices, softenEarlyNotices, inEarlyWeeks, isSpikeNotice } from '../run/lib/notices.js';
 import { legacyRepickChoices, repickLegacy, resting } from '../core/pet.js';
 import { hasDayStamp, weekOf } from '../core/record-summary.js';
 import { kstDay, recordDateText, recordDay } from '../core/kst.js';
@@ -115,7 +116,10 @@ export function mount(container, ctx) {
       return;
     }
 
-    const notice = selectNotices(result.notices, store.get('settings'))[0];
+    // 첫 2주: 평소보다 많이·주간 한도 알림은 위의 상자 대신 결과 아래 조용한 한 줄(2026-12-11)
+    const shownNotices = softenEarlyNotices(selectNotices(result.notices, store.get('settings')), store.get('profile')?.joinedAt);
+    const notice = shownNotices.find(item => !item.quietEarly);
+    const quietEarly = shownNotices.filter(item => item.quietEarly);
     const meeting = !firstGoalBefore && store.get('goals')?.firstMetWeek && result.petQueue?.find(entry => entry.kind === 'basic');
     const content = result.pending
       ? ui.errorBox('성장을 반영하지 못했어요', button('다시 시도', () => {
@@ -128,6 +132,7 @@ export function mount(container, ctx) {
       : growthResult(result, notice, restLine(regainBefore, gapBefore), runId, { petCard: !meeting });   // 창을 닫으면 만남이 바로 열리니 창 안의 "친구가 기다려요"는 두 번 보이지 않게(2026-12-11)
     // 이번 주 선물을 다 받은 날: 조용한 한 줄(상점 안내 없음). 받은 선물은 창을 닫으면 홈의 카드에서 건네받는다
     if (!result.pending && result.giftWeekFull) content.append(h('p', { class: 'rn-sub' }, ctx.giftCopy.TEXT.weekFull));
+    if (!result.pending) quietEarly.forEach(item => content.append(h('p', { class: 'rn-sub', 'data-early-quiet': 'true' }, item.text)));
     // 제목은 방금 달린 것부터(2026-12-11 첫 주 점검): "5.1km, 잘 달렸어요". 거리를 모르면 예전 제목
     const appliedRun = (store.get('runs') ?? []).find(run => run.id === runId);
     const runTitle = Number.isFinite(appliedRun?.distanceM) && appliedRun.distanceM > 0
@@ -219,6 +224,7 @@ export function mount(container, ctx) {
       sum.collection.length ? ui.note(ctx.medals.lib.collectionLine(sum.collection)) : null,
       sum.newItems.length ? ui.note('기록 기념을 받았어요') : null,
       results.at(-1)?.giftWeekFull ? h('p', { class: 'rn-sub' }, ctx.giftCopy.TEXT.weekFull) : null,
+      eventDoneNote({ eventsDone: results.flatMap(r => r.eventsDone ?? []) }, () => navigate('inbox')),   // 이 묶음으로 채운 행사(2026-12-11)
       stuck ? ui.errorBox(`${stuck}개는 성장을 반영하지 못했어요`, button('다시 시도', () => {
         sheetObserver?.disconnect(); sheetObserver = null; closeSheet?.(); closeSheet = null;
         applyBatch(ids.filter(id => (store.get('runs') ?? []).some(run => run.id === id && !run.applied && !run.past)));
@@ -314,6 +320,7 @@ export function mount(container, ctx) {
       result.sweatFull && !cappedToday ? ui.note('땀방울이 가득 찼어요. 쓰면 다시 모여요.') : null,
       result.collection?.length ? ui.note(ctx.medals.lib.collectionLine(result.collection)) : null,
       result.bondUp ? h('p', { class: 'rn-row home-bond-up' }, '♥ ', `${josa(result.bondUp.name, '과/와')} 친해졌어요 · ${result.bondUp.to.label}`) : null,
+      eventDoneNote(result, () => navigate('inbox')),   // 이 달리기로 채운 행사(2026-12-11)
       petCard ? ctx.pets.card({ compact: true }) : null,
       newItems.length ? ui.note(['기록 기념을 받았어요', itemNames.length ? ` · ${itemNames.join(', ')}` : null]) : null,
       cappedToday ? ui.note(CAP_COPY)
@@ -324,7 +331,9 @@ export function mount(container, ctx) {
   function noticeCard(now) {
     const app = store.get('app');
     const lastNotice = app?.lastNotice;
-    const notice = selectNotices(lastNotice?.items)[0];
+    // 첫 2주에는 결과 아래 한 줄로 이미 알린 평소보다 많이·주간 한도 알림을 홈 상자로 다시 띄우지 않는다(2026-12-11)
+    const early = inEarlyWeeks(store.get('profile')?.joinedAt, now);
+    const notice = selectNotices(lastNotice?.items).find(item => !early || !isSpikeNotice(item));
     if (notice?.level === 2 && labels.isToday(lastNotice.at)) {
       const midnight = new Date(now);
       midnight.setHours(24, 0, 0, 0);
@@ -332,7 +341,7 @@ export function mount(container, ctx) {
       return loadNotice(h, notice);
     }
     const activeNotice = recentLevelThree(app, now);
-    if (!activeNotice || Date.parse(app.noticeDismissed) >= activeNotice.at) return null;
+    if (!activeNotice || (early && isSpikeNotice(activeNotice.item)) || Date.parse(app.noticeDismissed) >= activeNotice.at) return null;
     const { item, expires } = activeNotice;
     noticeTimer = setTimeout(scheduleDraw, expires - now);
     const dismiss = button('✕', () => {

@@ -7,6 +7,16 @@ import { stageBg } from '../../core/stage-bg.js';
 import { formatKm } from './geo.js';
 import { firstLookLine, lookCompare } from './look-compare.js';
 import { bodyNotice } from './body-notice.js';
+import { EVENTS } from '../../copy/inbox.js';
+
+/** 이 달리기로 채운 기록 행사 한 줄 + 선물함 단추(결과 화면 공통, 2026-12-11). 채운 것이 없으면 null */
+export function eventDoneNote(result, openInbox) {
+  const done = (result?.eventsDone ?? []).filter(entry => entry?.note);
+  if (!done.length) return null;
+  return h('div', { class: 'j4-stack', 'data-event-done': 'true' },
+    done.map(entry => h('p', { class: 'j4-caption' }, EVENTS.doneInResult(entry.note))),
+    openInbox ? button(EVENTS.toInbox, openInbox, 'sm') : null);
+}
 
 const standUrl = { href: assetUrl('whole/w-L1-stand.webp') };   // 캐릭터 그림 주소를 못 받을 때 대신 쓰는 전신 그림(옛 preset/p01 대체)
 
@@ -59,8 +69,8 @@ export function enterImmersive(ctx, signal, open) {
   }
 }
 
-export function noticeText({ level, text }) {
-  return h('p', { class: 'j4-notice', 'data-level': level }, text);
+export function noticeText({ level, text, quietEarly }) {
+  return h('p', { class: 'j4-notice', 'data-level': level, 'data-early-quiet': quietEarly ? 'true' : null }, text);
 }
 
 export function growthBatteryLine(summary, visibleNotices = summary.notices) {
@@ -183,6 +193,7 @@ export function showGrowthMoment({ ctx, result, summary, runId, distanceM, signa
         summary.exclusionLine && h('p', { class: 'j4-caption' }, summary.exclusionLine),
         h('div', { class: 'j4-moment-reward rn-anim-pop' }, reward),
         quiet, !sequence.prominent.length && summary.capSaved && h('p', { class: 'j4-caption' }, summary.capSaved)),
+      eventDoneNote(result, () => go('inbox')),
       petCard ? ctx.pets?.card?.({ compact: true }) : null,
       h('div', { class: 'j4-moment-actions' },
         button([icon('camera'), '인증으로 남기기'], () => go('share', { runId }), 'primary lg block'),

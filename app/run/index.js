@@ -98,13 +98,13 @@ export function paceBars(splits) {
 }
 
 export function growthSummary(result, {
-  stats = STATS, bodyChangeVisible = true, preview, settings, run, recordSaved, useRunExclusion = true,
+  stats = STATS, bodyChangeVisible = true, preview, settings, run, recordSaved, useRunExclusion = true, joinedAt,
 } = {}) {
   if (isPastRun(run) || result.capped?.past) return { baselineOnly: true };
   const gains = Object.entries(result.gains ?? {})
     .filter(([stat, gain]) => stats[stat] && Number.isFinite(gain) && gain > 0)
     .map(([stat, gain]) => ({ stat, label: stats[stat].name, value: `+${gain.toFixed(1)}` }));
-  const feedback = growthFeedback(result, preview, settings);
+  const feedback = growthFeedback(result, preview, settings, joinedAt);   // joinedAt: 첫 2주에는 평소보다 많이·주간 한도 알림을 조용한 한 줄로(2026-12-11)
   const exclusionLine = useRunExclusion && runExclusionLine(run, result, preview, recordSaved);
   const reasons = (result.reasons ?? [])
     .filter(reason => !feedback.hasCap || reason?.code !== 'day-cap')
@@ -1245,8 +1245,9 @@ function applyLocalRun(ctx, runId) {
   ctx.store.set('history', [...(ctx.store.get('history') ?? []), {
     at: run.startedAt, runId, gains: result.gains, stageUp, km: (run.distanceM || 0) / 1000,
   }]);
-  try { events.sync(ctx.store); } catch (error) { console.warn('[events]', error); }   // 반영 뒤 행사 판정 → 선물함
-  return { ...result, stageUp, sweat };
+  let eventsDone = [];
+  try { eventsDone = (events.sync(ctx.store).added ?? []).filter(entry => entry.from === 'event'); } catch (error) { console.warn('[events]', error); }   // 반영 뒤 행사 판정 → 선물함
+  return { ...result, stageUp, sweat, eventsDone };
 }
 
 function growthCard(run, ctx, signal, share, pauseMap) {
@@ -1290,6 +1291,7 @@ function growthCard(run, ctx, signal, share, pauseMap) {
         bodyChangeVisible: settings?.bodyChangeVisible !== false && !ctx.store.get('appearance')?.lockStage,
         preview, settings, run, useRunExclusion: Boolean(ctx.applyRun),
         recordSaved: ctx.store.get('runs')?.some(record => record.id === run.id),
+        joinedAt: ctx.store.get('profile')?.joinedAt,
       });
       if (summary.baselineOnly) {
         showBaseline();
