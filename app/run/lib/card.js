@@ -2,6 +2,7 @@ import { CERT_EXPORT } from '../../copy/run-8.js';
 import { cardCopy as K } from '../../copy/card.js';
 import { recordDay } from '../../core/kst.js';
 import { drawScene, fitView, pointAt, project } from "./mapdraw.js";
+import { getMapStyle } from "./mapstyle.js";
 import { playbackDistance, segmentAt, visibleRoute } from "./geo.js";
 
 import { cardLayout } from './card-layout.js';
@@ -186,7 +187,7 @@ function bgCanvas(width, height) {
 }
 
 function backgroundLayer(spec, route, w, h, full, map, showPlace, K) {
-  const key = [w, h, spec.theme ?? "game", showPlace ? 1 : 0, K, cpuLayers ? "cpu" : ""].join("|");
+  const key = [w, h, spec.theme ?? "game", showPlace ? 1 : 0, K, cpuLayers ? "cpu" : "", getMapStyle()].join("|");
   let entry = bgCache.get(route.pts);
   if (!entry || entry.key !== key) { entry = { key, layers: new Map() }; bgCache.set(route.pts, entry); }
   const id = map ?? "none";

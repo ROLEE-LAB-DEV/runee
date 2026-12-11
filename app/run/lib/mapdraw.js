@@ -3,6 +3,7 @@ import { bboxForRoute } from './osmcompact.js';
 import { routeSegments, segmentAt } from './geo.js';
 import { frameAt } from './sprite.js';
 import { runPose, AMP as RUN_AMP } from '../../character/run-motion.js';
+import { drawRunnerSpot, drawStyledGround, drawStyledOsm, drawStyledVignette, resolveMapStyle, styledTheme } from './mapstyle.js';
 
 const METERS_PER_DEGREE = 111320;
 const RAD = Math.PI / 180;
@@ -305,6 +306,9 @@ function traceRing(ctx, p, screen, closed, dx, dy, hole) {
   }
   if (closed) ctx.closePath();
 }
+
+// 시안 그리기(mapstyle.js)가 쓰는 도우미. 층을 고르는 방법은 drawOsm과 같게 둔다.
+const STYLE_GEO = { visible: visibleGeometry, trace: traceGeometry, edges: traceEdges, clamp };
 
 function drawOsm(ctx, map, screen, mpp, ui, colors) {
   const layers = map.layers;
@@ -868,7 +872,11 @@ function drawFrame(ctx, w, h, radius, width, theme) {
 export function drawScene(ctx, { w, h, view, map, theme = 'game', route, progressM, runnerDistanceM, character, options = {} }) {
   if (w <= 0 || h <= 0 || !Number.isFinite(view?.mpp) || view.mpp <= 0) return;
   if (view.gridOnly || route?.hideAll || route?.allHidden) map = null;
-  const colors = typeof theme === 'string' ? (themes[theme] ?? themes.game) : (theme ?? themes.game);
+  const baseColors = typeof theme === 'string' ? (themes[theme] ?? themes.game) : (theme ?? themes.game);
+  // 지도 그림 방식(mapstyle.js). 기본 flat이면 지금과 같은 색·같은 그리기 길을 탄다.
+  const mapStyle = resolveMapStyle(options.mapStyle);
+  const styled = mapStyle !== 'flat';
+  const colors = styled ? styledTheme(baseColors, mapStyle) : baseColors;
   const ui = options.ui ?? clamp(Math.min(w, h) / 960, 0.42, 1.5);
   const frame = options.frame !== false;
   const radius = clamp(options.frameRadius ?? (frame ? colors.radius * ui : 0), 0, Math.min(w, h) / 2);
@@ -885,13 +893,22 @@ export function drawScene(ctx, { w, h, view, map, theme = 'game', route, progres
     const mapOpacity = clamp(options.mapOpacity ?? 1, 0, 1);
     // options.background === 'skip': 배경(땅·지도·지명)은 그리는 쪽이 미리 그려 둔 그림을 깔았다(배경 한 번만 그리기, 인증 품질 2차)
     const skipBackground = options.background === 'skip';
-    if (!skipBackground && (!map || mapOpacity < 1)) drawGround(ctx, w, h, view, screen, colors, null, options);
+    if (!skipBackground && (!map || mapOpacity < 1)) {
+      if (styled) drawStyledGround(ctx, w, h, screen, colors, ui);
+      else drawGround(ctx, w, h, view, screen, colors, null, options);
+    }
     if (!skipBackground && map && mapOpacity > 0) {
       ctx.save();
       try {
         ctx.globalAlpha *= mapOpacity;
-        drawGround(ctx, w, h, view, screen, colors, map, options);
-        drawOsm(ctx, map, screen, view.mpp, ui, colors.osm);
+        if (styled) {
+          drawStyledGround(ctx, w, h, screen, colors, ui);
+          drawStyledOsm(ctx, map, screen, view.mpp, ui, colors, STYLE_GEO);
+          drawStyledVignette(ctx, w, h, colors);
+        } else {
+          drawGround(ctx, w, h, view, screen, colors, map, options);
+          drawOsm(ctx, map, screen, view.mpp, ui, colors.osm);
+        }
         if (options.names !== false && map.names) drawNames(ctx, map.names, screen, w, h, view.mpp, ui, colors);
       } finally {
         ctx.restore();
@@ -909,6 +926,10 @@ export function drawScene(ctx, { w, h, view, map, theme = 'game', route, progres
       const end = segments.at(-1).at(-1).d;
       const progress = progressM ?? end;
       const reveal = options.reveal === true;
+      if (styled && character) {
+        const spot = pointAt(route, runnerDistanceM ?? progress);
+        if (spot) { const { x, y } = screen.point(spot); drawRunnerSpot(ctx, x, y, ui, colors); }
+      }
       drawProgress(ctx, route, segments, screen, progress, colors, ui, reveal);
       drawEstimated(ctx, route, screen, colors, ui, progress);
       if (options.km !== false) {

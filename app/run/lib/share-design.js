@@ -1,6 +1,7 @@
 import { SHARE } from '../../copy/share.js';
 import { routeSegments } from './geo.js';
 import { drawScene, fitView, project } from './mapdraw.js';
+import { getMapStyle } from './mapstyle.js';
 import { frameAt } from './sprite.js';
 import { themes } from './theme.js';
 import { runPose, AMP } from '../../character/run-motion.js';
@@ -198,7 +199,7 @@ function fadeMapCoverage(ctx, bbox, view, w, h) {
 function mapImage({ map, view, theme, showPlace, radius = 0, flatGround, featherCoverage }, w, h) {
   let pictures = mapPictures.get(map);
   if (!pictures) mapPictures.set(map, pictures = new Map());
-  const key = [w, h, view.lat, view.lon, view.mpp, view.turn, theme, showPlace, radius, flatGround, featherCoverage].join('/');
+  const key = [w, h, view.lat, view.lon, view.mpp, view.turn, theme, showPlace, radius, flatGround, featherCoverage, getMapStyle()].join('/');
   if (!pictures.has(key)) {
     const image = surface(w, h);
     const mapContext = image.getContext('2d');

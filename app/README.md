@@ -239,6 +239,7 @@ ui.curveFigure(curve?)                                        // 성장 곡선 �
 
 **인증 틀·지도 모습 적용** (`run/lib/skins.js`, `run/lib/skin-preview.js`). 상점에서 산 틀(`frame-cloud`·`frame-cherry-s`)과 지도 모습(`frame-night-s` = 야경)을 인증 그림·영상·GIF에 실제로 넣는다. 그림 파일 없이 코드(색·테두리·꽃잎 무늬·야경 팔레트 `theme.js`의 `night`)로 그렸다.
 - 저장 값 `store 'skins'` = `{ frame: 'none'|틀 id, theme: 'default'|모습 id }`. `resolveSkins(saved, inventory)`는 이전 선택값과 보유 상품 ID를 같은 규칙으로 바꾸고 소유한 선택을 복원한다. 오늘의 훈련 지도는 `skins`·`inventory`가 바뀌면 선택 테마를 다시 계산한다.
+- **지도 그림 방식(시안, 2026-12-11)** `run/lib/mapstyle.js`. 색 테마와 따로, 같은 지도 자료를 어떤 붓으로 그릴지 정한다: `flat`(지금 방식, 기본) · `board`(동네 보드판) · `paper`(종이 지도) · `diorama`(미니어처 마을). 이용자 화면·상점에는 없고 개발용으로만 켠다: 주소 뒤 `?mapStyle=board`(예 `app/index.html?mapStyle=paper#/run`, 저장하지 않음, 출시 빌드는 읽지 않음) 또는 코드에서 `setMapStyle()`·`drawScene(..., { options: { mapStyle } })`. `drawScene`은 `flat`이면 예전과 같은 호출만 한다(`run/test/mapstyle.test.js`). 견줌판·속도: `node tools/smoke/map-style.mjs [--runs 5] [--themes]`, 결과 `briefs/지도-우리스타일-시안-결과.md`.
 - 인증 만들기(`share`)에 "인증 틀"·"지도 모습" 칩이 생겼고, 고르면 `makeSpec()`의 `frame`·`theme`에 들어가 미리보기와 저장 파일에 같이 나온다(`renderCard`가 맨 위에 `drawFrameSkin`을 덧그림). 산 지도 모습은 오늘의 훈련 지도에도 쓴다.
 - 상점의 "미리보기"는 같은 `renderStill`로 견본 길(또는 "내 마지막 기록") 위에 틀·모습을 씌운 작은 그림을 보여 준다. 돈 상점 견본 목록의 옛 id(`frame-night`, `frame-cherry`)는 `canonicalSkinId`가 같은 상품으로 본다.
 
