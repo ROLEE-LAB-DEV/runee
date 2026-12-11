@@ -14,7 +14,7 @@ const latest = { ...today, id: 'latest', startedAt: '2026-11-30T15:30:00Z' };
 const sample = { ...latest, id: 'sample', source: 'sample' };
 const pending = { ...latest, id: 'pending', applied: false, pending: true };
 
-function home(runs, { certs = [], aim, percent = 100, dayCapHit = false } = {}) {
+function home(runs, { certs = [], aim, percent = 100, dayCapHit = false, toNext = 3.6 } = {}) {
   const state = { runs, certs, profile: { onboarding: { answers: { aim } } } };
   const h = (tag, attrs, ...kids) => ({ tag, attrs, kids: kids.flat().filter(Boolean), setAttribute() {} });
   const calls = [];
@@ -28,16 +28,19 @@ function home(runs, { certs = [], aim, percent = 100, dayCapHit = false } = {}) 
       titleWithInfo: node => node,
       button: (label, click) => ({ label, click, setAttribute() {} }),
     },
-    engine: { stageProgress: () => ({ stage: 1, average: 0.4, next: 4, toNext: 3.6 }), displayStats: () => ({}) },
+    engine: { stageProgress: () => ({ stage: 1, average: 4 - toNext, next: 4, toNext }), displayStats: () => ({}) },
     shownCharacter() {}, character: {}, pets: { card() {} }, badges: { revealPending() {} },
     line: () => '', weeklyStreak: () => ({}), goals: { status: () => ({}) },
     pendingRuns: () => [], growthBattery: () => ({ percent, step: 4, dayCapHit }),
   });
   const recommendation = container.page.kids.find(node => node.attrs?.['aria-label'] === '추천').kids[1];
-  const battery = container.page.kids.find(node => node.attrs?.class?.includes('home-battery')).kids.at(-1).kids[0];
+  const battery = container.page.kids.find(node => node.attrs?.class?.includes('home-battery'))?.kids.at(-1).kids[0];   // 첫 기록 전에는 없다(2026-12-11)
   const battleCard = container.page.kids.find(node => node.kids?.[0]?.kids?.[0]?.kids?.includes('오늘의 대결'));
+  const texts = [];
+  const walk = node => { if (typeof node === 'string') texts.push(node); else node?.kids?.forEach(walk); };
+  walk(container.page);
   screen.unmount();
-  return { recommendation, battery, battleCard, calls };
+  return { recommendation, battery, battleCard, calls, texts };
 }
 
 test('홈은 오늘의 미인증 반영 기록을 추천하고 대결 카드도 그린다', t => {
@@ -125,4 +128,23 @@ test('배지 진행은 실제로 세는 단위를 붙이고 기존 목표를 유
   assert.equal(progress('badge-week-4'), '0주 / 4주');
   assert.equal(progress('hidden-first-goal'), '0번 / 1번');
   assert.equal(BADGE_BOARD.progress(51, 50, 'km'), '50km / 50km');
+});
+
+// 2026-12-11 첫 주 점검: 한 번도 반영한 기록이 없는 첫날 홈은 리그·성장 여유·기본기와 폼·대결을 숨기고 한 줄로 알린다
+test('첫 기록 전 홈은 가볍게 보이고, 다음 모습 줄도 "0.0점" 대신 첫 기록 안내를 쓴다', t => {
+  t.mock.timers.enable({ apis: ['Date'], now });
+  const first = home([], { toNext: 0 });
+  assert.equal(first.recommendation.label, '달리기 시작');
+  assert.equal(first.battery, undefined);
+  assert.equal(first.battleCard, undefined);
+  assert.ok(first.texts.includes('리그·대결·성장 여유는 첫 기록을 넣은 뒤에 보여요.'));
+  assert.ok(first.texts.includes('첫 기록이 들어오면 다음 모습으로 바뀌어요'));
+  assert.ok(!first.texts.some(text => /기본기 0\.0점/.test(text)));
+  const waiting = home([{ ...today, applied: false }], { toNext: 0 });   // 뛰고 와서 아직 반영 전: 반영이 먼저, 화면은 가볍게
+  assert.equal(waiting.recommendation.label, '성장에 반영하기');
+  assert.equal(waiting.battleCard, undefined);
+  const after = home([today]);   // 한 번 반영한 뒤에는 원래 모습
+  assert.ok(after.battleCard);
+  assert.ok(after.battery);
+  assert.ok(!after.texts.includes('리그·대결·성장 여유는 첫 기록을 넣은 뒤에 보여요.'));
 });

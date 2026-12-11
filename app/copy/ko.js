@@ -17,6 +17,9 @@ export const HOME_GROWTH = {
   shareToday: '오늘 인증 만들기',
   nextLook: points => `다음 모습까지 기본기 ${points.toFixed(1)}점`,
   topLook: '가장 높은 단계예요',
+  /** 첫 달리기 전(반영한 기록 0개, 2026-12-11): 첫 기록이 들어오면 바로 2단계가 된다 */
+  firstLook: '첫 기록이 들어오면 다음 모습으로 바뀌어요',
+  beforeFirst: '리그·대결·성장 여유는 첫 기록을 넣은 뒤에 보여요.',
   room: percent => `오늘 성장 여유 ${Math.round(percent)}%`,
   roomHint: '오늘 달린 기록을 반영하면 여유가 줄어요.',
   roomAfterRun: '오늘 달린 만큼 성장했어요. 여유는 아직 넉넉해요.',

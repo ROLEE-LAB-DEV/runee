@@ -125,11 +125,15 @@ export function mount(container, ctx) {
         closeSheet = null;
         apply(runId);
       }))
-      : growthResult(result, notice, restLine(regainBefore, gapBefore), runId);
+      : growthResult(result, notice, restLine(regainBefore, gapBefore), runId, { petCard: !meeting });   // 창을 닫으면 만남이 바로 열리니 창 안의 "친구가 기다려요"는 두 번 보이지 않게(2026-12-11)
     // 이번 주 선물을 다 받은 날: 조용한 한 줄(상점 안내 없음). 받은 선물은 창을 닫으면 홈의 카드에서 건네받는다
     if (!result.pending && result.giftWeekFull) content.append(h('p', { class: 'rn-sub' }, ctx.giftCopy.TEXT.weekFull));
+    // 제목은 방금 달린 것부터(2026-12-11 첫 주 점검): "5.1km, 잘 달렸어요". 거리를 모르면 예전 제목
+    const appliedRun = (store.get('runs') ?? []).find(run => run.id === runId);
+    const runTitle = Number.isFinite(appliedRun?.distanceM) && appliedRun.distanceM > 0
+      ? GROWTH.runTitle(labels.km(appliedRun.distanceM).replace(/km$/, ''), false) : notice ? '' : GROWTH.applied;
     closeSheet = ui.sheet({
-      title: result.pending || notice ? '' : '달리기를 성장에 반영했어요',
+      title: result.pending ? '' : runTitle,
       body: content,
     });
     const dialog = content.closest('.rn-sheet');
@@ -262,7 +266,7 @@ export function mount(container, ctx) {
     return gapBefore != null && gapBefore >= 14 ? labels.REST_COPY.formBack : null;
   }
 
-  function growthResult(result, notice, restText, runId) {
+  function growthResult(result, notice, restText, runId, { petCard = true } = {}) {
     const { day, daily, week, distance, dayCap } = result.capped ?? {};
     const battery = result.curve?.battery;
     const cappedToday = dayCap || result.curve?.dayCapHit;
@@ -306,11 +310,11 @@ export function mount(container, ctx) {
       restText ? h('p', { class: 'rn-sub', 'data-rest': 'true' }, restText) : null,
       cappedToday ? h('div', { class: 'rn-between' },
         h('span', { class: 'rn-sub' }, HOME_GROWTH.room(0)), batteryCells(4, true))
-        : battery ? h('p', { class: 'rn-sub rn-num' }, HOME_GROWTH.roomChange(battery.before, battery.after)) : null,
+        : battery ? h('p', { class: 'rn-sub rn-num' }, GROWTH.battery(Math.round(battery.before), Math.round(battery.after))) : null,
       result.sweatFull && !cappedToday ? ui.note('땀방울이 가득 찼어요. 쓰면 다시 모여요.') : null,
       result.collection?.length ? ui.note(ctx.medals.lib.collectionLine(result.collection)) : null,
       result.bondUp ? h('p', { class: 'rn-row home-bond-up' }, '♥ ', `${josa(result.bondUp.name, '과/와')} 친해졌어요 · ${result.bondUp.to.label}`) : null,
-      ctx.pets.card({ compact: true }),
+      petCard ? ctx.pets.card({ compact: true }) : null,
       newItems.length ? ui.note(['기록 기념을 받았어요', itemNames.length ? ` · ${itemNames.join(', ')}` : null]) : null,
       cappedToday ? ui.note(CAP_COPY)
         : week || distance
@@ -517,7 +521,10 @@ export function mount(container, ctx) {
     const currentThreshold = thresholds?.[stage - 2] ?? 0;
     const progress = next == null ? 1 : lp ? lp.fraction : Math.max(0, Math.min(1, (average - currentThreshold) / (next - currentThreshold)));
     const restingLook = !!lp?.resting && !store.get('appearance')?.lockStage && store.get('settings')?.bodyChangeVisible !== false;
-    const nextLabel = next == null ? HOME_GROWTH.topLook : restingLook ? LOOK.resting : HOME_GROWTH.nextLook(toNext);
+    // 아직 반영한 기록이 없으면(첫 달리기 전) "기본기 0.0점" 대신 첫 기록이 들어오면 바뀐다고 말한다(2026-12-11 첫 주 점검)
+    const beforeFirst = !runs.some(run => isAppliedRun(run) || run.pending);
+    const nextLabel = next == null ? HOME_GROWTH.topLook : restingLook ? LOOK.resting
+      : beforeFirst && toNext < 0.05 ? HOME_GROWTH.firstLook : HOME_GROWTH.nextLook(toNext);
     const stats = ctx.engine.displayStats(body);
     const parts = ctx.engine.statParts?.(body) ?? null;
     const toRegainTotal = parts ? labels.STAT_KEYS.reduce((sum, key) => sum + parts[key].toRegain, 0) : 0;
@@ -585,27 +592,28 @@ export function mount(container, ctx) {
         })),
       }), 'block') : null,
       ctx.pets.card({ compact: true, home: true }),   // 친구가 기다려요(건너뛴 만남이 있을 때만)
-      league,
+      beforeFirst ? null : league,
       weekCard(week, runs, store.get('app')?.onboardedAt, recommended.destination !== 'goals'),
       noticeCard(now),
       pendingCount > 0 ? h('section', { class: 'rn-card rn-between home-pending' },
         h('strong', {}, `성장에 반영하지 못한 기록 ${pendingCount}개`),
         button('다시 시도', retryPending, 'ghost')) : null,
-      battery ? batteryCard(battery, todayRuns.some(isAppliedRun)) : null,
+      battery && !beforeFirst ? batteryCard(battery, todayRuns.some(isAppliedRun)) : null,
       h('section', { class: 'rn-card rn-stack' },
         h('h2', { class: 'rn-h2' }, '능력치 요약'),
         h('div', {}, labels.STAT_KEYS.map(key => {
           const value = stats[key] ?? 10;
           return ui.statBar(key, value, 0, labels.STAT_BAR_MAX, parts?.[key] ?? null);
         })),
-        parts ? h('div', { class: 'home-parts rn-stack' },
+        beforeFirst ? h('p', { class: 'rn-sub', 'data-first': 'true' }, HOME_GROWTH.beforeFirst) : null,
+        parts && !beforeFirst ? h('div', { class: 'home-parts rn-stack' },
           ui.titleWithInfo(h('strong', {}, '기본기와 폼'), '기본기와 폼', ui.INFO.mastery),
           h('p', { class: 'rn-cap rn-stat-legend' },
             h('span', {}, h('i', {}), '기본기 · 오래 남는 능력치'),
             h('span', {}, h('i', { class: 'is-form' }), '폼 · 최근 6주 달리기'),
             toRegainTotal > 0 ? h('span', {}, h('i', { class: 'is-regain' }), '되찾을 기본기') : null)) : null,
         recommended.destination !== 'growth' ? button(HOME_GROWTH.viewGrowth, () => navigate('growth'), 'block') : null),
-      h('section', { class: 'rn-card rn-stack' },
+      beforeFirst ? null : h('section', { class: 'rn-card rn-stack' },
         h('div', { class: 'rn-row' }, icon('swords'), ui.titleWithInfo(h('h2', { class: 'rn-h2' }, '오늘의 대결'), '비슷한 실력끼리 붙어요', ui.INFO.match)),
         h('p', { class: 'rn-sub' }, '능력치와 장비로 겨뤄요'),
         todayBattles.length ? h('p', { class: 'rn-body' }, `오늘의 결과 · ${todayBattles[0].place}위`) : null,

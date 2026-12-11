@@ -2,6 +2,8 @@ const REWARD_COUNTS = [1, 2, 3, 4, 6, 8];
 import { josa } from '../copy/josa.js';
 import { GOAL_HISTORY, voice } from '../copy/voice.js';
 import { ALL_REWARDS } from '../copy/rewards.js';
+// 이번 주 달성은 주가 끝난 뒤 정산(core/goals.js settle)에서 센다(2026-12-11)
+const GOAL_SETTLE = { counted: '이번 주 달성은 주가 끝난 뒤에 더해져요.', thisWeek: '이번 주 달성으로 주가 끝나면 받아요.' };
 
 const EXAMPLE = { days: '하루 10분 넘게 달리면 1회', minutes: '그 주에 달린 시간을 모두 더해요' };
 
@@ -123,16 +125,19 @@ export function mount(container, ctx) {
       met ? h('span', { class: 'rn-goals__stamp rn-row' }, h('img', { class: 'rn-stamp-art', src: 'assets/badges/stamp-week-goal-s.webp', alt: '', width: 28, height: 28, style: { width: '28px', height: '28px', objectFit: 'contain' }, onerror: event => event.target.replaceWith(icon('check')) }), voice('goalDoneStamp')) : null));
   }
 
-  function rewardsCard(achieved) {
+  // metNow: 이번 주 목표를 이미 채웠는데 아직 정산 전(주가 끝난 뒤에 센다). "0번 달성 · 1번 남았어요"로 보이지 않게(2026-12-11 첫 주 점검)
+  function rewardsCard(achieved, metNow = false) {
     const [next, ...later] = REWARD_COUNTS.filter(no => no > achieved);
+    const left = next ? next - achieved - (metNow ? 1 : 0) : 0;
     const gearReward = no => rewardLabel({ no, grade: gradeForAchievement(no) });
     return card(h('div', { class: 'rn-stack' },
       heading(`지금까지 ${achieved}번 달성`),
       sub('쉬는 주가 있어도 달성 횟수는 그대로예요'),
+      metNow ? sub(GOAL_SETTLE.counted) : null,
       next ? h('div', { class: 'rn-stack' },
         h('h3', { class: 'rn-body' }, '앞으로 받을 장비'),
         sub(gearReward(next)),
-        sub(`다음 장비 보상까지 ${next - achieved}번 남았어요.`),
+        sub(left > 0 ? `다음 장비 보상까지 ${left}번 남았어요.` : GOAL_SETTLE.thisWeek),
         later.length ? h('details', {}, h('summary', { class: 'rn-sub' }, ALL_REWARDS),
           h('ul', { class: 'rn-goals__rewards rn-sub' }, later.map(no => h('li', {}, gearReward(no))))) : null)
         : sub(`달성할 때마다 땀방울 +${GOAL_SWEAT}`)));
@@ -222,7 +227,7 @@ export function mount(container, ctx) {
     const state = goals.read();
     const status = goals.status(runs());
     const pending = state?.pending ?? [];
-    const cards = [targetCard(status), progressCard(status), rewardsCard(state?.achieved ?? 0),
+    const cards = [targetCard(status), progressCard(status), rewardsCard(state?.achieved ?? 0, Boolean(status.met && !state?.settled?.includes(status.weekStart))),
       ...pending.map(entry => h('button', {
         class: 'rn-card rn-card--press rn-goals__reward rn-between', type: 'button', 'aria-haspopup': 'dialog',
         onclick: () => openReward(entry),

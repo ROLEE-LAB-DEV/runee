@@ -32,7 +32,8 @@ export function resultText(result, onboarded) {
 }
 
 /** 카드 안쪽 내용(요소 배열). h·button은 ctx.ui의 것 */
-export function healthImportBody(ctx, { signal, actionLabel, actionClass = 'primary' } = {}) {
+// apply: 가입 뒤 기록을 가져오자마자 성장에 반영할지(기본 true). 달리기 탭은 false로 받아 결과 장면을 보여 준다(onImported, 2026-12-11 첫 주 점검)
+export function healthImportBody(ctx, { signal, actionLabel, actionClass = 'primary', apply = true, onImported } = {}) {
   const { h, button, soon } = ctx.ui;
   if (ageGate(ctx.store.get('profile')) === 'under') return [h('p', { class: 'rn-item__sub' }, AGE.underHealth)];
   if (!native.isNative()) return [h('p', { class: 'rn-item__sub' }, HEALTH_COPY.intro), soon(HEALTH_COPY.webSoon)];
@@ -46,9 +47,10 @@ export function healthImportBody(ctx, { signal, actionLabel, actionClass = 'prim
       const avail = await health.health.available();
       if (!avail.available) { status.textContent = HEALTH_COPY.noHealth; return; }
       if (!(await ensure(ctx, 'health', { signal }))) { status.textContent = HEALTH_COPY.denied; return; }
-      const result = await importHealthRuns(ctx);
+      const result = await importHealthRuns(ctx, { apply });
       if (result.error) { status.textContent = HEALTH_COPY.failed; return; }
       status.textContent = resultText(result, ctx.store.get('app')?.onboarded);
+      onImported?.(result);
     } finally {
       go.disabled = false;
     }

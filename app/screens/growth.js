@@ -104,7 +104,8 @@ export function mount(container, ctx) {
           h('div', { class: 'rn-stack', style: { flex: '1 1 auto' } },
             h('p', { class: 'rn-sub' }, `${BODY_LOOK.nextPreview} · ${STAGES[shown]?.name ?? ''}`),
             cells,
-            h('p', { class: 'rn-cap rn-num' }, resting ? BODY_LOOK.resting : BODY_LOOK.nextPoints(toNext)),
+            h('p', { class: 'rn-cap rn-num' }, resting ? BODY_LOOK.resting
+              : toNext < 0.05 && !(store.get('runs') ?? []).some(run => run.applied) ? HOME_GROWTH.firstLook : BODY_LOOK.nextPoints(toNext)),   // 첫 달리기 전 "0.0점 남았어요" 대신(2026-12-11)
             getBox)),
       resting && next == null ? h('p', { class: 'rn-cap', 'data-rest-look': 'true' }, BODY_LOOK.resting) : null,
       notice);

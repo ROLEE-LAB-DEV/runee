@@ -747,7 +747,15 @@ function importPanel(ctx, signal, openRun, compact) {
 
   const hint = h('p', { class: 'rn-item__sub' }, native.isNative() ? TRACK.phoneHint : TRACK.phoneHintWeb);
   const samplePicker = card(h('h3', {}, '견본 기록 고르기'), samples);
-  const watchControls = healthImportBody(ctx, { signal, actionLabel: TRACK.watchTitle, actionClass: compact ? 'sm' : 'block' });
+  // 워치 기록 가져오기(2026-12-11 첫 주 점검): 예전에는 가져오자마자 조용히 반영해서 결과 장면(처음↔지금·펫 만남·인증)이 안 떴다.
+  // 이제 반영하지 않고 받아서, 새 기록이 하나면 그 기록 화면(맨 위 "성장에 반영하기" → 결과 장면)으로, 여럿이면 홈의 한 장 요약으로 보낸다.
+  const watchControls = healthImportBody(ctx, { signal, actionLabel: TRACK.watchTitle, actionClass: compact ? 'sm' : 'block',
+    apply: false, onImported: result => {
+      if (signal.aborted || !ctx.store.get('app')?.onboarded || !result.ids?.length) return;
+      if (result.ids.length > 1) { ctx.navigate('home'); return; }
+      const record = (ctx.store.get('runs') ?? []).find(item => item.id === result.ids[0]);
+      if (record) openRun(record, '');
+    } });
   const watchButton = watchControls.find(control => control.tagName === 'BUTTON');
   const watchStatus = watchButton ? watchControls.at(-1) : null;
   const watchHelp = watchControls.filter(control => control !== watchButton && control !== watchStatus);
@@ -1212,7 +1220,9 @@ function runRecord(run, stats, timing, distanceM, short) {
 
 function runDistanceLine(run, distanceM = run.distanceM) {
   const comparison = describeDistance(distanceM);
-  return comparison && `오늘 ${formatKm(distanceM).replace(/\.?0+$/, '')}km는 ${josa(comparison, '이에요/예요')}`;
+  const day = recordDay(run);
+  const today = !day || day === kstDay(new Date()) ? '오늘 ' : '';   // 지난 날 기록에 "오늘"을 쓰지 않는다(2026-12-11)
+  return comparison && `${today}${formatKm(distanceM).replace(/\.?0+$/, '')}km는 ${josa(comparison, '이에요/예요')}`;
 }
 
 function applyLocalRun(ctx, runId) {
@@ -1291,6 +1301,7 @@ function growthCard(run, ctx, signal, share, pauseMap) {
         h('span', { class: 'rn-stat__icon' }, icon('stat-' + stat)), h('b', {}, label), h('strong', { class: 'rn-gain' }, value)));
       summary.activityLine = run.activity === 'walk' ? walkingMessage : '';
       const prominent = summary.notices.filter(({ level }) => level >= 2);
+      const meeting = !firstGoalBefore && ctx.store.get('goals')?.firstMetWeek && result.petQueue?.find(entry => entry.kind === 'basic');
       content.replaceChildren(...cleanKids(
         ...prominent.map(noticeText), growthBatteryLine(summary),
         summary.timeLine && h('p', { class: 'j4-caption', 'data-time-reward': 'true' }, summary.timeLine),
@@ -1304,12 +1315,11 @@ function growthCard(run, ctx, signal, share, pauseMap) {
         summary.stage ? note(summary.stage) : h('span', { hidden: true }),
         badge([icon('sweat'), `땀방울 +${summary.sweat}`], 'accent'),
         gift({ weekFull: Boolean(result.giftWeekFull) }),
-        ctx.pets?.card?.() ?? null,   // 첫 주 만남: 돌아오는 길에 친구가 기다려요(7차)
+        meeting ? null : ctx.pets?.card?.() ?? null,   // 첫 주 만남: 돌아오는 길에 친구가 기다려요(7차). 결과를 닫자마자 만남 창이 열리면 두 번 보이지 않게 뺀다(2026-12-11)
         certify, grow,
         ...summary.notices.filter(({ level }) => level === 1).map(noticeText)));
       pauseMap?.();
-      const meeting = !firstGoalBefore && ctx.store.get('goals')?.firstMetWeek && result.petQueue?.find(entry => entry.kind === 'basic');
-      showGrowthMoment({ ctx, result, summary, runId: run.id, distanceM: run.distanceM, signal, returnFocus: certify, onClose: () => {
+      showGrowthMoment({ ctx, result, summary, runId: run.id, distanceM: run.distanceM, signal, returnFocus: certify, petCard: !meeting, onClose: () => {
         if (meeting && ctx.pets?.queue().some(entry => entry.key === meeting.key)) ctx.pets.openMeet(meeting);
       } });
     } catch {

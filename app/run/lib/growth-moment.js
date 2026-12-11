@@ -92,7 +92,8 @@ export function growthMomentValues(engine, body, gains) {
   }]));
 }
 
-export function showGrowthMoment({ ctx, result, summary, runId, distanceM, signal, returnFocus, onClose }) {
+// petCard: false면 결과 안의 "친구가 기다려요" 카드를 빼요(닫자마자 만남 창이 바로 열릴 때 두 번 보이지 않게, 2026-12-11)
+export function showGrowthMoment({ ctx, result, summary, runId, distanceM, signal, returnFocus, onClose, petCard = true }) {
   const stats = ctx.labels?.STATS ?? STATS;
   const max = ctx.labels?.STAT_BAR_MAX ?? STAT_BAR_MAX;
   const bodyChangeVisible = ctx.store.get('settings')?.bodyChangeVisible !== false;
@@ -182,7 +183,7 @@ export function showGrowthMoment({ ctx, result, summary, runId, distanceM, signa
         summary.exclusionLine && h('p', { class: 'j4-caption' }, summary.exclusionLine),
         h('div', { class: 'j4-moment-reward rn-anim-pop' }, reward),
         quiet, !sequence.prominent.length && summary.capSaved && h('p', { class: 'j4-caption' }, summary.capSaved)),
-      ctx.pets?.card?.({ compact: true }),
+      petCard ? ctx.pets?.card?.({ compact: true }) : null,
       h('div', { class: 'j4-moment-actions' },
         button([icon('camera'), '인증으로 남기기'], () => go('share', { runId }), 'primary lg block'),
         button('성장 화면으로', () => go('growth')),

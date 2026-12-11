@@ -25,6 +25,8 @@ function install(platform, opts = {}) {
   };
   const DAY = 86_400_000, MIN = 60_000;
   const workouts = () => {
+    // 첫 주 걷기(2026-12-11, first-week.mjs): sessionStorage __fakeWorkouts 에 기록 목록(JSON)이 있으면 그것을 준다
+    try { const own = sessionStorage.getItem('__fakeWorkouts'); if (own) return JSON.parse(own); } catch { /* 없음 */ }
     const now = Date.now();
     const mk = (id, daysAgo, minutes, meters, extra = {}) => {
       const start = now - daysAgo * DAY - 3 * 3_600_000;
