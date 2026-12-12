@@ -13,7 +13,7 @@ import { josa } from '../copy/josa.js';
 import { recentLevelThree, selectNotices, inEarlyWeeks, isSpikeNotice } from '../run/lib/notices.js';
 import { legacyRepickChoices, repickLegacy, resting } from '../core/pet.js';
 import { hasDayStamp, weekOf } from '../core/record-summary.js';
-import { kstDay, recordDateText, recordDay } from '../core/kst.js';
+import { kstDay, kstMonday, recordDateText, recordDay } from '../core/kst.js';
 import { isAppliedRun, isRecordedRun, isSampleRun, isWaitingRun } from '../core/run-eligibility.js';
 import { PET_REPICK } from '../copy/run-8.js';
 import { competition as COMPETITION } from '../copy/competition.js';
@@ -282,7 +282,7 @@ export function mount(container, ctx) {
     }, Array.from({ length: 4 }, (_, i) => h('i', { class: i < step ? 'is-filled' : null })));
   }
 
-  function batteryCard(battery, appliedToday) {
+  function batteryCard(battery, appliedToday, weekCapHit = false) {
     const { percent, step, dayCapHit } = battery;
     const hint = appliedToday && Math.round(percent) === 100 ? HOME_GROWTH.roomAfterRun : HOME_GROWTH.roomHint;
     return h('section', { class: 'rn-card rn-stack home-battery' },
@@ -290,7 +290,8 @@ export function mount(container, ctx) {
         ui.titleWithInfo(h('strong', {}, HOME_GROWTH.room(percent)), HOME_GROWTH.roomTitle, HOME_GROWTH.roomInfo),
         batteryCells(step)),
       dayCapHit ? h('p', { class: 'rn-sub' }, CAP_COPY)
-        : h('p', { class: 'rn-sub' }, hint));
+        : weekCapHit ? h('p', { class: 'rn-sub', 'data-week-cap': 'true' }, LIMITS.week)   // 하루 여유가 100%여도 이번 주는 한도(2026-12-12 2~4주차)
+          : h('p', { class: 'rn-sub' }, hint));
   }
 
   function goalRow(runs, showLink) {
@@ -439,6 +440,9 @@ export function mount(container, ctx) {
     const day = kstDay(now);
     const todayRuns = runs.filter(run => isRecordedRun(run, store.get('settings')) && !isSampleRun(run) && kstDay(run.startedAt) === day);
     const battery = ctx.growthBattery?.();
+    // 이번 주 성장이 주간 한도에 닿았는지: 마지막으로 반영한 기록이 이번 주이고 주간 한도에 닿았으면(core/app.js lastRun.weekCap)
+    const lastRun = store.get('app')?.lastRun;
+    const weekCapHit = Boolean(lastRun?.weekCap && lastRun.runAt && kstMonday(kstDay(lastRun.runAt)) === kstMonday(day));
     const week = weekOf(now, runs, store.get('settings'));
     const pendingCount = ctx.pendingRuns().length;
     const newRun = runs.filter(run => isWaitingRun(run, store.get('settings')) && !run.pending)
@@ -531,7 +535,7 @@ export function mount(container, ctx) {
       pendingCount > 0 ? h('section', { class: 'rn-card rn-between home-pending' },
         h('strong', {}, `성장에 반영하지 못한 기록 ${pendingCount}개`),
         button('다시 시도', retryPending, 'ghost')) : null,
-      battery && !beforeFirst ? batteryCard(battery, todayRuns.some(isAppliedRun)) : null,
+      battery && !beforeFirst ? batteryCard(battery, todayRuns.some(isAppliedRun), weekCapHit) : null,
       h('section', { class: 'rn-card rn-stack' },
         h('h2', { class: 'rn-h2' }, '능력치 요약'),
         h('div', {}, labels.STAT_KEYS.map(key => {
@@ -555,7 +559,7 @@ export function mount(container, ctx) {
             : button(COMPETITION.viewBattle, openBattle, 'block')),
       h('nav', { class: 'rn-grid-3 home-shortcuts', 'aria-label': '바로가기' },
         button([icon('shirt'), '꾸미기'], () => navigate('wardrobe'), 'sm'),
-        battery?.dayCapHit ? null : button([icon('bag'), '상점'], () => navigate('shop'), 'sm'))));
+        battery?.dayCapHit || weekCapHit ? null : button([icon('bag'), '상점'], () => navigate('shop'), 'sm'))));   // 한도 화면에 상점 안내를 두지 않는다(원칙 9-1)
 
     if (character) {
       // 고양이(2차)는 달리지 않는다: 달린 날 돌아온 캐릭터를 일어서서 마중하고, 그 밖에는 옆에 앉아 기다린다(character/index.js render가 앉기를 기본으로 쓴다)

@@ -143,7 +143,21 @@ export function showGrowthMoment({ ctx, result, summary, runId, runIds, distance
   // 한 줄 소식(이번 주 목표·행사·수집·친해짐·기록 기념·쉬고 돌아온 몫·선물 다 받은 주)
   const goalLine = baselineOnly ? null : goalMetLine(ctx, runIds ?? [runId]);
   const itemNames = (result.newItems ?? []).map(id => ctx.catalog?.itemById?.(id)?.name).filter(Boolean);
-  if (!baselineOnly) ctx.ui?.sound?.(result.ladder?.leagueUp ? 'promotion' : stage ? 'stage' : 'growth', ctx.store.get('settings'));
+  // 리그 승급(2026-12-12 2~4주차): 기록 하나를 반영해도 그 자리에서 "산책로 리그 3 → 산책로 리그 2 승급"을 알린다.
+  //   예전에는 한꺼번에 반영한 묶음에서만 보였고, 하나씩 반영하면 다음에 대결 화면을 열 때에야 늦게 알았다.
+  //   보여 준 뒤 확인 처리한다(core/ladder-seen.js) — 대결 화면이 같은 승급을 또 꺼내지 않게.
+  //   첫 기록(첫 2단계) 장면에는 넣지 않는다: 그 장면은 몸이 처음 변한 것 하나만 크게 보여 준다(첫 주 방 결정). 다음 승급 때 함께 알린다.
+  const firstMoment = Boolean(result.stageUp?.first) || notices.some(({ code }) => code === 'first-record');
+  let promotionLine = baselineOnly ? null : batch?.highlight ?? null;
+  if (!baselineOnly && !promotionLine && !firstMoment) {
+    try {
+      const promotion = ctx.promotion?.pending?.();
+      const label = ctx.labels?.leagueLabel;
+      if (promotion && label) promotionLine = GROWTH.leagueUp(label(promotion.from), label(promotion.to));
+    } catch { /* 승급 줄 없이 연다 */ }
+  }
+  if (promotionLine) { try { ctx.promotion?.acknowledge?.(); } catch { /* 다음 대결 화면이 알린다 */ } }
+  if (!baselineOnly) ctx.ui?.sound?.(result.ladder?.leagueUp || promotionLine ? 'promotion' : stage ? 'stage' : 'growth', ctx.store.get('settings'));
   const values = baselineOnly ? null : growthMomentValues(ctx.engine, ctx.store.get('body'), result.gains);
   // 몸 모습 비교(2026-12-09): 보이는 단계가 오르면 "처음 ↔ 지금"(첫 2단계는 크게, 그 뒤는 짧게). 고정·끄기를 쓰면 없다.
   const compare = !baselineOnly && stage && result.stageUp?.from ? lookCompare(ctx, {
@@ -169,7 +183,10 @@ export function showGrowthMoment({ ctx, result, summary, runId, runIds, distance
       h('span', { class: 'rn-stat__bar' }), h('span', { class: 'rn-stat__val' }, total.toFixed(1), h('small', {}, value)));
   });
   const reward = badge([icon('sweat'), `땀방울 +${summary.sweat}`], 'accent');
-  const reasons = (summary.reasons ?? []).map(reason => /[.!?…]$/.test(reason) ? reason : reason + '.').join(' ');
+  // 오른 것이 없으면(주간 한도 등으로 +0.0) "지구력이 올랐어요" 같은 까닭 줄을 빼고 한도 문구만 남긴다(2026-12-12 2~4주차)
+  const gainedTotal = Object.values(result.gains ?? {}).reduce((sum, value) => sum + (Number.isFinite(value) && value > 0 ? value : 0), 0);
+  const reasons = baselineOnly || gainedTotal >= 0.05
+    ? (summary.reasons ?? []).map(reason => /[.!?…]$/.test(reason) ? reason : reason + '.').join(' ') : '';
   const sequence = createGrowthSequence(baselineOnly ? [] : notices);
   let leave;
   const cleanup = () => {
@@ -216,7 +233,8 @@ export function showGrowthMoment({ ctx, result, summary, runId, runIds, distance
     ].filter(Boolean);
     dialog.replaceChildren(h('div', { class: 'j4-moment-inner' },
       h('h1', { class: 'rn-h1', id: 'j4-moment-title', tabindex: '-1' }, title),
-      batch?.highlight && h('p', { class: 'rn-h3', 'data-league-up': 'true', style: { textAlign: 'center', margin: 0 } }, batch.highlight),
+      promotionLine && h('p', { class: 'rn-h3', 'data-league-up': 'true', style: { textAlign: 'center', margin: 0 } }, promotionLine),
+      promotionLine && h('p', { class: 'j4-caption', 'data-league-why': 'true', style: { textAlign: 'center' } }, GROWTH.leagueWhy),
       ...(batch?.lines ?? []).filter(Boolean).map(line => h('p', { class: 'j4-caption', 'data-batch': 'true' }, line)),
       biggest && h('p', { class: 'j4-caption' }, GROWTH.biggestGain(biggest.label, biggest.value)),
       summary.distanceLine && h('p', { class: 'j4-caption' }, summary.distanceLine),

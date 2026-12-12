@@ -148,7 +148,9 @@ function closingMonthSuggestion(store, day, now, seen) {
   // 다음 달 첫 인증은 1일을 넘겨 달린 사람에게도 지난달을 권한다.
   const key = monthEnd ? month : previous;
   if (seen.month?.includes(key)) return null;
-  const last = periodRuns(store).findLast(run => timeOf(run) <= +now && recordDay(run)?.slice(0, 7) === key);
+  // 가입 뒤 기록이 있는 달만 권한다(2026-12-12 2~4주차): 2월에 가입한 사람에게 가입 전 기록뿐인 "1월 한 달"을 권하지 않는다.
+  //   달 판 자체는 예전처럼 가입 전 기록도 함께 센다(PERIOD_INCLUDE_PAST).
+  const last = joinedRuns(store).findLast(run => timeOf(run) <= +now && recordDay(run)?.slice(0, 7) === key);
   return last ? { template: 'month', key, run: last } : null;
 }
 

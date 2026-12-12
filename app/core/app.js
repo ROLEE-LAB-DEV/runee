@@ -339,7 +339,8 @@ function applyRunDraft(store, engine, runId) {
   }
   const reasons = withReasonText(result.reasons || []);
   if (notices.length) { const a = store.get('app', {}) || {}; store.set('app', { ...a, lastNotice: { at: new Date().toISOString(), runId, items: notices } }); }
-  { const a = store.get('app', {}) || {}; store.set('app', { ...a, lastRun: { at: new Date().toISOString(), runId, curve: result.curve || null, reasons } }); }
+  // weekCap·runAt(2026-12-12 2~4주차): 이번 주 성장이 주간 한도에 닿았는지 홈의 성장 여유 칸이 안다
+  { const a = store.get('app', {}) || {}; store.set('app', { ...a, lastRun: { at: new Date().toISOString(), runId, runAt: run.startedAt, weekCap: Boolean(result.capped?.week), curve: result.curve || null, reasons } }); }
   const newItems = milestones.grant(store, { stage: built });
   badges.sync(store);
   // 행사 판정: 반영이 끝난 뒤(같은 저장 묶음). 채운 행사는 선물함으로(A16 2-3).

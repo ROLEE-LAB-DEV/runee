@@ -85,6 +85,9 @@ export function growthFeedback(result, preview, settings, joinedAt) {
     const after = Math.round(battery.after);
     batteryLine = dayCap?.text ?? GROWTH.battery(before, after);
   }
+  // 주간 한도에 닿은 달리기(2026-12-12 2~4주차): "이번 주 성장은 여기까지예요" 옆에 "성장 여유 100% → 83%"(하루 여유)가 같이 나오면
+  //   아직 더 오를 것처럼 읽힌다. 하루 한도 문구가 아니면 여유 줄을 뺀다.
+  if (result?.capped?.week && !dayCap) batteryLine = '';
   const capSaved = cap && ![batteryLine, ...notices.map(({ text }) => text)].some(text => text.includes(SAVED))
     ? `${SAVED}.` : '';
   return { notices: notices.map(({ level, code, text, quietEarly }) => ({ level, code, text, ...(quietEarly && { quietEarly }) })),
