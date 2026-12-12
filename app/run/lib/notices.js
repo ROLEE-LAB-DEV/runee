@@ -2,7 +2,7 @@ import { GROWTH } from '../../copy/ko.js';
 import { noticeText } from '../../copy/engine-text.js';
 import { engineOptions, growthInputs, runHistoryForGrowth } from '../../core/growth-profile.js';
 import { startedBeforeJoin } from '../../core/past-runs.js';
-import { kstDay } from '../../core/kst.js';
+import { kstDay, kstMonday } from '../../core/kst.js';
 import { growthRun } from '../../core/run-growth-replay.js';
 
 const BLOCKED_TEXT = /상점|결제|구매|충전|유료|할인|구독|판매|장바구니|측정|부상\s*위험|근력/;
@@ -39,10 +39,35 @@ export function inEarlyWeeks(joinedAt, now = new Date()) {
   return days >= 0 && days < EARLY_QUIET_DAYS;
 }
 
+// 같은 주(한국 시간 월~일) 안의 "평소보다 많이" 알림(level 2)은 그 주 첫 번만 크게, 그 뒤는 조용한 한 줄(2026-12-12 본기지 결정).
+//   반영할 때(core/app.js applyRun) 이 표시(quietRepeat)를 달아 저장하고, 결과 장면·달리기 카드·홈이 같은 표시를 따른다.
+//   level 3(더 센 알림)·한도 문구는 그대로. 첫 2주(quietEarly)에는 큰 알림이 없으므로 그 주 첫 번 자리를 쓰지 않는다.
+export const spikeWeek = (now = new Date()) => { const day = kstDay(now); return day ? kstMonday(day) : null; };
+
+/** notices에 "그 주 둘째부터" 표시를 달고, 이번 주 첫 큰 알림이면 app 저장값에 주를 적어 돌려준다. → { notices, spikeBigWeek } */
+export function markRepeatSpikes(notices, app, joinedAt, now = new Date()) {
+  const week = spikeWeek(now);
+  if (!Array.isArray(notices) || !week || inEarlyWeeks(joinedAt, now)) return { notices, spikeBigWeek: app?.spikeBigWeek };
+  let spikeBigWeek = app?.spikeBigWeek;
+  const marked = notices.map(notice => {
+    if (notice?.level !== 2 || !isSpikeNotice(notice)) return notice;
+    if (spikeBigWeek === week) return { ...notice, quietRepeat: true };
+    spikeBigWeek = week;
+    return notice;
+  });
+  return { notices: marked, spikeBigWeek };
+}
+
 /** 첫 2주에는 평소보다 많이·주간 한도 알림(level 2·3)을 조용한 한 줄(level 1, quietEarly)로 */
 export function softenEarlyNotices(notices, joinedAt, now = new Date()) {
   if (!Array.isArray(notices) || !inEarlyWeeks(joinedAt, now)) return notices;
   return notices.map(notice => notice?.level >= 2 && isSpikeNotice(notice) ? { ...notice, level: 1, quietEarly: true } : notice);
+}
+
+/** 같은 주 둘째부터의 평소보다 많이 알림(quietRepeat)을 조용한 한 줄(level 1)로. 첫 2주 규칙과 같은 모양 */
+export function softenRepeatNotices(notices) {
+  if (!Array.isArray(notices)) return notices;
+  return notices.map(notice => notice?.quietRepeat && notice.level === 2 ? { ...notice, level: 1, quietEarly: true } : notice);
 }
 
 export function selectNotices(items, settings) {
@@ -52,7 +77,7 @@ export function selectNotices(items, settings) {
     const { level = 1, code, key, text } = typeof item === 'string' ? { text: item } : { ...(item ?? {}), text: noticeText(item) };
     if (![1, 2, 3].includes(level) || (level === 1 && !levelOneEnabled(settings)) ||
         typeof text !== 'string' || !text.trim() || BLOCKED_TEXT.test(text)) return [];
-    return [{ level, code: code ?? key ?? text, text, ...(key && { key }) }];
+    return [{ level, code: code ?? key ?? text, text, ...(key && { key }), ...(item?.quietRepeat && { quietRepeat: true }) }];
   }).sort((a, b) => b.level - a.level).filter(({ code }) => {
     if (seen.has(code)) return false;
     seen.add(code);
@@ -75,7 +100,7 @@ export function growthFeedback(result, preview, settings, joinedAt) {
   const items = Array.isArray(result.notices) && result.notices.length ? result.notices : preview?.notices;
   const all = selectNotices(items);
   // 조용한 한 줄로 낮춘 알림은 "작은 알림 숨기기" 설정과 상관없이 남긴다(알림 자체는 없애지 않음)
-  const notices = softenEarlyNotices(levelOneEnabled(settings) ? all : all.filter(({ level }) => level !== 1), joinedAt);
+  const notices = softenRepeatNotices(softenEarlyNotices(levelOneEnabled(settings) ? all : all.filter(({ level }) => level !== 1), joinedAt));
   const cap = all.find(({ code, key }) => CAP_CODES.includes(code) || CAP_CODES.includes(key));
   const dayCap = notices.find(({ code, key }) => code === 'day-cap' || key === 'day-cap');
   const battery = preview?.curve?.battery;

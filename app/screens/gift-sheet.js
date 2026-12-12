@@ -97,9 +97,38 @@ function wearGift(ctx, item) {
   else if (character && ['shoes', 'top', 'accessory'].includes(owned.slot)) store.set('character', { ...character, equipped: { ...(character.equipped ?? {}), [owned.slot]: owned.id } });
 }
 
-/** 건네받는 창. list: 원장 줄 목록(날짜 순서). 하나씩 리본을 풀고, 푼 것은 "본 것"으로 남긴다. */
-export function openGifts(ctx, list) {
+/** 모두 열기(2026-12-12): 리본 없이 한 번에 열어 받은 것을 목록으로 보인다. 푼 것은 모두 "본 것"으로 남긴다. 확률 보기는 선물마다 그대로 */
+function openAll(ctx, entries) {
+  gifts.markSeen(ctx.store, entries);
+  const best = entries.some(e => e.items.some(item => item.quality === 'select')) ? 'select'
+    : entries.some(e => e.items.some(item => item.quality === 'fine' || item.rarity === 'rare')) ? 'fine' : 'plain';
+  ctx.ui?.giftSound?.(best, ctx.store.get('settings'));
+  const body = h('div', { class: 'gift-sheet rn-stack', 'data-open-all': 'true' },
+    h('p', { class: 'gift-sheet__count rn-sub' }, TEXT.allTitle(entries.length)),
+    ...entries.map(entry => {
+      const odds = h('div', { hidden: true });
+      const oddsBtn = button(TEXT.oddsButton, () => {
+        if (odds.hidden) odds.replaceChildren(oddsPanel(ctx, entry));
+        odds.hidden = !odds.hidden;
+        oddsBtn.setAttribute('aria-expanded', String(!odds.hidden));
+      }, 'ghost');
+      oddsBtn.setAttribute('aria-expanded', 'false');
+      return h('div', { class: 'gift-open', 'data-kind': entry.kind },
+        h('p', { class: 'gift-open__name' }, NAME[entry.kind], h('span', { class: 'rn-sub' }, ' · ', keyText(entry))),
+        ...entry.items.map(item => itemView(ctx, item)), oddsBtn, odds);
+    }),
+    h('p', { class: 'rn-sub' }, TEXT.saved),
+    button(LOOK.seeInBag, () => ctx.navigate?.('wardrobe', { section: 'bag' }), 'soft'));
+  return sheet({ title: TEXT.handOver, body, actions: [{ label: TEXT.done }] });
+}
+
+/** 건네받는 창. list: 원장 줄 목록(날짜 순서). 하나씩 리본을 풀고, 푼 것은 "본 것"으로 남긴다. options.all: 한 번에 모두 열기 */
+export function openGifts(ctx, list, options = {}) {
   loadCss(import.meta.url, 'gift-sheet.css');
+  if (options.all && list.length > 1) {
+    const order = gifts.read(ctx.store).map(gifts.giftId);
+    return openAll(ctx, [...list].sort((a, b) => order.indexOf(gifts.giftId(a)) - order.indexOf(gifts.giftId(b))));
+  }
   // 원장 순서(= 연 순서)대로 보인다. 주간 선물은 그 주의 달린 날 선물 뒤에 온다
   const order = gifts.read(ctx.store).map(gifts.giftId);
   const entries = [...list].sort((a, b) => order.indexOf(gifts.giftId(a)) - order.indexOf(gifts.giftId(b)));
@@ -158,7 +187,10 @@ export function giftCard(ctx, { weekFull = false } = {}) {
   const box = h('div', { class: 'gift-card rn-stack' });
   if (pending.length) {
     box.append(h('p', { class: 'gift-card__title' }, pending.length === 1 ? NAME[pending[0].kind] : TEXT.pending(pending.length)),
-      button(TEXT.receive, () => ctx.openGifts?.(pending), 'primary block'));
+      ...(pending.length > 1
+        ? [button(TEXT.openAll(pending.length), () => ctx.openGifts?.(pending, { all: true }), 'primary block'),
+          button(TEXT.oneByOne, () => ctx.openGifts?.(pending), 'ghost block')]
+        : [button(TEXT.receive, () => ctx.openGifts?.(pending), 'primary block')]));
   } else box.append(h('p', { class: 'rn-sub' }, TEXT.weekFull));
   return box;
 }

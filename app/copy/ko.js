@@ -178,6 +178,14 @@ export const GIFT = {
   howWeekly: '주간 목표를 달성한 주에 하나 더 받아요.',
   pending: n => `완주 선물 ${n}개가 와 있어요`,   // 선물함(운영자 선물)의 "받을 선물"과 헷갈리지 않게(2026-12-12 2~4주차)
   receive: '선물 받기',
+  // 결과 장면의 한 줄과 단추(2026-12-12): 이번 달리기로 생긴 선물을 바로 건넨다. 상점·결제·땀방울 안내 없음
+  arrivedDaily: '오늘의 완주 선물이 왔어요',
+  arrivedWeekly: '주간 완주 선물이 왔어요',
+  arrivedMany: n => `완주 선물 ${n}개가 왔어요`,
+  openOne: '선물 열기',
+  openAll: n => `모두 열기 (${n}개)`,
+  oneByOne: '하나씩 열기',
+  allTitle: n => `받은 선물 ${n}개`,
   guarantee: left => [
     `장비: 오늘의 완주 선물 ${left.gear + 1}개 안에 꼭 나와요`,
     `특선 장비: 장비 ${left.select + 1}개 안에 꼭 나와요`,

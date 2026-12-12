@@ -2,7 +2,7 @@ import { displayStats as fallbackStats } from '../../core/engine-lite.js';
 import { badge, button, card, h, icon, loadCss, note } from '../../core/ui.js';
 import { assetUrl } from '../../character/asset-url.js';
 import { STATS, STAT_BAR_MAX } from '../../core/labels.js';
-import { GROWTH } from '../../copy/ko.js';
+import { GROWTH, GIFT } from '../../copy/ko.js';
 import { stageBg } from '../../core/stage-bg.js';
 import { formatKm } from './geo.js';
 import { firstLookLine, lookCompare } from './look-compare.js';
@@ -33,6 +33,15 @@ export function eventDoneNote(result, openInbox) {
   return h('div', { class: 'j4-stack', 'data-event-done': 'true' },
     done.map(entry => h('p', { class: 'j4-caption' }, EVENTS.doneInResult(entry.note))),
     openInbox ? button(EVENTS.toInbox, openInbox, 'sm') : null);
+}
+
+/** 이번 달리기로 새로 생겨 아직 안 연 완주 선물(오늘의·주간) 줄들(2026-12-12). 없으면 []. 결과 장면에서 바로 건넨다 */
+export function newGiftEntries(ctx, result) {
+  try {
+    const fresh = new Set((result?.gifts ?? []).filter(entry => entry?.kind === 'daily' || entry?.kind === 'weekly').map(entry => entry.kind + ':' + entry.key));
+    if (!fresh.size) return [];
+    return (ctx.giftsUnseen?.() ?? []).filter(entry => fresh.has(entry.kind + ':' + entry.key));
+  } catch { return []; }
 }
 
 const standUrl = { href: assetUrl('whole/w-L1-stand.webp') };   // 캐릭터 그림 주소를 못 받을 때 대신 쓰는 전신 그림(옛 preset/p01 대체)
@@ -148,6 +157,8 @@ export function showGrowthMoment({ ctx, result, summary, runId, runIds, distance
   //   보여 준 뒤 확인 처리한다(core/ladder-seen.js) — 대결 화면이 같은 승급을 또 꺼내지 않게.
   //   첫 기록(첫 2단계) 장면에는 넣지 않는다: 그 장면은 몸이 처음 변한 것 하나만 크게 보여 준다(첫 주 방 결정). 다음 승급 때 함께 알린다.
   const firstMoment = Boolean(result.stageUp?.first) || notices.some(({ code }) => code === 'first-record');
+  // 완주 선물 건네기(2026-12-12): 첫 기록 장면에는 넣지 않는다(몸 변화 하나만 크게). 그 선물은 홈 카드로 받는다.
+  const giftEntries = baselineOnly || firstMoment ? [] : newGiftEntries(ctx, result);
   let promotionLine = baselineOnly ? null : batch?.highlight ?? null;
   if (!baselineOnly && !promotionLine && !firstMoment) {
     try {
@@ -212,6 +223,18 @@ export function showGrowthMoment({ ctx, result, summary, runId, runIds, distance
     quiet.hidden = !sequence.quiet.length;
   }
 
+  // 줄 하나 + 단추 하나(2시간 안내·상점·결제 안내 없음). 2개 이상이면 "모두 열기 (N개)"로 한 번에
+  function giftLine(entries) {
+    const many = entries.length > 1;
+    const text = many ? GIFT.arrivedMany(entries.length) : entries[0].kind === 'weekly' ? GIFT.arrivedWeekly : GIFT.arrivedDaily;
+    return h('div', { class: 'j4-stack', 'data-gift-line': 'true' },
+      h('p', { class: 'j4-caption' }, text),
+      button(many ? GIFT.openAll(entries.length) : GIFT.openOne, event => {
+        event?.stopPropagation?.();
+        ctx.openGifts?.(entries, many ? { all: true } : undefined);
+      }, 'sm'));
+  }
+
   function celebrate() {
     if (baselineOnly) {
       dialog.replaceChildren(h('div', { class: 'j4-moment-inner' },
@@ -230,6 +253,7 @@ export function showGrowthMoment({ ctx, result, summary, runId, runIds, distance
       restText && h('p', { class: 'j4-caption', 'data-rest': 'true' }, restText),
       result.sweatFull && !summary.hasCap && h('p', { class: 'j4-caption' }, GROWTH.sweatFull),
       result.giftWeekFull && ctx.giftCopy?.TEXT?.weekFull && h('p', { class: 'j4-caption' }, ctx.giftCopy.TEXT.weekFull),
+      giftEntries.length && giftLine(giftEntries),
     ].filter(Boolean);
     dialog.replaceChildren(h('div', { class: 'j4-moment-inner' },
       h('h1', { class: 'rn-h1', id: 'j4-moment-title', tabindex: '-1' }, title),

@@ -257,7 +257,7 @@ export function mount(container, ctx) {
     const lastNotice = app?.lastNotice;
     // 첫 2주에는 결과 아래 한 줄로 이미 알린 평소보다 많이·주간 한도 알림을 홈 상자로 다시 띄우지 않는다(2026-12-11)
     const early = inEarlyWeeks(store.get('profile')?.joinedAt, now);
-    const notice = selectNotices(lastNotice?.items).find(item => !early || !isSpikeNotice(item));
+    const notice = selectNotices(lastNotice?.items).find(item => !item.quietRepeat && (!early || !isSpikeNotice(item)));   // 같은 주 둘째부터의 알림은 홈에서 다시 크게 꺼내지 않는다(2026-12-12)
     if (notice?.level === 2 && labels.isToday(lastNotice.at)) {
       const midnight = new Date(now);
       midnight.setHours(24, 0, 0, 0);

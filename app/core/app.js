@@ -7,6 +7,7 @@ import { store } from './store.js';
 import { EMPTY_STATE } from './sample.js';
 import { ROUTES } from './labels.js';
 import { withNoticeText, withReasonText } from '../copy/engine-text.js';
+import { markRepeatSpikes } from '../run/lib/notices.js';
 import { h, placeholder, toast, header, card, button } from './ui.js';
 import * as modules from './modules.js';
 import { ITEMS } from './catalog.js';
@@ -204,7 +205,7 @@ function buildCtx(route, params) {
     gifts: giftsLib, giftCopy,
     /** 완주 선물(개발 5차 라): 아직 건네받지 않은 선물 목록, 건네받는 창 열기(entries 없으면 아직 안 본 것 모두) */
     giftsUnseen: () => giftsLib.unseen(store),
-    openGifts: entries => openGiftSheet(entries),
+    openGifts: (entries, options) => openGiftSheet(entries, options),
     /** 7차: 펫 — 만날 차례 맞추기·대기열, 만나는 장면, 결과·홈에 끼우는 카드, 그림이 열린 펫인지, 등급 */
     pets: {
       sync: () => syncPets(store, shared.engine),
@@ -338,7 +339,13 @@ function applyRunDraft(store, engine, runId) {
     notices = [...withNoticeText([{ level: 1, code: 'first-record' }]), ...notices.filter(n => n.code !== 'welcome-back')];
   }
   const reasons = withReasonText(result.reasons || []);
-  if (notices.length) { const a = store.get('app', {}) || {}; store.set('app', { ...a, lastNotice: { at: new Date().toISOString(), runId, items: notices } }); }
+  // 평소보다 많이 알림은 같은 주 첫 번만 크게(2026-12-12): 그 주 둘째부터는 표시(quietRepeat)를 달아 조용한 한 줄로 보인다
+  if (notices.length) {
+    const a = store.get('app', {}) || {};
+    const week = markRepeatSpikes(notices, a, profile?.joinedAt);
+    notices = week.notices;
+    store.set('app', { ...a, ...(week.spikeBigWeek && { spikeBigWeek: week.spikeBigWeek }), lastNotice: { at: new Date().toISOString(), runId, items: notices } });
+  }
   // weekCap·runAt(2026-12-12 2~4주차): 이번 주 성장이 주간 한도에 닿았는지 홈의 성장 여유 칸이 안다
   { const a = store.get('app', {}) || {}; store.set('app', { ...a, lastRun: { at: new Date().toISOString(), runId, runAt: run.startedAt, weekCap: Boolean(result.capped?.week), curve: result.curve || null, reasons } }); }
   const newItems = milestones.grant(store, { stage: built });
@@ -538,10 +545,10 @@ export function settleOnStart(store, now = new Date(), engine = null) {
 }
 
 /** 완주 선물 건네받는 창(screens/gift-sheet.js) */
-function openGiftSheet(entries) {
+function openGiftSheet(entries, options) {
   const list = entries?.length ? entries : giftsLib.unseen(store);
   if (!list.length) return null;
-  return openGiftSheetUi(ctx, list);
+  return openGiftSheetUi(ctx, list, options);
 }
 
 // ───── 시작 ─────
