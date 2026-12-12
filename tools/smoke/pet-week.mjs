@@ -55,26 +55,26 @@ await withBrowser(repo, 412, 915, new AbortController().signal, async (page, bro
   const applyOnHome = async () => {
     await go('#/home', 'home');
     await click('성장에 반영하기', '#screen');
-    await wait(`Boolean(document.querySelector('.rn-sheet'))`, '결과 창');
+    await wait(`Boolean(document.querySelector('dialog.j4-moment[open]'))`, '결과 장면');   // 2026-12-12: 홈도 달리기 탭과 같은 결과 장면
     await delay(1500);
   };
 
   // 2. 첫 달리기(이틀 전): 만남이 없어야 한다
   await addRun('pw-1', 2 * DAY);
   await applyOnHome();
-  const firstHasCard = await page.eval(`Boolean(document.querySelector('.rn-sheet .pm-card'))`);
+  const firstHasCard = await page.eval(`Boolean(document.querySelector('dialog.j4-moment .pm-card'))`);
   note(`첫 달리기 결과에 만남 카드: ${firstHasCard ? '있음(틀림)' : '없음(맞음)'}`);
   await capture('첫달리기-결과');
-  await click('닫기', '.rn-sheet');
+  await click('닫기', 'dialog.j4-moment .j4-moment-actions');
   await delay(500);
 
   // 3. 둘째 달리기(오늘, 한 시간 전): 결과 끝에 만남 장면
   await addRun('pw-2', 3600000);
   await applyOnHome();
-  await wait(`Boolean(document.querySelector('.rn-sheet .pm-card'))`, '결과의 만남 장면');
-  note(`둘째 달리기 결과의 만남 장면: ${await page.eval(`document.querySelector('.rn-sheet .pm-card').innerText.replace(/\\s+/g, ' ')`)}`);
-  await capture('둘째달리기-결과끝-만남장면', '.rn-sheet .pm-card');
-  await click('만나러 가기', '.rn-sheet .pm-card');
+  await wait(`Boolean(document.querySelector('dialog.j4-moment .pm-card'))`, '결과의 만남 장면');
+  note(`둘째 달리기 결과의 만남 장면: ${await page.eval(`document.querySelector('dialog.j4-moment .pm-card').innerText.replace(/\\s+/g, ' ')`)}`);
+  await capture('둘째달리기-결과끝-만남장면', 'dialog.j4-moment .pm-card');
+  await click('만나러 가기', 'dialog.j4-moment .pm-card');
   await wait(`Boolean(document.querySelector('.pm__grid'))`, '고르기');
   note(`고르기: ${await page.eval(`document.querySelector('.pm').innerText.replace(/\\s+/g, ' ')`)}`);
   await capture('고르기');
@@ -82,6 +82,7 @@ await withBrowser(repo, 412, 915, new AbortController().signal, async (page, bro
   await page.eval(`[...document.querySelectorAll('.rn-sheet')].at(-1).querySelector(':scope > .rn-stack:last-child > button:last-child').click()`);
   await delay(400);
   while (await page.eval(`Boolean(document.querySelector('.rn-sheet'))`)) { await page.eval(`[...document.querySelectorAll('.rn-sheet')].at(-1).querySelector(':scope > .rn-stack:last-child > button:last-child')?.click()`); await delay(400); }
+  if (await page.eval(`Boolean(document.querySelector('dialog.j4-moment[open]'))`)) { await click('닫기', 'dialog.j4-moment .j4-moment-actions'); await delay(400); }
   note(`건너뛴 뒤 대기열: ${await page.eval("JSON.stringify(window.runee.store.get('pets')?.queue ?? null)")}`);
 
   // 4. 홈: 친구가 기다려요

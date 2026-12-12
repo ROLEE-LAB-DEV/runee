@@ -61,9 +61,11 @@ test('달리기 탭의 워치 기록 가져오기는 반영하지 않고 받아 
 });
 
 test('홈 결과 창 제목은 달린 거리부터, 성장 여유는 그대로면 "아직 넉넉해요"', () => {
+  // 2026-12-12: 홈도 달리기 탭과 같은 결과 장면(growthMoment 제목·growthFeedback 여유 줄)을 쓴다
   const home = read('screens/home.js');
-  assert.match(home, /GROWTH\.runTitle\(labels\.km\(appliedRun\.distanceM\)\.replace\(\/km\$\/, ''\), false\)/);
-  assert.match(home, /GROWTH\.battery\(Math\.round\(battery\.before\), Math\.round\(battery\.after\)\)/);
+  assert.match(home, /distanceM: appliedRun\?\.distanceM/);
+  assert.match(read('run/lib/growth-moment.js'), /GROWTH\.runTitle\(formatKm\(distanceM\), firstRecord\)/);
+  assert.match(read('run/lib/notices.js'), /GROWTH\.battery\(before, after\)/);
   assert.equal(GROWTH.runTitle('5.1', false), '5.1km, 잘 달렸어요');
   assert.equal(GROWTH.battery(100, 100), '성장 여유 100% · 아직 넉넉해요');
 });
@@ -90,8 +92,7 @@ test('주간 목표를 이번 주에 채웠는데 아직 정산 전이면 "0번 
 });
 
 test('닫자마자 만남 창이 열리는 결과에서는 결과 안의 "친구가 기다려요" 카드를 빼서 두 번 보이지 않는다', () => {
-  assert.match(read('screens/home.js'), /growthResult\(result, notice, restLine\(regainBefore, gapBefore\), runId, \{ petCard: !meeting \}\)/);
-  assert.match(read('screens/home.js'), /petCard \? ctx\.pets\.card\(\{ compact: true \}\) : null/);
+  assert.match(read('screens/home.js'), /petCard: !meeting, \.\.\.options/);   // 2026-12-12: 홈도 같은 결과 장면
   assert.match(read('run/index.js'), /petCard: !meeting, onClose/);
   assert.match(read('run/lib/growth-moment.js'), /petCard \? ctx\.pets\?\.card\?\.\(\{ compact: true \}\) : null/);
 });
@@ -127,8 +128,8 @@ test('출시 기념 행사를 채운 그 달리기의 반영 결과에만 events
 
 test('결과 화면 두 벌(홈 창·달리기 탭 장면·한 장 요약)이 같은 한 줄과 선물함 단추를 쓴다', () => {
   const home = read('screens/home.js');
-  assert.match(home, /eventDoneNote\(result, \(\) => navigate\('inbox'\)\)/);
-  assert.match(home, /eventDoneNote\(\{ eventsDone: results\.flatMap\(r => r\.eventsDone \?\? \[\]\) \}, \(\) => navigate\('inbox'\)\)/);
+  assert.match(home, /showGrowthMoment\(/);   // 2026-12-12: 홈 창·한 장 요약도 같은 결과 장면(그 안의 eventDoneNote)
+  assert.match(home, /eventsDone: results\.flatMap\(r => r\.eventsDone \?\? \[\]\)/);
   const moment = read('run/lib/growth-moment.js');
   assert.match(moment, /eventDoneNote\(result, \(\) => go\('inbox'\)\)/);
   assert.match(moment, /EVENTS\.doneInResult\(entry\.note\)/);
@@ -175,8 +176,9 @@ test('가입한 날 포함 14일째까지는 평소보다 많이·주간 한도 
 
 test('첫 2주 낮춤은 화면만: 엔진 알림·판정은 그대로, 홈 결과 창은 위 상자 대신 아래 한 줄, 홈 알림 상자도 다시 띄우지 않는다', () => {
   const home = read('screens/home.js');
-  assert.match(home, /softenEarlyNotices\(selectNotices\(result\.notices, store\.get\('settings'\)\), store\.get\('profile'\)\?\.joinedAt\)/);
-  assert.match(home, /quietEarly\.forEach\(item => content\.append\(h\('p', \{ class: 'rn-sub', 'data-early-quiet': 'true' \}, item\.text\)\)\)/);
+  // 2026-12-12: 홈도 growthSummary(joinedAt) → 결과 장면의 조용한 줄(달리기 탭과 같음)
+  assert.match(home, /joinedAt: store\.get\('profile'\)\?\.joinedAt/);
+  assert.match(home, /growthSummary\(result, \{/);
   assert.match(home, /\(early && isSpikeNotice\(activeNotice\.item\)\)/);
   assert.match(read('run/index.js'), /joinedAt: ctx\.store\.get\('profile'\)\?\.joinedAt/);
   assert.match(read('run/lib/notices.js'), /softenEarlyNotices\(levelOneEnabled\(settings\)/);

@@ -2,17 +2,15 @@ import * as tester from '../core/tester.js';
 import { hasPending as inboxHasPending } from '../core/inbox.js';
 import { INBOX } from '../copy/inbox.js';
 import { TESTER } from '../copy/tester.js';
-import { GROWTH, HOME_GROWTH, LIMITS, LOOK, SAVED } from '../copy/ko.js';
-import { firstLookLine, lookCompare } from '../run/lib/look-compare.js';
-import { eventDoneNote } from '../run/lib/growth-moment.js';
-import { bodyNotice } from '../run/lib/body-notice.js';
+import { HOME_GROWTH, LIMITS, LOOK } from '../copy/ko.js';
+import { showGrowthMoment } from '../run/lib/growth-moment.js';
+import { growthSummary } from '../run/lib/growth-summary.js';
 import { voice } from '../copy/voice.js';
 import { stageBg } from '../core/stage-bg.js';
 import { ratingText } from '../core/release.js';
 import * as growthBatch from '../core/growth-batch.js';
 import { josa } from '../copy/josa.js';
-import { reasonText } from '../copy/engine-text.js';
-import { recentLevelThree, selectNotices, softenEarlyNotices, inEarlyWeeks, isSpikeNotice } from '../run/lib/notices.js';
+import { recentLevelThree, selectNotices, inEarlyWeeks, isSpikeNotice } from '../run/lib/notices.js';
 import { legacyRepickChoices, repickLegacy, resting } from '../core/pet.js';
 import { hasDayStamp, weekOf } from '../core/record-summary.js';
 import { kstDay, recordDateText, recordDay } from '../core/kst.js';
@@ -20,8 +18,6 @@ import { isAppliedRun, isRecordedRun, isSampleRun, isWaitingRun } from '../core/
 import { PET_REPICK } from '../copy/run-8.js';
 import { competition as COMPETITION } from '../copy/competition.js';
 import { HOME_SWEAT } from '../copy/rewards.js';
-import { recordDuration, track as TRACK } from '../copy/track.js';
-import { runTiming } from '../run/lib/auto-pause.js';
 
 const AVATAR_SIZE = 260;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -116,61 +112,74 @@ export function mount(container, ctx) {
       return;
     }
 
-    // 첫 2주: 평소보다 많이·주간 한도 알림은 위의 상자 대신 결과 아래 조용한 한 줄(2026-12-11)
-    const shownNotices = softenEarlyNotices(selectNotices(result.notices, store.get('settings')), store.get('profile')?.joinedAt);
-    const notice = shownNotices.find(item => !item.quietEarly);
-    const quietEarly = shownNotices.filter(item => item.quietEarly);
-    const meeting = !firstGoalBefore && store.get('goals')?.firstMetWeek && result.petQueue?.find(entry => entry.kind === 'basic');
-    const content = result.pending
-      ? ui.errorBox('성장을 반영하지 못했어요', button('다시 시도', () => {
+    if (result.pending) {
+      const content = ui.errorBox('성장을 반영하지 못했어요', button('다시 시도', () => {
         sheetObserver?.disconnect();
         sheetObserver = null;
         closeSheet?.();
         closeSheet = null;
         apply(runId);
-      }))
-      : growthResult(result, notice, restLine(regainBefore, gapBefore), runId, { petCard: !meeting });   // 창을 닫으면 만남이 바로 열리니 창 안의 "친구가 기다려요"는 두 번 보이지 않게(2026-12-11)
-    // 이번 주 선물을 다 받은 날: 조용한 한 줄(상점 안내 없음). 받은 선물은 창을 닫으면 홈의 카드에서 건네받는다
-    if (!result.pending && result.giftWeekFull) content.append(h('p', { class: 'rn-sub' }, ctx.giftCopy.TEXT.weekFull));
-    if (!result.pending) quietEarly.forEach(item => content.append(h('p', { class: 'rn-sub', 'data-early-quiet': 'true' }, item.text)));
-    // 제목은 방금 달린 것부터(2026-12-11 첫 주 점검): "5.1km, 잘 달렸어요". 거리를 모르면 예전 제목
-    const appliedRun = (store.get('runs') ?? []).find(run => run.id === runId);
-    const runTitle = Number.isFinite(appliedRun?.distanceM) && appliedRun.distanceM > 0
-      ? GROWTH.runTitle(labels.km(appliedRun.distanceM).replace(/km$/, ''), false) : notice ? '' : GROWTH.applied;
-    closeSheet = ui.sheet({
-      title: result.pending ? '' : runTitle,
-      body: content,
-    });
-    const dialog = content.closest('.rn-sheet');
-    dialog.setAttribute('aria-label', result.pending ? '성장을 반영하지 못했어요' : '달리기를 성장에 반영했어요');
-    // 공통 시트는 닫기 버튼과 바깥 영역 모두에서 요소를 제거한다.
-    sheetObserver = new MutationObserver(() => {
-      if (dialog.isConnected) return;
-      sheetObserver.disconnect();
-      sheetObserver = null;
-      closeSheet = null;
-      draw();
-      if (meeting && ctx.pets.queue().some(entry => entry.key === meeting.key)) {
-        ctx.pets.openMeet(meeting);
-        return;
-      }
-      const next = container.querySelector('.home-next-step');
-      (next?.querySelector('button') ?? next)?.focus({ preventScroll: true });
-    });
-    sheetObserver.observe(dialog.parentElement, { childList: true });
-    if (!result.pending) {
-      const settings = store.get('settings');
-      ui.vibrate('growth', settings);
-      ui.sound(result.ladder?.leagueUp ? 'promotion' : result.stageUp ? 'stage' : 'growth', settings);
-      if (result.collection?.length) setTimeout(() => ui.sound('collection', settings), 700);
-      // 진동 패턴이 서로 끊기지 않도록 이어서 울려요.
-      vibrationTimers.forEach(clearTimeout);
-      vibrationTimers = [];
-      if (result.stageUp) vibrationTimers.push(setTimeout(() => ui.vibrate('stage', settings), 15));
-      if (result.newItems?.length) {
-        vibrationTimers.push(setTimeout(() => ui.vibrate('medal', settings), result.stageUp ? 115 : 15));
-      }
+      }));
+      closeSheet = ui.sheet({ title: '', body: content });
+      const dialog = content.closest('.rn-sheet');
+      dialog.setAttribute('aria-label', '성장을 반영하지 못했어요');
+      sheetObserver = new MutationObserver(() => {
+        if (dialog.isConnected) return;
+        sheetObserver.disconnect();
+        sheetObserver = null;
+        closeSheet = null;
+        draw();
+      });
+      sheetObserver.observe(dialog.parentElement, { childList: true });
+      return;
     }
+
+    // 2026-12-12 결과 화면 하나로: 달리기 탭과 같은 결과 장면(제목 "5.1km, 잘 달렸어요", 처음↔지금, 인증 단추, 펫 만남, 한 줄 소식, 첫 2주 조용한 줄)
+    const appliedRun = (store.get('runs') ?? []).find(run => run.id === runId);
+    const settings = store.get('settings');
+    const summary = growthSummary(result, {
+      stats: labels.STATS,
+      bodyChangeVisible: settings?.bodyChangeVisible !== false && !store.get('appearance')?.lockStage,
+      settings, run: appliedRun, recordSaved: Boolean(appliedRun),
+      joinedAt: store.get('profile')?.joinedAt,   // 첫 2주: 평소보다 많이·주간 한도 알림은 결과 아래 조용한 한 줄(2026-12-11)
+    });
+    const meeting = !firstGoalBefore && store.get('goals')?.firstMetWeek && result.petQueue?.find(entry => entry.kind === 'basic');
+    openMoment({
+      result, summary, runId, runIds: [runId], distanceM: appliedRun?.distanceM,
+      restText: restLine(regainBefore, gapBefore), meeting,
+    });
+    vibrate(result.stageUp, result.newItems?.length);
+  }
+
+  // 결과 장면을 연다(홈의 한 건·여러 건 공통). 닫으면 홈을 다시 그리고, 이번 주 목표를 처음 채운 주면 만남 창을 연다.
+  // 창 안의 "친구가 기다려요"는 닫자마자 만남 창이 열리는 때 두 번 보이지 않게 뺀다(2026-12-11)
+  function openMoment({ meeting, ...options }) {
+    const life = new AbortController();
+    closeSheet = () => life.abort();
+    showGrowthMoment({
+      ctx, signal: life.signal, returnFocus: null, petCard: !meeting, ...options,
+      onClose: () => {
+        closeSheet = null;
+        if (!mounted) return;
+        draw();
+        if (meeting && ctx.pets.queue().some(entry => entry.key === meeting.key)) {
+          ctx.pets.openMeet(meeting);
+          return;
+        }
+        const next = container.querySelector('.home-next-step');
+        (next?.querySelector('button') ?? next)?.focus({ preventScroll: true });
+      },
+    });
+  }
+
+  // 효과음은 결과 장면이 낸다. 진동만 이어서 울려요(패턴이 서로 끊기지 않게).
+  function vibrate(stageUp, newItemCount) {
+    const settings = store.get('settings');
+    ui.vibrate('growth', settings);
+    vibrationTimers.forEach(clearTimeout);
+    vibrationTimers = [];
+    if (stageUp) vibrationTimers.push(setTimeout(() => ui.vibrate('stage', settings), 115));
+    if (newItemCount) vibrationTimers.push(setTimeout(() => ui.vibrate('medal', settings), stageUp ? 215 : 115));
   }
 
   // 지난 기록 여러 개를 한꺼번에 반영: 창은 한 번, 효과음·진동도 한 번(한 장 요약). 기록 하나면 apply()의 창 그대로.
@@ -194,71 +203,39 @@ export function mount(container, ctx) {
     if (!results.length) { draw(); if (stuck) ctx.toast?.('성장을 반영하지 못했어요. 기록은 그대로 있어요.'); return; }
     const partsAfter = ctx.engine.statParts?.(store.get('body')) ?? null;
     const sum = growthBatch.summarizeBatch(results, done, { parts: { before: partsBefore, after: partsAfter }, statKeys: labels.STAT_KEYS, checked: picked.length });
-    const lookChanges = store.get('settings')?.bodyChangeVisible !== false && !store.get('appearance')?.lockStage;
-    const stage = lookChanges ? sum.stageUp : null;
-    const promotion = sum.leagueUp ? ctx.promotion?.pending?.() : null;
     const dateText = iso => labels.dateKo(new Date(iso));
-    const bigStat = growthBatch.biggest(sum.gains);
-    const big = stage ? { text: stage.back ? GROWTH.stageBack(stage.to) : GROWTH.stageUp(stage.to, labels.STAGES.find(item => item.n === stage.to)?.name) }
-      : promotion ? { text: `${labels.leagueLabel(promotion.from)} → ${labels.leagueLabel(promotion.to)} 승급` }
-        : bigStat ? { text: GROWTH.statUp(labels.STATS[bigStat.stat].name, bigStat.value) } : null;
     const copy = growthBatch.BATCH_COPY;
-    const content = h('div', { class: 'rn-stack home-result' },
-      h('div', { class: 'rn-stack home-result-summary' },
-        sum.from ? h('p', { class: 'rn-sub' }, copy.period(dateText(sum.from), dateText(sum.to), sum.days)) : null,
-        big ? h('p', { class: 'home-stage-up' }, big.text) : null,
-        stage ? compareFor({ ...stage, first: stage.from === 1 && !stage.back }, null) : null,
-        h('dl', { class: 'home-gains' }, labels.STAT_KEYS.map((key, index) => {
-          const gain = sum.gains[key] ?? 0;
-          const amount = h('span', { class: 'rn-num', 'aria-hidden': 'true' });
-          ui.countUp(amount, 0, gain, { digits: 1, ms: 600, delay: index * 150 });
-          return h('div', { class: 'rn-between' },
-            h('dt', {}, labels.STATS[key].name),
-            h('dd', { class: 'home-gain-value' }, h('span', { class: 'rn-cap' }, '오른 능력치'), amount, h('span', { class: 'rn-sr' }, gain.toFixed(1))));
-        })),
-        sum.form ? h('p', { class: 'rn-sub rn-num' }, copy.formLine(sum.form)) : null,
-        h('p', { class: 'rn-row' }, icon('sweat'), h('strong', {}, `땀방울 +${sum.sweat}`))),
-      sum.manual ? h('p', { class: 'rn-sub' }, copy.manual(sum.manual)) : null,
-      sum.merged ? h('p', { class: 'rn-sub' }, copy.merged(sum.merged)) : null,
-      sum.capLine ? ui.note(sum.capLine) : null,
-      sum.collection.length ? ui.note(ctx.medals.lib.collectionLine(sum.collection)) : null,
-      sum.newItems.length ? ui.note('기록 기념을 받았어요') : null,
-      results.at(-1)?.giftWeekFull ? h('p', { class: 'rn-sub' }, ctx.giftCopy.TEXT.weekFull) : null,
-      eventDoneNote({ eventsDone: results.flatMap(r => r.eventsDone ?? []) }, () => navigate('inbox')),   // 이 묶음으로 채운 행사(2026-12-11)
-      stuck ? ui.errorBox(`${stuck}개는 성장을 반영하지 못했어요`, button('다시 시도', () => {
-        sheetObserver?.disconnect(); sheetObserver = null; closeSheet?.(); closeSheet = null;
-        applyBatch(ids.filter(id => (store.get('runs') ?? []).some(run => run.id === id && !run.applied && !run.past)));
-      })) : null);
-    closeSheet = ui.sheet({ title: copy.title(sum), body: content });   // "N개 확인 · 성장 대상 M개 · 제외 K개"
-    const dialog = content.closest('.rn-sheet');
-    dialog.setAttribute('aria-label', copy.title(sum));
     const meeting = !firstGoalBefore && store.get('goals')?.firstMetWeek && results.flatMap(r => r.petQueue ?? []).find(entry => entry.kind === 'basic');
-    sheetObserver = new MutationObserver(() => {
-      if (dialog.isConnected) return;
-      sheetObserver.disconnect(); sheetObserver = null; closeSheet = null;
-      draw();
-      if (meeting && ctx.pets.queue().some(entry => entry.key === meeting.key)) { ctx.pets.openMeet(meeting); return; }
-      const next = container.querySelector('.home-next-step');
-      (next?.querySelector('button') ?? next)?.focus({ preventScroll: true });
-    });
-    sheetObserver.observe(dialog.parentElement, { childList: true });
-    const settings = store.get('settings');
-    ui.vibrate('growth', settings);
-    ui.sound(sum.leagueUp ? 'promotion' : stage ? 'stage' : 'growth', settings);
-    if (stage) vibrationTimers.push(setTimeout(() => ui.vibrate('stage', settings), 115));
-    if (sum.newItems.length) vibrationTimers.push(setTimeout(() => ui.vibrate('medal', settings), stage ? 215 : 115));
+    // 2026-12-12 결과 화면 하나로: 한 장 요약도 같은 결과 장면 틀에(제목 "달린 기록 N개, 잘 달렸어요", 그 아래 요약 줄)
+    const last = results.at(-1);
+    const result = {
+      gains: sum.gains, sweat: sum.sweat, ladder: { leagueUp: sum.leagueUp },
+      stageUp: sum.stageUp ? { ...sum.stageUp, first: sum.stageUp.from === 1 && !sum.stageUp.back } : null,
+      look: last?.look, collection: sum.collection, newItems: sum.newItems,
+      eventsDone: results.flatMap(r => r.eventsDone ?? []),   // 이 묶음으로 채운 행사(2026-12-11)
+      giftWeekFull: last?.giftWeekFull, bondUp: results.map(r => r.bondUp).filter(Boolean).at(-1),
+    };
+    const summary = growthSummary(result, { stats: labels.STATS, settings: store.get('settings'), useRunExclusion: false });
+    summary.capMessage = sum.capLine || '';
+    summary.notices = [];   // 묶음 반영의 알림은 홈 알림 칸이 맡는다(예전 한 장 요약과 같음)
+    summary.batteryLine = '';
+    summary.reasons = [];
+    const lines = [
+      copy.title(sum),   // "N개 확인 · 성장 대상 M개 · 제외 K개"
+      sum.from ? copy.period(dateText(sum.from), dateText(sum.to), sum.days) : null,
+      sum.form ? copy.formLine(sum.form) : null,
+      sum.manual ? copy.manual(sum.manual) : null,
+      sum.merged ? copy.merged(sum.merged) : null,
+    ];
+    const latest = [...done].sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt)).at(-1);
+    openMoment({ result, summary, runId: latest?.id, runIds: done.map(run => run.id), batch: { count: results.length, lines }, meeting });
+    if (stuck) ctx.toast?.(`${stuck}개는 성장을 반영하지 못했어요. 기록은 그대로 있어요.`);
+    vibrate(result.stageUp, sum.newItems.length);
   }
 
   function retryPending() {
     ctx.retryPending();
     scheduleDraw();
-  }
-
-  // 몸 모습 비교(2026-12-09): 보이는 단계가 오르면 "처음 ↔ 지금"(첫 2단계는 크게 + 다음 모습 미리보기). 고정·끄기를 쓰면 없다.
-  function compareFor(stageUp, look) {
-    if (!stageUp?.from || store.get('settings')?.bodyChangeVisible === false || store.get('appearance')?.lockStage) return null;
-    return lookCompare(ctx, { character: ctx.shownCharacter(store.get('character')), from: stageUp.from, to: stageUp.to, first: !!stageUp.first,
-      next: look?.next ? { stage: look.next, runs: look.runs } : null, size: 240 });
   }
 
   // 쉬고 돌아온 첫 달리기 뒤의 한 줄(A5 2-2). 줄어든 숫자를 따로 보이지 않고 되찾은 몫만 말한다.
@@ -270,62 +247,6 @@ export function mount(container, ctx) {
       return got >= 0.05 ? labels.REST_COPY.regained(regainBefore, got) : null;
     }
     return gapBefore != null && gapBefore >= 14 ? labels.REST_COPY.formBack : null;
-  }
-
-  function growthResult(result, notice, restText, runId, { petCard = true } = {}) {
-    const { day, daily, week, distance, dayCap } = result.capped ?? {};
-    const battery = result.curve?.battery;
-    const cappedToday = dayCap || result.curve?.dayCapHit;
-    const newItems = result.newItems ?? [];
-    const itemNames = newItems.map(id => ctx.catalog.itemById(id)?.name).filter(Boolean);
-    const compact = notice?.level >= 2;
-    const appliedRun = (store.get('runs') ?? []).find(run => run.id === runId);
-    const timing = appliedRun && runTiming(appliedRun, store.get('settings'));
-    const timeLine = Number.isFinite(timing?.growthSec)
-      ? labels.timeRewardLine({ durationSec: timing.growthSec, sweat: result.sweat, gains: result.gains }) : null;
-    const showRecalculated = timing?.recomputed && timing.stoppedSec > 0;
-
-    return h('div', { class: 'rn-stack home-result' },
-      notice ? loadNotice(h, notice) : null,
-      h('div', { class: compact ? 'rn-stack home-result-summary home-result-summary--quiet' : 'rn-stack home-result-summary' },
-        result.stageUp ? h('p', { class: 'home-stage-up' }, result.stageUp.back ? GROWTH.stageBack(result.stageUp.to) : voice('stageUpLine', result.stageUp.to)) : null,
-        compareFor(result.stageUp, result.look),
-        result.stageUp ? null : firstLookLine(ctx),   // 10분이 안 된 첫 달리기(아직 1단계, 2026-12-09)
-        bodyNotice(ctx),   // 새 모습 그림(몸 꾸러미)을 아직 못 받았을 때만(2026-12-10)
-        h('dl', { class: 'home-gains' }, labels.STAT_KEYS.map((key, index) => {
-          const gain = Math.max(0, result.gains?.[key] ?? 0);
-          const amount = h('span', { class: 'rn-num', 'aria-hidden': 'true' });
-          const delay = index * 150;
-          ui.countUp(amount, 0, gain, { digits: 1, ms: 600, delay });
-          return h('div', { class: 'rn-between' },
-            h('dt', {}, labels.STATS[key].name),
-            h('dd', { class: 'home-gain-value' },
-              h('span', { class: 'rn-cap' }, '오른 능력치'),
-              amount,
-              h('span', { class: 'rn-sr' }, gain.toFixed(1)),
-              gain > 0 ? h('span', {
-                class: 'home-gain-float rn-num', 'aria-hidden': 'true',
-                style: { animationDelay: `${delay}ms` },
-              }, `+${gain.toFixed(1)}`) : null));
-        })),
-        h('p', { class: 'rn-row' }, icon('sweat'), h('strong', {}, `땀방울 +${result.sweat ?? 0}`)),
-        showRecalculated ? h('p', { class: 'rn-sub' }, TRACK.movingTime(recordDuration(timing.movingSec))) : null,
-        showRecalculated ? h('p', { class: 'rn-cap' }, TRACK.recalculatedTime) : null,
-        timeLine ? h('p', { class: 'rn-sub', 'data-time-reward': 'true' }, timeLine) : null),
-      (result.reasons ?? []).map(reason => h('p', { class: 'rn-sub', 'data-reason': 'true' }, reasonText(reason))),
-      restText ? h('p', { class: 'rn-sub', 'data-rest': 'true' }, restText) : null,
-      cappedToday ? h('div', { class: 'rn-between' },
-        h('span', { class: 'rn-sub' }, HOME_GROWTH.room(0)), batteryCells(4, true))
-        : battery ? h('p', { class: 'rn-sub rn-num' }, GROWTH.battery(Math.round(battery.before), Math.round(battery.after))) : null,
-      result.sweatFull && !cappedToday ? ui.note('땀방울이 가득 찼어요. 쓰면 다시 모여요.') : null,
-      result.collection?.length ? ui.note(ctx.medals.lib.collectionLine(result.collection)) : null,
-      result.bondUp ? h('p', { class: 'rn-row home-bond-up' }, '♥ ', `${josa(result.bondUp.name, '과/와')} 친해졌어요 · ${result.bondUp.to.label}`) : null,
-      eventDoneNote(result, () => navigate('inbox')),   // 이 달리기로 채운 행사(2026-12-11)
-      petCard ? ctx.pets.card({ compact: true }) : null,
-      newItems.length ? ui.note(['기록 기념을 받았어요', itemNames.length ? ` · ${itemNames.join(', ')}` : null]) : null,
-      cappedToday ? ui.note(CAP_COPY)
-        : week || distance
-          ? ui.note(week ? LIMITS.week : `오늘 성장은 여기까지예요. ${SAVED}`) : null);
   }
 
   function noticeCard(now) {

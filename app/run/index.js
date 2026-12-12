@@ -22,6 +22,8 @@ import { SHARE } from '../copy/share.js';
 import { release as RELEASE_COPY } from '../copy/release.js';
 import { cardSize } from './lib/card-layout.js';
 import { enterImmersive, growthBatteryLine, noticeText, showGrowthMoment } from './lib/growth-moment.js';
+import { growthSummary, runDistanceLine } from './lib/growth-summary.js';
+export { growthSummary } from './lib/growth-summary.js';   // 결과 화면 하나로(2026-12-12): 홈도 같은 요약을 쓴다
 import { recentLevelThree, checkRunQuietly, growthFeedback } from './lib/notices.js';
 import { canShareFiles, describeSupport, downloadFiles, exportGif, exportPng, exportSticker, exportVideo, shareFiles, suggestFileName } from './lib/export.js';
 import { exportReady, previewPixels, privacySummary, roundedRadius, shareCopy, stepForProgress, weekNth } from './lib/share-details.js';
@@ -44,7 +46,7 @@ import { growthCategory, isPastRun, isSampleRun, isTooShortRun, isVisibleRun, is
 import { confirmRunDeletion } from '../core/run-delete.js';
 import { RUN_DELETE } from '../copy/run-delete.js';
 import { noteExport } from '../core/trial-stats.js';
-import { GIFT, GROWTH, LIMITS } from '../copy/ko.js';
+import { GIFT, GROWTH, LIMITS, PAST_ON_RUN } from '../copy/ko.js';
 import { josa } from '../copy/josa.js';
 import { reasonText } from '../copy/engine-text.js';
 import { ensure as ensurePermission, recorded as permissionRecorded } from '../core/permissions.js';
@@ -75,13 +77,6 @@ const mapDetailLabels = RELEASE_COPY.mapDetail;   // 지도 있음의 두 단계
 const sourceLabels = { sample: '견본 기록', gpx: '파일로 가져온 기록', gps: '위치 기록', health: '헬스 커넥트 기록' };
 const walkingMessage = '걷기 기록이에요. 성장에는 달리기만 반영돼요.';
 
-function growthCapMessage(capped = {}) {
-  if (capped.manual) return LIMITS.manual;
-  if (capped.week) return LIMITS.week;
-  if (capped.dayCap ?? (capped.day || capped.daily)) return LIMITS.day;
-  return '';
-}
-
 export function paceBars(splits) {
   const times = splits.map(split => split.paceSecPerKm).filter(pace => Number.isFinite(pace) && pace > 0);
   const fastest = times.reduce((best, pace) => Math.min(best, pace), Infinity);
@@ -95,31 +90,6 @@ export function paceBars(splits) {
       best: timed && pace === fastest,
     };
   });
-}
-
-export function growthSummary(result, {
-  stats = STATS, bodyChangeVisible = true, preview, settings, run, recordSaved, useRunExclusion = true, joinedAt,
-} = {}) {
-  if (isPastRun(run) || result.capped?.past) return { baselineOnly: true };
-  const gains = Object.entries(result.gains ?? {})
-    .filter(([stat, gain]) => stats[stat] && Number.isFinite(gain) && gain > 0)
-    .map(([stat, gain]) => ({ stat, label: stats[stat].name, value: `+${gain.toFixed(1)}` }));
-  const feedback = growthFeedback(result, preview, settings, joinedAt);   // joinedAt: 첫 2주에는 평소보다 많이·주간 한도 알림을 조용한 한 줄로(2026-12-11)
-  const exclusionLine = useRunExclusion && runExclusionLine(run, result, preview, recordSaved);
-  const reasons = (result.reasons ?? [])
-    .filter(reason => !feedback.hasCap || reason?.code !== 'day-cap')
-    .filter(reason => !exclusionLine || reason?.code !== 'check-record')
-    .map(reason => typeof reason === 'string' ? reason : reasonText(reason)).filter(Boolean);
-  const stage = bodyChangeVisible && result.stageUp?.to
-    ? (result.stageUp.back ? GROWTH.stageBackCheer(result.stageUp.to) : GROWTH.stageUpCheer(result.stageUp.to)) : '';
-  return { gains, reasons, ...feedback,
-    notices: exclusionLine ? feedback.notices.filter(notice => notice.code !== 'check-record') : feedback.notices,
-    capMessage: feedback.hasCap ? '' : growthCapMessage(result.capped ?? {}),
-    distanceLine: run ? runDistanceLine(run) : null, exclusionLine: exclusionLine || null,
-    collectionLine: result.collection?.length ? collectionLine(result.collection) : null,
-    bondLine: result.bondUp ? `${josa(result.bondUp.name, '과/와')} 친해졌어요 · ${result.bondUp.to.label}` : null,
-    timeLine: run && Number.isFinite(run.durationSec) ? timeRewardLine({ durationSec: run.durationSec, sweat: result.sweat, gains: Object.fromEntries(Object.entries(result.gains ?? {}).filter(([stat]) => stats[stat])) }) : null,
-    stage, sweat: result.sweat ?? 0 };
 }
 
 export function latestRuns(store) {
@@ -1218,13 +1188,6 @@ function runRecord(run, stats, timing, distanceM, short) {
   return { metrics, pace };
 }
 
-function runDistanceLine(run, distanceM = run.distanceM) {
-  const comparison = describeDistance(distanceM);
-  const day = recordDay(run);
-  const today = !day || day === kstDay(new Date()) ? '오늘 ' : '';   // 지난 날 기록에 "오늘"을 쓰지 않는다(2026-12-11)
-  return comparison && `${today}${formatKm(distanceM).replace(/\.?0+$/, '')}km는 ${josa(comparison, '이에요/예요')}`;
-}
-
 function applyLocalRun(ctx, runId) {
   const runs = ctx.store.get('runs') ?? [];
   const run = runs.find(entry => entry.id === runId);
@@ -1369,6 +1332,14 @@ function otherRuns(runs, run, ctx) {
 
 const importNotices = new WeakMap();
 
+// 가입 뒤 기록이 아직 없을 때 달리기 탭 아래 한 줄: 가입 전 기록은 "내 기록"에서(2026-12-12)
+function pastRunsLine(ctx, runs) {
+  const past = runs.filter(isPastRun).length;
+  if (!past) return null;
+  return card(h('p', { class: 'j4-caption', 'data-past-runs': String(past) }, PAST_ON_RUN.line(past)),
+    button(PAST_ON_RUN.button, () => ctx.navigate('records'), 'sm'));
+}
+
 function runHeading(ctx) {
   return heading('달리기', actionIcon('back', '뒤로 가기', () => ctx.back ? ctx.back() : ctx.navigate('home')));
 }
@@ -1381,7 +1352,7 @@ function runScreen(ctx, signal, runs, run, prepared, isSampleRoute) {
 
   const top = runHeading(ctx);
   const start = importPanel(ctx, signal, openRun, Boolean(run));
-  if (!run) return h('div', { class: 'j4-page j4-stack' }, top, start);
+  if (!run) return h('div', { class: 'j4-page j4-stack' }, top, start, pastRunsLine(ctx, runs));
 
   const hasRoute = prepared.ok && prepared.totalM > 0;
   const settings = ctx.store.get('settings');
@@ -2769,7 +2740,8 @@ export function mount(container, ctx) {
     loadCss(import.meta.url, 'run.css');
     // 예전에 저장된 견본 기록 중 끝나는 시각이 미래인 것은 방금 끝난 것으로 바로잡는다(실제 기록은 그대로).
     const runs = latestRuns(ctx.store);
-    const run = runs.find(record => record.id === ctx.params?.runId) ?? runs[0];
+    // 첫 화면(2026-12-12): 가입 뒤 기록이 없으면 가입 전 기록(평소 수준 알아보기용)을 크게 열지 않는다. 그 기록은 "내 기록"에서 본다.
+    const run = runs.find(record => record.id === ctx.params?.runId) ?? runs.find(record => !isPastRun(record));
     function show(sampleRoute) {
       if (signal.aborted) return;
       const prepared = sampleRoute ?? prepareRoute(run?.route);

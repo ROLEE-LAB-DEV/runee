@@ -6,7 +6,9 @@ import { equippedBonuses } from './wardrobe.js';
 import { moneyFree } from '../core/release.js';
 import { josa } from '../copy/josa.js';
 import { look as LOOK } from '../copy/look.js';
-import { BADGE_BOARD, HOME_GROWTH, LOOK as BODY_LOOK } from '../copy/ko.js';
+import { BADGE_BOARD, GROWTH_MORE, HOME_GROWTH, LOOK as BODY_LOOK } from '../copy/ko.js';
+import { kstDay } from '../core/kst.js';
+import { isAppliedRun } from '../core/run-eligibility.js';
 import { ALL_REWARDS } from '../copy/rewards.js';
 import { reasonText } from '../copy/engine-text.js';
 import { competition as copy } from '../copy/competition.js';
@@ -17,6 +19,7 @@ import { packs as PACKS_COPY } from '../copy/packs.js';
 import { TESTER_EDITION } from '../core/tester-edition.js';
 
 const HISTORY_PAGE_SIZE = 20;
+const DAY_MS = 24 * 60 * 60 * 1000;
 export function mount(container, ctx) {
   const { store, engine, labels, ui } = ctx;
   const { h, badge, button, curveFigure, empty, emptyArt, icon, info, INFO, note, sheet, statBar, titleWithInfo } = ui;
@@ -32,6 +35,10 @@ export function mount(container, ctx) {
   const medalSection = h('div', { class: 'rn-stack-4' });
   const page = h('div', { class: 'rn-page rn-growth' }, overview, bodyDisplay, historySection, medalSection);
   container.replaceChildren(page);
+  // 첫 주 접기(2026-12-12): 첫 반영 전이거나 가입 7일째까지는 내 모습·다음 모습·능력치만 펼치고 나머지는 "더 보기" 안에(지우지 않는다)
+  const moreBody = h('div', { class: 'rn-stack-4 rn-growth__more-body' });
+  const more = h('details', { class: 'rn-card rn-growth__more', 'data-first-week': 'true' },
+    h('summary', { class: 'rn-item__title' }, GROWTH_MORE.summary, ' ', h('span', { class: 'rn-cap' }, GROWTH_MORE.hint)), moreBody);
 
   let heroController;
   let thumbnails = [];
@@ -39,6 +46,14 @@ export function mount(container, ctx) {
   let historyLimit = HISTORY_PAGE_SIZE;
 
   const heading = title => h('h2', { class: 'rn-h3' }, title);
+
+  function firstWeek(now = new Date()) {
+    const runs = store.get('runs') ?? [];
+    if (!runs.some(run => isAppliedRun(run) || run?.pending)) return true;   // 아직 반영한 기록이 없다
+    const joined = kstDay(store.get('profile')?.joinedAt ?? store.get('app')?.onboardedAt);
+    if (!joined) return false;
+    return (Date.parse(kstDay(now)) - Date.parse(joined)) / DAY_MS + 1 <= 7;   // 가입한 날이 1일째
+  }
   const zeroStats = Object.fromEntries(STAT_KEYS.map(key => [key, 0]));
 
   function readBody() {
@@ -142,7 +157,14 @@ export function mount(container, ctx) {
 
     const ladderView = ladderCard(body);
 
-    overview.replaceChildren(hero, comparisonSection, nextStep, ladderView, curveSection, statsSection);
+    if (firstWeek()) {
+      overview.replaceChildren(hero, nextStep, statsSection);
+      moreBody.replaceChildren(comparisonSection, ladderView, curveSection, bodyDisplay, historySection, medalSection);
+      page.replaceChildren(overview, more);
+    } else {
+      overview.replaceChildren(hero, comparisonSection, nextStep, ladderView, curveSection, statsSection);
+      page.replaceChildren(overview, bodyDisplay, historySection, medalSection);
+    }
     if (character) heroController = drawCharacter(art, character, 244);
   }
 

@@ -187,7 +187,7 @@ test('홈 물방울은 잔액을 읽을 수 있고 누르면 얻는 곳과 쓰�
 
 test('배지 보드는 다음 수집 보상만 펴고 받은 보상과 이후 보상을 접는다', t => {
   const container = h('main', {});
-  const state = { medals: { collection: { 3: true } } };
+  const state = { medals: { collection: { 3: true } }, profile: { joinedAt: '2026-10-01T00:00:00Z' }, runs: [{ id: 'old', startedAt: '2026-10-01T10:00:00Z', durationSec: 1800, distanceM: 5000, source: 'health', applied: true }] };   // 첫 주가 지난 사람(첫 주 접기 밖, 2026-12-12)
   const screen = mountGrowth(container, {
     store: storeOf(state), labels, ui, catalog,
     engine: {

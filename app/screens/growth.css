@@ -185,3 +185,7 @@
 .rn-growth__medal-row.is-locked .mm-img { filter: grayscale(1); opacity: .45; }
 .rn-growth__tiers { display: grid; gap: var(--sp-1); }
 .rn-growth__medal-row .rn-item__body > span { display: block; }
+
+/* 첫 주 접기(2026-12-12): 내 모습·다음 모습·능력치 말고는 "더 보기" 안에 */
+.rn-growth__more > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.rn-growth__more-body { margin-top: var(--sp-3); }

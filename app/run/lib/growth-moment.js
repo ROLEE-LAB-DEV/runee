@@ -1,5 +1,5 @@
 import { displayStats as fallbackStats } from '../../core/engine-lite.js';
-import { badge, button, card, h, icon, note } from '../../core/ui.js';
+import { badge, button, card, h, icon, loadCss, note } from '../../core/ui.js';
 import { assetUrl } from '../../character/asset-url.js';
 import { STATS, STAT_BAR_MAX } from '../../core/labels.js';
 import { GROWTH } from '../../copy/ko.js';
@@ -8,6 +8,23 @@ import { formatKm } from './geo.js';
 import { firstLookLine, lookCompare } from './look-compare.js';
 import { bodyNotice } from './body-notice.js';
 import { EVENTS } from '../../copy/inbox.js';
+import { met as goalMet, weekStats, TARGET_CHOICES } from '../../core/goals.js';
+
+/** 이 달리기(들)로 이번 주 목표를 채웠으면 한 줄(2026-12-12). 이미 채운 주이거나 목표가 없으면 null */
+export function goalMetLine(ctx, runIds = []) {
+  try {
+    const runs = ctx.store.get('runs') ?? [];
+    const status = ctx.goals?.status?.(runs);
+    if (!status?.target || !status.met || status.goals?.completedBeforeDelete?.includes(status.weekStart)) return null;
+    const ids = new Set(runIds.filter(Boolean));
+    if (!ids.size) return null;
+    const others = runs.filter(run => !ids.has(run?.id));
+    if (goalMet(status.target, weekStats(others, status.weekStart, ctx.store.get('settings')))) return null;   // 이 달리기 전부터 채운 주
+    const { type, n } = status.target;
+    const label = TARGET_CHOICES.find(choice => choice.type === type && choice.n === n)?.label ?? `주 ${n}${type === 'days' ? '회' : '분'}`;
+    return GROWTH.goalMet(label);
+  } catch { return null; }
+}
 
 /** 이 달리기로 채운 기록 행사 한 줄 + 선물함 단추(결과 화면 공통, 2026-12-11). 채운 것이 없으면 null */
 export function eventDoneNote(result, openInbox) {
@@ -103,16 +120,26 @@ export function growthMomentValues(engine, body, gains) {
 }
 
 // petCard: false면 결과 안의 "친구가 기다려요" 카드를 빼요(닫자마자 만남 창이 바로 열릴 때 두 번 보이지 않게, 2026-12-11)
-export function showGrowthMoment({ ctx, result, summary, runId, distanceM, signal, returnFocus, onClose, petCard = true }) {
+// 2026-12-12 결과 화면 하나로: 홈의 "성장에 반영하기"도 이 장면을 쓴다.
+//   runIds: 이번에 반영한 기록들(이번 주 목표 한 줄 판정), restText: 쉬고 돌아온 한 줄(홈이 반영 전에 잰 값),
+//   batch: 기록 여럿을 한꺼번에 반영한 홈의 한 장 요약 { count, lines } — 같은 틀에 "달린 기록 N개" 제목과 요약 줄.
+// 줄 순서(본기지 12-12): 축하(거리·모습 변화·능력치) → 이번 주 목표·행사 같은 한 줄 소식 → 펫 만남 → 첫 2주 알림 같은 조용한 줄 → 단추
+export function showGrowthMoment({ ctx, result, summary, runId, runIds, distanceM, signal, returnFocus, onClose, petCard = true, restText = null, batch = null }) {
+  try { loadCss(import.meta.url, '../run.css'); } catch { /* 스타일을 못 붙여도 장면은 연다 */ }   // 홈에서 열 때도 같은 모양(2026-12-12)
   const stats = ctx.labels?.STATS ?? STATS;
   const max = ctx.labels?.STAT_BAR_MAX ?? STAT_BAR_MAX;
   const bodyChangeVisible = ctx.store.get('settings')?.bodyChangeVisible !== false;
   const lookChanges = bodyChangeVisible && !ctx.store.get('appearance')?.lockStage;
   const baselineOnly = summary.baselineOnly || result.capped?.past;
-  const { stage, biggest, title } = growthMoment(result, {
+  const moment = growthMoment(result, {
     stats, stages: ctx.labels?.STAGES, bodyChangeVisible: lookChanges, distanceM,
-    firstRecord: !baselineOnly && summary.notices.some(({ code }) => code === 'first-record'),
+    firstRecord: !baselineOnly && (summary.notices ?? []).some(({ code }) => code === 'first-record'),
   });
+  const { stage, biggest } = moment;
+  const title = batch && !stage ? GROWTH.batchTitle(batch.count) : moment.title;
+  // 한 줄 소식(이번 주 목표·행사·수집·친해짐·기록 기념·쉬고 돌아온 몫·선물 다 받은 주)
+  const goalLine = baselineOnly ? null : goalMetLine(ctx, runIds ?? [runId]);
+  const itemNames = (result.newItems ?? []).map(id => ctx.catalog?.itemById?.(id)?.name).filter(Boolean);
   if (!baselineOnly) ctx.ui?.sound?.(result.ladder?.leagueUp ? 'promotion' : stage ? 'stage' : 'growth', ctx.store.get('settings'));
   const values = baselineOnly ? null : growthMomentValues(ctx.engine, ctx.store.get('body'), result.gains);
   // 몸 모습 비교(2026-12-09): 보이는 단계가 오르면 "처음 ↔ 지금"(첫 2단계는 크게, 그 뒤는 짧게). 고정·끄기를 쓰면 없다.
@@ -140,7 +167,7 @@ export function showGrowthMoment({ ctx, result, summary, runId, distanceM, signa
   });
   const reward = badge([icon('sweat'), `땀방울 +${summary.sweat}`], 'accent');
   const reasons = (summary.reasons ?? []).map(reason => /[.!?…]$/.test(reason) ? reason : reason + '.').join(' ');
-  const sequence = createGrowthSequence(baselineOnly ? [] : summary.notices);
+  const sequence = createGrowthSequence(baselineOnly ? [] : summary.notices ?? []);
   let leave;
   const cleanup = () => {
     dialog.remove();
@@ -149,7 +176,7 @@ export function showGrowthMoment({ ctx, result, summary, runId, distanceM, signa
   };
   function close() {
     cleanup();
-    if (!signal.aborted) { returnFocus.focus(); onClose?.(); }
+    if (!signal.aborted) { returnFocus?.focus?.(); onClose?.(); }
   }
   function go(route, params) {
     cleanup();
@@ -174,14 +201,22 @@ export function showGrowthMoment({ ctx, result, summary, runId, distanceM, signa
       dialog.querySelector('h1').focus();
       return;
     }
+    const news = [
+      goalLine && h('p', { class: 'j4-caption', 'data-goal-met': 'true' }, goalLine),
+      eventDoneNote(result, () => go('inbox')),
+      summary.collectionLine && h('p', { class: 'j4-caption', 'data-collection': 'true' }, summary.collectionLine),
+      summary.bondLine && h('p', { class: 'j4-caption', 'data-bond': 'true' }, '♥ ' + summary.bondLine),
+      result.newItems?.length && h('p', { class: 'j4-caption', 'data-new-items': 'true' }, GROWTH.newItems(itemNames)),
+      restText && h('p', { class: 'j4-caption', 'data-rest': 'true' }, restText),
+      result.sweatFull && !summary.hasCap && h('p', { class: 'j4-caption' }, GROWTH.sweatFull),
+      result.giftWeekFull && ctx.giftCopy?.TEXT?.weekFull && h('p', { class: 'j4-caption' }, ctx.giftCopy.TEXT.weekFull),
+    ].filter(Boolean);
     dialog.replaceChildren(h('div', { class: 'j4-moment-inner' },
       h('h1', { class: 'rn-h1', id: 'j4-moment-title', tabindex: '-1' }, title),
+      ...(batch?.lines ?? []).filter(Boolean).map(line => h('p', { class: 'j4-caption', 'data-batch': 'true' }, line)),
       biggest && h('p', { class: 'j4-caption' }, GROWTH.biggestGain(biggest.label, biggest.value)),
       summary.distanceLine && h('p', { class: 'j4-caption' }, summary.distanceLine),
       summary.timeLine && h('p', { class: 'j4-caption', 'data-time-reward': 'true' }, summary.timeLine),
-      summary.collectionLine && h('p', { class: 'j4-caption', 'data-collection': 'true' }, summary.collectionLine),
-      summary.bondLine && h('p', { class: 'j4-caption', 'data-bond': 'true' }, '♥ ' + summary.bondLine),
-      growthBatteryLine(summary, sequence.quiet),
       summary.activityLine && h('p', { class: 'j4-caption' }, summary.activityLine),
       laterLine,
       newLookLine,
@@ -192,11 +227,13 @@ export function showGrowthMoment({ ctx, result, summary, runId, distanceM, signa
         summary.capMessage && note(summary.capMessage),
         summary.exclusionLine && h('p', { class: 'j4-caption' }, summary.exclusionLine),
         h('div', { class: 'j4-moment-reward rn-anim-pop' }, reward),
-        quiet, !sequence.prominent.length && summary.capSaved && h('p', { class: 'j4-caption' }, summary.capSaved)),
-      eventDoneNote(result, () => go('inbox')),
+        growthBatteryLine(summary, sequence.quiet),
+        !sequence.prominent.length && summary.capSaved && h('p', { class: 'j4-caption' }, summary.capSaved)),
+      news.length ? h('div', { class: 'j4-stack', 'data-news': 'true' }, news) : null,
       petCard ? ctx.pets?.card?.({ compact: true }) : null,
+      quiet,
       h('div', { class: 'j4-moment-actions' },
-        button([icon('camera'), '인증으로 남기기'], () => go('share', { runId }), 'primary lg block'),
+        runId ? button([icon('camera'), '인증으로 남기기'], () => go('share', { runId }), 'primary lg block') : null,
         button('성장 화면으로', () => go('growth')),
         button('닫기', close))));
     dialog.querySelector('h1').focus();

@@ -79,7 +79,7 @@ test('배지 보드는 다음 수집 보상만 펼쳐 두고 받은 보상과 �
   for (const [count, next, hidden] of [[0, 3, [6, 10]], [3, 6, [3, 10]], [6, 10, [3, 6]], [10, null, [3, 6, 10]]]) {
     const earned = Object.fromEntries(Array.from({ length: count }, (_, i) => [`badge-${i}`, { at: '2026-12-01' }]));
     const collection = Object.fromEntries(BADGE_COLLECTION.filter(tier => tier.count <= count).map(tier => [tier.count, true]));
-    const store = stateStore({ badges: { earned }, medals: { collection } });
+    const store = stateStore({ badges: { earned }, medals: { collection }, profile: { joinedAt: '2026-10-01T00:00:00Z' }, runs: [{ id: 'old', startedAt: '2026-10-01T10:00:00Z', durationSec: 1800, distanceM: 5000, source: 'health', applied: true }] });   // 첫 주가 지난 사람(첫 주 접기 밖, 2026-12-12)
     const engine = {
       BADGE_COLLECTION, badgeCollection, stageProgress: () => ({ stage: 1, next: null }),
       displayStats: () => ({}), gearBonus: () => ({}),

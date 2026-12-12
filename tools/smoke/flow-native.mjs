@@ -184,27 +184,34 @@ export async function flowNative(page, url, step, options = {}) {
       // 가져온 기록이 여러 개면 홈 단추는 "달린 기록 N개 성장에 반영하기" 하나이고 창도 한 번만 떠야 한다(한 장 요약)
       const waitingCount = await page.eval("(window.runee.store.get('runs') ?? []).filter(r => !r.applied && !r.past && !r.pending).length");
       const batchLabel = await page.eval(`[...document.querySelectorAll('#screen button')].map(b => b.textContent.trim()).find(t => /^달린 기록 \\d+개 성장에 반영하기$/.test(t)) ?? null`);
+      // 2026-12-12 결과 화면 하나로: 홈의 반영 결과도 달리기 탭과 같은 결과 장면(<dialog class="j4-moment">)
+      const RESULT = 'dialog.j4-moment[open], #device .rn-sheet';
+      const resultOpen = `Boolean(document.querySelector(${JSON.stringify(RESULT)}))`;
+      const closeResult = async () => {
+        const closed = await page.eval(`(() => { const b = [...document.querySelectorAll('dialog.j4-moment[open] .j4-moment-actions button')].find(x => x.textContent.trim() === '닫기'); if (b) b.click(); return Boolean(b); })()`);
+        if (!closed) await escape();
+      };
       let applied = 0;
       if (batchLabel) {
         await page.eval(`(${findControl})(${JSON.stringify(batchLabel)}, '#screen', true)`);
-        await wait(`Boolean(document.querySelector('#device .rn-sheet'))`, '한 장 요약 창');
+        await wait(`Boolean(document.querySelector(${JSON.stringify(RESULT)}))`, '한 장 요약 창');
         applied = waitingCount;
-        note(`성장 요약 한 장(${batchLabel}): ${await page.eval("document.querySelector('#device .rn-sheet')?.textContent.replace(/\\s+/g, ' ').trim().slice(0, 300)")}`);
-        await escape();
-        await wait(`!${sheetOpen}`, '한 장 요약 창 닫기');
+        note(`성장 요약 한 장(${batchLabel}): ${await page.eval(`document.querySelector(${JSON.stringify(RESULT)})?.textContent.replace(/\\s+/g, ' ').trim().slice(0, 300)`)}`);
+        await closeResult();
+        await wait(`!${resultOpen}`, '한 장 요약 창 닫기');
         await new Promise(r => setTimeout(r, 400));
         if (await page.eval(`(${findControl})('성장에 반영하기', '#screen', false)`)) throw new Error('한 장 요약 뒤에도 기록마다 ‘성장에 반영하기’ 창이 또 떠요.');
       } else {
         for (let i = 0; i < 12; i++) {
           if (!await page.eval(`(${findControl})('성장에 반영하기', '#screen', true)`)) break;
-          await wait(`Boolean(document.querySelector('#device .rn-sheet'))`, '성장 연출 창');
+          await wait(`Boolean(document.querySelector(${JSON.stringify(RESULT)}))`, '성장 연출 창');
           applied++;
           if (applied === 1) {
-            const text = await page.eval("document.querySelector('#device .rn-sheet')?.textContent.replace(/\s+/g, ' ').trim().slice(0, 200)");
+            const text = await page.eval(`document.querySelector(${JSON.stringify(RESULT)})?.textContent.replace(/\\s+/g, ' ').trim().slice(0, 200)`);
             note(`성장 연출 첫 창: ${text}`);
           }
-          await escape();
-          await wait(`!${sheetOpen}`, '성장 연출 창 닫기');
+          await closeResult();
+          await wait(`!${resultOpen}`, '성장 연출 창 닫기');
           await page.eval('void 0');
           await new Promise(r => setTimeout(r, 400));
         }

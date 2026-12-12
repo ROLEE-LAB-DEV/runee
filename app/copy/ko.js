@@ -50,6 +50,24 @@ export const GROWTH = {
     if (before !== after) return `성장 여유 ${before}% → ${after}%`;
     return after === 100 ? '성장 여유 100% · 아직 넉넉해요' : `성장 여유 ${after}%`;
   },
+  /** 이 달리기로 이번 주 목표를 채운 때 결과 장면의 한 줄(2026-12-12). 보상·기한 말 없이 채운 것만 */
+  goalMet: label => `이번 주 목표 ${josa(label, '을/를')} 채웠어요.`,
+  /** 홈에서 기록 여럿을 한꺼번에 반영한 결과 장면의 제목(2026-12-12) */
+  batchTitle: n => `달린 기록 ${n}개, 잘 달렸어요`,
+  sweatFull: '땀방울이 가득 찼어요. 쓰면 다시 모여요.',
+  newItems: names => `기록 기념을 받았어요${names.length ? ` · ${names.join(', ')}` : ''}`,
+};
+
+/** 캐릭터 탭 첫 주 접기(2026-12-12): 내 모습·다음 모습·능력치 말고는 "더 보기" 안에 */
+export const GROWTH_MORE = {
+  summary: '더 보기',
+  hint: '내 리그·성장 곡선·내 모습 고정·지난 변화·배지·메달',
+};
+
+/** 달리기 탭 첫 화면(2026-12-12): 가입 뒤 기록이 없으면 가입 전 기록을 크게 열지 않고 한 줄만 */
+export const PAST_ON_RUN = {
+  line: n => `가입 전 기록 ${n}개는 평소 달리기 수준을 알아보는 데만 썼어요.`,
+  button: '내 기록에서 보기',
 };
 
 export const BADGE_BOARD = {
