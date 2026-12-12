@@ -1,5 +1,5 @@
 import { leagueLabel } from '../core/labels.js';
-import { battleField, courseFor, DAILY_LIMIT, dayOf, forecastFor, officialCount, playerData, reconcileBattleRewards,
+import { battleField, battleSweatState, courseFor, DAILY_LIMIT, dayOf, forecastFor, officialCount, playerData, reconcileBattleRewards,
   recentTips, recordBattle, resultComparison, rewardHistory, rivalTrend, seedOf, takePromotion } from './lib/data.js';
 import { competition as copy } from '../copy/competition.js';
 import { GROWTH } from '../copy/ko.js';
@@ -109,7 +109,8 @@ export function mount(container, ctx) {
     const seed = slot.official ? seedOf(slot.day, slot.count + 1, me.id)
       : seedOf(slot.day, at, me.id, ++practiceNumber);
     const field = battleField(engine, { me, cell, course, seed, official: slot.official, store });
-    return { ...slot, me, look, realStage, bonus, cell, peakCell, seed, ...field, retry: false };
+    const sweat = battleSweatState(ctx, at, me.id);
+    return { ...slot, me, look, realStage, bonus, cell, peakCell, seed, ...field, sweat, retry: false };
   }
 
   // 경기 전 예상(2026-12-12): 이번 상대 일곱 명과 작전마다 미리 달려 본 순위 분포. 출전 화면에서 작전 하나씩 나눠 세고,
@@ -146,6 +147,14 @@ export function mount(container, ctx) {
         : copy.standing(draft.standing);
     };
     setTimeout(tick, 0);
+  }
+
+  // 출전 화면의 대결 땀방울 한 줄. 쉰 주에는 벌처럼 보이지 않게 "달리면 다시 모여요"만 말한다(원칙 9-1)
+  function sweatLine(state) {
+    if (!state) return copy.weekSweatFresh;
+    if (!state.ranRecently) return copy.weekSweatRest;
+    if (state.left <= 0) return copy.weekSweatDone;
+    return state.left === state.perWeek ? copy.weekSweatFresh : copy.weekSweatLeft(state.left);
   }
 
   function modeLabel() {
@@ -233,6 +242,7 @@ export function mount(container, ctx) {
         promotion.from ? leagueLabel(promotion.from) + ' → ' + leagueLabel(promotion.to) : leagueLabel(promotion.league)) : null,
       el('p', { className: 'rn-card rn-card--tinted rn-card--tight rg-rule' },
         el('strong', {}, '달리기로 올린 능력치 + 장착한 장비'), '로 겨뤄요(장비 효과 최대 +' + points(engine.GEAR_CAP.total) + ')'),
+      official ? el('p', { className: 'rn-cap rg-week-sweat' }, sweatLine(draft.sweat)) : null,
       el('section', { className: 'rn-card rg-hero' },
         el('div', { className: 'rg-hero-top' }, el('div', {}, el('p', { className: 'rn-eyebrow' }, '내 캐릭터'),
           title(me.name), el('p', { className: 'rn-sub' }, runnerTypeName(ctx, me.stats)),
@@ -313,9 +323,13 @@ export function mount(container, ctx) {
           } catch (error) {
             console.warn('[runee] 대결 결과 비교 오류', error);
           }
+          // 대결 땀방울은 출발하는 순간의 판정으로 다시 센다(출전 화면을 오래 열어 둔 사이에 주가 바뀌어도 맞게)
+          const sweat = battleSweatState(ctx, at, draft.me.id);
+          draft.sweat = sweat;
           const rewards = engine.battleReward({
             result, meId: draft.me.id, todayCount: draft.retry ? DAILY_LIMIT : slot.count,
             history: rewardHistory(history, draft.me.id, engine.COURSES),
+            weekPaid: sweat.weekPaid, ranRecently: sweat.ranRecently,
           });
           const newTitle = recordBattle({ store, engine, draft, result, rewards, history, at, contestId,
             strategy: selected, todayCount: slot.count });

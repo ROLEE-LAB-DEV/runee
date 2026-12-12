@@ -21,6 +21,7 @@ import { isAppliedRun, isRecordedRun, isSampleRun, isWaitingRun } from '../core/
 import { PET_REPICK } from '../copy/run-8.js';
 import { competition as COMPETITION } from '../copy/competition.js';
 import { HOME_SWEAT } from '../copy/rewards.js';
+import { ECONOMY } from '../copy/economy.js';
 
 const AVATAR_SIZE = 260;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -77,6 +78,7 @@ export function mount(container, ctx) {
   let closeSheet;
   let sheetObserver;
   let noticeTimer;
+  let bagTidyShown = false;
   let vibrationTimers = [];
   let mounted = true;
   let queued = false;
@@ -250,6 +252,15 @@ export function mount(container, ctx) {
     }, 'ghost icon');
     dismiss.setAttribute('aria-label', '홈 알림 닫기');
     return loadNotice(h, item, dismiss);
+  }
+
+  // 업데이트 뒤 한 번: 겹친 선물 장비를 정리했다는 알림(core/migrate.js 4판, 2026-12-12). 닫거나 홈을 떠나면 다시 꺼내지 않는다
+  function bagTidyCard() {
+    const tidy = store.get('app')?.bagTidy;
+    if (!tidy?.count || store.get('app')?.bagTidySeen) return null;
+    bagTidyShown = true;
+    const close = button(ECONOMY.bagTidyClose, () => store.set('app', { ...store.get('app'), bagTidySeen: new Date().toISOString() }), 'ghost');
+    return loadNotice(h, { level: 1, text: ECONOMY.bagTidied(tidy.count, tidy.sweat) }, close);
   }
 
   function batteryCells(step, flash = false) {
@@ -510,6 +521,7 @@ export function mount(container, ctx) {
       beforeFirst ? null : league,
       weekCard(week, runs, store.get('app')?.onboardedAt, recommended.destination !== 'goals'),
       noticeCard(now),
+      bagTidyCard(),
       pendingCount > 0 ? h('section', { class: 'rn-card rn-between home-pending' },
         h('strong', {}, `성장에 반영하지 못한 기록 ${pendingCount}개`),
         button('다시 시도', retryPending, 'ghost')) : null,
@@ -563,6 +575,7 @@ export function mount(container, ctx) {
   return {
     unmount() {
       mounted = false;
+      if (bagTidyShown && !store.get('app')?.bagTidySeen) store.set('app', { ...store.get('app'), bagTidySeen: new Date().toISOString() });
       clearTimeout(noticeTimer);
       vibrationTimers.forEach(clearTimeout);
       unsubscribe.forEach(stop => stop());

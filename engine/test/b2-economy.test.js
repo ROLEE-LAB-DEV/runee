@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { battle, battleReward, COURSES, expectedTime, gearBonus, gearTimeDelta,
+import { BATTLE_SWEAT, battle, battleReward, COURSES, expectedTime, gearBonus, gearTimeDelta,
   makeOpponents, STAT_KEYS, VERSION } from '../index.js';
 import { reconcileBattleRewards, recordBattle } from '../../app/game/lib/data.js';
 
@@ -10,22 +10,45 @@ const shoes = { id: 'shoes-1', slot: 'shoes', bonus: { tempo: 0.5 } };
 const player = { id: 'me', name: '내 러너', stats, strategy: 'even', gear: [shoes], isMe: true };
 const rival = { id: 'rival', name: '상대', stats, strategy: 'even' };
 
-test('B2 pays each official placing, the third-battle bonus and zero for practice', () => {
+// 2026-12-12 경제 정리 1차: 순위 차등·셋째 판 보너스를 없애고 그 주 첫 공식 세 판에 5씩(주 15), 최근 7일 달린 날이 있을 때만
+test('대결 땀방울: 순위와 상관없이 그 주 첫 공식 세 판에 5씩, 넷째 판부터 0, 연습은 0', () => {
   assert.equal(VERSION, 'runee-engine/3.1');
-  const expected = [10, 8, 6, 4, 4, 4, 4, 4, 4];
-  const result = { course, places: expected.map((_, i) => ({ id: String(i), rank: i + 1 })) };
-  expected.forEach((points, i) => {
-    for (const todayCount of [0, 1, 2, 3]) {
-      const place = todayCount >= 3 ? 0 : points;
-      const threeBattles = todayCount === 2 ? 3 : 0;
-      const reward = battleReward({ result, meId: String(i), todayCount });
-      assert.equal(reward.sweat, place + threeBattles);
-      assert.equal(reward.official, todayCount < 3);
-      assert.deepEqual(reward.items, []);
-      assert.deepEqual(reward.bonus, threeBattles ? { threeBattles } : {});
-      assert.deepEqual(reward.breakdown, { place, threeBattles });
+  assert.deepEqual(BATTLE_SWEAT, { perBattle: 5, perWeek: 3 });
+  const result = { course, places: Array.from({ length: 8 }, (_, i) => ({ id: String(i), rank: i + 1 })) };
+  for (let i = 0; i < 8; i++) {
+    for (const weekPaid of [0, 1, 2, 3, 7]) {
+      for (const todayCount of [0, 1, 2, 3]) {
+        const reward = battleReward({ result, meId: String(i), todayCount, weekPaid, ranRecently: true });
+        const official = todayCount < 3;
+        assert.equal(reward.official, official);
+        assert.equal(reward.sweat, official && weekPaid < 3 ? 5 : 0);
+        assert.deepEqual(reward.items, []);
+        assert.deepEqual(reward.bonus, {});
+        assert.deepEqual(reward.breakdown, { weekly: reward.sweat });
+        assert.equal(reward.sweatNote, !official ? null : weekPaid < 3 ? 'paid' : 'week-done');
+        assert.equal(reward.weekPaid, weekPaid + (reward.sweat ? 1 : 0));
+      }
     }
-  });
+  }
+});
+
+test('대결 땀방울: 최근 7일 안에 달린 날이 없으면 공식 판은 그대로 열리고 칭호·기념도 주지만 땀방울만 0', () => {
+  const result = { course, places: [{ id: player.id, rank: 1 }, { id: rival.id, rank: 2 }] };
+  const rested = battleReward({ result, meId: player.id, todayCount: 0, weekPaid: 0, ranRecently: false });
+  assert.equal(rested.official, true);
+  assert.equal(rested.sweat, 0);
+  assert.equal(rested.sweatNote, 'rest');
+  assert.equal(rested.title, '첫 우승');
+  assert.equal(rested.keepsake.id, 'medal-win');
+  assert.throws(() => battleReward({ result, meId: player.id, todayCount: 0, weekPaid: -1 }), RangeError);
+  assert.throws(() => battleReward({ result, meId: player.id, todayCount: 0, ranRecently: 'yes' }), RangeError);
+  // 주 2회 러너가 한 주에 공식 대결을 몇 판 하든 대결 땀방울은 15를 넘지 않는다
+  let paid = 0, total = 0;
+  for (let n = 0; n < 9; n++) {
+    const reward = battleReward({ result, meId: player.id, todayCount: n % 3, weekPaid: paid, ranRecently: true });
+    paid = reward.weekPaid; total += reward.sweat;
+  }
+  assert.equal(total, 15);
 });
 
 test('B2 commemorative medals accompany the original milestone titles', () => {

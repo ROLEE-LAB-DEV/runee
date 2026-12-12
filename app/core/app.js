@@ -315,7 +315,10 @@ function applyRunDraft(store, engine, runId) {
   const built = builtStageWithFloor(engine, result.body, ch);         // 쌓은 단계(기념품 기준, 쉬어도 그대로)
   if (ch) { ch.stage = after; store.set('character', ch); }
   const appliedAt = events.appliedStamp(store);   // 행사 판정의 반영 시각(A16 2-4): 서버 시각 기준이라 폰 시계를 뒤로 돌려도 작아지지 않는다
-  store.set('runs', runs.map(r => { if (r.id !== runId) return r; const { pending, ...rest } = r; return { ...rest, applied: true, appliedAt: rest.appliedAt ?? appliedAt }; }));
+  // 그날 낀 장비(신발·의류·액세서리)를 기록에 적어 둔다(2026-12-12 경제 정리 1차, 나중의 "함께 달린 신발" 바탕. 화면은 아직 없다)
+  const equipped = ch?.equipped ?? {};
+  const gearWorn = Object.fromEntries(['shoes', 'top', 'accessory'].map(slot => [slot, equipped[slot] ?? null]));
+  store.set('runs', runs.map(r => { if (r.id !== runId) return r; const { pending, ...rest } = r; return { ...rest, applied: true, appliedAt: rest.appliedAt ?? appliedAt, gearWorn: rest.gearWorn ?? gearWorn }; }));
   const hist = store.get('history', []);
   const wallet = walletLib.make(store);
   const runIds = [runId, ...(run.mergedFrom ?? []).map(record => record.id)];
@@ -323,7 +326,7 @@ function applyRunDraft(store, engine, runId) {
   const alreadyRewarded = wallet.hasRunReward(runIds);
   if (inHistory && !alreadyRewarded) wallet.rememberRunRewards([runId]);
   const sweat = run.source === 'manual' || inHistory || alreadyRewarded ? 0 : (Number.isFinite(result.rewards?.sweat) ? result.rewards.sweat : 0);
-  const gained = sweat ? wallet.earnRun(sweat, runId) : 0; // 상한 1,500(SWEAT_CAP): 넘는 양은 쌓이지 않는다
+  const gained = sweat ? wallet.earnRun(sweat, runId) : 0; // 보유 상한 없음(2026-12-12). 안전선 SWEAT_SAFETY에서만 줄어든다
   const bondBefore = petBondOf(store, engine);
   petLib.addTogether(store, run, sweat, engine);
   const bondUp = bondChange(bondBefore, petBondOf(store, engine));

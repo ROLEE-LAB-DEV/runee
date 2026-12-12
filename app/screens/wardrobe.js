@@ -21,6 +21,12 @@ import { noteOutfitChange, noteSetTap } from '../core/trial-stats.js';
 import { ensurePacks } from './pack-download.js';
 import { bagGroups, isFresh } from '../core/bag-group.js';
 import { packs as PACK_TEXT } from '../copy/packs.js';
+import { ECONOMY } from '../copy/economy.js';
+/** 지금 낀 조합(current)을 후보 조합(next)으로 바꿨을 때 강변 5km 예상이 몇 초 달라지는가(음수 = 빨라짐). 맨몸 대비가 아니다 */
+export function swapSeconds(engine, stats, current, next, course = 'river-5k') {
+  return engine.gearTimeDelta(stats, next, course).seconds - engine.gearTimeDelta(stats, current, course).seconds;
+}
+
 export function mount(container, ctx0) {
   let ctx = ctx0;
   const { store, ui, labels, engine, character: characterModule } = ctx0;
@@ -149,15 +155,19 @@ export function mount(container, ctx0) {
     ];
   }
 
-  function timeEstimate(item, gear, selected) {
+  // current: 지금 낀 조합. 끼지 않은 후보는 "지금 조합에서 이 칸만 바꿨을 때"의 차이를 보인다(2026-12-12 경제 정리 1차.
+  // 예전에는 맨몸 대비 전체 장비 효과를 보여 실제로 바꿔 끼는 효과를 부풀렸다)
+  function timeEstimate(item, gear, selected, current = null) {
     const body = store.get('body');
     if (!body || item.keepsake || typeof engine.gearTimeDelta !== 'function') return null;
-    const { seconds, perItem } = engine.gearTimeDelta(engine.displayStats(body), gear, 'river-5k');
-    const delta = selected ? -(perItem.find(entry => entry.id === item.id)?.seconds ?? 0) : seconds;
+    const stats = engine.displayStats(body);
+    const delta = selected ? -(engine.gearTimeDelta(stats, gear, 'river-5k').perItem.find(entry => entry.id === item.id)?.seconds ?? 0)
+      : swapSeconds(engine, stats, current ?? [], gear);
     const rounded = Number(delta.toFixed(1));
     const sign = rounded < 0 ? '−' : rounded > 0 ? '+' : '';
     const time = sign + Math.abs(rounded).toFixed(1) + '초';
-    return (selected ? (item.badge ? LOOK.badgeEffect : LOOK.gearEffect) : LOOK.ifWorn) + time;
+    const swapping = !selected && current?.some(entry => entry?.slot === item.slot);
+    return (selected ? (item.badge ? LOOK.badgeEffect : LOOK.gearEffect) : swapping ? ECONOMY.ifSwapped : LOOK.ifWorn) + time;
   }
 
   function cutNote(gear) {
@@ -185,7 +195,7 @@ export function mount(container, ctx0) {
   function lockedRow(item, gear) {
     const isOutfit = item.slot === 'outfit' && ctx.catalog.acquireOf(item).kind === 'shop';
     const progress = item.unlock ? ctx.milestones.progress(store, item) : null;
-    const estimate = gear ? timeEstimate(item, gearForItem(item, gear, false), false) : null;
+    const estimate = gear ? timeEstimate(item, gearForItem(item, gear, false), false, gear) : null;
     const entry = itemRow(item, {
       description: isOutfit ? '아직 없어요 · 상점에서 살 수 있어요' : `아직 없어요 · 받는 법: ${item.how || LOOK.shape.earn}`,
       onclick: isOutfit ? () => ctx.navigate('shop') : null,
@@ -365,8 +375,9 @@ export function mount(container, ctx0) {
 
   function openDetail(item, fromSlot) {
     const selected = equipped(item.slot) === item.id;
-    const gear = gearForItem(item, equippedBonuses(ctx.ownedItems(), store.get('character')), selected);
-    const estimate = timeEstimate(item, gear, selected);
+    const current = equippedBonuses(ctx.ownedItems(), store.get('character'));
+    const gear = gearForItem(item, current, selected);
+    const estimate = timeEstimate(item, gear, selected, current);
     const got = item.got && Number.isFinite(Date.parse(item.got)) ? labels.dateKo(item.got) : '날짜 정보 없음';
     openSheet({
       title: item.name,
@@ -392,7 +403,7 @@ export function mount(container, ctx0) {
 
   function equipmentRow(item, equippedGear, fromSlot = false) {
     const selected = equipped(item.slot) === item.id;
-    const estimate = timeEstimate(item, gearForItem(item, equippedGear, selected), selected);
+    const estimate = timeEstimate(item, gearForItem(item, equippedGear, selected), selected, equippedGear);
     return itemRow(item, {
       description: bonusSummary(item),
       extra: estimate ? h('span', { class: 'rn-item__sub' }, estimate) : null,

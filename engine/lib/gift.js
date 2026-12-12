@@ -6,7 +6,8 @@ import { seededRandom } from './rng.js';
 
 const freeze = Object.freeze;
 export const GIFT = freeze({
-  version: 'gift-1',
+  // gift-2(2026-12-12 경제 정리 1차): 칸 확률을 40/40/20으로, 품질 덤을 절반으로(운 ±0.3% 대결에서 다시 잼, sim/a4/s21-gear-luck.mjs)
+  version: 'gift-2',
   dailyPerWeek: 3,
   daily: freeze({ gear: 0.35, look: 0.45, sweat: 0.20 }),
   sweat: freeze([5, 15]),
@@ -15,8 +16,11 @@ export const GIFT = freeze({
   // 배지 수집 선물의 열쇠. 첫 단계는 주간 선물과 같은 확률, 그 뒤는 특선과 희귀 겉모습이 정해져 있다.
   collection: freeze({ 'badges-3': false, 'badges-6': true, 'badges-10': true }),
   // 품질의 덤. 어떤 특선도 같은 칸의 다음 등급 일반을 넘지 않게 잡았다(액세서리는 등급 사이가 0.05라 덤이 작다).
-  qualityBonus: freeze({ shoes: freeze({ plain: 0, fine: 0.03, select: 0.06 }), top: freeze({ plain: 0, fine: 0.03, select: 0.06 }),
-    accessory: freeze({ plain: 0, fine: 0.02, select: 0.04 }) }),
+  // 2026-12-12: 운의 폭을 ±0.3%로 줄인 대결에서 일반~특선 1위 확률 차가 평균 0.77%p(기준 0.5%p)라 절반으로 줄였다(옛 +0.03/+0.06, 액세서리 +0.02/+0.04).
+  qualityBonus: freeze({ shoes: freeze({ plain: 0, fine: 0.02, select: 0.04 }), top: freeze({ plain: 0, fine: 0.02, select: 0.04 }),
+    accessory: freeze({ plain: 0, fine: 0.01, select: 0.02 }) }),
+  // 장비가 나올 때 칸의 확률. 액세서리는 종류가 하나(심폐력)뿐이라 같은 장비가 쌓이지 않게 덜 나온다(옛: 셋이 1/3씩).
+  slot: freeze({ shoes: 0.4, top: 0.4, accessory: 0.2 }),
   look: freeze({ basic: 0.8, rare: 0.2 }),
   // 보장: 장비가 다섯 번 이어서 안 나오면 여섯째는 장비 / 장비 열 개 안에 특선이 없으면 다음은 특선 / 겉모습 기본이 세 번 이어지면 다음은 희귀
   pity: freeze({ gear: 5, select: 10, rare: 3 }),
@@ -63,7 +67,7 @@ export function giftOdds(kind, pity, key) {
   const category = weekly ? { gear: 1, look: 1, sweat: 0 } : p.noGear >= GIFT.pity.gear ? { gear: 1, look: 0, sweat: 0 } : { ...GIFT.daily };
   const quality = fixed || p.noSelect >= GIFT.pity.select ? { plain: 0, fine: 0, select: 1 } : { ...(weekly ? GIFT.weeklyQuality : GIFT.quality) };
   const look = fixed || p.basicLooks >= GIFT.pity.rare ? { basic: 0, rare: 1 } : { ...GIFT.look };
-  return { category, quality, look,
+  return { category, quality, look, slot: { ...GIFT.slot },
     left: { gear: Math.max(0, GIFT.pity.gear - p.noGear), select: Math.max(0, GIFT.pity.select - p.noSelect), rare: Math.max(0, GIFT.pity.rare - p.basicLooks) } };
 }
 
@@ -102,7 +106,7 @@ export function rollGift(input) {
   const rolls = { category: random(), slot: random(), variant: random(), quality: random(), look: random(), sweat: random() };
 
   const gear = () => {
-    const slot = SLOTS[Math.floor(rolls.slot * SLOTS.length)];
+    const slot = /** @type {'shoes' | 'top' | 'accessory'} */ (pick(GIFT.slot, rolls.slot));
     const kinds = GIFT.variants[slot];
     const stat = kinds[Math.floor(rolls.variant * kinds.length)];
     const quality = pick(odds.quality, rolls.quality);

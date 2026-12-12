@@ -1,6 +1,7 @@
 // 대결 출전·작전·결과 화면을 견본 자료로 찍는다(2026-12-12 대결 공정감). 앱 코드는 바꾸지 않는다.
 //   node tools/smoke/duel-screens.mjs [--out briefs/개발-대결공정감-평소기준-그림] [--settling]
 // --settling: 바로 아래 칸에서 치른 공식 경기 한 판을 기록에 넣어 "승급 직후 첫 3경기" 상대를 본다.
+// --rest: 최근 7일 안에 달린 날이 없는 주(2026-12-12 경제 정리 1차: 공식 대결은 열려 있고 땀방울만 붙지 않는다).
 import { fileURLToPath } from 'node:url';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -10,10 +11,10 @@ import { withBrowser, until } from './browser.mjs';
 import { findControl } from './flow.mjs';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
-const { values } = parseArgs({ options: { out: { type: 'string', default: 'tmp/duel-screens' }, settling: { type: 'boolean', default: false } } });
+const { values } = parseArgs({ options: { out: { type: 'string', default: 'tmp/duel-screens' }, settling: { type: 'boolean', default: false }, rest: { type: 'boolean', default: false } } });
 const outDir = join(repo, values.out);
 await mkdir(outDir, { recursive: true });
-const tag = values.settling ? '승급직후' : '보통';
+const tag = values.settling ? '승급직후' : values.rest ? '쉰주' : '보통';
 
 await withBrowser(repo, 412, 915, new AbortController().signal, async (page, browser, url) => {
   await page.send('Page.enable');
@@ -39,6 +40,14 @@ await withBrowser(repo, 412, 915, new AbortController().signal, async (page, bro
       const at = new Date(Date.now() - 86400000).toISOString();
       localStorage.setItem(p + 'battles', JSON.stringify([{ at, official: true, meId: 'me', standing: { cell: Math.max(0, body.cell - 1), ahead: 0, of: 10 }, place: 5, of: 8 }]));
       location.reload(); })()`);
+    await delay(1500);
+    await wait(`Boolean(document.querySelector('.rg-entry'))`, '출전 화면');
+  }
+  if (values.rest) {
+    // 반영한 달리기를 모두 3주 앞으로 옮긴다(몸은 그대로 두고 "최근 7일 달린 날"만 없앤다)
+    await page.eval(`(() => { const p = 'runee-dev-game:'; const runs = JSON.parse(localStorage.getItem(p + 'runs') || '[]');
+      const shift = r => ({ ...r, startedAt: new Date(Date.parse(r.startedAt) - 21 * 86400000).toISOString() });
+      localStorage.setItem(p + 'runs', JSON.stringify(runs.map(shift))); location.reload(); })()`);
     await delay(1500);
     await wait(`Boolean(document.querySelector('.rg-entry'))`, '출전 화면');
   }

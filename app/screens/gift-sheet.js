@@ -6,6 +6,8 @@ import * as gifts from '../core/gifts.js';
 import { look as LOOK } from '../copy/look.js';
 import { NAME, QUALITY, RARITY, STAT, CATEGORY, TEXT, guaranteeLines, pct } from '../core/gift-copy.js';
 import { GIFT_SUMMARY } from '../copy/long-goals.js';
+import { ECONOMY } from '../copy/economy.js';
+import { SLOT } from '../core/gift-copy.js';
 
 const dateText = key => { const [, m, d] = key.split('-').map(Number); return `${m}월 ${d}일`; };
 const keyText = e => (e.kind === 'weekly' ? `${dateText(e.key)} 시작 주` : e.kind === 'collection' ? `배지 ${String(e.key).replace('badges-', '')}개` : dateText(e.key));
@@ -34,11 +36,13 @@ export function oddsPanel(ctx, entry) {
     odds ? h('div', { class: 'rn-stack' },
       h('p', { class: 'rn-sub' }, `${TEXT.oddsThisGift} · ${NAME[entry.kind]}`),
       entry.kind === 'daily' ? oddsTable(TEXT.oddsCategory, Object.entries(odds.category).map(([k, v]) => [CATEGORY[k], v])) : null,
+      odds.slot ? oddsTable(ECONOMY.oddsSlot, Object.entries(odds.slot).map(([k, v]) => [SLOT[k] ?? k, v])) : null,
       oddsTable(TEXT.oddsQuality, Object.entries(odds.quality).map(([k, v]) => [QUALITY[k], v])),
       oddsTable(TEXT.oddsLook, Object.entries(odds.look).map(([k, v]) => [RARITY[k], v]))) : null,
     next ? h('div', { class: 'gift-odds__group' }, h('h4', { class: 'gift-odds__title' }, TEXT.oddsGuarantee),
       h('ul', { class: 'gift-odds__guarantee' }, guaranteeLines(next.left).map(t => h('li', {}, t)))) : null,
     h('p', { class: 'rn-sub' }, TEXT.oddsRule),
+    h('p', { class: 'rn-sub' }, ECONOMY.oddsDupe),
     h('p', { class: 'rn-sub' }, TEXT.howDaily, ' ', TEXT.howWeekly));
 }
 
@@ -52,6 +56,13 @@ const qualityMark = (quality, rarity) => {
 
 /** 받은 것 하나: 품질 표지를 크게, 숫자는 작게 */
 function itemView(ctx, item) {
+  if (item.type === 'gear' && item.converted) {
+    // 겹친 선물 장비(2026-12-12): 받은 쪽(땀방울)을 앞에 둔다
+    return h('div', { class: 'gift-item', 'data-type': 'sweat', 'data-converted': 'gear' },
+      h('p', { class: 'gift-item__mark' }, CATEGORY.sweat),
+      h('p', { class: 'gift-item__name rn-num' }, `+${item.added ?? item.amount}`),
+      h('p', { class: 'rn-sub' }, item.name ? ECONOMY.gearConverted(item.name) : ECONOMY.gearConvertedShort));
+  }
   if (item.type === 'gear') {
     const owned = ctx.ownedItems?.().find(i => i.id === item.itemId);
     const [stat, value] = Object.entries(item.bonus || {})[0] || [];
@@ -61,7 +72,8 @@ function itemView(ctx, item) {
       owned ? itemImg({ ...owned, id: owned.from || owned.id }, 'gift-item__img') : null,
       h('p', { class: 'gift-item__name' }, item.name, item.first ? badge(TEXT.first, 'accent') : null),
       stat ? h('p', { class: 'gift-item__num rn-num' }, `${STAT[stat]} +${value}`) : null,
-      h('p', { class: 'rn-sub' }, TEXT.gearHint));
+      h('p', { class: 'rn-sub' }, item.replaced ? (item.swapped ? ECONOMY.gearSwapped(item.name) : ECONOMY.gearUpgraded(item.name, item.replaced.count))
+        : TEXT.gearHint));
   }
   if (item.type === 'look') {
     if (item.converted) {
@@ -81,7 +93,7 @@ function itemView(ctx, item) {
   return h('div', { class: 'gift-item', 'data-type': 'sweat' },
     h('p', { class: 'gift-item__mark' }, CATEGORY.sweat),
     h('p', { class: 'gift-item__name rn-num' }, `+${item.added}`),
-    item.added < item.amount ? h('p', { class: 'rn-sub' }, TEXT.walletFull) : null);
+    null);
 }
 
 /** 받은 것 하나를 바로 입는다: 장비는 칸에 장착, 겉모습은 그 칸의 모습으로 */
@@ -104,7 +116,8 @@ export function giftTotals(entries) {
   const gear = { select: 0, fine: 0, plain: 0 };
   const looks = [];
   for (const entry of entries) for (const item of entry.items ?? []) {
-    if (item.type === 'gear') gear[item.quality] = (gear[item.quality] ?? 0) + 1;
+    if (item.type === 'gear' && item.converted) sweat += item.added ?? 0;
+    else if (item.type === 'gear') { gear[item.quality] = (gear[item.quality] ?? 0) + 1; sweat += item.added ?? 0; }
     else if (item.type === 'look' && item.converted) sweat += item.added ?? 0;
     else if (item.type === 'look') looks.push(item.name);
     else sweat += item.added ?? 0;

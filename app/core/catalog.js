@@ -133,6 +133,21 @@ export const ITEMS = [
   it('gift-shoes-night', 'skinShoes', '밤하늘 신발', 0, {}, 'item-shoe-1', '완주 선물(희귀)', { source: 'gift', secret: true, rarity: 'rare', color: '#2c3e8f', lookSlot: 'shoes', iconBase: 'skin-shoes-white' }),
   it('gift-acc-gold', 'skinAccessory', '금빛 액세서리', 0, {}, 'item-acc-visor', '완주 선물(희귀)', { source: 'gift', secret: true, rarity: 'rare', color: '#d4a62a', lookSlot: 'accessory', iconBase: 'skin-acc-red' }),
   it('gift-acc-aurora', 'skinAccessory', '오로라 액세서리', 0, {}, 'item-acc-visor', '완주 선물(희귀)', { source: 'gift', secret: true, rarity: 'rare', color: '#3fc9c0', lookSlot: 'accessory', iconBase: 'skin-acc-red' }),
+  // 2026-12-12 경제 정리 1차: 겹친 장비가 땀방울로 바뀌는 일이 잦아져 조각을 10개에서 24개로 늘렸다(색 값만, 새 그림 없음). 실제 브랜드의 대표 배색은 피했다(원칙 12).
+  it('gift-shoes-lime', 'skinShoes', '연두색 신발', 0, {}, 'item-shoe-1', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#a8d672', lookSlot: 'shoes', iconBase: 'skin-shoes-white' }),
+  it('gift-shoes-mist', 'skinShoes', '안개색 신발', 0, {}, 'item-shoe-1', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#c9d3db', lookSlot: 'shoes', iconBase: 'skin-shoes-white' }),
+  it('gift-shoes-peach', 'skinShoes', '복숭아색 신발', 0, {}, 'item-shoe-1', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#ffc2a1', lookSlot: 'shoes', iconBase: 'skin-shoes-white' }),
+  it('gift-shoes-sea', 'skinShoes', '바다색 신발', 0, {}, 'item-shoe-1', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#3a8fb7', lookSlot: 'shoes', iconBase: 'skin-shoes-white' }),
+  it('gift-shoes-mustard', 'skinShoes', '겨자색 신발', 0, {}, 'item-shoe-1', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#d6a73a', lookSlot: 'shoes', iconBase: 'skin-shoes-white' }),
+  it('gift-acc-sky', 'skinAccessory', '하늘색 액세서리', 0, {}, 'item-acc-visor', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#7ec8f0', lookSlot: 'accessory', iconBase: 'skin-acc-red' }),
+  it('gift-acc-coral', 'skinAccessory', '산호색 액세서리', 0, {}, 'item-acc-visor', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#ff8f7a', lookSlot: 'accessory', iconBase: 'skin-acc-red' }),
+  it('gift-acc-forest', 'skinAccessory', '숲색 액세서리', 0, {}, 'item-acc-visor', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#3f8f5a', lookSlot: 'accessory', iconBase: 'skin-acc-red' }),
+  it('gift-acc-mist', 'skinAccessory', '안개색 액세서리', 0, {}, 'item-acc-visor', '완주 선물', { source: 'gift', secret: true, rarity: 'basic', color: '#b8c2cc', lookSlot: 'accessory', iconBase: 'skin-acc-red' }),
+  it('gift-shoes-petal', 'skinShoes', '꽃잎 신발', 0, {}, 'item-shoe-1', '완주 선물(희귀)', { source: 'gift', secret: true, rarity: 'rare', color: '#f6b6c8', lookSlot: 'shoes', iconBase: 'skin-shoes-white' }),
+  it('gift-shoes-silver', 'skinShoes', '은빛 신발', 0, {}, 'item-shoe-1', '완주 선물(희귀)', { source: 'gift', secret: true, rarity: 'rare', color: '#c0c7d0', lookSlot: 'shoes', iconBase: 'skin-shoes-white' }),
+  it('gift-shoes-maple', 'skinShoes', '단풍 신발', 0, {}, 'item-shoe-1', '완주 선물(희귀)', { source: 'gift', secret: true, rarity: 'rare', color: '#d9542b', lookSlot: 'shoes', iconBase: 'skin-shoes-white' }),
+  it('gift-acc-starlight', 'skinAccessory', '별빛 액세서리', 0, {}, 'item-acc-visor', '완주 선물(희귀)', { source: 'gift', secret: true, rarity: 'rare', color: '#4a5bd1', lookSlot: 'accessory', iconBase: 'skin-acc-red' }),
+  it('gift-acc-sunset', 'skinAccessory', '노을 액세서리', 0, {}, 'item-acc-visor', '완주 선물(희귀)', { source: 'gift', secret: true, rarity: 'rare', color: '#ff9e6b', lookSlot: 'accessory', iconBase: 'skin-acc-red' }),
 ];
 /** 완주 선물로만 얻는 겉모습 조각 */
 export const GIFT_LOOKS = ITEMS.filter(i => i.source === 'gift');

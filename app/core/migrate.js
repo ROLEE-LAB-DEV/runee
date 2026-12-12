@@ -2,13 +2,16 @@
 //   1(또는 없음): 엔진 1.x의 몸(mastery·training·condition)을 저장하던 판
 //   2: 엔진 2.x — 몸은 기록으로 다시 만들고(runee-body/2), 컨디션 없음, profile.growth.start·profile.joinedAt, store 'gifts' 원장
 //   3: 외형 9단계(엔진 3.0, 2026-12-09) — character.stage·stageFloor, appearance.lockStage, friends.list[].stage, history[].stageUp 을 1~9로 옮긴다
+//   4: 경제 정리 1차(2026-12-12) — 겹친 선물 장비를 한 번 정리한다(칸·등급·능력치마다 가장 좋은 하나, 나머지 땀방울 5).
+//      정리한 것이 있으면 app.bagTidy = { count, sweat }를 남겨 다음에 홈을 열 때 한 번 알려 준다(app.bagTidySeen).
 // 옮기기는 진짜 계산 모듈(engine/)이 있을 때만 한다. 임시 계산만 있으면 옛 자료를 그대로 두고 다음에 연다.
 import { withGrowthStart, rebuildFromRuns, runHistoryForGrowth, stageWithFloor } from './growth-profile.js';
 import * as gifts from './gifts.js';
 import { markPastRuns } from './past-runs.js';
 import { lookFromOld, stageFromOld } from './stage9.js';
+import { tidyGiftGear } from './gift-grant.js';
 
-export const STORE_VERSION = 3;
+export const STORE_VERSION = 4;
 
 export const versionOf = store => Number(store.get('app')?.storeVersion) || 1;
 
@@ -57,7 +60,8 @@ export function migrateDraft(draft, engine, now) {
     draft.set('character', { ...next, stage: stageWithFloor(engine, body, next) });
   }
   if (from < 3) migrateStages9(draft);
-  draft.set('app', { ...app, storeVersion: STORE_VERSION });
+  const tidy = from < 4 ? tidyGiftGear(draft) : { count: 0 };
+  draft.set('app', { ...app, ...(tidy.count ? { bagTidy: { count: tidy.count, sweat: tidy.sweat } } : {}), storeVersion: STORE_VERSION });
   return true;
 }
 

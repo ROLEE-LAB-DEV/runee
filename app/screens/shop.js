@@ -242,7 +242,6 @@ export function mount(container, ctx) {
   }
 
   const balance = h('div', { 'aria-live': 'polite' });
-  const fullNotice = h('p', { class: 'rn-sub rn-shop__full', role: 'status' });
   const sweatGrid = h('div', { class: 'rn-grid-2 rn-shop__grid' });
   const laterGrid = h('div', { class: 'rn-grid-2 rn-shop__grid' });
   const productOf = item => mergedProducts().find(product => product.ids.includes(item.id));
@@ -268,9 +267,8 @@ export function mount(container, ctx) {
 
 
   function updateBalance() {
+    // 땀방울 보유 상한은 없다(2026-12-12 밤 사용자 결정). 가득 참 안내도 두지 않는다.
     balance.replaceChildren(coin(wallet.total()));
-    fullNotice.textContent = wallet.isFull() ? '땀방울이 가득 찼어요. 쓰고 나면 다시 모여요.' : '';
-    fullNotice.hidden = !fullNotice.textContent;
   }
 
   function updateProducts() {
@@ -287,9 +285,7 @@ export function mount(container, ctx) {
   page.append(
     h('div', { class: 'rn-stack' },
       h('div', { class: 'rn-between' }, h('h1', { class: 'rn-h2' }, '상점'), balance),
-      h('p', { class: 'rn-sub' }, `땀방울은 ${Number(wallet.cap).toLocaleString('ko-KR')}까지 모여요`),
-      h('p', { class: 'rn-sub' }, LOOK.shopSweatHint),
-      fullNotice),
+      h('p', { class: 'rn-sub' }, LOOK.shopSweatHint)),
     h('div', { class: 'rn-card rn-card--tinted rn-card--tight rn-row' },
       h('p', { style: { flex: '1', minWidth: '0' } }, '능력치는 달리기로만 올라요. 상점에서는 꾸미기 아이템만 팔아요.'),
       info('상점 안내', INFO.shop)),

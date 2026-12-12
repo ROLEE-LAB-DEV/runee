@@ -109,7 +109,7 @@ store.transaction(draft => { /* draft.get / draft.set */ }) // 동기 작업. �
 // store 'wallet' — 땀방울(달려서·대결로만 얻는다). 두 칸으로 저장한다(B2 11-2):
 //   sweatRun 달리기 땀방울 잔액, sweatBattle 대결·주간 목표 땀방울 잔액, sweat = 둘의 합(읽기용. 쓰기는 core/wallet.js의 ctx.wallet으로)
 //   runSweatEarned 달리기 땀방울 누적(이력 문신 조건, 줄지 않음), battleSweat 대결 땀방울 누적, appliedRewardIds 정산한 대결 보상
-//   보유 상한 800(넘는 양은 쌓이지 않음). 쓸 때는 합쳐서(대결 몫부터) 쓴다
+//   보유 상한 없음(2026-12-12, 안전선 SWEAT_SAFETY 99,999만). 쓸 때는 합쳐서(대결 몫부터) 쓴다
 // store 'battles' — 캐릭터 대결 결과의 목록. gearSummary: 출전할 때의 { shoes, top, accessory } 성능 장비 ID
 // store 'settings' — { bodyChangeVisible: true, hideRouteEnds: true, ... }
 ```
@@ -186,7 +186,7 @@ engine.gearBonus(equippedItems)           // → 상한을 적용한 실제 보�
 ### 2차 연결 (2026-11-19, 성장 곡선 A3·경제 B2)
 - `ctx.applyRun(id)`는 엔진이 계산하지 못하면 임시 계산으로 몸·지갑을 바꾸지 않고 그 기록에 `pending: true`를 붙이고 `{ pending: true }`를 돌려준다(`ctx.pendingRuns()`, `ctx.retryPending()`). 성공하면 `{ newItems, notices, curve, gains, reasons, capped, stageUp, sweat, sweatFull }`이고 `curve`(성장 배터리 앞·뒤 `curve.battery` 포함)는 엔진 값 그대로다. 마지막 달리기의 `curve`·`reasons`는 `store 'app'.lastRun`에, 알림은 `app.lastNotice`에 남는다.
 - 성장 반영은 기록 ID를 기준으로 한 번 처리한다. `applied`와 몸·지갑·펫·이력·배지를 `store.transaction`에서 함께 저장한다. 용량 초과 같은 쓰기 오류는 호출자에게 전달돼 같은 기록을 다시 반영할 수 있다. 트랜잭션 자료는 `localStorage`의 내부 키 `runee.v1.__transaction`에 저장하고 예전 개별 키에서 읽어 오기도 한다.
-- 대결 보상은 `ctx.wallet.earnBattle(금액, 정산한ID목록)`으로 잔액과 정산한 ID를 함께 저장한다. 상한에 걸려 쌓이지 않은 몫의 ID도 정산 완료로 남긴다. 주간 목표는 기존처럼 `earnBattle(금액)`을 쓴다.
+- 대결 보상은 `ctx.wallet.earnBattle(금액, 정산한ID목록)`으로 잔액과 정산한 ID를 함께 저장한다. 주간 목표는 기존처럼 `earnBattle(금액)`을 쓴다. 대결 땀방울은 그 주(한국 시간 월~일) 첫 공식 세 판에 5씩이고, 최근 7일 안에 도장 날이 있을 때만 붙는다(`game/lib/data.js` `battleSweatState`, 주간 횟수는 `store 'battleWeek' = { week, paid }`에 따로 남긴다). 공식 대결 자체는 늘 열려 있다.
 - `ctx.growthBattery()`, `ctx.weeklyStreak()`: 엔진 함수 호출(엔진이 없으면 null/간이값).
 - 위치·사진 안내 `permissions.ensure(ctx, key, { signal })`는 화면이 닫히면 `false`를 돌려준다. 단독 달리기 개발 화면도 `ctx.ui`와 `ctx.toast`를 넘긴다.
 - 새 store 키: `goals`(주간 목표: target, startedWeek, settled, achieved, pending, picks, swapWeek), `pets`({current, since, history}).
@@ -335,7 +335,7 @@ character.render(el, ch, { pose, size, petStage, petWear })
 규칙(확률·보장·결과)은 엔진 `giftDays`·`rollGift`·`giftOdds`(engine/README 4-2). 앱은 언제 주고, 잠그고, 넣고, 보여 준다.
 
 - **주는 때** `core/gift-grant.js` `grantGifts(store|draft, engine, { now })`: `ctx.applyRun`이 성장 반영과 **같은 transaction**에서 부르고, 앱을 열 때 `settleOnStart`도 한 번 부른다(늦게 들어온 기록·주간 목표). 반영한 기록(`applied`)으로 `giftDays`를 부르고, **선물 시작 = 가입일과 원장 `since` 가운데 늦은 날** 뒤이면서 원장에 없는 날을 고른다. 주간 선물은 주간 목표(`goals`의 그 주에 맞는 목표)를 채운 주, `key`는 그 주 월요일, 그 주 일요일 자리에서 연다. 모두 날짜 순서로 `rollGift({ userId, kind, key, grades, pity })`. `pity`는 원장의 마지막 값, `grades`는 칸마다 가진 가장 높은 등급(`gradesOf`), `userId`는 처음 한 번 만드는 `profile.userId`.
-- **넣는 곳**: 장비 → `inventory`에 `{ id: 'gift-<kind>-<key>[-n]', from: 바탕 장비 id, slot, grade, quality, stat, bonus, name, source: 'gift', gift: { kind, key } }`. `ctx.ownedItems()`가 `from`의 그림·칸을 빌려 합치므로(`resolveOwned`) 꾸미기에서 같은 칸 장비와 바꿔 끼고, 대결의 `gearBonus`에 `bonus`가 그대로 들어간다. 캐릭터를 그릴 때는 `appearance.shownCharacter`가 `from`으로 바꿔 넘긴다. 겉모습 조각 → `catalog.GIFT_LOOKS`(`source: 'gift'`, `rarity`, `secret`: 가졌을 때만 꾸미기에 보임, 상점에 없음)에서 가지지 않은 것 가운데 이용자 번호·날짜로 하나. 다 가졌으면 땀방울 5. 땀방울 → `wallet.earnGift`(대결 몫 칸, 상한 800, 달리기 땀방울 누적에는 안 넣음).
+- **넣는 곳**: 장비 → `inventory`에 `{ id: 'gift-<kind>-<key>[-n]', from: 바탕 장비 id, slot, grade, quality, stat, bonus, name, source: 'gift', gift: { kind, key } }`. `ctx.ownedItems()`가 `from`의 그림·칸을 빌려 합치므로(`resolveOwned`) 꾸미기에서 같은 칸 장비와 바꿔 끼고, 대결의 `gearBonus`에 `bonus`가 그대로 들어간다. 캐릭터를 그릴 때는 `appearance.shownCharacter`가 `from`으로 바꿔 넘긴다. 겉모습 조각 → `catalog.GIFT_LOOKS`(`source: 'gift'`, `rarity`, `secret`: 가졌을 때만 꾸미기에 보임, 상점에 없음)에서 가지지 않은 것 가운데 이용자 번호·날짜로 하나. 다 가졌으면 땀방울 5. 땀방울 → `wallet.earnGift`(대결 몫 칸, 보유 상한 없음, 달리기 땀방울 누적에는 안 넣음). **겹친 선물 장비**(2026-12-12): 칸·등급·능력치가 같은 선물 장비(`source: 'gift'`)는 가장 좋은 하나만 남기고 나머지는 받는 순간 땀방울 5(`GEAR_DUPLICATE_SWEAT`). 끼고 있던 것보다 좋은 것이 오면 갈아 낀다. 땀방울로 바꾼 선물 id는 `store 'giftGearConverted'`에 남겨 두 번 주지 않는다. 처음 지급·주간 목표 장비는 건드리지 않는다. 저장 4판이 옛 가방을 한 번 정리하고 `app.bagTidy`를 남긴다(홈이 한 번 알린다).
 - **원장 줄**에는 화면용 칸이 더 붙는다: `items[i]`의 `itemId`·`name`·`first`(처음 얻은 종류)·`added`(실제로 들어간 땀방울)·`converted`, 줄의 `odds`(그 선물을 열 때의 실제 확률). `gifts.seen`은 건네받아 본 선물 id(`kind:key`) — `gifts.unseen`·`markSeen`. 받은 것은 잠글 때 이미 들어가 있고, 본 표시는 보여 주기만 한다.
 - **화면** `screens/gift-sheet.js`(+`.css`): `ctx.openGifts(entries?)` 건네받는 창(리본을 한 번 눌러 풂, 품질 표지 크게·숫자 작게, "처음", "확률 보기"), `ctx.giftCard({ weekFull })` 결과·홈에 끼우는 카드. 달리기 결과(`app/run/index.js`의 성장 카드)와 홈(`다음 한 걸음` 아래)에 있다. `ctx.applyRun`의 결과에 `gifts`(새로 잠근 줄)와 `giftWeekFull`(이번 주 선물을 다 받은 날)이 더해졌다.
 - **문구는 `core/gift-copy.js` 한 곳**(`ctx.giftCopy`). 다시 굴리기·광고·구매·선물하기·거래 안내는 없고, "이번 주 선물은 다 받았어요"에 상점 안내가 없다.

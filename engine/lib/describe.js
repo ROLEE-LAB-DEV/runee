@@ -133,17 +133,28 @@ function advisedTip({ result, meId, place, course, strategy, advice, recent }) {
   return candidates.find((tip) => !repeated(tip.key)) ?? candidates[0];
 }
 
-/** @param {{result: Result, meId: string, todayCount: number, history?: Result[]}} input */
+/**
+ * 대결 땀방울(2026-12-12 사용자 결정, briefs/결정-2026-12-12-경제.md): 한국 시간 월~일 한 주에 첫 공식 판 세 번만 5씩(주 15).
+ * 순위별 차등과 셋째 판 보너스는 없다. 최근 7일 안에 도장 날이 있을 때만 붙는다(officialEntry). 공식 대결 자체는 늘 열려 있고
+ * 메달·칭호·기록은 땀방울과 상관없이 남는다(원칙 9-1).
+ */
+export const BATTLE_SWEAT = Object.freeze({ perBattle: 5, perWeek: 3 });
+
+/**
+ * @param {{result: Result, meId: string, todayCount: number, history?: Result[], weekPaid?: number, ranRecently?: boolean}} input
+ *   weekPaid: 이번 주(한국 시간 월~일)에 이미 땀방울을 받은 공식 판 수. ranRecently: 오늘을 넣어 최근 7일 안에 도장 날이 있는가
+ */
 export function battleReward(input) {
-  const { result, meId, todayCount, history = [] } = input ?? {};
-  if (typeof meId !== 'string' || !meId || !Number.isSafeInteger(todayCount) || todayCount < 0 || !Array.isArray(history)) {
+  const { result, meId, todayCount, history = [], weekPaid = 0, ranRecently = true } = input ?? {};
+  if (typeof meId !== 'string' || !meId || !Number.isSafeInteger(todayCount) || todayCount < 0 || !Array.isArray(history)
+    || !Number.isSafeInteger(weekPaid) || weekPaid < 0 || typeof ranRecently !== 'boolean') {
     throw new RangeError('Invalid reward input');
   }
   const place = findPlace(result, meId);
   if (!place || !Number.isInteger(place.rank) || place.rank < 1 || place.rank > 9) throw new RangeError('Invalid reward rank');
   if (todayCount >= 3 || result.official === false) {
     return { sweat: 0, items: [], title: null, keepsake: null, official: false,
-      bonus: {}, breakdown: { place: 0, threeBattles: 0 } };
+      bonus: {}, breakdown: { weekly: 0 }, sweatNote: null, weekPaid };
   }
 
   let completions = 0;
@@ -168,8 +179,9 @@ export function battleReward(input) {
     title = '첫 우승';
     keepsake = { id: 'medal-win', name: '첫 우승 기념 훈장', slot: 'medal', bonus: {}, keepsake: true };
   } else if (completions === 0) title = '첫 출전';
-  const placeSweat = [10, 8, 6][place.rank - 1] ?? 4;
-  const threeBattles = todayCount === 2 ? 3 : 0;
-  return { sweat: placeSweat + threeBattles, items: [], title, keepsake, official: true,
-    bonus: threeBattles ? { threeBattles } : {}, breakdown: { place: placeSweat, threeBattles } };
+  // sweatNote: 'paid' 땀방울을 받음 · 'week-done' 이번 주 세 판을 이미 받음 · 'rest' 최근 7일 안에 달린 날이 없음
+  const paid = ranRecently && weekPaid < BATTLE_SWEAT.perWeek;
+  const sweat = paid ? BATTLE_SWEAT.perBattle : 0;
+  return { sweat, items: [], title, keepsake, official: true, bonus: {}, breakdown: { weekly: sweat },
+    sweatNote: paid ? 'paid' : ranRecently ? 'week-done' : 'rest', weekPaid: weekPaid + (paid ? 1 : 0) };
 }

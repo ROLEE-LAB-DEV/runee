@@ -59,16 +59,27 @@ export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabe
       hint(distance(decisive.fromM) + ' ~ ' + distance(decisive.toM)),
       el('p', {}, decisive.text),
       el('div', { className: 'rn-row' }, title('전체 순위'), badge(rewards.official ? '리그 러너' : '연습 상대')), table));
-  const { place: placeSweat, threeBattles } = rewards.breakdown ?? { place: rewards.sweat, threeBattles: 0 };
+  // 대결 땀방울(2026-12-12): 그 주 첫 공식 세 판에 5씩. 땀방울이 안 붙는 판은 "0"을 앞세우지 않고 칭호·기념·기록을 보여 준다.
+  // 칸이 하나도 없으면 빈 상자가 되지 않게 기록이 남았다는 말을 둔다(견본: 보통-3-결과.jpg의 빈 상자).
+  const weekCount = rewards.weekPaid ?? 0;
+  const perWeek = ctx.engine.BATTLE_SWEAT?.perWeek ?? 3;
+  const tiles = rewards.official ? [
+    rewards.sweat > 0 ? el('div', { className: 'rg-reward-tile' }, icon('sweat'), el('strong', { className: 'rn-num' }, '+' + rewards.sweat),
+      hint('땀방울')) : null,
+    rewards.title ? el('div', { className: 'rg-reward-tile' + (newTitle ? ' rn-shine' : '') },
+      icon('medal'), el('strong', {}, rewards.title), hint(newTitle ? '새 칭호' : '칭호')) : null,
+    rewards.keepsake ? el('div', { className: 'rg-reward-tile' },
+      icon('medal'), el('strong', {}, memorialName(rewards.keepsake.name)), badge('기념')) : null,
+  ].filter(Boolean) : [];
+  const sweatNote = !rewards.official ? null
+    : rewards.sweatNote === 'paid' ? (weekCount >= perWeek ? copy.weekSweatDoneAfter : copy.weekSweatCount(weekCount, perWeek))
+      : rewards.sweatNote === 'rest' ? copy.weekSweatRest
+        : rewards.sweatNote === 'week-done' ? copy.weekSweatDoneAfter : null;
   const rewardTiles = rewards.official
-    ? el('div', { className: 'rg-rewards' },
-      el('div', { className: 'rg-reward-tile' }, icon('sweat'), el('strong', { className: 'rn-num' }, '+' + rewards.sweat),
-        hint('땀방울 · 순위 보상 +' + placeSweat), threeBattles ? hint('세 경기 보너스 +' + threeBattles) : null),
-      rewards.title ? el('div', { className: 'rg-reward-tile' + (newTitle ? ' rn-shine' : '') },
-        icon('medal'), el('strong', {}, rewards.title), hint(newTitle ? '새 칭호' : '칭호')) : null,
-      rewards.keepsake ? el('div', { className: 'rg-reward-tile' },
-        icon('medal'), el('strong', {}, memorialName(rewards.keepsake.name)), badge('기념')) : null)
-    : el('p', { className: 'rn-sub' }, '연습 · 보상 없음');
+    ? el('div', { className: 'rn-stack' },
+      tiles.length ? el('div', { className: 'rg-rewards' }, tiles) : el('p', { className: 'rn-sub' }, copy.recordSaved),
+      sweatNote ? hint(sweatNote) : null)
+    : el('p', { className: 'rn-sub' }, copy.practiceNoReward);
   const gap = me.rank === 1 ? '1위 기록' : '1위와 ' + formatGap(me.gapSec) + ' 차이';
   const rival = rewards.official && places.find(place => place.id === draft.rival?.id);
   const content = el('div', { className: 'rg-screen rg-result', 'data-theme': 'night' },

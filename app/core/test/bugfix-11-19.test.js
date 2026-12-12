@@ -11,7 +11,7 @@ import { sync } from '../contest-log.js';
 import { shownCharacter } from '../appearance.js';
 import { playerData, reconcileBattleRewards, recordBattle } from '../../game/lib/data.js';
 import { ensure } from '../permissions.js';
-import { SWEAT_CAP } from '../wallet.js';
+import { SWEAT_SAFETY } from '../wallet.js';
 
 const memory = values => ({
   get: (key, fallback) => structuredClone(values[key] ?? fallback),
@@ -98,17 +98,21 @@ test('3. 걷기는 배지와 5km·10km 기념 기록에서 빠지고 옛 기록�
   assert.deepEqual(pendingReveals(goalState), []);
 });
 
-test('4. 잔액이 상한 5개 아래에서 대결 보상을 정산하면 상한에 멈추고 다시 지급하지 않는다', () => {
-  const state = memory({ wallet: { sweat: SWEAT_CAP - 5 }, battles: [{ rewardId: 'r', rewards: { official: true, sweat: 15 } }] });
+// 2026-12-12 경제 정리 1차: 보유 상한(옛 1,500)을 없앴다. 대결 보상은 한 번만 정산하고, 1,500을 넘어도 그대로 쌓인다(안전선 99,999만)
+test('4. 잔액이 1,500을 넘어도 대결 보상을 그대로 정산하고 다시 지급하지 않는다', () => {
+  const state = memory({ wallet: { sweat: 1495 }, battles: [{ rewardId: 'r', rewards: { official: true, sweat: 15 } }] });
   reconcileBattleRewards(state);
-  assert.equal(state.get('wallet').sweat, SWEAT_CAP);
+  assert.equal(state.get('wallet').sweat, 1510);
   assert.deepEqual(state.get('wallet').appliedRewardIds, ['r']);
-  state.set('wallet', { ...state.get('wallet'), sweat: SWEAT_CAP - 10, sweatRun: SWEAT_CAP - 15 });
   reconcileBattleRewards(state);
-  assert.equal(state.get('wallet').sweat, SWEAT_CAP - 10);
-  state.set('wallet', { ...state.get('wallet'), sweat: SWEAT_CAP + 10 });
+  assert.equal(state.get('wallet').sweat, 1510, '같은 판은 한 번만');
+  state.set('wallet', { ...state.get('wallet'), sweat: 4000, sweatRun: 3000 });
   reconcileBattleRewards(state);
-  assert.equal(state.get('wallet').sweat, SWEAT_CAP);
+  assert.equal(state.get('wallet').sweat, 4000, '불러온 큰 잔액을 자르지 않는다');
+  state.set('wallet', { ...state.get('wallet'), sweat: SWEAT_SAFETY + 10, sweatRun: SWEAT_SAFETY + 10, sweatBattle: 0 });
+  state.set('battles', [...state.get('battles'), { rewardId: 'r2', rewards: { official: true, sweat: 5 } }]);
+  reconcileBattleRewards(state);
+  assert.equal(state.get('wallet').sweat, SWEAT_SAFETY, '터무니없는 값만 안전선에서 멈춘다');
 });
 
 test('5. 펫을 만난 주 전체의 부하 중 동행분만 정산하고 늦은 기록도 다시 배분한다', () => {

@@ -1,8 +1,9 @@
 import * as ladderSeen from '../../core/ladder-seen.js';
 import { growthInputs, runHistoryForGrowth } from '../../core/growth-profile.js';
 import { joinDayStart } from '../../core/past-runs.js';
-import { make as makeWallet, SWEAT_CAP } from '../../core/wallet.js';
+import { make as makeWallet } from '../../core/wallet.js';
 import { competition as copy } from '../../copy/competition.js';
+import { noteOfficialBattle } from '../../core/trial-stats.js';
 
 export const DAILY_LIMIT = 3;
 const koreaDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
@@ -16,6 +17,46 @@ export function courseFor(contestId) {
   if (contestId === 'hill-cup') return 'hill-5k';
   if (contestId === 'long-cup') return 'final-hill-10k';
   return 'river-5k';
+}
+
+const DAY_MS = 86_400_000;
+/** 한국 날짜('YYYY-MM-DD')가 든 주의 월요일. 대결 땀방울은 한국 시간 월~일로 센다 */
+export function weekOf(day) {
+  const time = Date.parse(day + 'T00:00:00Z');
+  if (!Number.isFinite(time)) return '';
+  return new Date(time - ((new Date(time).getUTCDay() + 6) % 7) * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** 오늘을 넣어 최근 7일 안에 도장 날(하루 10분 이상 달린 날)이 있는가. 엔진의 officialEntry를 그대로 쓴다 */
+export function ranRecently(ctx, at) {
+  const { engine, store } = ctx;
+  if (!engine?.officialEntry) return true;
+  const runs = (store.get('runs') ?? []).filter(run => run && run.applied);
+  try {
+    return engine.officialEntry(runs, { ...(ctx.engineOptions?.(at) ?? {}), now: at }).open;
+  } catch (error) {
+    console.warn('[runee] 최근 달린 날 확인 오류', error);
+    return true;
+  }
+}
+
+/**
+ * 대결 땀방울(2026-12-12 사용자 결정): 이번 주에 땀방울을 받은 공식 판 수와 최근 7일 달린 날.
+ * 출전 화면, 출발할 때의 보상 계산, 결과 저장이 모두 이 값 하나를 쓴다. 주간 횟수는 경기 목록(최근 200개)과 따로
+ * store 'battleWeek' = { week, paid }에도 남겨, 연습 판이 많아 옛 공식 판이 목록에서 밀려나도 줄지 않게 한다.
+ */
+export function battleSweatState(ctx, at, meId) {
+  const { store, engine } = ctx;
+  const week = weekOf(dayOf(at));
+  const saved = store.get('battleWeek');
+  const savedPaid = saved?.week === week && Number.isSafeInteger(saved.paid) ? saved.paid : 0;
+  const counted = (store.get('battles') ?? []).filter(record => record?.rewards?.official && record.rewards.sweat > 0
+    && (!record.meId || record.meId === meId) && weekOf(dayOf(record.at)) === week).length;
+  const weekPaid = Math.max(savedPaid, counted);
+  const recent = ranRecently(ctx, at);
+  const perWeek = engine.BATTLE_SWEAT?.perWeek ?? 3;
+  return { week, weekPaid, ranRecently: recent, perWeek, perBattle: engine.BATTLE_SWEAT?.perBattle ?? 5,
+    left: recent ? Math.max(0, perWeek - weekPaid) : 0 };
 }
 
 export function officialCount(records, day, meId) {
@@ -175,18 +216,24 @@ function pastComparison(ctx, input, rank, timeSec, at) {
   return null;
 }
 
-// 메달 칸의 메달·신발이 없었다면: 빼면 순위가 실제로 나빠지는 날에만 보인다(빼는 쪽이 더 좋거나 같으면 말하지 않는다. 메달 능력치 때문에 졌다고 느끼지 않게)
-function gearComparison(engine, input, rank) {
+// 장비 한 칸이 없었다면: 빼면 순위가 실제로 나빠지는 날에만 보인다(빼는 쪽이 더 좋거나 같으면 말하지 않는다. 장비 때문에 졌다고 느끼지 않게)
+// 2026-12-12 경제 정리 1차: 메달·신발 두 칸만 보던 것을 모든 칸(신발·의류·액세서리·배지 둘·메달·펫)으로. 순위 차이가 가장 큰 칸 하나를 말한다.
+export const GEAR_COMPARE_SLOTS = [['shoes', '이 신발'], ['top', '이 옷'], ['accessory', '이 소품'], ['charm', '이 메달'],
+  ['medal', '이 배지'], ['tattoo', '이 배지'], ['pet', '함께 달린 친구']];
+export function gearComparison(engine, input, rank) {
   const gear = input.entrants.find((runner) => runner.isMe)?.gear ?? [];
-  const slots = [[engine.MEDAL_SLOT ?? 'charm', '이 메달'], ['shoes', '이 신발']];
-  for (const [slot, label] of slots) {
-    const without = gear.filter((item) => item.slot !== slot);
+  let best = null;
+  for (const [slot, label] of GEAR_COMPARE_SLOTS) {
+    const key = slot === 'charm' ? (engine.MEDAL_SLOT ?? 'charm') : slot;
+    const without = gear.filter((item) => item.slot !== key);
     if (without.length === gear.length) continue;
     const prior = engine.battleWhatIf(input, { gear: without });
-    if (prior.rank > rank) return label + '이 없었다면 ' + prior.rank + '위였을 거예요.';
+    if (prior.rank > rank && (!best || prior.rank > best.rank)) best = { rank: prior.rank, label };
   }
-  return null;
+  if (!best) return null;
+  return best.label + josaI(best.label) + ' 없었다면 ' + best.rank + '위였을 거예요.';
 }
+const josaI = (word) => { const code = word.charCodeAt(word.length - 1) - 0xac00; return code >= 0 && code % 28 ? '이' : '가'; };
 
 /**
  * 아직 보여 주지 않은 승급을 한 번 꺼낸다(core/ladder-seen.js, 본기지 결정 11-20).
@@ -225,7 +272,6 @@ export function reconcileBattleRewards(store) {
   }
   const save = makeWallet(store);
   if (applied.size !== previouslyApplied) save.earnBattle(sweat, [...applied].slice(-300));
-  else if (wallet.sweat > SWEAT_CAP) save.normalize();
 }
 
 export function recordBattle({ store, engine, draft, result, rewards, history, at, contestId, strategy, todayCount }) {
@@ -268,10 +314,14 @@ export function recordBattle({ store, engine, draft, result, rewards, history, a
     // Existing Home and Records screens still read these three fields.
     place: myPlace.rank,
     of: places.length,
-    reward: [rewards.sweat ? '땀방울 +' + rewards.sweat : '보상 없음', rewards.title].filter(Boolean).join(' · '),
+    reward: [rewards.sweat ? '땀방울 +' + rewards.sweat : rewards.official ? null : '보상 없음', rewards.title].filter(Boolean).join(' · ')
+      || copy.officialRecord,
   };
   const records = [...history, record].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   store.set('battles', records.slice(-200));
   reconcileBattleRewards(store);
+  // 주간 대결 땀방울 횟수와 1월 시험 숫자는 지갑 입금 뒤에 남긴다(입금이 끊겨도 경기 목록으로 다시 셀 수 있다)
+  if (rewards.official && rewards.sweat > 0) store.set('battleWeek', { week: weekOf(dayOf(at)), paid: rewards.weekPaid ?? 1 });
+  if (rewards.official) noteOfficialBattle(store, weekOf(dayOf(at)));
   return newTitle;
 }

@@ -160,7 +160,7 @@ test('가입한 날 포함 14일째까지는 평소보다 많이·주간 한도 
     const day14 = summaryOn();
     assert.deepEqual(day14.map(n => [n.level, n.quietEarly]), [[1, true], [1, true]], '14일째: 둘 다 조용한 한 줄');
     assert.match(day14[0].text, /주간 한도까지예요/, '문구는 그대로');
-    assert.match(day14[1].text, /평소보다 오래 달렸어요/);
+    assert.match(day14[1].text, /평소엔 30분쯤 달리는데 오늘은 55분 달렸어요/);
     const seq14 = createGrowthSequence(day14);
     assert.equal(seq14.phase, 'celebration', '결과 장면 앞의 알림 창 없음');
     assert.equal(seq14.quiet.length, 2, '결과 아래 조용한 줄로 남는다');

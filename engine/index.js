@@ -10,4 +10,4 @@ export { battle, battleWhatIf, expectedTime, gearTimeDelta, LUCK } from './lib/r
 export { battleForecast, forecastPlan, rankRange, FORECAST } from './lib/forecast.js';
 export { power, cellOf, cellLow, leagueOf, ladderAt, cellRoster, pickLineup, cellStanding, typicalGear, LADDER, SETTLING } from './lib/ladder.js';
 export { makeOpponents } from './lib/match.js';
-export { battleReward, describeStrategy, nextTip, planAdvice } from './lib/describe.js';
+export { BATTLE_SWEAT, battleReward, describeStrategy, nextTip, planAdvice } from './lib/describe.js';

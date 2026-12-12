@@ -3,7 +3,9 @@
 //   - 달린 날: engine.giftDays(반영한 기록)의 날짜 가운데 선물 시작(가입일과 원장 시작일 가운데 늦은 날) 뒤이면서 원장에 없는 날
 //   - 주간: 주간 목표를 채운 주(그 주 월요일이 key). 선물 시작이 든 주부터
 //   - 날짜 순서로 연다(주간 선물은 그 주 일요일 자리). pity는 원장의 마지막 값을 이어 간다
-//   - 장비 → 보관함(inventory, 같은 칸 장비와 바꿔 낀다), 겉모습 조각 → 보관함(꾸미기에서 입힘), 땀방울 → 지갑(상한 1,500)
+//   - 장비 → 보관함(inventory, 같은 칸 장비와 바꿔 낀다), 겉모습 조각 → 보관함(꾸미기에서 입힘), 땀방울 → 지갑(보유 상한 없음)
+//   - 겹친 선물 장비(2026-12-12 사용자 결정): 칸·등급·능력치가 같은 선물 장비는 가장 좋은 하나만 남기고, 나머지는 받는 순간 땀방울 5.
+//     끼고 있던 것보다 좋은 것이 오면 갈아 끼고 앞의 것을 5로. 처음 받은 장비·주간 목표로 고른 장비는 건드리지 않는다(source가 'gift'인 것만).
 // 모두 부른 쪽의 store(또는 transaction의 draft)에 쓴다. ctx.applyRun은 성장 반영과 같은 transaction 안에서 부른다.
 import * as gifts from './gifts.js';
 import { recordDay } from './kst.js';
@@ -15,6 +17,42 @@ import { VARIANT, QUALITY } from './gift-copy.js';
 const GEAR_SLOTS = ['shoes', 'top', 'accessory'];
 const DAY = 86_400_000;
 const LOOK_DUPLICATE_SWEAT = 5;
+export const GEAR_DUPLICATE_SWEAT = 5;
+const QUALITY_RANK = { plain: 0, fine: 1, select: 2 };
+
+/** 저장된 보관함 줄이 선물 장비인가(처음 지급·주간 목표 장비·배지·기념품·겉모습 조각은 아니다) */
+export const isGiftGear = e => !!e && e.source === 'gift' && GEAR_SLOTS.includes(e.slot) && !e.badge && !e.keepsake && !!e.bonus;
+/** 겹침을 가르는 열쇠: 칸 · 등급 · 능력치 */
+export const giftGearKey = e => `${e.slot}|${e.grade ?? 0}|${e.stat ?? Object.keys(e.bonus || {})[0]}`;
+const gearValue = e => Object.values(e.bonus || {})[0] ?? 0;
+/** a가 b보다 좋으면 양수: 수치 → 품질 순서 */
+export const compareGiftGear = (a, b) => (gearValue(a) - gearValue(b)) || ((QUALITY_RANK[a.quality] ?? 0) - (QUALITY_RANK[b.quality] ?? 0));
+
+/**
+ * 보관함의 겹친 선물 장비를 정리한다(저장 옮기기 4판, 2026-12-12). 같은 열쇠마다 가장 좋은 하나만 남기고 나머지는 땀방울 5씩.
+ * 끼고 있던 것을 정리하면 남긴 것을 대신 낀다. 돌려주는 값: { count, sweat }
+ */
+export function tidyGiftGear(s) {
+  const inventory = s.get('inventory', []) || [];
+  const best = new Map();
+  for (const e of inventory) if (isGiftGear(e)) {
+    const key = giftGearKey(e);
+    const kept = best.get(key);
+    if (!kept || compareGiftGear(e, kept) > 0) best.set(key, e);
+  }
+  const removed = inventory.filter(e => isGiftGear(e) && best.get(giftGearKey(e)) !== e);
+  if (!removed.length) return { count: 0, sweat: 0 };
+  s.set('inventory', inventory.filter(e => !removed.includes(e)));
+  const character = s.get('character');
+  if (character?.equipped) {
+    const equipped = { ...character.equipped };
+    let changed = false;
+    for (const e of removed) if (equipped[e.slot] === e.id) { equipped[e.slot] = best.get(giftGearKey(e)).id; changed = true; }
+    if (changed) s.set('character', { ...character, equipped });
+  }
+  const sweat = walletLib.make(s).earnGift(GEAR_DUPLICATE_SWEAT * removed.length);
+  return { count: removed.length, sweat };
+}
 
 const iso = d => (d instanceof Date ? d.toISOString() : d);
 /** 짧은 문자열 해시(FNV-1a). 같은 입력이면 같은 수 */
@@ -82,11 +120,32 @@ function deliver(s, gift, item, index, userId, now) {
     const first = !owned.some(o => o.slot === item.slot && !o.badge && !o.keepsake && Object.keys(o.bonus || {})[0] === item.stat);
     const id = `gift-${gift.kind}-${gift.key}${index ? '-' + index : ''}`;
     const name = `${VARIANT[item.stat] || ''} ${tpl?.name || '장비'}`.trim();
-    if (!inventory.some(e => e.id === id)) {
-      s.set('inventory', [...inventory, { id, from: tpl?.id ?? null, slot: item.slot, grade: item.grade, quality: item.quality, stat: item.stat,
-        bonus: { ...item.bonus }, name, got, paid: false, source: 'gift', gift: { kind: gift.kind, key: gift.key } }]);
+    const shown = { ...item, name, qualityLabel: QUALITY[item.quality] };
+    if (inventory.some(e => e.id === id)) return { ...shown, itemId: id, first };
+    // 한 번 땀방울로 바꾼 선물 장비는 다시 넣지 않는다(같은 선물을 두 번 넣어도 땀방울은 한 번)
+    const converted = s.get('giftGearConverted', []) || [];
+    if (converted.includes(id)) return { ...shown, itemId: null, first: false, converted: true, amount: GEAR_DUPLICATE_SWEAT, added: 0 };
+    const entry = { id, from: tpl?.id ?? null, slot: item.slot, grade: item.grade, quality: item.quality, stat: item.stat,
+      bonus: { ...item.bonus }, name, got, paid: false, source: 'gift', gift: { kind: gift.kind, key: gift.key } };
+    const same = inventory.filter(e => isGiftGear(e) && giftGearKey(e) === giftGearKey(entry));
+    const kept = same.reduce((top, e) => (!top || compareGiftGear(e, top) > 0 ? e : top), null);
+    if (kept && compareGiftGear(entry, kept) <= 0) {
+      // 이미 같거나 더 좋은 것이 있다: 새 장비는 받는 순간 땀방울 5
+      s.set('giftGearConverted', [...converted, id].slice(-500));
+      const added = walletLib.make(s).earnGift(GEAR_DUPLICATE_SWEAT);
+      return { ...shown, itemId: null, first: false, converted: true, amount: GEAR_DUPLICATE_SWEAT, added,
+        kept: { id: kept.id, name: kept.name, quality: kept.quality } };
     }
-    return { ...item, itemId: id, name, qualityLabel: QUALITY[item.quality], first };
+    // 새 장비가 가장 좋다: 넣고, 앞의 것은 땀방울 5. 끼고 있던 것이면 새 장비로 갈아 낀다
+    s.set('inventory', [...inventory.filter(e => !same.includes(e)), entry]);
+    if (!same.length) return { ...shown, itemId: id, first };
+    const character = s.get('character');
+    const worn = same.some(e => character?.equipped?.[e.slot] === e.id);
+    if (worn) s.set('character', { ...character, equipped: { ...character.equipped, [item.slot]: id } });
+    s.set('giftGearConverted', [...converted, ...same.map(e => e.id)].slice(-500));
+    const amount = GEAR_DUPLICATE_SWEAT * same.length;
+    const added = walletLib.make(s).earnGift(amount);
+    return { ...shown, itemId: id, first, replaced: { name: same[0].name, quality: same[0].quality, count: same.length }, swapped: worn, amount, added };
   }
   if (item.type === 'look') {
     const ownedIds = new Set(inventory.map(e => e.id));

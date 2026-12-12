@@ -218,7 +218,9 @@ export function mount(container, ctx) {
     const seed = seedOf('friendly', friend.id, new Date().toISOString());
     let result;
     try {
-      result = engine.battle({ entrants: [{ ...me.me, strategy: match.strategy }, friendEntrant(friend)], course, seed });
+      // 친구 대결도 리그 대결과 같은 운의 폭(±0.3%, engine LUCK.league)으로 달린다(2026-12-12 경제 정리 1차)
+      result = engine.battle({ entrants: [{ ...me.me, strategy: match.strategy }, friendEntrant(friend)], course, seed,
+        ...(engine.LUCK?.league !== undefined ? { luck: engine.LUCK.league } : {}) });
     } catch (error) {
       console.error('[runee] 친선전 오류', error);
       toast(T.unavailable);

@@ -22,9 +22,9 @@ test('모든 아이템은 앱 안의 아이콘(매니페스트·art 파일·바�
   assert.deepEqual(broken.filter(id => !/^frame-/.test(id) && !/^medal-course/.test(id)), []);
 });
 
-test('완주 선물 신발·액세서리 10개는 기존 아이콘에 색을 입히고, 단짝 반다나·기본 러닝복은 새 아이콘을 쓴다', () => {
+test('완주 선물 신발·액세서리 24개(2026-12-12 경제 정리 1차에 10개에서 늘림)는 기존 아이콘에 색을 입히고, 단짝 반다나·기본 러닝복은 새 아이콘을 쓴다', () => {
   const gifts = ITEMS.filter(i => i.source === 'gift');
-  assert.equal(gifts.length, 10);
+  assert.equal(gifts.length, 24);
   for (const g of gifts) assert.ok(g.iconBase && g.color, g.id);
   assert.equal(manifest.items['pet-bandana-buddy'], 'pet-bandana-buddy.webp');
   assert.equal(manifest.items['outfit-basic'], 'outfit-basic.webp');

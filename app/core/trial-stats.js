@@ -3,6 +3,7 @@
 //   세는 것: 옷을 바꾼 횟수와 날, 옷별 입어 보기 횟수, 인증을 저장·공유할 때 입은 옷, 세트 값표 누름, 땀방울로 처음 산 것과 날.
 //   2026-12-07: 결제 없는 수요 신청(코디 세트·편의 패스, A15 8장 3번). 알아봄(자세히 열어 봄)·신청함·실제 구매(결제가 없으니 늘 0)를 따로 센다.
 //     이 기기에만 남고, 이용자가 "문제 보내기"로 직접 보낼 때만 전해진다(서버로 보내지 않는다).
+//   2026-12-12 경제 정리 1차: 1월 시험의 매출 신호는 "수요 신청 인원"(wish.asked), 그 밖에 주당 공식 대결 수(officialWeeks)와 첫 땀방울 구매(firstSweatBuy).
 import { kstDay } from './kst.js';
 
 const KEY = 'trialStats';
@@ -42,6 +43,17 @@ export function noteSetTap(store, setId, now = new Date()) {
   if (!setId) return;
   update(store, s => ({ ...s, setTaps: bump(s.setTaps, setId), setTapDays: addDay(s.setTapDays ?? [], today(now)) }));
 }
+const MAX_WEEKS = 26;
+/** 공식 대결을 한 판 치렀다. 한국 시간 주(월요일 날짜)마다 센다. 경기 목록(최근 200개)과 따로 남긴다 */
+export function noteOfficialBattle(store, week) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(week ?? '')) return;
+  update(store, s => {
+    const weeks = bump(s.officialWeeks ?? {}, week);
+    const keep = Object.keys(weeks).sort().slice(-MAX_WEEKS);
+    return { ...s, officialWeeks: Object.fromEntries(keep.map(k => [k, weeks[k]])) };
+  });
+}
+
 /** 땀방울로 샀다. 처음 산 것과 날은 한 번만 적는다 */
 export function noteSweatBuy(store, id, now = new Date()) {
   update(store, s => ({ ...s, sweatBuys: s.sweatBuys + 1, firstSweatBuy: s.firstSweatBuy ?? { id, day: today(now) } }));
@@ -71,6 +83,7 @@ export function summary(store) {
   const s = read(store);
   return { outfitChanges: s.outfitChanges, outfitDays: s.outfitDays.length, outfitDayList: s.outfitDays, tryOn: s.tryOn, exports: s.exports,
     setTaps: s.setTaps, firstSweatBuy: s.firstSweatBuy, sweatBuys: s.sweatBuys, lastOutfit: s.lastOutfit ?? null,
+    officialWeeks: s.officialWeeks ?? {},
     // 수요 신청: 알아봄(열어 본 횟수)·신청함(지금 켜 둔 것과 켠 날)·실제 구매(결제가 없어 늘 0)
     wish: { seen: s.wishSeen ?? {}, seenDays: (s.wishSeenDays ?? []).length, asked: s.wishes ?? {}, cancels: s.wishCancels ?? 0, bought: 0 } };
 }

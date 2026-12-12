@@ -70,7 +70,8 @@ test('보장: 장비 여섯째, 특선 열한째, 희귀 넷째. 횟수는 돌�
     }
   }
   assert.deepEqual(giftOdds('daily', { noGear: 5, noSelect: 10, basicLooks: 3 }),
-    { category: { gear: 1, look: 0, sweat: 0 }, quality: { plain: 0, fine: 0, select: 1 }, look: { basic: 0, rare: 1 }, left: { gear: 0, select: 0, rare: 0 } });
+    { category: { gear: 1, look: 0, sweat: 0 }, quality: { plain: 0, fine: 0, select: 1 }, look: { basic: 0, rare: 1 },
+      slot: { shoes: 0.4, top: 0.4, accessory: 0.2 }, left: { gear: 0, select: 0, rare: 0 } });
   assert.throws(() => roll(0, { pity: { noGear: -1, noSelect: 0, basicLooks: 0 } }), RangeError);
 });
 

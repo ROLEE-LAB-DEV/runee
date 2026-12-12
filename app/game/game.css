@@ -429,9 +429,14 @@
   border-radius: var(--r-md);
   background: var(--c-surface-2);
   text-align: center;
-  animation: rg-rise .14s var(--ease-out) .72s both;
+  /* 보상 칸은 처음부터 보이게 둔다: 투명하게 시작하면 움직임이 멈춘 화면(배경 탭·캡처)에서 빈 상자로 남았다(2026-12-12) */
+  animation: rg-reward-pop .14s var(--ease-out) .72s both;
 }
 .rg-reward-tile + .rg-reward-tile { animation-delay: .8s; }
+@keyframes rg-reward-pop {
+  from { transform: translateY(6px) scale(.98); }
+  to { transform: none; }
+}
 .rg-reward-tile .rn-icon { color: var(--grade-3-ink); }
 .rg-reward-tile .rn-i-medal { color: var(--grade-5-ink); }
 .rg-reward-tile.rn-shine::after { animation: rn-shine .2s var(--ease-out) .8s 1 both; }

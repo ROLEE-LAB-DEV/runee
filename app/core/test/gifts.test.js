@@ -5,7 +5,7 @@ import * as engine from '../../../engine/index.js';
 import { grantGifts, weekFullFor, resolveOwned, gradesOf, pickLook } from '../gift-grant.js';
 import { applyRunToStore } from '../app.js';
 import * as gifts from '../gifts.js';
-import { SWEAT_CAP } from '../wallet.js';
+import { SWEAT_SAFETY } from '../wallet.js';
 import { GIFT_LOOKS, STARTER_IDS } from '../catalog.js';
 
 function memoryStore(init = {}) {
@@ -107,14 +107,15 @@ test('가입일·선물 시작일 앞의 날에는 주지 않는다(늦은 쪽�
   assert.equal(gifts.readSince(fresh), NOW.toISOString());
 });
 
-test('지갑 상한(SWEAT_CAP): 선물 땀방울은 남은 자리만큼만 들어가고 넘친 양을 화면에 알린다', () => {
+test('보유 상한 없음(2026-12-12): 1,500을 넘어도 선물 땀방울이 모두 들어간다. 안전선(SWEAT_SAFETY)에서만 멈춘다', () => {
   const allSweat = { ...engine, rollGift: input => ({ ...engine.rollGift(input), items: [{ type: 'sweat', amount: 15 }] }) };
-  const s = memoryStore(state({ wallet: { sweat: SWEAT_CAP - 10, sweatRun: SWEAT_CAP - 100, sweatBattle: 90, runSweatEarned: 700, materials: {} }, goals: null }));
+  const s = memoryStore(state({ wallet: { sweat: 1490, sweatRun: 1400, sweatBattle: 90, runSweatEarned: 1400, materials: {} }, goals: null }));
   const added = grantGifts(s, allSweat, { now: NOW });
   assert.equal(added.length, 3);
-  assert.equal(s.get('wallet').sweat, SWEAT_CAP);
-  assert.deepEqual(added.map(e => e.items[0].added), [10, 0, 0]);
-  assert.ok(added.every(e => e.items[0].amount === 15));
+  assert.equal(s.get('wallet').sweat, 1535);
+  assert.deepEqual(added.map(e => e.items[0].added), [15, 15, 15]);
+  const near = memoryStore(state({ wallet: { sweat: SWEAT_SAFETY - 10, sweatRun: SWEAT_SAFETY - 100, sweatBattle: 90, runSweatEarned: 700, materials: {} }, goals: null }));
+  assert.deepEqual(grantGifts(near, allSweat, { now: NOW }).map(e => e.items[0].added), [10, 0, 0]);
 });
 
 test('받은 장비는 보관함에서 바로 쓸 수 있다: 칸·수치가 gearBonus에 그대로, 그림은 바탕 장비', () => {
