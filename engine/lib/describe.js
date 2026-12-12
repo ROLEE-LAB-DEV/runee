@@ -1,6 +1,7 @@
 ﻿import { statValues, sum } from './constants.js';
 import { gradeAt, resolveCourse } from './race.js';
 import { rankedStrategies } from './strategy.js';
+import { FORECAST } from './forecast.js';
 
 /** @typedef {import('./race.js').Place} Place */
 /** @typedef {{places: Place[], course: {id: string, name: string}, official?: boolean}} Result */
@@ -18,6 +19,31 @@ export function describeStrategy(stats, course) {
     closer: '스퍼트와 각력을 살려 막판에 치고 나가기 좋아요.',
   };
   return { suggested, why: reasons[suggested] };
+}
+
+const LINEUP_WHY = {
+  front: '이번 상대들과는 처음부터 앞자리를 잡을 때 순위가 가장 좋았어요.',
+  even: '이번 상대들과는 고르게 달릴 때 순위가 가장 좋았어요.',
+  closer: '이번 상대들과는 힘을 아꼈다가 막판에 치고 나갈 때 순위가 가장 좋았어요.',
+};
+
+/**
+ * 출전 화면·작전 화면의 추천 작전(2026-12-12). 이번 상대 일곱 명과 미리 달려 본 예상(battleForecast)에서 평균 순위가 가장 좋은 작전.
+ * 능력치로 고른 작전(describeStrategy)과 평균 순위가 FORECAST.tie 안이면 능력치 쪽을 그대로 둔다(이유 문구가 더 쉽다).
+ * 결과 화면의 "다음 작전"(nextTip)도 같은 값을 받아 쓰므로, 추천을 따른 사람에게 다른 작전을 권하지 않는다.
+ * @param {{plans: Record<string, {mean: number, low: number, high: number}>}} forecast
+ * @param {import('./constants.js').Stats} stats @param {string | import('./constants.js').Course} course
+ */
+export function planAdvice(forecast, stats, course) {
+  const plans = forecast?.plans;
+  const ids = Object.keys(plans ?? {}).filter((id) => PLAN_NAMES[id] && Number.isFinite(plans[id]?.mean));
+  if (!ids.length) throw new RangeError('Invalid forecast');
+  const fit = describeStrategy(stats, course);
+  const best = ids.reduce((a, b) => plans[b].mean < plans[a].mean - 1e-9 ? b : a);
+  const keep = plans[fit.suggested] && plans[fit.suggested].mean <= plans[best].mean + FORECAST.tie;
+  const suggested = keep ? fit.suggested : best;
+  return { suggested, why: keep ? fit.why : LINEUP_WHY[best], source: keep ? 'fit' : 'lineup',
+    low: plans[suggested].low, high: plans[suggested].high, plans };
 }
 
 /** @param {Result} result @param {string} meId */
@@ -38,9 +64,18 @@ function lostPlaceAtEnd(frames, id, finishRank, distanceM) {
   return rank > 0 && rank < finishRank;
 }
 
-export function nextTip({ result, meId, stats, course, strategy }) {
+const rangeText = ({ low, high }) => low === high ? low + '위' : low + '~' + high + '위';
+
+/**
+ * 결과 화면의 "다음 작전" 한 줄.
+ * advice(planAdvice의 값)를 주면(2026-12-12): 작전은 출전 화면 추천과 같은 판단에서만 권하고, 추천보다 확실히 나빴던 작전을 썼을 때만 바꾸라고 한다.
+ * recent(지난 결과들의 tip key, 오래된 것부터)를 주면 같은 말이 세 번 이어지지 않게 다음 후보로 넘긴다.
+ * advice가 없으면 예전 규칙(능력치 추천 → 오르막 → 막판)을 그대로 쓴다.
+ */
+export function nextTip({ result, meId, stats, course, strategy, advice, recent }) {
   const place = findPlace(result, meId);
   if (!place || place.rank === 1) return null;
+  if (advice?.plans?.[advice.suggested]) return advisedTip({ result, meId, place, course, strategy, advice, recent });
 
   const known = resolveCourse(course);
   const { suggested } = describeStrategy(stats, known);
@@ -60,6 +95,42 @@ export function nextTip({ result, meId, stats, course, strategy }) {
     return { key: 'late', text: '막판 스퍼트 작전이면 끝에서 힘을 더 쓸 수 있어요.' };
   }
   return { key: 'course', text: '다른 코스도 골라 봐요.' };
+}
+
+function uphillIn(known, decisive) {
+  if (!decisive) return false;
+  const start = decisive.fromM / known.distanceM;
+  const end = decisive.toM / known.distanceM;
+  return Array.from({ length: 100 }, (_, step) => step / 100)
+    .some((progress) => progress >= start && progress < end && gradeAt(known, progress) > 0);
+}
+
+function advisedTip({ result, meId, place, course, strategy, advice, recent }) {
+  const known = resolveCourse(course);
+  const { plans, suggested } = advice;
+  const used = plans[strategy];
+  const candidates = [];
+  if (strategy !== suggested && (!used || plans[suggested].mean + FORECAST.tie < used.mean)) {
+    candidates.push({ key: 'strategy', plan: suggested,
+      text: '이번 상대들에겐 ' + PLAN_NAMES[suggested] + ' 작전이 더 맞았어요. 그 작전이면 보통 ' + rangeText(plans[suggested]) + '쯤 해요.' });
+  }
+  if (used && place.rank > used.high) {
+    candidates.push({ key: 'luck', text: '이번엔 운이 따르지 않았어요. 이 상대들과는 보통 ' + rangeText(used) + '쯤 해요.' });
+  }
+  // 승부가 갈린 구간(결과 화면의 "진 이유" 줄)과 같은 곳을 말한다. 능력치 이야기만 하고 작전은 바꾸라 하지 않는다
+  const segment = result.decisive?.segment;
+  if (uphillIn(known, result.decisive)) candidates.push({ key: 'hill', text: '오르막이 많은 코스에선 각력이 빛나요.' });
+  if (segment === 'final' || (!segment && lostPlaceAtEnd(result.replay?.frames, meId, place.rank, known.distanceM))) {
+    candidates.push({ key: 'late', text: '막판에 밀렸어요. 스퍼트와 각력이 오르면 끝에서 버티기 쉬워요.' });
+  } else if (segment === 'start' || segment === 'early') {
+    candidates.push({ key: 'early', text: '초반에 벌어졌어요. 심폐력과 각력이 오르면 앞자리를 잡기 쉬워요.' });
+  } else if (segment === 'middle' || segment === 'late') {
+    candidates.push({ key: 'middle', text: '중반에 벌어졌어요. 지속력과 지구력이 오르면 속도를 이어 가기 쉬워요.' });
+  }
+  candidates.push({ key: 'course', text: '다른 코스도 골라 봐요.' });
+  const last = Array.isArray(recent) ? recent.slice(-2) : [];
+  const repeated = (key) => last.length === 2 && last.every((previous) => previous === key);
+  return candidates.find((tip) => !repeated(tip.key)) ?? candidates[0];
 }
 
 /** @param {{result: Result, meId: string, todayCount: number, history?: Result[]}} input */

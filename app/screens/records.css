@@ -77,6 +77,17 @@
   color: var(--c-text-2);
 }
 
+/* 달 이름 줄(2026-12-12 3달째 이후): 기록이 많아도 어느 달인지 보이게 */
+.records-month {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-1) var(--sp-1);
+  color: var(--c-text-2);
+  border-bottom: 1px solid var(--c-line, rgba(128, 128, 128, 0.2));
+}
+
 .records-list-card > .rn-btn {
   margin-bottom: var(--sp-2);
 }

@@ -83,7 +83,7 @@ test('요약 숫자: "N개 확인 · 성장 대상 M개 · 제외 K개"', () => 
   const results = [{ gains: { cardio: 0.3 }, sweat: 10 }, { gains: { tempo: 0.2 }, sweat: 8 }];
   const summary = summarizeBatch(results, [real, { ...real, id: 'real2' }], { checked: 5 });
   assert.deepEqual([summary.checked, summary.target, summary.excluded], [5, 2, 3]);
-  assert.equal(BATCH_COPY.title(summary), '5개 확인 · 성장 대상 2개 · 제외 3개');
+  assert.equal(BATCH_COPY.title(summary), '기록 5개 가운데 2개를 성장에 반영했어요. 3개는 넣지 않았어요.');
   assert.equal(summarizeBatch(results, [real, real]).excluded, 0);   // 확인 수를 모르면 반영한 수와 같다
   assert.equal(BATCH_COPY.title(3), '기록 3개를 성장에 반영했어요');   // 숫자만 주면 옛 문장
 });

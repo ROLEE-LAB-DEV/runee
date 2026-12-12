@@ -1,6 +1,6 @@
 import { GROWTH_SCALE, STAT_LABELS } from './constants.js';
 
-export function growthNotices({ usual, noticeUsual, usualKnown, firstRecord, welcomeBack, today, distance, longest,
+export function growthNotices({ usual, noticeUsual, usualKnown, alertKnown = usualKnown, alertUsual = noticeUsual, habitLong = 0, firstRecord, welcomeBack, today, distance, longest,
   estimatedZ5, recentRaw, weeklyBaseline, mark, baseline, spike, speedLimit, battery }) {
   const notices = [];
   const add = (level, code, key, text, values) => notices.push({ level, code, key, text, values: { ...values, battery } });
@@ -14,6 +14,10 @@ export function growthNotices({ usual, noticeUsual, usualKnown, firstRecord, wel
   }
 
   const times = { usualMinutes: noticeUsual, todayMinutes: today, ratio: today / noticeUsual };
+  // "평소보다 많이"·"평소 시간의 N배" 알림은 따로 둔 알림 기준(growth-curve.js alertBaseline)을 쓴다(2026-12-12).
+  // 주마다 길게 뛰는 날이 습관이면(habitLong) 그보다 1.3배 넘게 길 때만 알린다.
+  const alert = { usualMinutes: alertUsual, todayMinutes: today, ratio: today / alertUsual };
+  const beyondHabit = today >= habitLong * 1.3;
   if (firstRecord) {
     add(1, 'first-record', 'first-record', '첫 기록을 저장했어요. 오늘 캐릭터 성장에 반영했어요.', {});
   }
@@ -28,8 +32,8 @@ export function growthNotices({ usual, noticeUsual, usualKnown, firstRecord, wel
   } else if (mark) {
     add(1, 'day-cap', 'day-cap', `오늘은 여기까지 자랐어요. 내일 또 자랄 수 있어요. ${saved}`, mark);
   }
-  if (usualKnown && today >= Math.max(noticeUsual * 2, 60)) {
-    add(2, 'time_spike', 'over-usual', `평소보다 많이 달렸어요(평소 ${noticeUsual.toFixed(0)}분 → 오늘 ${today.toFixed(0)}분). ${level2}`, times);
+  if (alertKnown && beyondHabit && today >= Math.max(alertUsual * 2, 60)) {
+    add(2, 'time_spike', 'over-usual', `평소보다 많이 달렸어요(평소 ${alertUsual.toFixed(0)}분 → 오늘 ${today.toFixed(0)}분). ${level2}`, alert);
   }
   if (longest > 0 && distance >= longest * 1.3) {
     add(2, 'distance_spike', 'distance-over',
@@ -45,9 +49,9 @@ export function growthNotices({ usual, noticeUsual, usualKnown, firstRecord, wel
       `최근 일주일 동안 평소 주간 부하의 ${ratio.toFixed(1)}배를 달렸어요. 이번 주 성장에는 주간 한도가 적용돼요. ${level3}`,
       { usualWeeklyLoad: weeklyBaseline, recentLoad: recentRaw, ratio });
   }
-  if (usualKnown && today >= noticeUsual * 3) {
+  if (alertKnown && beyondHabit && today >= alertUsual * 3) {
     add(3, 'daily_time_spike', 'day-over',
-      `오늘은 평소 시간의 ${times.ratio.toFixed(1)}배를 달렸어요. 이 뒤로는 성장이 조금씩만 더해져요. ${level3}`, times);
+      `오늘은 평소 시간의 ${alert.ratio.toFixed(1)}배를 달렸어요. 이 뒤로는 성장이 조금씩만 더해져요. ${level3}`, alert);
   }
   return notices.sort((a, b) => b.level - a.level);
 }

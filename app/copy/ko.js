@@ -19,13 +19,13 @@ export const HOME_GROWTH = {
   topLook: '가장 높은 단계예요',
   /** 첫 달리기 전(반영한 기록 0개, 2026-12-11): 첫 기록이 들어오면 바로 2단계가 된다 */
   firstLook: '첫 기록이 들어오면 다음 모습으로 바뀌어요',
-  beforeFirst: '리그·대결·성장 여유는 첫 기록을 넣은 뒤에 보여요.',
+  beforeFirst: '리그와 대결, 성장 여유는 첫 기록을 넣은 뒤에 보여요.',
   room: percent => `오늘 성장 여유 ${Math.round(percent)}%`,
   roomHint: '오늘 달린 기록을 반영하면 여유가 줄어요.',
   roomAfterRun: '오늘 달린 만큼 성장했어요. 여유는 아직 넉넉해요.',
   roomTitle: '오늘 성장 여유',
   roomInfo: ['하루에 더해지는 성장에는 한도가 있어요.', '한도에 닿아도 달린 기록은 저장돼요.'],
-  roomChange: (before, after) => `성장 여유 ${Math.round(before)}% → ${Math.round(after)}%`,
+  roomChange: (before, after) => `성장 여유가 ${Math.round(before)}%에서 ${Math.round(after)}%가 됐어요`,
   promotion: seconds => `강변 5km 캐릭터 기록을 약 ${Math.max(1, Math.round(seconds))}초 줄이면 승급해요`,
   promotionClose: '다음 승급이 가까워요',
 };
@@ -35,8 +35,8 @@ export const GROWTH = {
   pastBaseline: '이 기록은 내 평소 달리기를 아는 데 썼어요. 다음 달리기부터 캐릭터가 자라요.',
   applied: '달리기를 성장에 반영했어요',
   runTitle: (km, firstRecord) => `${firstRecord ? '첫 기록 ' : ''}${km}km, 잘 달렸어요`,
-  biggestGain: (statName, value) => `가장 많이 오른 능력치 · ${statName} +${value.toFixed(1)}`,
-  stageUp: (n, name) => (name ? `${n}단계로 성장했어요 · ${name}` : `${n}단계로 성장했어요`),
+  biggestGain: (statName, value) => `${josa(statName, '이/가')} ${josa(`+${value.toFixed(1)}`, '으로/로')} 가장 많이 올랐어요`,
+  stageUp: (n, name) => (name ? `${n}단계로 성장했어요. 이제 ${josa(name, '이에요/예요')}` : `${n}단계로 성장했어요`),
   stageUpCheer: n => `${n}단계로 성장했어요!`,
   /** 쉬어서 내려갔던 모습이 다시 오른 때(2026-12-09) */
   stageBack: n => `${n}단계 모습으로 돌아왔어요`,
@@ -45,21 +45,21 @@ export const GROWTH = {
   gearBonus: value => `장비 +${value.toFixed(1)}`,
   /** 달린 시간이 보상으로 들어간 것을 한 줄로(결과 화면). 달리라고 권하지 않고 받은 것만 말한다. */
   // 땀방울은 화면의 "땀방울 +N" 칸에 따로 있어서 여기서는 빼고 한 번만 보인다("+28" 중복 표시, 2026-11-24)
-  timeReward: (minutes, sweat, growth) => `${minutes}분 · 능력치 합계 +${growth}`,
+  timeReward: (minutes, sweat, growth) => (Number(growth) > 0 ? `${minutes}분 달려서 능력치가 모두 ${growth} 올랐어요` : `${minutes}분 달렸어요`),
   battery: (before, after) => {
-    if (before !== after) return `성장 여유 ${before}% → ${after}%`;
-    return after === 100 ? '성장 여유 100% · 아직 넉넉해요' : `성장 여유 ${after}%`;
+    if (before !== after) return `성장 여유가 ${before}%에서 ${after}%가 됐어요`;
+    return after === 100 ? '성장 여유는 100%, 아직 넉넉해요' : `성장 여유는 ${after}%예요`;
   },
   /** 이 달리기로 이번 주 목표를 채운 때 결과 장면의 한 줄(2026-12-12). 보상·기한 말 없이 채운 것만 */
   goalMet: label => `이번 주 목표 ${josa(label, '을/를')} 채웠어요.`,
   /** 홈에서 기록 여럿을 한꺼번에 반영한 결과 장면의 제목(2026-12-12) */
   batchTitle: n => `달린 기록 ${n}개, 잘 달렸어요`,
   /** 묶음 반영으로 리그가 오른 때의 큰 줄(예전 한 장 요약과 같은 말, 2026-12-12 후속) */
-  leagueUp: (from, to) => `${from} → ${to} 승급`,
+  leagueUp: (from, to) => `${from}에서 ${josa(to, '으로/로')} 올라갔어요`,
   /** 승급 큰 줄 아래 한 줄(2026-12-12 2~4주차): 무엇으로 오르는지, 내려가지 않는다는 것 */
   leagueWhy: '달려서 능력치가 오르면 리그가 올라요. 한번 오른 리그는 내려가지 않아요.',
   sweatFull: '땀방울이 가득 찼어요. 쓰면 다시 모여요.',
-  newItems: names => `기록 기념을 받았어요${names.length ? ` · ${names.join(', ')}` : ''}`,
+  newItems: names => (names.length ? `기록 기념으로 ${josa(names.join(', '), '을/를')} 받았어요` : '기록 기념을 받았어요'),
 };
 
 /** 캐릭터 탭 첫 주 접기(2026-12-12): 내 모습·다음 모습·능력치 말고는 "더 보기" 안에 */
@@ -90,8 +90,8 @@ export const REST = {
   week3: '쉬어 가는 중이에요. 리그·배지는 그대로예요.',
   formBack: '폼이 다시 올라오고 있어요.',
   // "1.7 중"이 어색해서(2026-12-12 2달째): 다 되찾았으면 그렇게, 아니면 남은 몫도 돌아온다고
-  regained: (total, got) => got >= total - 0.05 ? `쉬기 전 기본기를 다 되찾았어요 · +${got.toFixed(1)}`
-    : `기본기 +${got.toFixed(1)} 되찾음 · 남은 ${(total - got).toFixed(1)}도 곧 돌아와요`,
+  regained: (total, got) => got >= total - 0.05 ? `쉬기 전 기본기를 다 되찾았어요. 이번에 ${got.toFixed(1)} 돌아왔어요`
+    : `기본기를 ${got.toFixed(1)} 되찾았어요. 남은 ${(total - got).toFixed(1)}도 곧 돌아와요`,
   welcomeBack: league => `다시 만나서 반가워요 · 내 리그 ${league}`,
   toRegain: total => `되찾을 기본기 ${total.toFixed(1)} · 다시 달리면 3배 빨리 돌아와요`,
 };
@@ -136,9 +136,9 @@ export const LOOK = {
   nextTitle: '다음 모습까지',
   nextPreview: '다음 모습',
   /** 이번 달리기만큼으로 어림한 횟수 */
-  nextRuns: n => `오늘 같은 달리기로 약 ${n}번`,
+  nextRuns: n => `오늘처럼 ${n}번쯤 더 달리면 닿아요`,
   nextPoints: points => `기본기 ${points.toFixed(1)}점 남았어요`,
-  top: '가장 높은 단계예요',
+  top: '가장 높은 단계예요. 달리는 동안 이 모습이 이어져요.',   // 9단계 뒤 "다 컸다"로 끝내지 않게(2026-12-12 3달째 이후)
   /** 보이는 단계가 쌓은 단계보다 낮을 때 성장 화면에 조용히 한 줄 */
   resting: '쉬는 중이에요. 다시 달리면 빨리 돌아와요',
   info: ['단계는 달린 기록으로 쌓은 기본기로 정해요.',
@@ -189,7 +189,7 @@ export const GIFT = {
   openOne: '선물 열기',
   openAll: n => `모두 열기 (${n}개)`,
   oneByOne: '하나씩 열기',
-  allTitle: n => `받은 선물 ${n}개`,
+  allTitle: n => `선물 ${n}개를 한꺼번에 열었어요.`,
   guarantee: left => [
     `장비: 오늘의 완주 선물 ${left.gear + 1}개 안에 꼭 나와요`,
     `특선 장비: 장비 ${left.select + 1}개 안에 꼭 나와요`,

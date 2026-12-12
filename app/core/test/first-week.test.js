@@ -67,7 +67,7 @@ test('홈 결과 창 제목은 달린 거리부터, 성장 여유는 그대로�
   assert.match(read('run/lib/growth-moment.js'), /GROWTH\.runTitle\(formatKm\(distanceM\), firstRecord\)/);
   assert.match(read('run/lib/notices.js'), /GROWTH\.battery\(before, after\)/);
   assert.equal(GROWTH.runTitle('5.1', false), '5.1km, 잘 달렸어요');
-  assert.equal(GROWTH.battery(100, 100), '성장 여유 100% · 아직 넉넉해요');
+  assert.equal(GROWTH.battery(100, 100), '성장 여유는 100%, 아직 넉넉해요');
 });
 
 test('지난 날 기록의 거리 비유에는 "오늘"을 붙이지 않는다', () => {

@@ -191,11 +191,12 @@ export function cellRoster(cell) {
  * @param {{cell: number, seed: number, rivalId?: string}} input
  */
 export function pickLineup(input) {
-  const { cell, seed, rivalId } = input ?? {};
+  const { cell, seed, rivalId, settling = false } = input ?? {};
   validateSeed(seed);
   const roster = cellRoster(cell);
   const random = seededRandom(seed + '|lineup|' + cell);
   const rival = roster.find((runner) => runner.id === rivalId);
+  if (settling && cell > 0) return settlingLineup(roster, cellRoster(cell - 1), rival, random);
   const rest = roster.filter((runner) => runner !== rival);
   const thirds = [rest.filter((r) => r.spot < 3), rest.filter((r) => r.spot >= 3 && r.spot < 7), rest.filter((r) => r.spot >= 7)];
   for (const group of thirds) {
@@ -209,6 +210,30 @@ export function pickLineup(input) {
   if (rival) quota[rival.spot < 3 ? 0 : rival.spot < 7 ? 1 : 2]--;
   const picked = thirds.flatMap((group, i) => group.slice(0, quota[i]));
   return [...(rival ? [rival] : []), ...picked].sort((x, y) => x.spot - y.spot);
+}
+
+/** 승급 직후 몇 경기(SETTLING.battles)는 새 칸 아래쪽과 바로 아래 칸 위쪽에서 섞어 뽑는다(2026-12-12 할 일 ②). */
+export const SETTLING = Object.freeze({ battles: 3, upper: 4, lower: 3 });
+
+function shuffled(list, random) {
+  const deck = [...list];
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
+/**
+ * 막 올라온 사람은 새 칸의 맨 아래에 서서 열 명 모두에게 예상 기록이 뒤진다. 그래서 첫 몇 경기는
+ * 새 칸 아래쪽 다섯 자리에서 넷(라이벌 포함) + 바로 아래 칸 위쪽 네 자리에서 셋을 뽑는다. 여전히 넷은 나보다 앞이라 "도전"이고,
+ * 리그·칸(peakPower, 내려가지 않음)은 그대로다.
+ */
+function settlingLineup(roster, below, rival, random) {
+  const upper = shuffled(roster.filter((runner) => runner !== rival && runner.spot < 5), random)
+    .slice(0, SETTLING.upper - (rival ? 1 : 0));
+  const lower = shuffled(below.filter((runner) => runner.spot >= 6), random).slice(0, SETTLING.lower);
+  return [...lower, ...(rival ? [rival] : []), ...upper].sort((x, y) => x.cell - y.cell || x.spot - y.spot);
 }
 
 /**

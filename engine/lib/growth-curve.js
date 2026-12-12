@@ -43,6 +43,30 @@ export function runCurve({ todayMinutes, usualMinutes, dayCapHit }, beforeMinute
     battery: { before: batteryAt(beforeMinutes, usualMinutes).percent, after, fullMinutesLeft, floor: BATTERY_FLOOR, step } };
 }
 
+/**
+ * "평소보다 많이 달렸어요" 알림의 기준(2026-12-12 본기지 결정, briefs/개발-대결공정감-평소기준.md 할 일 ④).
+ * 성장 쪽 기준(usualTime: 최근 30일의 달린 날 열 번)과 따로 둔다 — 성장량은 이번에 바꾸지 않는다.
+ * 최근 4주(28일)에 10분 이상 달린 날 모두를 보고(가입 전·가입 뒤를 섞음. 가입 뒤 날이 쌓일수록 가입 전 날은 창 밖으로 밀려난다),
+ *   alertUsual = 그날들의 시간 가운데값(최소 20분), habitLong = 오늘 앞 7일씩 네 묶음의 "가장 긴 날" 가운데 두 번째로 긴 값(달린 날이 넷 이상일 때).
+ *   주마다 길게 뛰는 습관을 "평소"에 넣는다. 알림은 habitLong의 1.3배를 넘을 때만(growth-feedback.js).
+ * 달린 날이 셋보다 적으면 성장 쪽 기준을 그대로 쓴다(가입 직후).
+ */
+export const ALERT_BASELINE = Object.freeze({ windowDays: 28, minDays: 3, longDays: 4 });
+
+function alertBaseline(habitDays, date, fallback) {
+  const recent = habitDays.filter((entry) => entry.date >= date - ALERT_BASELINE.windowDays && entry.date < date);
+  if (recent.length < ALERT_BASELINE.minDays) {
+    return { alertKnown: fallback.usualKnown, alertUsual: fallback.noticeUsual, habitLong: 0 };
+  }
+  // 오늘 앞 7일씩 네 묶음마다 가장 길게 달린 날 → 그중 두 번째로 긴 값. 네 주 가운데 두 주 이상 그만큼 달렸다면 습관으로 본다
+  // (달리지 않은 묶음은 0, 한 주에 몰린 긴 날은 습관으로 보지 않는다)
+  const weeklyLongest = Array.from({ length: ALERT_BASELINE.windowDays / 7 }, (_, k) => Math.max(0,
+    ...recent.filter((entry) => entry.date >= date - 7 * (k + 1) && entry.date < date - 7 * k).map((entry) => entry.minutes)));
+  return { alertKnown: true, alertUsual: Math.max(20, median(recent.map((entry) => entry.minutes))),
+    habitLong: recent.length >= ALERT_BASELINE.longDays ? weeklyLongest.sort((x, y) => y - x)[1] : 0 };
+}
+
+/** 성장 쪽 "평소 시간"(하루 성장 곡선이 꺾이는 곳의 기준). 알림 기준은 alertBaseline */
 function usualTime(runningDays, date) {
   const recent = runningDays.filter((entry) => entry.date >= date - 30);
   return recent.length >= 3
@@ -200,6 +224,7 @@ export function dailyCredits(sessions, targetId, summaryDay, since = -Infinity) 
   const speeds = [];
   const distances = [];
   const runningDays = [];
+  const habitDays = [];        // 알림 기준용: 최근 28일의 달린 날(alertBaseline)
   const rawWeeks = new Map();
   const pastRaw = new Map();   // 가입 전 날의 부하(주간 알림의 기준에만 쓴다)
   let hardDay = -Infinity;
@@ -218,8 +243,10 @@ export function dailyCredits(sessions, targetId, summaryDay, since = -Infinity) 
     const weekStart = monday(date);
     while (distances.length && distances[0].date < date - 30) distances.shift();
     let longest = 0;
-    const { usualKnown, noticeUsual } = usualTime(runningDays, date);
+    const growthBasis = usualTime(runningDays, date);
+    const { usualKnown, noticeUsual } = growthBasis;
     const usual = Math.min(60, noticeUsual);
+    const { alertKnown, alertUsual, habitLong } = alertBaseline(habitDays, date, growthBasis);
     let minutesToday = 0;
     for (const entry of distances) longest = Math.max(longest, entry.distance);
 
@@ -254,7 +281,7 @@ export function dailyCredits(sessions, targetId, summaryDay, since = -Infinity) 
       target = { ...credit, date, weekStart, distanceOver: longest > 0 && day.distance + pastDay.distance >= longest * 1.3,
         soft: credit.beforeSoft ? clamp(1 - credit.afterSoft / credit.beforeSoft, 0, 1) : 0,
         curve,
-        notices: credit.part.activity === 'walk' ? [] : growthNotices({ usual, noticeUsual, usualKnown, firstRecord: !ranBefore && firstToday && credit.raw > 0, welcomeBack: ranBefore && !longest && firstToday && credit.raw > 0, today: day.elapsed + pastDay.elapsed, distance: day.distance + pastDay.distance, longest,
+        notices: credit.part.activity === 'walk' ? [] : growthNotices({ usual, noticeUsual, usualKnown, alertKnown, alertUsual, habitLong, firstRecord: !ranBefore && firstToday && credit.raw > 0, welcomeBack: ranBefore && !longest && firstToday && credit.raw > 0, today: day.elapsed + pastDay.elapsed, distance: day.distance + pastDay.distance, longest,
           estimatedZ5, recentRaw, weeklyBaseline, mark, baseline,
           spike: credit.spike, battery: curve.battery.after,
           speedLimit: profile.speedLimit }) };
@@ -264,6 +291,8 @@ export function dailyCredits(sessions, targetId, summaryDay, since = -Infinity) 
     if (minutesToday >= 10 - 1e-9) {
       runningDays.push({ date, minutes: minutesToday });
       if (runningDays.length > 10) runningDays.shift();
+      habitDays.push({ date, minutes: minutesToday });
+      while (habitDays.length && habitDays[0].date < date - ALERT_BASELINE.windowDays) habitDays.shift();
     }
     if (day.hard + pastDay.hard > 10) hardDay = date;
     const metres = day.distance + pastDay.distance;

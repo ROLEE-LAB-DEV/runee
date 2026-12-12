@@ -114,7 +114,7 @@ test('주간 한도에 닿은 달리기는 하루 성장 여유 줄을 빼고, �
   const { growthFeedback } = await import('../../run/lib/notices.js');
   const preview = { curve: { battery: { before: 100, after: 83 } } };
   assert.equal(growthFeedback({ capped: { week: true }, notices: [] }, preview, {}).batteryLine, '');
-  assert.match(growthFeedback({ capped: {}, notices: [] }, preview, {}).batteryLine, /100% → 83%/);
+  assert.match(growthFeedback({ capped: {}, notices: [] }, preview, {}).batteryLine, /100%에서 83%가 됐어요/);
 });
 
 test('오른 능력치가 없으면(+0.0) 결과 장면에 "올랐어요" 까닭 줄을 두지 않는다', async t => {

@@ -458,7 +458,7 @@ test('첫 기록의 성장 창과 반영 전후 카드에서 기록과 인증을
     const dialog = document.body.querySelector('dialog');
     const [title, line] = dialog.children[0].children;
     assert.equal(title.textContent, '첫 기록 3.01km, 잘 달렸어요');
-    assert.equal(line.textContent, '가장 많이 오른 능력치 · 지속력 +1.1');
+    assert.equal(line.textContent, '지속력이 +1.1로 가장 많이 올랐어요');
     dialog.querySelectorAll('button').find(el => el.textContent === '닫기').click();
     verifyActions(container);
   } finally {

@@ -189,3 +189,7 @@
 /* 첫 주 접기(2026-12-12): 내 모습·다음 모습·능력치 말고는 "더 보기" 안에 */
 .rn-growth__more > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .rn-growth__more-body { margin-top: var(--sp-3); }
+/* 다음 목표 카드(2026-12-12 3달째 이후): 이름은 줄바꿈 허용, 막대는 이름 아래 꽉 차게 */
+.growth-goal { align-items: flex-start; }
+.growth-goal__title { font-weight: var(--fw-bold); margin: 0; }
+.growth-goal .rn-item__end { padding-top: 2px; white-space: nowrap; }

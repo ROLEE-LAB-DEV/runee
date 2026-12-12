@@ -24,7 +24,7 @@ test('notices preserve text, sort by level, deduplicate by code, and filter by s
 
 test('growth uses the preview battery and applied notices first, and adds the saved line once', () => {
   const preview = { notices: [cap], curve: { battery: { before: 100, after: 72 } } };
-  assert.equal(growthFeedback({ notices: [low] }, preview).batteryLine, '성장 여유 100% → 72%');
+  assert.equal(growthFeedback({ notices: [low] }, preview).batteryLine, '성장 여유가 100%에서 72%가 됐어요');
   assert.deepEqual(growthFeedback({ notices: [] }, preview).notices, [
     { level: cap.level, code: cap.code, text: capText },
   ]);
@@ -32,10 +32,10 @@ test('growth uses the preview battery and applied notices first, and adds the sa
   assert.equal(growthFeedback({}, preview).capSaved, '');
   const quietCap = { ...preview, notices: [{ ...cap, level: 1 }] };
   assert.equal(growthFeedback({}, quietCap).batteryLine, capText);
-  assert.equal(growthFeedback({}, quietCap, { hideLevel1Notices: true }).batteryLine, '성장 여유 100% → 72%');
+  assert.equal(growthFeedback({}, quietCap, { hideLevel1Notices: true }).batteryLine, '성장 여유가 100%에서 72%가 됐어요');
   assert.equal(growthFeedback({ notices: [{ ...cap, text: cap.text + ' ' + saved }] }, preview).capSaved, '');
-  assert.equal(growthFeedback({}, { curve: { battery: { before: 100, after: 100 } } }).batteryLine, '성장 여유 100% · 아직 넉넉해요');
-  assert.equal(growthFeedback({}, { curve: { battery: { before: 72, after: 72 } } }).batteryLine, '성장 여유 72%');
+  assert.equal(growthFeedback({}, { curve: { battery: { before: 100, after: 100 } } }).batteryLine, '성장 여유는 100%, 아직 넉넉해요');
+  assert.equal(growthFeedback({}, { curve: { battery: { before: 72, after: 72 } } }).batteryLine, '성장 여유는 72%예요');
   assert.equal(growthFeedback({}, undefined).batteryLine, '');
   assert.equal(checkRunQuietly({}, {}, []), undefined);
   assert.equal(checkRunQuietly({ engine: { checkRun() { throw Error('unavailable'); } } }, {}, []), undefined);

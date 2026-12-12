@@ -1,6 +1,6 @@
 import { leagueLabel } from '../core/labels.js';
-import { battleField, courseFor, DAILY_LIMIT, dayOf, officialCount, playerData, reconcileBattleRewards,
-  recordBattle, resultComparison, rewardHistory, rivalTrend, seedOf, takePromotion } from './lib/data.js';
+import { battleField, courseFor, DAILY_LIMIT, dayOf, forecastFor, officialCount, playerData, reconcileBattleRewards,
+  recentTips, recordBattle, resultComparison, rewardHistory, rivalTrend, seedOf, takePromotion } from './lib/data.js';
 import { competition as copy } from '../copy/competition.js';
 import { GROWTH } from '../copy/ko.js';
 import { badge, button, card, el, formatTime, hint, icon, localNotice, points, portrait, profile, runnerName, title, titleWithMatchInfo } from './lib/ui.js';
@@ -112,6 +112,42 @@ export function mount(container, ctx) {
     return { ...slot, me, look, realStage, bonus, cell, peakCell, seed, ...field, retry: false };
   }
 
+  // 경기 전 예상(2026-12-12): 이번 상대 일곱 명과 작전마다 미리 달려 본 순위 분포. 출전 화면에서 작전 하나씩 나눠 세고,
+  // 작전 화면·출발 전에 모자란 것은 그 자리에서 마저 센다. 추천 작전과 결과의 "다음 작전"이 같은 값(advice)을 쓴다.
+  function planForecast(strategy) {
+    if (!engine.forecastPlan) return null;
+    draft.plans = draft.plans ?? {};
+    return draft.plans[strategy] ?? (draft.plans[strategy] = forecastFor(engine, draft, course, strategy));
+  }
+  function adviceNow() {
+    if (draft.advice) return draft.advice;
+    try {
+      if (!engine.planAdvice || !engine.forecastPlan) throw new Error('no forecast');
+      engine.STRATEGIES.forEach(({ id }) => planForecast(id));
+      draft.advice = engine.planAdvice({ plans: draft.plans }, draft.me.stats, course);
+    } catch (error) {
+      if (engine.forecastPlan) console.warn('[runee] 경기 전 예상 오류', error);
+      draft.advice = { ...engine.describeStrategy(draft.me.stats, course), plans: null };
+    }
+    return draft.advice;
+  }
+  function forecastLater(line) {
+    const token = draft;
+    const tick = () => {
+      if (disposed || draft !== token || phase !== 'entry') return;
+      const next = engine.forecastPlan && !draft.advice ? engine.STRATEGIES.find(({ id }) => !draft.plans?.[id]) : null;
+      if (next) {
+        try { planForecast(next.id); } catch { adviceNow(); }
+        setTimeout(tick, 0);
+        return;
+      }
+      const advice = adviceNow();
+      line.textContent = advice.plans ? copy.forecast({ ...advice, runs: advice.plans[advice.suggested].runs, rivals: draft.entrants.length - 1 })
+        : copy.standing(draft.standing);
+    };
+    setTimeout(tick, 0);
+  }
+
   function modeLabel() {
     return draft.official ? '오늘 공식 대결 ' + (DAILY_LIMIT - draft.count) + '/' + DAILY_LIMIT + ' 남음'
       : '연습 · 보상 없음';
@@ -145,7 +181,7 @@ export function mount(container, ctx) {
     const previews = el('section', { className: 'rg-section', 'aria-label': '예상 기록이 가까운 상대' },
       el('ul', { className: 'rn-chips rg-opponent-cards', tabindex: '0', 'aria-label': opponentLabel + ' 소개' },
         closest.map((opponent) => opponentCard(ctx, opponent, opponentLabel))),
-      hint(official ? '같은 리그 러너 7명과 달려요.' : '컴퓨터가 만든 연습 상대예요.'));
+      hint(official ? (draft.settling ? copy.settlingLineup : '같은 리그 러너 7명과 달려요.') : '컴퓨터가 만든 연습 상대예요.'));
     const opponentList = el('ul', { className: 'rg-opponents' },
       el('li', { className: 'rg-opponents-me' }, el('strong', {}, '내 예상 기록'),
         el('span', { className: 'rn-num' }, formatTime(myExpected)), el('span')),
@@ -179,6 +215,8 @@ export function mount(container, ctx) {
       el('div', { className: 'rg-panel-body' }, gear,
         me.gear.length ? hint(gearEffect) : null,
         clipped > 0 ? hint('최대치를 넘은 ' + points(clipped) + '점은 빠졌어요.') : null));
+    const forecastLine = hint(engine.forecastPlan ? copy.forecastPending : copy.standing(standing));
+    forecastLine.setAttribute('aria-live', 'polite');
     let promotion = null;
     try {
       promotion = takePromotion(ctx);
@@ -204,7 +242,7 @@ export function mount(container, ctx) {
       el('section', { className: 'rg-section' }, title('코스 고르기'), el('div', { className: 'rn-chips rg-courses', role: 'group', 'aria-label': '코스' }, courses)),
       card(title('리그 안 내 위치'), hint('내 리그 · ' + leagueLabel(engine.leagueOf(peakCell))),
         peakCell !== cell ? hint('오늘 달릴 리그 · ' + leagueLabel(engine.leagueOf(cell))) : null,
-        hint(copy.standing(standing))),
+        forecastLine, draft.settling ? hint(copy.settling) : null),
       button('작전 고르기', () => tactics(), primary),
       previews,
       details,
@@ -214,11 +252,12 @@ export function mount(container, ctx) {
     const courseStrip = activeCourse.parentElement;
     courseStrip.scrollLeft = Math.max(0, activeCourse.offsetLeft + activeCourse.offsetWidth - courseStrip.clientWidth);
     if (focusCourse) activeCourse.focus({ preventScroll: true });
+    forecastLater(forecastLine);
   }
 
   function tactics(message = '', focus = true) {
     try { prepareRunners(ctx, draft); } catch { /* 관전에서 다시 만든다 */ }   // 출발을 누르기 전에 주자 컷을 미리 만든다(2026-12-06)
-    const { suggested, why } = engine.describeStrategy(draft.me.stats, course);
+    const { suggested, why, plans: forecasts } = adviceNow();
     selected = selected || suggested;
     const choices = engine.STRATEGIES.map((plan) => {
       const { name, stats, icon: planIcon } = plans[plan.id];
@@ -230,6 +269,7 @@ export function mount(container, ctx) {
             el('small', { className: 'rn-cap' }, plan.label), plan.id === suggested ? badge('추천') : null),
           el('span', { className: 'rn-sub' }, plan.hint),
           el('span', { className: 'rn-badge rg-plan-evidence', 'data-stat': stats[0] }, evidence),
+          forecasts?.[plan.id] ? el('span', { className: 'rn-cap rn-num rg-plan-forecast' }, copy.planRange(forecasts[plan.id])) : null,
           plan.id === suggested ? el('span', { className: 'rn-cap' }, why) : null),
       ], () => {
         selected = plan.id;
@@ -254,10 +294,19 @@ export function mount(container, ctx) {
             tactics('오늘 남은 공식 경기 수가 바뀌었어요. 확인하고 출발해 주세요.');
             return;
           }
+          const advice = adviceNow();
           const entrants = [{ ...draft.me, strategy: selected }, ...draft.entrants.slice(1)];
-          const input = { entrants, course, seed: draft.seed };
+          const input = { entrants, course, seed: draft.seed, ...(draft.luck !== undefined ? { luck: draft.luck } : {}) };
           const result = engine.battle(input);
           const me = result.places.find(({ id }) => id === draft.me.id);
+          draft.forecastUsed = advice.plans?.[selected] ?? null;
+          try {
+            draft.tip = engine.nextTip?.({ result, meId: draft.me.id, stats: draft.me.stats, course, strategy: selected,
+              ...(advice.plans ? { advice, recent: recentTips(history, draft.me.id) } : {}) }) ?? null;
+          } catch (error) {
+            console.warn('[runee] 다음 작전 오류', error);
+            draft.tip = null;
+          }
           let comparison = null;
           try {
             comparison = resultComparison(ctx, input, me, at);

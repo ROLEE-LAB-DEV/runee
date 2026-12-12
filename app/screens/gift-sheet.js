@@ -5,6 +5,7 @@ import { h, button, badge, itemImg, sheet, loadCss } from '../core/ui.js';
 import * as gifts from '../core/gifts.js';
 import { look as LOOK } from '../copy/look.js';
 import { NAME, QUALITY, RARITY, STAT, CATEGORY, TEXT, guaranteeLines, pct } from '../core/gift-copy.js';
+import { GIFT_SUMMARY } from '../copy/long-goals.js';
 
 const dateText = key => { const [, m, d] = key.split('-').map(Number); return `${m}월 ${d}일`; };
 const keyText = e => (e.kind === 'weekly' ? `${dateText(e.key)} 시작 주` : e.kind === 'collection' ? `배지 ${String(e.key).replace('badges-', '')}개` : dateText(e.key));
@@ -97,15 +98,36 @@ function wearGift(ctx, item) {
   else if (character && ['shoes', 'top', 'accessory'].includes(owned.slot)) store.set('character', { ...character, equipped: { ...(character.equipped ?? {}), [owned.slot]: owned.id } });
 }
 
+/** 쌓인 선물 합친 한 장: 땀방울 합계, 장비 개수(품질별), 새 겉모습 이름(여섯까지) */
+export function giftTotals(entries) {
+  let sweat = 0;
+  const gear = { select: 0, fine: 0, plain: 0 };
+  const looks = [];
+  for (const entry of entries) for (const item of entry.items ?? []) {
+    if (item.type === 'gear') gear[item.quality] = (gear[item.quality] ?? 0) + 1;
+    else if (item.type === 'look' && item.converted) sweat += item.added ?? 0;
+    else if (item.type === 'look') looks.push(item.name);
+    else sweat += item.added ?? 0;
+  }
+  return { sweat, gear, gearCount: Object.values(gear).reduce((a, b) => a + b, 0), looks };
+}
+function summaryOf(entries) {
+  const t = giftTotals(entries);
+  const parts = ['select', 'fine', 'plain'].filter(q => t.gear[q]).map(q => `${QUALITY[q]} ${t.gear[q]}개`).join(', ');
+  return h('div', { class: 'gift-open', 'data-gift-summary': 'true' },
+    t.sweat ? h('p', { class: 'gift-item__name rn-num' }, GIFT_SUMMARY.sweat(t.sweat)) : null,
+    t.gearCount ? h('p', { class: 'rn-body rn-num' }, GIFT_SUMMARY.gear(t.gearCount, parts)) : null,
+    t.looks.length ? h('p', { class: 'rn-body' }, GIFT_SUMMARY.looks(t.looks.slice(0, 6), Math.max(0, t.looks.length - 6))) : null,
+    t.gearCount > 1 ? h('p', { class: 'rn-sub' }, GIFT_SUMMARY.sameGear) : null);
+}
+
 /** 모두 열기(2026-12-12): 리본 없이 한 번에 열어 받은 것을 목록으로 보인다. 푼 것은 모두 "본 것"으로 남긴다. 확률 보기는 선물마다 그대로 */
 function openAll(ctx, entries) {
   gifts.markSeen(ctx.store, entries);
   const best = entries.some(e => e.items.some(item => item.quality === 'select')) ? 'select'
     : entries.some(e => e.items.some(item => item.quality === 'fine' || item.rarity === 'rare')) ? 'fine' : 'plain';
   ctx.ui?.giftSound?.(best, ctx.store.get('settings'));
-  const body = h('div', { class: 'gift-sheet rn-stack', 'data-open-all': 'true' },
-    h('p', { class: 'gift-sheet__count rn-sub' }, TEXT.allTitle(entries.length)),
-    ...entries.map(entry => {
+  const rows = () => entries.map(entry => {
       const odds = h('div', { hidden: true });
       const oddsBtn = button(TEXT.oddsButton, () => {
         if (odds.hidden) odds.replaceChildren(oddsPanel(ctx, entry));
@@ -116,7 +138,18 @@ function openAll(ctx, entries) {
       return h('div', { class: 'gift-open', 'data-kind': entry.kind },
         h('p', { class: 'gift-open__name' }, NAME[entry.kind], h('span', { class: 'rn-sub' }, ' · ', keyText(entry))),
         ...entry.items.map(item => itemView(ctx, item)), oddsBtn, odds);
-    }),
+    });
+  // 일곱 개 넘으면 합친 한 장을 먼저 보이고, 선물마다의 목록(확률 보기 포함)은 "하나씩 보기"를 펼칠 때 그린다
+  const many = entries.length > GIFT_SUMMARY.from;
+  let list = null;
+  if (many) {
+    const each = h('details', { class: 'gift-sheet__each' }, h('summary', { class: 'rn-item__title' }, GIFT_SUMMARY.each(entries.length)));
+    each.addEventListener('toggle', () => { if (each.open && !each.dataset.drawn) { each.dataset.drawn = '1'; each.append(...rows()); } });
+    list = [summaryOf(entries), each];
+  }
+  const body = h('div', { class: 'gift-sheet rn-stack', 'data-open-all': 'true' },
+    h('p', { class: 'gift-sheet__count rn-sub' }, TEXT.allTitle(entries.length)),
+    ...(many ? list : rows()),
     h('p', { class: 'rn-sub' }, TEXT.saved),
     button(LOOK.seeInBag, () => ctx.navigate?.('wardrobe', { section: 'bag' }), 'soft'));
   return sheet({ title: TEXT.handOver, body, actions: [{ label: TEXT.done }] });

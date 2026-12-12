@@ -4,6 +4,7 @@ import { replayGrowthRun, runHistoryForGrowth } from './run-growth-replay.js';
 import { joinDayStart, markPastRuns } from './past-runs.js';
 import { kstDay, recordDay } from './kst.js';
 import { STAGE_COUNT } from './stage9.js';
+import { optionsKey, runsKey } from './engine-memo.js';
 // 엔진 2.x에 넘기는 처음 설정의 시작 몫과, 기록으로 몸을 다시 만드는 일(개발 5차 가, 2026-11-20).
 // 순수 함수만 있어 node에서도 시험할 수 있다. 계산 규칙은 design/A4-성장모델.md 5장.
 //   시작 능력치 = 10 + 5 × (lean − 0.15) / 0.25, 0.1점 단위, 남은 몫은 lean이 큰 칸부터. 합계 5.
@@ -165,6 +166,12 @@ export { runHistoryForGrowth };
 
 /** 성장에 반영한 기록(applied)으로 몸을 처음부터 다시 만든다. 기록이 없으면 시작 몫만 든 몸. */
 export function rebuildFromRuns(engine, runs, profile, now = new Date()) {
+  const { records, options } = rebuildInputs(engine, runs, profile, now);
+  return cleanBody(engine.rebuildBody(records, options));
+}
+
+/** 엔진 rebuildBody에 넘길 기록과 설정(시계까지 정한 것). rebuildFromRuns와 "다시 셀 필요가 있나" 판단이 같이 쓴다. */
+export function rebuildInputs(engine, runs, profile, now = new Date()) {
   const { runs: records, options } = growthInputs(engineRuns(runs), engineOptions(profile, now));
   // 날짜만 받은 경우 엔진은 한국 시간으로 그날 끝까지 센다.
   const dateOnly = /^\d{4}-\d\d-\d\d$/.test(options.now);
@@ -183,7 +190,24 @@ export function rebuildFromRuns(engine, runs, profile, now = new Date()) {
   const lastDay = kstDay(new Date(latestEnd - 1));
   const clock = lastDay && latestDay > lastDay ? latestDay
     : latestEnd > cutoff ? new Date(latestEnd).toISOString() : options.now;
-  return cleanBody(engine.rebuildBody(records, { ...options, now: clock }));
+  return { records, options: { ...options, now: clock } };
+}
+
+// 짧은 지문(FNV-1a 32비트 + 길이): 몸을 마지막으로 다시 센 입력을 store 'app'.bodyKey에 남길 때 쓴다
+export function fingerprint(text) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(16).padStart(8, '0') + ':' + text.length.toString(36);
+}
+
+/**
+ * 앱을 열 때 "몸을 다시 셀 필요가 있나"를 가리는 지문(2026-12-12 3달째 이후: 기록이 쌓이면 앱을 열 때마다 몇 초씩 걸렸다).
+ * 엔진 판 + 엔진에 넘길 기록·설정(시계는 모든 기록이 앞서 끝났으면 날짜로 줄인다, core/engine-memo.js) + 지금 저장된 몸.
+ * 몸이 다른 곳(반영·처음 설정·백업)에서 바뀌면 몸 지문이 달라져 다시 센다. 가입 전 기록 바로잡기(markPastRuns)를 먼저 한 뒤에 부른다.
+ */
+export function bodyInputKey(store, engine, now = new Date()) {
+  const { records, options } = rebuildInputs(engine, runHistoryForGrowth(store), store.get('profile'), now);
+  return `${fingerprint(`${engine.VERSION ?? ''}|${runsKey(records)}|${optionsKey(records, options)}`)}#${fingerprint(JSON.stringify(store.get('body') ?? null))}`;
 }
 
 /** 앱을 열거나 백업을 불러올 때 반영한 기록으로 몸과 단계를 다시 계산한다. */

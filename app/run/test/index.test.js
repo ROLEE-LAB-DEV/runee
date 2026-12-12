@@ -53,7 +53,7 @@ test('성장 요약은 두 엔진의 이유와 한도를 읽고 설정에 따라
     stage: '2단계로 성장했어요!',
     sweat: 12,
   });
-  assert.equal(growthSummary(result, { run: { durationSec: 1800 } }).timeLine, '30분 · 능력치 합계 +0.5');
+  assert.equal(growthSummary(result, { run: { durationSec: 1800 } }).timeLine, '30분 달려서 능력치가 모두 0.5 올랐어요');
   assert.equal(growthSummary(result, { bodyChangeVisible: false }).stage, '');
   assert.equal(growthSummary(result, { stats: { cardio: { name: '테스트 이름' } } }).gains[0].label, '테스트 이름');
 });
@@ -61,7 +61,7 @@ test('성장 요약은 두 엔진의 이유와 한도를 읽고 설정에 따라
 test('달리기 결과는 오른 능력치 합계를 한 자리로 보여 준다', () => {
   const result = { gains: { cardio: 1.2, endurance: 1.1, tempo: 0.9, sprint: 0.7, legs: 0.4 } };
   const summary = growthSummary(result, { run: { durationSec: 1204 } });
-  assert.equal(summary.timeLine, '20분 · 능력치 합계 +4.3');
+  assert.equal(summary.timeLine, '20분 달려서 능력치가 모두 4.3 올랐어요');
 });
 
 test('성장 요약은 걷기 거리 비유와 제외 이유를 각각 한 줄로 만든다', () => {
@@ -140,7 +140,7 @@ test('성장 순간의 제목은 달린 거리와 첫 기록을 표시하고 단
   assert.equal(biggestGain({ tempo: .81, cardio: .84 }).stat, 'cardio');
   assert.equal(biggestGain({ cardio: 0, tempo: -1 }), null);
   assert.equal(growthMoment(result).title, '3단계로 성장했어요');
-  assert.equal(growthMoment(result, { stages: [{ n: 3, name: '리듬' }] }).title, '3단계로 성장했어요 · 리듬');
+  assert.equal(growthMoment(result, { stages: [{ n: 3, name: '리듬' }] }).title, '3단계로 성장했어요. 이제 리듬이에요');
   assert.equal(growthMoment(result, { bodyChangeVisible: false, distanceM: 3010 }).title, '3.01km, 잘 달렸어요');
   assert.equal(growthMoment({ gains: {} }, { distanceM: 3010, firstRecord: true }).title, '첫 기록 3.01km, 잘 달렸어요');
   assert.equal(growthMoment(result, { distanceM: 3010, firstRecord: true }).title, '3단계로 성장했어요');

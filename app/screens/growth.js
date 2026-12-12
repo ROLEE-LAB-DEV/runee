@@ -18,6 +18,9 @@ import { comparisonRest } from '../run/lib/rest-line.js';
 import { formatTime } from '../game/lib/ui.js';
 import { packs as PACKS_COPY } from '../copy/packs.js';
 import { TESTER_EDITION } from '../core/tester-edition.js';
+import { longGoals, myRecords, paceText } from '../core/long-goals.js';
+import { active as activePet } from '../core/pet.js';
+import { LONG_GOALS } from '../copy/long-goals.js';
 
 const HISTORY_PAGE_SIZE = 20;
 const HISTORY_RECENT = 5;   // 처음에는 최근 몇 칸만(2026-12-12 2달째 화면 정리)
@@ -120,7 +123,7 @@ export function mount(container, ctx) {
     const getBox = gap.missing ? lookGetBox(ctx, gap.person, { onReady: renderAppearance, button: !notice }) : null;   // 같은 카드에 본 그림 안내의 "다시 받기"가 있으면 단추는 그 하나만
     const card = h('section', { class: 'rn-card rn-stack', 'data-next-look': String(next == null ? 'top' : shown + 1) },
       titleWithInfo(heading(BODY_LOOK.nextTitle), BODY_LOOK.nextTitle, BODY_LOOK.info),
-      next == null ? h('p', { class: 'rn-body' }, BODY_LOOK.top)
+      next == null ? h('div', { class: 'rn-stack', 'data-top-look': 'true' }, h('p', { class: 'rn-body' }, BODY_LOOK.top), topSinceLine())
         : h('div', { style: { display: 'flex', gap: '12px', alignItems: 'center' } }, preview,
           h('div', { class: 'rn-stack', style: { flex: '1 1 auto' } },
             h('p', { class: 'rn-sub' }, `${BODY_LOOK.nextPreview} · ${STAGES[shown]?.name ?? ''}`),
@@ -133,6 +136,35 @@ export function mount(container, ctx) {
     if (resting) card.dataset.restLook = 'true';
     if (preview && !gap.missing) thumbnails.push(drawCharacter(preview, { ...raw, stage: shown + 1, bodyChangeVisible: true, artPreview: shown + 1 === 9, equipped: { ...(raw.equipped ?? {}), pet: null } }, 96));
     return card;
+  }
+
+  // 가장 높은 모습(9단계)에 처음 오른 날(지금까지의 변화에서). 없으면 줄을 두지 않는다.
+  function topSinceLine() {
+    const first = (store.get('history') ?? []).filter(entry => entry.stageUp?.to === 9 && entry.at).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0];
+    return first ? h('p', { class: 'rn-cap' }, LONG_GOALS.topSince(labels.dateKo(first.at))) : null;
+  }
+
+  // ── 다음에 쫓을 것(2026-12-12 3달째 이후): 이미 있는 배지·수집 단계·펫·이정표 가운데 가까운 셋 + 내 기록 ──
+  function longGoalsCard() {
+    const pet = activePet(store);
+    const { goals, hiddenLeft, badgesDone } = longGoals(store, engine, { pet });
+    const mine = myRecords(store.get('runs') ?? []);
+    if (!goals.length && !mine.days) return null;
+    // 한 줄: 왼쪽에 목표 이름과 막대(보상이 있으면 그 아래 한 줄), 오른쪽에 "N 남았어요"
+    const rows = goals.map(goal => h('li', { class: 'rn-item growth-goal', 'data-long-goal': goal.kind },
+      h('div', { class: 'rn-item__body rn-stack' },
+        h('p', { class: 'rn-body growth-goal__title' }, goal.title),
+        h('div', { class: 'rn-progress rn-progress--mint', role: 'progressbar', 'aria-label': goal.title, 'aria-valuenow': Math.min(goal.now, goal.goal), 'aria-valuemin': 0, 'aria-valuemax': goal.goal },
+          h('i', { style: { '--val': Math.max(0, Math.min(1, goal.now / goal.goal)) } })),
+        goal.reward ? h('p', { class: 'rn-cap' }, LONG_GOALS.reward(goal.reward)) : null),
+      h('span', { class: 'rn-item__end rn-cap rn-num' }, LONG_GOALS.left(goal.left, goal.unit))));
+    const records = [mine.days ? LONG_GOALS.totals(mine.days, mine.km) : null, mine.longestKm ? LONG_GOALS.longest(mine.longestKm) : null,
+      mine.best5kPace ? LONG_GOALS.best5k(paceText(mine.best5kPace)) : null].filter(Boolean);
+    return h('section', { class: 'rn-card rn-stack', 'aria-label': LONG_GOALS.title, 'data-long-goals': 'true' },
+      titleWithInfo(heading(LONG_GOALS.title), LONG_GOALS.title, LONG_GOALS.info),
+      rows.length ? h('ul', { class: 'rn-list' }, rows) : null,
+      badgesDone ? h('p', { class: 'rn-cap' }, LONG_GOALS.allDone) : hiddenLeft ? h('p', { class: 'rn-cap' }, LONG_GOALS.hiddenLeft(hiddenLeft)) : null,
+      records.length ? h('div', { class: 'rn-stack', 'data-my-records': 'true' }, h('strong', { class: 'rn-cap' }, LONG_GOALS.records), ...records.map(line => h('p', { class: 'rn-sub rn-num' }, line))) : null);
   }
 
   function renderOverview(character, shown, { average, next, toNext }, body, raw) {
@@ -168,7 +200,7 @@ export function mount(container, ctx) {
       moreBody.replaceChildren(comparisonSection, ladderView, curveSection, bodyDisplay, historySection, medalSection);
       page.replaceChildren(overview, more);
     } else {
-      overview.replaceChildren(hero, comparisonSection, nextStep, ladderView, statsSection);
+      overview.replaceChildren(hero, comparisonSection, nextStep, ladderView, ...[longGoalsCard()].filter(Boolean), statsSection);
       laterBody.replaceChildren(curveSection, bodyDisplay, medalSection);
       page.replaceChildren(overview, historySection, later);
     }
@@ -225,8 +257,8 @@ export function mount(container, ctx) {
         h('dl', { class: 'rn-stack' },
           h('div', { class: 'rn-between' }, h('dt', {}, '기본값'), h('dd', { class: 'rn-num' }, p.floor.toFixed(1))),
           p.start > 0 ? h('div', { class: 'rn-between' }, h('dt', {}, '시작 성향'), h('dd', { class: 'rn-num' }, p.start.toFixed(1))) : null,
-          h('div', { class: 'rn-between' }, h('dt', {}, '기본기 — 오래 남는 능력치'), h('dd', { class: 'rn-num' }, p.base.toFixed(1))),
-          h('div', { class: 'rn-between' }, h('dt', {}, '폼 — 최근 6주 달리기로 오른 능력치'), h('dd', { class: 'rn-num' }, p.form.toFixed(1))),
+          h('div', { class: 'rn-between' }, h('dt', {}, '오래 남는 기본기'), h('dd', { class: 'rn-num' }, p.base.toFixed(1))),
+          h('div', { class: 'rn-between' }, h('dt', {}, '최근 6주에 오른 폼'), h('dd', { class: 'rn-num' }, p.form.toFixed(1))),
           p.toRegain > 0 ? h('div', { class: 'rn-between' }, h('dt', {}, '되찾을 기본기'), h('dd', { class: 'rn-num' }, p.toRegain.toFixed(1))) : null,
           h('div', { class: 'rn-between' }, h('dt', {}, '지금 능력치'), h('dd', { class: 'rn-num' }, (p.floor + p.start + p.base + p.form).toFixed(1)))),
         h('p', { class: 'rn-sub' }, '폼은 최근 6주 달리기로 오르내리고, 기본기는 오래 남아요.')),
@@ -292,8 +324,8 @@ export function mount(container, ctx) {
         return row;
       })),
       h('p', { class: 'rn-cap rn-stat-legend' },
-        h('span', {}, h('i', {}), '기본기 — 오래 남는 능력치'),
-        h('span', {}, h('i', { class: 'is-form' }), '폼 — 최근 6주 달리기로 오른 능력치'),
+        h('span', {}, h('i', {}), '오래 남는 기본기'),
+        h('span', {}, h('i', { class: 'is-form' }), '최근 6주에 오른 폼'),
         regainAny ? h('span', {}, h('i', { class: 'is-regain' }), '되찾을 기본기') : null),
       note('장비 효과는 캐릭터 대결에만 들어가요'),
       Object.values(gear.cut ?? {}).some(value => value > 0)

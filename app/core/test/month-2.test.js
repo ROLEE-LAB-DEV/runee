@@ -34,8 +34,8 @@ test('되찾은 한 줄: 반영 전에 잰 되찾을 몫에서 남은 몫을 빼
   assert.equal(before.gap, 43);
   store.set('body', { toRegain: 0 });   // 반영 뒤 다 되찾음
   assert.equal(restLineAfter({ engine, store, before }), REST.regained(before.regain, before.regain));
-  assert.match(restLineAfter({ engine, store, before }), /다 되찾았어요 · \+0\.5/);
-  assert.equal(REST.regained(1.6, 0.4), '기본기 +0.4 되찾음 · 남은 1.2도 곧 돌아와요');
+  assert.match(restLineAfter({ engine, store, before }), /다 되찾았어요\. 이번에 0\.5 돌아왔어요/);
+  assert.equal(REST.regained(1.6, 0.4), '기본기를 0.4 되찾았어요. 남은 1.2도 곧 돌아와요');
   assert.equal(regainTotal(engine, { toRegain: 0 }), 0);
 });
 
@@ -116,6 +116,6 @@ test('땀방울이 가득 찬 줄은 한도 없는 날에는 그대로 둔다', 
 
 test('결과 장면: 되찾은 한 줄이 있으면 "오랜만의 달리기" 알림 대신 그 줄이 나온다', async t => {
   const all = await momentText(t, { capped: {}, restText: REST.regained(1.3, 1.3) });
-  assert.match(all, /다 되찾았어요 · \+1\.3/);
+  assert.match(all, /다 되찾았어요\. 이번에 1\.3 돌아왔어요/);
   assert.doesNotMatch(all, /오랜만의 달리기/);
 });

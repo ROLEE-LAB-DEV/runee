@@ -71,9 +71,12 @@ export function biggest(gains) {
 
 export const BATCH_COPY = {
   // 요약 제목: 요약 값(summarizeBatch 결과)을 주면 "N개 확인 · 성장 대상 M개 · 제외 K개", 숫자만 주면 옛 문장
-  title: arg => (typeof arg === 'object' && arg ? `${arg.checked}개 확인 · 성장 대상 ${arg.target}개 · 제외 ${arg.excluded}개` : `기록 ${arg}개를 성장에 반영했어요`),
-  period: (from, to, days) => `${from} ~ ${to} · ${days}일 동안`,
-  formLine: ({ base, form }) => `기본기 ${base >= 0 ? '+' : ''}${base.toFixed(1)} · 폼 ${form >= 0 ? '+' : ''}${form.toFixed(1)}`,
+  // 2026-12-12 화면 말 다듬기: 이름표 나열 대신 문장. 뺀 기록이 없으면 그 말도 없다
+  title: arg => (typeof arg === 'object' && arg
+    ? (arg.excluded ? `기록 ${arg.checked}개 가운데 ${arg.target}개를 성장에 반영했어요. ${arg.excluded}개는 넣지 않았어요.` : `기록 ${arg.target}개를 성장에 반영했어요`)
+    : `기록 ${arg}개를 성장에 반영했어요`),
+  period: (from, to, days) => (days > 1 ? `${from}부터 ${to}까지 ${days}일 동안 달린 기록이에요` : `${from}에 달린 기록이에요`),
+  formLine: ({ base, form }) => (base >= 0 && form >= 0 ? `기본기가 ${base.toFixed(1)}, 폼이 ${form.toFixed(1)} 올랐어요` : `기본기는 ${base >= 0 ? '+' : ''}${base.toFixed(1)}, 폼은 ${form >= 0 ? '+' : ''}${form.toFixed(1)}만큼 바뀌었어요`),
   manual: n => `직접 입력한 기록 ${n}개는 뺐어요.`,
   merged: n => `겹치는 기록 ${n}개는 하나로 셌어요.`,
   // "지난 기록"은 가입 전 기록(기준으로만 쓰는 것)을 가리키는 말이 됐다. 여기는 가입 뒤에 달리고 아직 반영하지 않은 기록이다

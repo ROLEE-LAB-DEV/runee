@@ -8,7 +8,10 @@ import { badge, card, closeButton, distance, el, formatGap, formatTime, hint, ic
 export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabel, onClose, actions, at, comparison, newMedals) {
   const { places, decisive, course } = result;
   const me = places.find(({ id }) => id === draft.me.id);
-  const tip = ctx.engine.nextTip?.({ result, meId: me.id, stats: draft.me.stats, course, strategy: me.strategy });
+  // 출발할 때 경기 전 예상과 같은 판단으로 정해 둔 "다음 작전"(game/index.js). 없으면 예전처럼 여기서 정한다
+  const tip = 'tip' in draft ? draft.tip
+    : ctx.engine.nextTip?.({ result, meId: me.id, stats: draft.me.stats, course, strategy: me.strategy });
+  const forecast = draft.forecastUsed;
   const looks = runnerLooks(ctx.character, draft);
   const cleanups = [];
   const nameOf = ({ id, name }) => id === me.id ? name : runnerName(name);
@@ -77,8 +80,9 @@ export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabe
       el('strong', { className: 'rn-num rg-result-rank' }, String(me.rank), el('small', {}, copy.ofPlayers(places.length))),
       el('p', { className: 'rn-row rg-result-time' }, icon('flag'),
         el('strong', { className: 'rn-num' }, formatTime(me.timeSec, true)), el('span', { className: 'rn-cap' }, gap)),
-      draft.standing ? el('p', { className: 'rn-cap' }, copy.leagueCompare) : null,
-      hint(copy.aheadCount(draft.standing)),
+      forecast ? hint(copy.forecastResult(me.rank, forecast)) : null,
+      !forecast && draft.standing ? el('p', { className: 'rn-cap' }, copy.leagueCompare) : null,
+      !forecast ? hint(copy.aheadCount(draft.standing)) : null,
       rival ? hint(copy.rivalResult({ name: runnerName(rival.name), gapSec: me.timeSec - rival.timeSec })) : null,
       comparison ? hint(comparison) : null),
     stage,

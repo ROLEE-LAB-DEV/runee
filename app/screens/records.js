@@ -31,6 +31,20 @@ const CERT_KINDS = {
   영상: '영상',
 };
 
+// 달 묶음(2026-12-12 3달째 이후): 기록이 100~300개 쌓여도 어느 달인지 보이게 목록 사이에 달 이름 줄을 넣는다(지우거나 접지 않는다)
+export const monthOf = value => (typeof value === 'string' && /^\d{4}-\d{2}/.test(value) ? value.slice(0, 7) : null);
+export const monthLabel = key => key ? `${key.slice(0, 4)}년 ${Number(key.slice(5, 7))}월` : '날짜 알 수 없음';
+/** items(새것부터)를 달마다 묶는다: [{ key, items }] */
+export function byMonth(items, keyOf) {
+  const out = [];
+  for (const item of items) {
+    const key = keyOf(item);
+    if (out.at(-1)?.key !== key) out.push({ key, items: [] });
+    out.at(-1).items.push(item);
+  }
+  return out;
+}
+
 function newestFirst(items, field) {
   return [...items].sort((a, b) => Date.parse(b[field]) - Date.parse(a[field]));
 }
@@ -63,6 +77,7 @@ export function mount(container, ctx) {
     onclick: () => {
       if (selected === key) return;
       selected = key;
+      limit = PAGE_SIZE;
       ctx.memo.set('tab', key);
       tabs.forEach((tab, index) => tab.setAttribute('aria-pressed', String(SECTIONS[index][0] === key)));
       panel.setAttribute('aria-label', label);
@@ -241,7 +256,7 @@ export function mount(container, ctx) {
     const row = h('li', { class: 'rn-item records-run-row' }, details,
       h('div', { class: 'rn-between records-run-status' },
         short ? h('p', { class: 'rn-item__sub' }, TRACK.shortNoGrowth)
-          : isSampleRun(run) ? null : badge(run.past ? '가입 전 기록 · 기준용' : run.applied ? '성장 반영됨' : '반영 전', run.applied ? 'accent' : ''),
+          : isSampleRun(run) ? null : badge(run.past ? '가입 전 기록이에요' : run.applied ? '성장에 반영했어요' : '아직 반영 전이에요', run.applied ? 'accent' : ''),
         isWaitingRun(run, settings) ? button('성장에 반영하기', () => {
           try {
             const result = ctx.applyRun(run.id);
@@ -276,15 +291,32 @@ export function mount(container, ctx) {
     const ordered = newestFirst(runs, 'startedAt');
     const sameDay = new Map();
     for (const run of ordered) sameDay.set(recordDateText(run), (sameDay.get(recordDateText(run)) ?? 0) + 1);
-    const list = h('ul', { class: 'rn-list' }, ordered.slice(0, limit).map(run => runRow(run, sameDay)));
-    const more = ordered.length > limit ? button('더 보기', () => {
+    // 달 이름 줄에는 그 달 전체(보이는 기록)의 횟수·거리를 적는다
+    const monthTotals = new Map();
+    for (const run of ordered) {
+      const key = monthOf(recordDay(run));
+      const t = monthTotals.get(key) ?? { n: 0, m: 0 };
+      monthTotals.set(key, { n: t.n + 1, m: t.m + (run.distanceM ?? 0) });
+    }
+    const groups = byMonth(ordered.slice(0, limit), run => monthOf(recordDay(run)));
+    const list = h('ul', { class: 'rn-list' }, groups.flatMap(({ key, items }) => [
+      monthRow(key, monthTotals.size > 1 ? `${monthTotals.get(key).n}번, ${labels.km(monthTotals.get(key).m)}` : null),
+      ...items.map(run => runRow(run, sameDay))]));
+    return h('div', { class: 'rn-card rn-card--tight rn-stack records-list-card' }, list, moreButton(ordered.length, '.records-row-action'));
+  }
+
+  function monthRow(key, summary) {
+    return h('li', { class: 'records-month', 'data-month': key ?? '' }, h('strong', { class: 'rn-cap' }, monthLabel(key)), summary ? h('span', { class: 'rn-cap rn-num' }, summary) : null);
+  }
+
+  // 더 보기: 열 개씩 더(달린 기록·지난 인증·지난 대결이 같은 방식)
+  function moreButton(total, rowSelector) {
+    return total > limit ? button('더 보기', () => {
       const firstNew = limit;
       limit += PAGE_SIZE;
       drawPanel();
-      panel.querySelectorAll('.records-row-action')[firstNew]?.focus({ preventScroll: true });
+      panel.querySelectorAll(rowSelector)[firstNew]?.focus({ preventScroll: true });
     }, 'block') : null;
-
-    return h('div', { class: 'rn-card rn-card--tight rn-stack records-list-card' }, list, more);
   }
 
   function certList(runs) {
@@ -292,8 +324,7 @@ export function mount(container, ctx) {
     if (!certs.length) return emptyState('image', '달린 길이 생기면 여기서 다시 볼 수 있어요', '오늘의 훈련 보기', 'run');
 
     const runsById = new Map(runs.map(run => [run.id, run]));
-    return h('div', { class: 'rn-card rn-card--tight records-list-card' },
-      h('ul', { class: 'rn-list' }, certs.map(cert => {
+    const certRow = cert => {
         const run = runsById.get(cert.runId);
         const kind = CERT_KINDS[String(cert.kind).toLowerCase()] ?? '인증';
         const date = recordDateText(run ?? { startedAt: cert.at, utcOffsetMinutes: cert.utcOffsetMinutes });
@@ -305,15 +336,18 @@ export function mount(container, ctx) {
               h('strong', { class: 'rn-item__title' }, date),
               h('p', { class: 'rn-item__sub' }, '달린 기록을 찾을 수 없어요')),
             kindBadge));
-      })));
+    };
+    const groups = byMonth(certs.slice(0, limit), cert => monthOf(recordDay(runsById.get(cert.runId) ?? { startedAt: cert.at, utcOffsetMinutes: cert.utcOffsetMinutes })));
+    return h('div', { class: 'rn-card rn-card--tight rn-stack records-list-card' },
+      h('ul', { class: 'rn-list' }, groups.flatMap(({ key, items }) => [monthRow(key, null), ...items.map(certRow)])),
+      moreButton(certs.length, '.rn-list > li.rn-item'));
   }
 
   function battleList() {
     const battles = newestFirst(read('battles'), 'at');
     if (!battles.length) return emptyState('swords', '지금 나갈 수 있는 대결을 둘러봐요', '대결 보기', 'contests');
 
-    return h('div', { class: 'rn-card rn-card--tight records-list-card' },
-      h('ul', { class: 'rn-list' }, battles.map(battle => {
+    const battleRow = battle => {
         const contest = ctx.catalog.contestById(battle.contestId);
         const rank = battle.of ? `${battle.place}위 / ${battle.of}명` : `${battle.place}위`;
         return h('li', { class: 'rn-item records-battle-row' },
@@ -322,7 +356,11 @@ export function mount(container, ctx) {
             h('p', { class: 'rn-item__sub' }, dateText(battle.at)),
             h('p', { class: 'rn-sub' }, battle.reward || '보상 없음')),
           badge(rank, 'accent'));
-      })));
+    };
+    const groups = byMonth(battles.slice(0, limit), battle => monthOf(kstDay(battle.at)));
+    return h('div', { class: 'rn-card rn-card--tight rn-stack records-list-card' },
+      h('ul', { class: 'rn-list' }, groups.flatMap(({ key, items }) => [monthRow(key, null), ...items.map(battleRow)])),
+      moreButton(battles.length, '.rn-list > li.rn-item'));
   }
 
   function drawPanel(runs = read('runs').filter(isVisibleRun)) {

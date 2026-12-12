@@ -78,11 +78,46 @@ export function playerData(ctx) {
 export function battleField(engine, { me, cell, course, seed, official, store }) {
   const standing = engine.cellStanding(me, cell, course);
   const rival = official ? fixedRival(store, me.id, cell, standing) : null;
-  const opponents = official ? engine.pickLineup({ cell, seed, rivalId: rival?.id })
+  // 승급 직후 첫 몇 경기는 새 칸 아래쪽 + 바로 아래 칸 위쪽 러너와 달린다(2026-12-12, engine SETTLING)
+  // 칸의 아래쪽 절반에 서 있을 때만(오래 대결을 쉬다 칸 가운데 위로 올라온 사람은 보통 상대와 달린다)
+  const settling = official && lowerHalf(engine, me, cell) && settlingFor(store?.get('battles') ?? [], me.id, cell, engine.SETTLING?.battles);
+  const opponents = official ? engine.pickLineup({ cell, seed, rivalId: rival?.id, ...(settling ? { settling: true } : {}) })
     : engine.makeOpponents({ me, course, seed, count: 7 });
-  return { entrants: [me, ...opponents], rival, standing: {
+  return { entrants: [me, ...opponents], rival, settling, luck: engine.LUCK?.league, standing: {
     ...standing, rank: standing.of - standing.ahead + 1,
   } };
+}
+
+function lowerHalf(engine, me, cell) {
+  if (!engine.SETTLING || !engine.power || !engine.leagueOf) return false;
+  const { low, high } = engine.leagueOf(cell);
+  return engine.power(me.stats) < (low + high) / 2;
+}
+
+/**
+ * 지금 칸으로 막 올라왔는지: 공식 경기 기록에 지금보다 낮은 칸이 있고, 그 마지막 경기 뒤로 지금 칸에서 치른 공식 경기가 limit보다 적다.
+ * 처음 대결하는 사람(아래 칸 기록 없음)과 칸 0은 아니다.
+ */
+export function settlingFor(records, meId, cell, limit = 3) {
+  if (!Number.isInteger(cell) || cell <= 0 || !Number.isInteger(limit) || limit <= 0) return false;
+  const official = (Array.isArray(records) ? records : []).filter(record => record && record.official !== false
+    && (!record.meId || record.meId === meId) && Number.isInteger(record.standing?.cell))
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  let lastLower = -1;
+  official.forEach((record, index) => { if (record.standing.cell < cell) lastLower = index; });
+  if (lastLower < 0) return false;
+  return official.slice(lastLower + 1).filter(record => record.standing.cell === cell).length < limit;
+}
+
+/** 경기 전 예상: 작전 하나(engine.forecastPlan). 출전 화면은 세 작전을 나눠 센다 */
+export function forecastFor(engine, draft, course, strategy) {
+  return engine.forecastPlan({ entrants: draft.entrants, course, seed: draft.seed, luck: draft.luck }, strategy);
+}
+
+/** 지난 결과들의 "다음 작전" 종류(오래된 것부터). 같은 말이 세 번 이어지지 않게 nextTip에 넘긴다 */
+export function recentTips(records, meId, limit = 2) {
+  return (Array.isArray(records) ? records : []).filter(record => record && (!record.meId || record.meId === meId) && 'tipKey' in record)
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).slice(-limit).map(record => record.tipKey ?? null);
 }
 
 function fixedRival(store, meId, cell, standing) {
@@ -213,7 +248,11 @@ export function recordBattle({ store, engine, draft, result, rewards, history, a
   const record = {
     id: 'battle-' + at + '-' + draft.seed + '-' + history.length,
     at, contestId, course, seed: draft.seed, official: rewards.official, strategy, meId,
-    standing: draft.standing ? { cell: draft.cell, ahead: draft.standing.ahead, of: draft.standing.of } : null,
+    standing: draft.standing ? { cell: draft.cell, ahead: draft.standing.ahead, of: draft.standing.of,
+      ...(draft.forecastUsed ? { forecast: { low: draft.forecastUsed.low, high: draft.forecastUsed.high, strategy } } : {}) } : null,
+    ...(draft.settling ? { settling: true } : {}),
+    ...(draft.luck !== undefined ? { luck: draft.luck } : {}),
+    ...(draft.tip !== undefined ? { tipKey: draft.tip?.key ?? null } : {}),
     rival: rewards.official && rivalPlace
       ? { id: rivalPlace.id, name: rivalPlace.name, gapSec: myPlace.timeSec - rivalPlace.timeSec }
       : null,

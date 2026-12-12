@@ -46,8 +46,8 @@ import * as growthProfile from './growth-profile.js';
 import { growthRun } from './run-growth-replay.js';
 import { weekCopy as copyWeekStamps, weekStamps } from './record-summary.js';
 import { engineRuns, growthCategory, isAppliedRun, isDeletedRun, isSampleRun, isVisibleRun, isWaitingRun } from './run-eligibility.js';
-import { engineOptions, growthInputs, cleanBody, isBodyV2, rebuildStoredBody, runHistoryForGrowth, stageWithFloor, builtStageWithFloor, lookNext } from './growth-profile.js';
-import { startedBeforeJoin } from './past-runs.js';
+import { engineOptions, growthInputs, cleanBody, isBodyV2, rebuildStoredBody, runHistoryForGrowth, stageWithFloor, builtStageWithFloor, lookNext, bodyInputKey } from './growth-profile.js';
+import { markPastRuns, startedBeforeJoin } from './past-runs.js';
 import { migrate as migrateStore } from './migrate.js';
 import { restoreBackup } from './backup.js';
 import { installErrorLog, logError } from './error-log.js';
@@ -703,10 +703,19 @@ async function packNotice() {
 }
 
 /** 앱을 열 때 몸을 기록에서 다시 계산한다(쉰 날만큼 폼·기본기가 줄어든 값을 보여 주려고). 반영한 기록과 처음 설정의 시작 몫을 쓴다. */
+// 같은 날 같은 기록·같은 몸이면 앱을 다시 열어도 몸을 또 세지 않는다(2026-12-12 3달째 이후: 기록 100개 넘으면 열 때마다 몇 초).
+// 지문은 저장소 한 칸(__transaction)이 아니라 따로 둔다(백업·저장 횟수에 섞이지 않게). 못 읽으면 늘 다시 센다.
+const BODY_KEY = 'runee.bodyKey';
+const readBodyKey = () => { try { return globalThis.localStorage?.getItem(BODY_KEY) ?? null; } catch { return null; } };
+const writeBodyKey = key => { try { globalThis.localStorage?.setItem(BODY_KEY, key); } catch { /* 못 남겨도 다음에 다시 센다 */ } };
 export function refreshBody(store, en, real, now = new Date()) {
   if (!en?.rebuildBody || !real) return;
   try {
+    let key = null;
+    try { if (store.get('app')?.onboarded) { markPastRuns(store); key = bodyInputKey(store, en, now); } } catch { key = null; }
+    if (key && readBodyKey() === key) return;
     rebuildStoredBody(store, en, now);
+    if (key) writeBodyKey(bodyInputKey(store, en, now));
   } catch (e) { console.warn('[engine] 몸을 다시 계산하지 못했어요', e); }
 }
 

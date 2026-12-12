@@ -49,7 +49,7 @@ const standUrl = { href: assetUrl('whole/w-L1-stand.webp') };   // 캐릭터 그
 export function biggestGain(gains, stats = STATS) {
   let biggest = null;
   for (const [stat, value] of Object.entries(gains ?? {})) {
-    if (stats[stat] && Number.isFinite(value) && value > (biggest?.value ?? 0)) {
+    if (stats[stat] && Number.isFinite(value) && value >= 0.05 && value > (biggest?.value ?? 0)) {   // 0.0으로 보일 만큼 작으면 "가장 많이 올랐어요" 줄을 두지 않는다
       biggest = { stat, label: stats[stat].name, value };
     }
   }
@@ -168,6 +168,8 @@ export function showGrowthMoment({ ctx, result, summary, runId, runIds, distance
     } catch { /* 승급 줄 없이 연다 */ }
   }
   if (promotionLine) { try { ctx.promotion?.acknowledge?.(); } catch { /* 다음 대결 화면이 알린다 */ } }
+  // 승급 까닭 한 줄("달려서 능력치가 오르면 리그가 올라요…")은 처음 세 번만(2026-12-12 3달째 이후: 180일 동안 승급마다 열다섯 번 넘게 같은 줄)
+  const leagueWhy = promotionLine ? leagueWhyOnce(ctx.store) : false;
   if (!baselineOnly) ctx.ui?.sound?.(result.ladder?.leagueUp || promotionLine ? 'promotion' : stage ? 'stage' : 'growth', ctx.store.get('settings'));
   const values = baselineOnly ? null : growthMomentValues(ctx.engine, ctx.store.get('body'), result.gains);
   // 몸 모습 비교(2026-12-09): 보이는 단계가 오르면 "처음 ↔ 지금"(첫 2단계는 크게, 그 뒤는 짧게). 고정·끄기를 쓰면 없다.
@@ -259,7 +261,7 @@ export function showGrowthMoment({ ctx, result, summary, runId, runIds, distance
     dialog.replaceChildren(h('div', { class: 'j4-moment-inner' },
       h('h1', { class: 'rn-h1', id: 'j4-moment-title', tabindex: '-1' }, title),
       promotionLine && h('p', { class: 'rn-h3', 'data-league-up': 'true', style: { textAlign: 'center', margin: 0 } }, promotionLine),
-      promotionLine && h('p', { class: 'j4-caption', 'data-league-why': 'true', style: { textAlign: 'center' } }, GROWTH.leagueWhy),
+      leagueWhy && h('p', { class: 'j4-caption', 'data-league-why': 'true', style: { textAlign: 'center' } }, GROWTH.leagueWhy),
       ...(batch?.lines ?? []).filter(Boolean).map(line => h('p', { class: 'j4-caption', 'data-batch': 'true' }, line)),
       biggest && h('p', { class: 'j4-caption' }, GROWTH.biggestGain(biggest.label, biggest.value)),
       summary.distanceLine && h('p', { class: 'j4-caption' }, summary.distanceLine),
@@ -335,4 +337,16 @@ export function showGrowthMoment({ ctx, result, summary, runId, runIds, distance
       stand.replaceChildren(image);
     }).catch(() => { clearTimeout(fallbackTimer); showWaiting(); });
   } else showWaiting();
+}
+
+/** 승급 까닭 줄을 이번에 보일까: 지금까지 보인 횟수가 LEAGUE_WHY_TIMES보다 적으면 세고 true. 저장소가 없으면 늘 보인다. */
+export const LEAGUE_WHY_TIMES = 3;
+export function leagueWhyOnce(store) {
+  try {
+    const app = store?.get?.('app') ?? {};
+    const shown = Number(app.leagueWhyShown) || 0;
+    if (shown >= LEAGUE_WHY_TIMES) return false;
+    store.set('app', { ...app, leagueWhyShown: shown + 1 });
+    return true;
+  } catch { return true; }
 }

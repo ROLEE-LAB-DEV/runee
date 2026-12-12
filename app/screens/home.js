@@ -12,7 +12,9 @@ import { ratingText } from '../core/release.js';
 import * as growthBatch from '../core/growth-batch.js';
 import { josa } from '../copy/josa.js';
 import { recentLevelThree, selectNotices, inEarlyWeeks, isSpikeNotice } from '../run/lib/notices.js';
-import { legacyRepickChoices, repickLegacy, resting } from '../core/pet.js';
+import { active as activePet, legacyRepickChoices, repickLegacy, resting } from '../core/pet.js';
+import { longGoals } from '../core/long-goals.js';
+import { LONG_GOALS } from '../copy/long-goals.js';
 import { hasDayStamp, weekOf } from '../core/record-summary.js';
 import { kstDay, kstMonday, recordDateText, recordDay } from '../core/kst.js';
 import { isAppliedRun, isRecordedRun, isSampleRun, isWaitingRun } from '../core/run-eligibility.js';
@@ -54,7 +56,7 @@ function greeting(now, runs, settings) {
   }
   if (latest === -Infinity) return voice('firstWait');
   const days = today - latest;
-  if (days === 0) return voice('ranToday');
+  if (days === 0) return voice('ranToday', today);   // 날짜로 돌리는 다섯 줄
   if (days <= 2) return null;
   if (days <= 13) return voice('backSoon');
   return voice('backLong');
@@ -434,7 +436,9 @@ export function mount(container, ctx) {
     const restingLook = !!lp?.resting && !store.get('appearance')?.lockStage && store.get('settings')?.bodyChangeVisible !== false;
     // 아직 반영한 기록이 없으면(첫 달리기 전) "기본기 0.0점" 대신 첫 기록이 들어오면 바뀐다고 말한다(2026-12-11 첫 주 점검)
     const beforeFirst = !runs.some(run => isAppliedRun(run) || run.pending);
-    const nextLabel = next == null ? HOME_GROWTH.topLook : restingLook ? LOOK.resting
+    // 가장 높은 모습(9단계)이면 다 찬 막대 아래에 "다음 목표" 한 줄(2026-12-12 3달째 이후, core/long-goals.js)
+    const topGoal = next == null && !restingLook ? longGoals(store, ctx.engine, { pet: activePet(store), max: 1 }).goals[0] : null;
+    const nextLabel = next == null ? (topGoal ? LONG_GOALS.homeLine(topGoal) : HOME_GROWTH.topLook) : restingLook ? LOOK.resting
       : beforeFirst && toNext < 0.05 ? HOME_GROWTH.firstLook : HOME_GROWTH.nextLook(toNext);
     const stats = ctx.engine.displayStats(body);
     const parts = ctx.engine.statParts?.(body) ?? null;
@@ -520,8 +524,8 @@ export function mount(container, ctx) {
         parts && !beforeFirst ? h('div', { class: 'home-parts rn-stack' },
           ui.titleWithInfo(h('strong', {}, '기본기와 폼'), '기본기와 폼', ui.INFO.mastery),
           h('p', { class: 'rn-cap rn-stat-legend' },
-            h('span', {}, h('i', {}), '기본기 · 오래 남는 능력치'),
-            h('span', {}, h('i', { class: 'is-form' }), '폼 · 최근 6주 달리기'),
+            h('span', {}, h('i', {}), '오래 남는 기본기'),
+            h('span', {}, h('i', { class: 'is-form' }), '최근 6주에 오른 폼'),
             toRegainTotal > 0 ? h('span', {}, h('i', { class: 'is-regain' }), '되찾을 기본기') : null)) : null,
         recommended.destination !== 'growth' ? button(HOME_GROWTH.viewGrowth, () => navigate('growth'), 'block') : null),
       beforeFirst ? null : h('section', { class: 'rn-card rn-stack' },

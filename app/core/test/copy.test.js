@@ -36,7 +36,7 @@ test('엔진 알림·이유는 코드로 앱 문장을 고르고, 모르는 코�
 });
 
 test('성장 문장: 단계 오름과 능력치 오름은 한 문장씩', () => {
-  assert.equal(GROWTH.stageUp(3, '강변 단골 러너'), '3단계로 성장했어요 · 강변 단골 러너');
+  assert.equal(GROWTH.stageUp(3, '강변 단골 러너'), '3단계로 성장했어요. 이제 강변 단골 러너예요');
   assert.equal(GROWTH.statUp('지구력', 0.4), '지구력이 0.4 올랐어요');
   assert.equal(GROWTH.statUp('스퍼트', 1.2), '스퍼트가 1.2 올랐어요');
 });

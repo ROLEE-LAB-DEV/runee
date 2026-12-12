@@ -134,7 +134,7 @@ test('기록 여럿을 한꺼번에 반영해 리그가 오르면 제목 아래 
   const { inner } = await openMoment(t, { runs: [], runId: 'c', batch: { count: 3, lines: ['3개 확인 · 성장 대상 3개 · 제외 0개'], highlight: GROWTH.leagueUp('리그 4', '리그 5') } });
   assert.deepEqual(texts(inner.kids[0]), ['달린 기록 3개, 잘 달렸어요']);
   assert.equal(inner.kids[1].attrs['data-league-up'], 'true');
-  assert.deepEqual(texts(inner.kids[1]), ['리그 4 → 리그 5 승급']);
+  assert.deepEqual(texts(inner.kids[1]), ['리그 4에서 리그 5로 올라갔어요']);
   const plain = (await openMoment(t, { runs: [], runId: 'c', batch: { count: 2, lines: [] } })).inner;
   assert.ok(!walk(plain).some(node => node.attrs?.['data-league-up']), '오르지 않으면 없다');
   const home = read('screens/home.js');

@@ -40,9 +40,22 @@ export function validateEntrant(entrant) {
 }
 
 /** @param {number} seed @param {{id: string, condition?: number}} entrant */
-export function raceLuck(seed, { id }) {
+export function raceLuck(seed, { id }, scale = LUCK.classic) {
   const random = seededRandom(seed + '|' + id);
-  return { noise: (2 * random() - 1) * 0.02, blockDraw: random() };
+  return { noise: (2 * random() - 1) * scale, blockDraw: random() };
+}
+
+/**
+ * 그날 컨디션 같은 운의 폭(속도의 ±몫). classic은 sim/v04와 같은 값(±2%)이고, league는 리그·연습 대결에 쓰는 값이다.
+ * 2026-12-12(briefs/개발-대결공정감-평소기준.md): 칸 안 러너 열 명의 실력 차는 강변 5km에서 십여 초인데 ±2%는 ±30초라서
+ * 경기 전 예상과 결과가 거의 상관이 없었다. 앱의 대결은 폭을 줄여 능력치·장비 차이가 결과에 드러나게 한다.
+ */
+export const LUCK = Object.freeze({ classic: 0.02, league: 0.003 });
+
+function luckOf(input) {
+  if (input.luck === undefined) return LUCK.classic;
+  if (!Number.isFinite(input.luck) || input.luck < 0 || input.luck > LUCK.classic) throw new RangeError('Invalid luck');
+  return input.luck;
 }
 
 /** @param {Course} course @param {number} fraction */
@@ -204,6 +217,7 @@ function runRace(input, tune, record) {
   }
   const { entrants, seed } = input;
   validateSeed(seed);
+  const luck = luckOf(input);
   const { id, name, distanceM, kind } = resolveCourse(input.course);
   const course = { id, name, distanceM, kind };
   const ids = new Set();
@@ -215,7 +229,7 @@ function runRace(input, tune, record) {
     if (entrant.isMe && perspective === undefined) perspective = index;
     const gear = statValues(gearBonus(entrant.gear).total);
     const plan = tune(PLANS[entrant.strategy], entrant.strategy, stats);
-    return makeRunner(stats.map((value, i) => value + gear[i]), entrant.strategy, raceLuck(seed, entrant), entrant.condition, plan);
+    return makeRunner(stats.map((value, i) => value + gear[i]), entrant.strategy, raceLuck(seed, entrant, luck), entrant.condition, plan);
   });
   return { course, runners, perspective, ...simulate(runners, course, record) };
 }
