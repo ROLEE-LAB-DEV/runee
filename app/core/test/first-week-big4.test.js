@@ -37,7 +37,7 @@ function memoryStore(values) {
   return { get: key => structuredClone(values[key]), set(key, value) { values[key] = structuredClone(value); }, subscribe: () => () => {} };
 }
 
-async function openMoment(t, { runs, target, result = {}, summary = {}, runId = 'today', runIds, batch, petCard = true, distanceM }) {
+async function openMoment(t, { runs, target, result = {}, summary = {}, runId = 'today', runIds, batch, petCard = true, distanceM, restText }) {
   const previous = globalThis.document;
   const doc = fakeDocument();
   globalThis.document = doc;
@@ -50,7 +50,7 @@ async function openMoment(t, { runs, target, result = {}, summary = {}, runId = 
     pets: { card: () => globalThis.document.createElement('pet-card') },
   };
   showGrowthMoment({
-    ctx, signal: life.signal, returnFocus: null, runId, runIds, batch, petCard, distanceM,
+    ctx, signal: life.signal, returnFocus: null, runId, runIds, batch, petCard, distanceM, restText,
     result: { gains: { endurance: 0.8 }, sweat: 20, ...result },
     summary: { gains: [{ stat: 'endurance', label: '지속력', value: '+0.8' }], reasons: [], notices: [], sweat: 20, ...summary },
   });
@@ -109,7 +109,7 @@ test('홈의 "성장에 반영하기"는 공통 결과 장면을 쓰고, 예전 
   assert.match(home, /import \{ showGrowthMoment \} from '\.\.\/run\/lib\/growth-moment\.js'/);
   assert.match(home, /import \{ growthSummary \} from '\.\.\/run\/lib\/growth-summary\.js'/);
   assert.match(home, /openMoment\(\{\s*result, summary, runId, runIds: \[runId\], distanceM: appliedRun\?\.distanceM,/);
-  assert.match(home, /openMoment\(\{ result, summary, runId: latest\?\.id, runIds: done\.map\(run => run\.id\), batch: \{ count: results\.length, lines \}, meeting \}\)/);
+  assert.match(home, /openMoment\(\{ result, summary, runId: latest\?\.id, runIds: done\.map\(run => run\.id\), batch: \{ count: results\.length, lines, highlight \}, meeting \}\)/);
   assert.match(home, /petCard: !meeting/, '닫자마자 만남 창이 열리면 결과 안의 만남 카드는 뺀다');
   assert.match(read('run/index.js'), /export \{ growthSummary \} from '\.\/lib\/growth-summary\.js'/);
 });
@@ -127,4 +127,40 @@ test('달리기 탭: 가입 뒤 기록이 없으면 가입 전 기록을 크게 
   assert.match(run, /if \(!run\) return h\('div', \{ class: 'j4-page j4-stack' \}, top, start, pastRunsLine\(ctx, runs\)\);/);
   assert.match(run, /ctx\.navigate\('records'\)/);
   assert.equal(PAST_ON_RUN.line(4), '가입 전 기록 4개는 평소 달리기 수준을 알아보는 데만 썼어요.');
+});
+
+// 후속(12-12 본기지): 한 장 요약의 리그 승급 큰 줄, 같은 뜻 줄 합치기, 한 줄 소식·다음 모습 대비
+test('기록 여럿을 한꺼번에 반영해 리그가 오르면 제목 아래 "리그 4 → 리그 5 승급" 큰 줄이 예전처럼 보인다', async t => {
+  const { inner } = await openMoment(t, { runs: [], runId: 'c', batch: { count: 3, lines: ['3개 확인 · 성장 대상 3개 · 제외 0개'], highlight: GROWTH.leagueUp('리그 4', '리그 5') } });
+  assert.deepEqual(texts(inner.kids[0]), ['달린 기록 3개, 잘 달렸어요']);
+  assert.equal(inner.kids[1].attrs['data-league-up'], 'true');
+  assert.deepEqual(texts(inner.kids[1]), ['리그 4 → 리그 5 승급']);
+  const plain = (await openMoment(t, { runs: [], runId: 'c', batch: { count: 2, lines: [] } })).inner;
+  assert.ok(!walk(plain).some(node => node.attrs?.['data-league-up']), '오르지 않으면 없다');
+  const home = read('screens/home.js');
+  assert.match(home, /const promotion = sum\.leagueUp \? ctx\.promotion\?\.pending\?\.\(\) : null;/);
+  assert.match(home, /GROWTH\.leagueUp\(labels\.leagueLabel\(promotion\.from\), labels\.leagueLabel\(promotion\.to\)\)/);
+  assert.match(home, /batch: \{ count: results\.length, lines, highlight \}/);
+});
+
+test('쉬고 돌아온 한 줄이 있으면 같은 뜻의 "오랜만의 달리기" 알림은 한 번만', async t => {
+  const welcome = { level: 1, code: 'welcome-back', text: '오랜만의 달리기를 성장에 반영했어요.' };
+  const withRest = (await openMoment(t, { runs: [], summary: { notices: [welcome] }, restText: '기본기 +0.4 되찾음 · 1.2 중' })).inner;
+  assert.ok(texts(withRest).includes('기본기 +0.4 되찾음 · 1.2 중'));
+  assert.ok(!texts(withRest).includes(welcome.text));
+  const noRest = (await openMoment(t, { runs: [], summary: { notices: [welcome] } })).inner;
+  assert.ok(texts(noRest).includes(welcome.text), '쉬고 돌아온 줄이 없으면 알림은 그대로');
+});
+
+test('한 줄 소식은 흰 바탕 칸에 본문 색·크기, 다음 모습 줄도 흰 바탕(대비 4.5:1 이상)', () => {
+  const css = read('run/run.css');
+  const block = selector => css.slice(css.lastIndexOf(selector + ' {'), css.indexOf('}', css.lastIndexOf(selector + ' {')));
+  assert.match(block('.j4-moment [data-news]'), /background: white/);
+  assert.match(block('.j4-moment [data-news] .j4-caption'), /color: var\(--ink-900\)[\s\S]*font-size: var\(--fs-15\)/);
+  assert.match(block('.j4-moment .j4-look-next'), /background: white/);
+  assert.match(block('.j4-moment .j4-look-next :is(.rn-sub, .j4-caption)'), /color: var\(--ink-900\)/);
+  // 대비: ink-900 #1b1d2e, ink-700 #33375a를 흰 바탕에서
+  const lum = hex => { const c = hex.match(/\w\w/g).map(x => parseInt(x, 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const ratio = hex => 1.05 / (lum(hex) + 0.05);
+  assert.ok(ratio('1b1d2e') >= 4.5 && ratio('33375a') >= 4.5);
 });

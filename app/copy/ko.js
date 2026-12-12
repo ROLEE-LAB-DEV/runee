@@ -54,6 +54,8 @@ export const GROWTH = {
   goalMet: label => `이번 주 목표 ${josa(label, '을/를')} 채웠어요.`,
   /** 홈에서 기록 여럿을 한꺼번에 반영한 결과 장면의 제목(2026-12-12) */
   batchTitle: n => `달린 기록 ${n}개, 잘 달렸어요`,
+  /** 묶음 반영으로 리그가 오른 때의 큰 줄(예전 한 장 요약과 같은 말, 2026-12-12 후속) */
+  leagueUp: (from, to) => `${from} → ${to} 승급`,
   sweatFull: '땀방울이 가득 찼어요. 쓰면 다시 모여요.',
   newItems: names => `기록 기념을 받았어요${names.length ? ` · ${names.join(', ')}` : ''}`,
 };

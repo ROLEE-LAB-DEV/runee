@@ -1055,3 +1055,43 @@ body[data-immersive="1"] .j4-dev-device .j4-dev-nav {
 .j4-moment-notice .j4-notice {
   font-size: 1.125rem;
 }
+
+/* 결과 장면의 글 대비(2026-12-12 본기지 후속): 장면 바탕은 늘 밝은 그림이라 어두운 테마의 희미한 글자색(c-text-3)이 거의 안 보였다.
+   장면 안의 설명 글은 진한 남색으로, 한 줄 소식(목표·행사·기록 기념…)은 흰 바탕 칸 하나에 본문 색·크기로(대비 4.5:1 이상). */
+.j4-moment .j4-caption,
+.j4-moment .rn-sub {
+  color: var(--ink-700);
+}
+
+.j4-moment [data-news] {
+  padding: var(--sp-3);
+  border-radius: var(--r-lg, 12px);
+  background: white;
+  box-shadow: var(--sh-2);
+}
+
+.j4-moment [data-news] .j4-caption {
+  margin: 0;
+  color: var(--ink-900);
+  font-size: var(--fs-15);
+  line-height: 1.5;
+}
+
+.j4-moment .j4-look-next {
+  align-self: center;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-lg, 12px);
+  background: white;
+  box-shadow: var(--sh-2);
+}
+
+.j4-moment .j4-look-next :is(.rn-sub, .j4-caption) {
+  margin: 0;
+  color: var(--ink-900);
+  font-size: var(--fs-15);
+}
+
+/* 결과 장면 능력치 이름(심폐력 등): 흰 카드 위 흐린 c-text-2(약 2.9:1) → 본문 색(2026-12-12 본기지) */
+.j4-moment .rn-stat__name {
+  color: var(--ink-900);
+}

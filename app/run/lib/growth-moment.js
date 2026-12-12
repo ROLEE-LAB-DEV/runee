@@ -122,7 +122,8 @@ export function growthMomentValues(engine, body, gains) {
 // petCard: false면 결과 안의 "친구가 기다려요" 카드를 빼요(닫자마자 만남 창이 바로 열릴 때 두 번 보이지 않게, 2026-12-11)
 // 2026-12-12 결과 화면 하나로: 홈의 "성장에 반영하기"도 이 장면을 쓴다.
 //   runIds: 이번에 반영한 기록들(이번 주 목표 한 줄 판정), restText: 쉬고 돌아온 한 줄(홈이 반영 전에 잰 값),
-//   batch: 기록 여럿을 한꺼번에 반영한 홈의 한 장 요약 { count, lines } — 같은 틀에 "달린 기록 N개" 제목과 요약 줄.
+//   batch: 기록 여럿을 한꺼번에 반영한 홈의 한 장 요약 { count, lines, highlight } — 같은 틀에 "달린 기록 N개" 제목과 요약 줄.
+//          highlight: 제목 아래 큰 줄(리그 승급 "리그 4 → 리그 5 승급", 예전 한 장 요약처럼).
 // 줄 순서(본기지 12-12): 축하(거리·모습 변화·능력치) → 이번 주 목표·행사 같은 한 줄 소식 → 펫 만남 → 첫 2주 알림 같은 조용한 줄 → 단추
 export function showGrowthMoment({ ctx, result, summary, runId, runIds, distanceM, signal, returnFocus, onClose, petCard = true, restText = null, batch = null }) {
   try { loadCss(import.meta.url, '../run.css'); } catch { /* 스타일을 못 붙여도 장면은 연다 */ }   // 홈에서 열 때도 같은 모양(2026-12-12)
@@ -131,9 +132,11 @@ export function showGrowthMoment({ ctx, result, summary, runId, runIds, distance
   const bodyChangeVisible = ctx.store.get('settings')?.bodyChangeVisible !== false;
   const lookChanges = bodyChangeVisible && !ctx.store.get('appearance')?.lockStage;
   const baselineOnly = summary.baselineOnly || result.capped?.past;
+  // 같은 뜻 한 번만(2026-12-12 후속): 쉬고 돌아온 한 줄(되찾은 기본기)이 있으면 "오랜만의 달리기를 성장에 반영했어요" 알림은 뺀다
+  const notices = (summary.notices ?? []).filter(notice => !(restText && notice?.code === 'welcome-back'));
   const moment = growthMoment(result, {
     stats, stages: ctx.labels?.STAGES, bodyChangeVisible: lookChanges, distanceM,
-    firstRecord: !baselineOnly && (summary.notices ?? []).some(({ code }) => code === 'first-record'),
+    firstRecord: !baselineOnly && notices.some(({ code }) => code === 'first-record'),
   });
   const { stage, biggest } = moment;
   const title = batch && !stage ? GROWTH.batchTitle(batch.count) : moment.title;
@@ -167,7 +170,7 @@ export function showGrowthMoment({ ctx, result, summary, runId, runIds, distance
   });
   const reward = badge([icon('sweat'), `땀방울 +${summary.sweat}`], 'accent');
   const reasons = (summary.reasons ?? []).map(reason => /[.!?…]$/.test(reason) ? reason : reason + '.').join(' ');
-  const sequence = createGrowthSequence(baselineOnly ? [] : summary.notices ?? []);
+  const sequence = createGrowthSequence(baselineOnly ? [] : notices);
   let leave;
   const cleanup = () => {
     dialog.remove();
@@ -213,6 +216,7 @@ export function showGrowthMoment({ ctx, result, summary, runId, runIds, distance
     ].filter(Boolean);
     dialog.replaceChildren(h('div', { class: 'j4-moment-inner' },
       h('h1', { class: 'rn-h1', id: 'j4-moment-title', tabindex: '-1' }, title),
+      batch?.highlight && h('p', { class: 'rn-h3', 'data-league-up': 'true', style: { textAlign: 'center', margin: 0 } }, batch.highlight),
       ...(batch?.lines ?? []).filter(Boolean).map(line => h('p', { class: 'j4-caption', 'data-batch': 'true' }, line)),
       biggest && h('p', { class: 'j4-caption' }, GROWTH.biggestGain(biggest.label, biggest.value)),
       summary.distanceLine && h('p', { class: 'j4-caption' }, summary.distanceLine),

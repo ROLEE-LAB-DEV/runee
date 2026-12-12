@@ -2,7 +2,7 @@ import * as tester from '../core/tester.js';
 import { hasPending as inboxHasPending } from '../core/inbox.js';
 import { INBOX } from '../copy/inbox.js';
 import { TESTER } from '../copy/tester.js';
-import { HOME_GROWTH, LIMITS, LOOK } from '../copy/ko.js';
+import { GROWTH, HOME_GROWTH, LIMITS, LOOK } from '../copy/ko.js';
 import { showGrowthMoment } from '../run/lib/growth-moment.js';
 import { growthSummary } from '../run/lib/growth-summary.js';
 import { voice } from '../copy/voice.js';
@@ -228,7 +228,10 @@ export function mount(container, ctx) {
       sum.merged ? copy.merged(sum.merged) : null,
     ];
     const latest = [...done].sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt)).at(-1);
-    openMoment({ result, summary, runId: latest?.id, runIds: done.map(run => run.id), batch: { count: results.length, lines }, meeting });
+    // 리그 승급 큰 줄(예전 한 장 요약처럼, 2026-12-12 후속)
+    const promotion = sum.leagueUp ? ctx.promotion?.pending?.() : null;
+    const highlight = promotion ? GROWTH.leagueUp(labels.leagueLabel(promotion.from), labels.leagueLabel(promotion.to)) : null;
+    openMoment({ result, summary, runId: latest?.id, runIds: done.map(run => run.id), batch: { count: results.length, lines, highlight }, meeting });
     if (stuck) ctx.toast?.(`${stuck}개는 성장을 반영하지 못했어요. 기록은 그대로 있어요.`);
     vibrate(result.stageUp, sum.newItems.length);
   }
