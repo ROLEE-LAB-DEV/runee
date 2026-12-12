@@ -41,7 +41,7 @@ const ui = {
 };
 
 function closedDetails(root) {
-  const details = find(root, node => node.tag === 'details');
+  const details = find(root, node => node.tag === 'details' && node.children?.[0]?.tag === 'summary' && texts(node.children[0]).join('') === '보상 모두 보기');   // 2달째 접기("더 보기") 안쪽 칸이 아니라 보상 칸
   assert.ok(details);
   assert.equal(Object.hasOwn(details.attrs, 'open'), false);
   assert.equal(details.children[0].tag, 'summary');

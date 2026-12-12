@@ -207,13 +207,14 @@ test('배지 보드는 다음 수집 보상만 펴고 받은 보상과 이후 �
     medalImg: noop,
   });
   t.after(() => screen.unmount());
-  const details = [...walk(container)].find(el => el.tag === 'details');
+  const details = [...walk(container)].find(el => el.tag === 'details' && texts(el.kids[0]).join('') === '보상 모두 보기');   // 2달째 접기("더 보기") 안쪽 칸을 찾는다
   assert.equal(details.attrs.open, undefined);
   assert.equal(details.kids[0].tag, 'summary');
   assert.deepEqual(texts(details.kids[0]), ['보상 모두 보기']);
   const lines = values => values.filter(line => /배지 \d+개 · 칭호/.test(line));
-  assert.match(lines(texts(container, true)).join('\n'), /^배지 6개/);
-  assert.equal(lines(texts(container, true)).length, 1);
+  const board = [...walk(container)].find(el => el.kids?.includes(details));   // 보상 칸이 든 묶음("더 보기" 안쪽)
+  assert.match(lines(texts(board, true)).join('\n'), /^배지 6개/);
+  assert.equal(lines(texts(board, true)).length, 1);
   assert.deepEqual(lines(texts(details)).map(line => line.match(/배지 (\d+)개/)[1]), ['3', '10']);
   assert.match(lines(texts(details))[0], /^✓ /);
 });

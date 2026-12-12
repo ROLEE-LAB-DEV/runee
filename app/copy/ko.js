@@ -66,6 +66,8 @@ export const GROWTH = {
 export const GROWTH_MORE = {
   summary: '더 보기',
   hint: '내 리그·성장 곡선·내 모습 고정·지난 변화·배지·메달',
+  laterHint: '성장 곡선·내 모습 고정·배지·메달',
+  history: '지난 변화 더 보기',
 };
 
 /** 달리기 탭 첫 화면(2026-12-12): 가입 뒤 기록이 없으면 가입 전 기록을 크게 열지 않고 한 줄만 */

@@ -20,6 +20,7 @@ import { packs as PACKS_COPY } from '../copy/packs.js';
 import { TESTER_EDITION } from '../core/tester-edition.js';
 
 const HISTORY_PAGE_SIZE = 20;
+const HISTORY_RECENT = 5;   // 처음에는 최근 몇 칸만(2026-12-12 2달째 화면 정리)
 const DAY_MS = 24 * 60 * 60 * 1000;
 export function mount(container, ctx) {
   const { store, engine, labels, ui } = ctx;
@@ -40,11 +41,15 @@ export function mount(container, ctx) {
   const moreBody = h('div', { class: 'rn-stack-4 rn-growth__more-body' });
   const more = h('details', { class: 'rn-card rn-growth__more', 'data-first-week': 'true' },
     h('summary', { class: 'rn-item__title' }, GROWTH_MORE.summary, ' ', h('span', { class: 'rn-cap' }, GROWTH_MORE.hint)), moreBody);
+  // 2달째 접기(2026-12-12): 자주 보는 것(모습·비교·다음 모습·리그·능력치·최근 변화)만 위에 두고 긴 묶음은 접는다
+  const laterBody = h('div', { class: 'rn-stack-4 rn-growth__more-body' });
+  const later = h('details', { class: 'rn-card rn-growth__more', 'data-later': 'true' },
+    h('summary', { class: 'rn-item__title' }, GROWTH_MORE.summary, ' ', h('span', { class: 'rn-cap' }, GROWTH_MORE.laterHint)), laterBody);
 
   let heroController;
   let thumbnails = [];
   let closeStat;
-  let historyLimit = HISTORY_PAGE_SIZE;
+  let historyLimit = HISTORY_RECENT;
 
   const heading = title => h('h2', { class: 'rn-h3' }, title);
 
@@ -163,8 +168,9 @@ export function mount(container, ctx) {
       moreBody.replaceChildren(comparisonSection, ladderView, curveSection, bodyDisplay, historySection, medalSection);
       page.replaceChildren(overview, more);
     } else {
-      overview.replaceChildren(hero, comparisonSection, nextStep, ladderView, curveSection, statsSection);
-      page.replaceChildren(overview, bodyDisplay, historySection, medalSection);
+      overview.replaceChildren(hero, comparisonSection, nextStep, ladderView, statsSection);
+      laterBody.replaceChildren(curveSection, bodyDisplay, medalSection);
+      page.replaceChildren(overview, historySection, later);
     }
     if (character) heroController = drawCharacter(art, character, 244);
   }
@@ -342,7 +348,7 @@ export function mount(container, ctx) {
     const sections = [heading('지금까지의 변화'),
       history.length ? h('ol', { class: 'rn-list' }, rows)
         : empty('아직 쌓인 변화가 없어요', '달린 날마다 여기에 남아요', null, 'ui/empty-growth.webp'),
-      history.length > historyLimit ? button('더 보기', () => {
+      history.length > historyLimit ? button(GROWTH_MORE.history, () => {
         const nextIndex = historyLimit;
         historyLimit += HISTORY_PAGE_SIZE;
         renderHistory(nextIndex);

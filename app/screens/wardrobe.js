@@ -19,6 +19,7 @@ import { look as LOOK } from '../copy/look.js';
 import { outfitCards } from './outfit-cards.js';
 import { noteOutfitChange, noteSetTap } from '../core/trial-stats.js';
 import { ensurePacks } from './pack-download.js';
+import { bagGroups, isFresh } from '../core/bag-group.js';
 import { packs as PACK_TEXT } from '../copy/packs.js';
 export function mount(container, ctx0) {
   let ctx = ctx0;
@@ -112,7 +113,7 @@ export function mount(container, ctx0) {
 
   for (const [id, name] of SECTIONS) {
     tabs.append(h('button', { type: 'button', class: 'rn-seg__item', 'data-choice': id, onclick: () => {
-      if (section === 'bag' && id !== 'bag') markBagSeen();
+      if (section === 'bag' && id !== 'bag') { markBagSeen(); bagSince = null; }
       section = id;
       ctx.memo?.set('section', id);
       updatePressed(tabs, section);
@@ -769,7 +770,7 @@ export function mount(container, ctx0) {
   const bagItems = items => items.filter(item => item.got && Number.isFinite(Date.parse(item.got)) && item.slot !== 'pet' && !item.pet && item.slot !== 'petWear')
     .sort((a, b) => Date.parse(b.got) - Date.parse(a.got));
   const bagSeenAt = () => Date.parse(store.get('bag')?.seenAt ?? '') || 0;
-  const isNewInBag = item => Date.parse(item.got) > bagSeenAt() && item.source !== 'start';
+  const isNewInBag = item => isFresh(item, bagSeenAt());   // 탭의 NEW 점(아직 안 연 것)
   function markBagSeen() { store.set('bag', { seenAt: new Date().toISOString() }); }
   function isWorn(item) {
     const character = store.get('character');
@@ -788,21 +789,50 @@ export function mount(container, ctx0) {
     renderPanel();
   }
   const bagWhere = item => LOOK.bag.where[item.source === 'gift' || item.from ? 'gift' : item.source === 'weekly-goal' ? 'weekly' : (LOOK.bag.where[item.source] ? item.source : 'other')];
+  const isWearableItem = item => item.slot === 'outfit' || item.lookSlot || item.patch || ['shoes', 'top', 'accessory', 'medal', 'tattoo', 'charm'].includes(item.slot);
+  const bagOpen = new Set();   // 펼친 묶음(화면을 다시 그려도 유지)
+  let bagSince = null;         // 이번에 가방을 연 시점의 "마지막으로 본 때". 이보다 뒤에 받은 것만 NEW
+  const bagMark = item => (ctx.giftCopy?.QUALITY?.[item.quality] ?? null);
+
+  function bagRow(item, { member = false } = {}) {
+    const worn = isWorn(item);
+    const fresh = isFresh(item, bagSince);
+    const effect = item.bonus && Object.keys(item.bonus).length && !item.keepsake ? bonusSummary(item) : LOOK.bag.noEffect;
+    return itemRow(item, {
+      description: labels.dateKo(item.got) + ' · ' + bagWhere(item),
+      extra: h('span', { class: 'rn-item__sub rn-wardrobe__effect' }, member && bagMark(item) ? `${effect} · ${bagMark(item)}` : effect),
+      end: h('span', { class: 'rn-wardrobe__item-badges' }, fresh ? badge(LOOK.bag.fresh, 'accent') : null, worn ? badge(wornLabel(item), 'accent') : null),
+      onclick: isWearableItem(item) ? () => (item.slot === 'outfit' || item.lookSlot || item.patch ? wearNow(item) : openDetail(item)) : null,
+    });
+  }
+
+  function bagGroupRow({ key, members }) {
+    const best = members[0];
+    const open = bagOpen.has(key);
+    const anyWorn = members.some(isWorn);
+    const anyFresh = members.some(item => isFresh(item, bagSince));
+    const effect = best.bonus && Object.keys(best.bonus).length && !best.keepsake ? bonusSummary(best) : LOOK.bag.noEffect;
+    const entry = itemRow(best, {
+      description: LOOK.bag.groupHint(members.length),
+      extra: h('span', { class: 'rn-item__sub rn-wardrobe__effect' }, `${LOOK.bag.groupBest} · ${bagMark(best) ? bagMark(best) + ' · ' : ''}${effect}`),
+      end: h('span', { class: 'rn-wardrobe__item-badges' }, badge(`×${members.length}`), anyFresh ? badge(LOOK.bag.fresh, 'accent') : null, anyWorn ? badge(LOOK.bag.groupWorn, 'accent') : null, icon('chevron')),
+      onclick: () => { if (bagOpen.has(key)) bagOpen.delete(key); else bagOpen.add(key); renderPanel(); },
+    });
+    const control = entry.querySelector('button');
+    control.setAttribute('aria-expanded', String(open));
+    control.removeAttribute('aria-haspopup');
+    control.dataset.control = 'bag-group-' + best.id;
+    entry.dataset.group = String(members.length);
+    if (open) entry.append(h('ul', { class: 'rn-list rn-wardrobe__bag-members' }, members.map(item => bagRow(item, { member: true }))));
+    return entry;
+  }
+
   function renderBag(items) {
     const list = bagItems(items);
     if (!list.length) return [empty(LOOK.bag.emptyTitle, LOOK.bag.emptyBody, null, 'ui/empty-wardrobe.webp')];
-    const rows = list.slice(0, 40).map(item => {
-      const worn = isWorn(item);
-      const fresh = isNewInBag(item);
-      const wearable = item.slot === 'outfit' || item.lookSlot || item.patch || ['shoes', 'top', 'accessory', 'medal', 'tattoo', 'charm'].includes(item.slot);
-      const effect = item.bonus && Object.keys(item.bonus).length && !item.keepsake ? bonusSummary(item) : LOOK.bag.noEffect;
-      return itemRow(item, {
-        description: labels.dateKo(item.got) + ' · ' + bagWhere(item),
-        extra: h('span', { class: 'rn-item__sub rn-wardrobe__effect' }, effect),
-        end: h('span', { class: 'rn-wardrobe__item-badges' }, fresh ? badge(LOOK.bag.fresh, 'accent') : null, worn ? badge(wornLabel(item), 'accent') : null),
-        onclick: wearable ? () => (item.slot === 'outfit' || item.lookSlot || item.patch ? wearNow(item) : openDetail(item)) : null,
-      });
-    });
+    if (bagSince == null) bagSince = bagSeenAt();   // 가방을 열면 이 시점까지가 "본 것". 이번 화면에서는 NEW로 보이고, 다음에 열면 지워진다
+    const rows = bagGroups(list).slice(0, 40).map(group => (group.members.length > 1 ? bagGroupRow(group) : bagRow(group.members[0])));
+    if (list.some(item => Date.parse(item.got) > bagSeenAt())) markBagSeen();
     return [h('p', { class: 'rn-sub' }, LOOK.bag.hint), h('ul', { class: 'rn-list rn-wardrobe__bag' }, rows)];
   }
 

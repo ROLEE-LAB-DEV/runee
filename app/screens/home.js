@@ -388,7 +388,6 @@ export function mount(container, ctx) {
       h('div', { class: 'rn-between' },
         ui.titleWithInfo(h('h2', { class: 'rn-h3' }, '내 리그'), '내 리그와 오늘의 상대', ui.INFO.league),
         h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '8px' } }, ui.leagueEmblem(mine, 40), h('strong', { class: 'home-league-name' }, myLabel))),
-      away ? h('p', { class: 'rn-body', 'data-rest': 'true' }, labels.REST_COPY.welcomeBack(myLabel)) : null,
       h('div', { class: 'rn-progress', role: 'progressbar', 'aria-label': '다음 승급까지', 'aria-valuenow': Math.round(inCell * 100), 'aria-valuemin': 0, 'aria-valuemax': 100 },
         h('i', { style: { '--val': inCell } })),
       h('p', { class: 'rn-sub rn-num' }, mine.summit ? '가장 높은 리그에 올랐어요' : toNext),
