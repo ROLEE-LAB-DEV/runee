@@ -3,7 +3,7 @@
 //   - 달린 날: engine.giftDays(반영한 기록)의 날짜 가운데 선물 시작(가입일과 원장 시작일 가운데 늦은 날) 뒤이면서 원장에 없는 날
 //   - 주간: 주간 목표를 채운 주(그 주 월요일이 key). 선물 시작이 든 주부터
 //   - 날짜 순서로 연다(주간 선물은 그 주 일요일 자리). pity는 원장의 마지막 값을 이어 간다
-//   - 장비 → 보관함(inventory, 같은 칸 장비와 바꿔 낀다), 겉모습 조각 → 보관함(꾸미기에서 입힘), 땀방울 → 지갑(상한 800)
+//   - 장비 → 보관함(inventory, 같은 칸 장비와 바꿔 낀다), 겉모습 조각 → 보관함(꾸미기에서 입힘), 땀방울 → 지갑(상한 1,500)
 // 모두 부른 쪽의 store(또는 transaction의 draft)에 쓴다. ctx.applyRun은 성장 반영과 같은 transaction 안에서 부른다.
 import * as gifts from './gifts.js';
 import { recordDay } from './kst.js';

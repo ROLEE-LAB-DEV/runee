@@ -107,9 +107,9 @@ test('가입일·선물 시작일 앞의 날에는 주지 않는다(늦은 쪽�
   assert.equal(gifts.readSince(fresh), NOW.toISOString());
 });
 
-test('지갑 상한 800: 선물 땀방울은 남은 자리만큼만 들어가고 넘친 양을 화면에 알린다', () => {
+test('지갑 상한(SWEAT_CAP): 선물 땀방울은 남은 자리만큼만 들어가고 넘친 양을 화면에 알린다', () => {
   const allSweat = { ...engine, rollGift: input => ({ ...engine.rollGift(input), items: [{ type: 'sweat', amount: 15 }] }) };
-  const s = memoryStore(state({ wallet: { sweat: 790, sweatRun: 700, sweatBattle: 90, runSweatEarned: 700, materials: {} }, goals: null }));
+  const s = memoryStore(state({ wallet: { sweat: SWEAT_CAP - 10, sweatRun: SWEAT_CAP - 100, sweatBattle: 90, runSweatEarned: 700, materials: {} }, goals: null }));
   const added = grantGifts(s, allSweat, { now: NOW });
   assert.equal(added.length, 3);
   assert.equal(s.get('wallet').sweat, SWEAT_CAP);

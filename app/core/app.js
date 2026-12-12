@@ -323,7 +323,7 @@ function applyRunDraft(store, engine, runId) {
   const alreadyRewarded = wallet.hasRunReward(runIds);
   if (inHistory && !alreadyRewarded) wallet.rememberRunRewards([runId]);
   const sweat = run.source === 'manual' || inHistory || alreadyRewarded ? 0 : (Number.isFinite(result.rewards?.sweat) ? result.rewards.sweat : 0);
-  const gained = sweat ? wallet.earnRun(sweat, runId) : 0; // 상한 800: 넘는 양은 쌓이지 않는다
+  const gained = sweat ? wallet.earnRun(sweat, runId) : 0; // 상한 1,500(SWEAT_CAP): 넘는 양은 쌓이지 않는다
   const bondBefore = petBondOf(store, engine);
   petLib.addTogether(store, run, sweat, engine);
   const bondUp = bondChange(bondBefore, petBondOf(store, engine));

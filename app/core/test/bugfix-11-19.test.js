@@ -11,6 +11,7 @@ import { sync } from '../contest-log.js';
 import { shownCharacter } from '../appearance.js';
 import { playerData, reconcileBattleRewards, recordBattle } from '../../game/lib/data.js';
 import { ensure } from '../permissions.js';
+import { SWEAT_CAP } from '../wallet.js';
 
 const memory = values => ({
   get: (key, fallback) => structuredClone(values[key] ?? fallback),
@@ -97,17 +98,17 @@ test('3. 걷기는 배지와 5km·10km 기념 기록에서 빠지고 옛 기록�
   assert.deepEqual(pendingReveals(goalState), []);
 });
 
-test('4. 잔액 795개에서 대결 보상을 정산하면 800개에 멈추고 다시 지급하지 않는다', () => {
-  const state = memory({ wallet: { sweat: 795 }, battles: [{ rewardId: 'r', rewards: { official: true, sweat: 15 } }] });
+test('4. 잔액이 상한 5개 아래에서 대결 보상을 정산하면 상한에 멈추고 다시 지급하지 않는다', () => {
+  const state = memory({ wallet: { sweat: SWEAT_CAP - 5 }, battles: [{ rewardId: 'r', rewards: { official: true, sweat: 15 } }] });
   reconcileBattleRewards(state);
-  assert.equal(state.get('wallet').sweat, 800);
+  assert.equal(state.get('wallet').sweat, SWEAT_CAP);
   assert.deepEqual(state.get('wallet').appliedRewardIds, ['r']);
-  state.set('wallet', { ...state.get('wallet'), sweat: 790, sweatRun: 785 });
+  state.set('wallet', { ...state.get('wallet'), sweat: SWEAT_CAP - 10, sweatRun: SWEAT_CAP - 15 });
   reconcileBattleRewards(state);
-  assert.equal(state.get('wallet').sweat, 790);
-  state.set('wallet', { ...state.get('wallet'), sweat: 810 });
+  assert.equal(state.get('wallet').sweat, SWEAT_CAP - 10);
+  state.set('wallet', { ...state.get('wallet'), sweat: SWEAT_CAP + 10 });
   reconcileBattleRewards(state);
-  assert.equal(state.get('wallet').sweat, 800);
+  assert.equal(state.get('wallet').sweat, SWEAT_CAP);
 });
 
 test('5. 펫을 만난 주 전체의 부하 중 동행분만 정산하고 늦은 기록도 다시 배분한다', () => {

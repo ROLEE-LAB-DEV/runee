@@ -287,7 +287,7 @@ export function mount(container, ctx) {
   page.append(
     h('div', { class: 'rn-stack' },
       h('div', { class: 'rn-between' }, h('h1', { class: 'rn-h2' }, '상점'), balance),
-      h('p', { class: 'rn-sub' }, `땀방울은 ${wallet.cap}까지 모여요`),
+      h('p', { class: 'rn-sub' }, `땀방울은 ${Number(wallet.cap).toLocaleString('ko-KR')}까지 모여요`),
       h('p', { class: 'rn-sub' }, LOOK.shopSweatHint),
       fullNotice),
     h('div', { class: 'rn-card rn-card--tinted rn-card--tight rn-row' },
