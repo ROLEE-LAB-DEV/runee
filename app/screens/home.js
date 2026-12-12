@@ -4,6 +4,7 @@ import { INBOX } from '../copy/inbox.js';
 import { TESTER } from '../copy/tester.js';
 import { GROWTH, HOME_GROWTH, LIMITS, LOOK } from '../copy/ko.js';
 import { showGrowthMoment } from '../run/lib/growth-moment.js';
+import { restBefore, restDaysOf, restLineAfter } from '../run/lib/rest-line.js';
 import { growthSummary } from '../run/lib/growth-summary.js';
 import { voice } from '../copy/voice.js';
 import { stageBg } from '../core/stage-bg.js';
@@ -59,20 +60,7 @@ function greeting(now, runs, settings) {
   return voice('backLong');
 }
 
-/** 마지막 달리기(직접 입력 제외) 뒤로 며칠이 지났는지. 기록이 없으면 null. */
-function restDaysOf(now, runs, settings) {
-  const today = Date.parse(kstDay(now)) / DAY_MS;
-  let latest = -Infinity;
-  for (const run of runs) {
-    if (!isRecordedRun(run, settings) || isSampleRun(run)) continue;
-    const day = Date.parse(recordDay(run)) / DAY_MS;
-    if (day <= today) latest = Math.max(latest, day);
-  }
-  return latest === -Infinity ? null : today - latest;
-}
-
-const sumOf = obj => Object.values(obj ?? {}).reduce((a, b) => a + b, 0);
-
+// 마지막 달리기 뒤 날수(restDaysOf)와 쉬고 돌아온 한 줄은 run/lib/rest-line.js(달리기 탭과 같은 셈, 2026-12-12)
 function loadNotice(h, notice, closeButton = null) {
   return h('div', { class: 'rn-note home-load-notice', 'data-level': notice.level },
     h('p', {}, notice.text), closeButton);
@@ -101,9 +89,7 @@ export function mount(container, ctx) {
 
   function apply(runId) {
     let result;
-    const beforeParts = ctx.engine.statParts?.(store.get('body'));
-    const regainBefore = beforeParts ? sumOf(Object.fromEntries(labels.STAT_KEYS.map(key => [key, beforeParts[key].toRegain]))) : 0;
-    const gapBefore = restDaysOf(new Date(), (store.get('runs') ?? []).filter(run => run.id !== runId), store.get('settings'));
+    const rest = restBefore({ engine: ctx.engine, store, runId });
     const firstGoalBefore = store.get('goals')?.firstMetWeek;
     try { result = ctx.applyRun(runId); }
     catch { result = { pending: true }; }
@@ -146,7 +132,7 @@ export function mount(container, ctx) {
     const meeting = !firstGoalBefore && store.get('goals')?.firstMetWeek && result.petQueue?.find(entry => entry.kind === 'basic');
     openMoment({
       result, summary, runId, runIds: [runId], distanceM: appliedRun?.distanceM,
-      restText: restLine(regainBefore, gapBefore), meeting,
+      restText: restLineAfter({ engine: ctx.engine, store, before: rest }), meeting,
     });
     vibrate(result.stageUp, result.newItems?.length);
   }
@@ -239,17 +225,6 @@ export function mount(container, ctx) {
   function retryPending() {
     ctx.retryPending();
     scheduleDraw();
-  }
-
-  // 쉬고 돌아온 첫 달리기 뒤의 한 줄(A5 2-2). 줄어든 숫자를 따로 보이지 않고 되찾은 몫만 말한다.
-  function restLine(regainBefore, gapBefore) {
-    const parts = ctx.engine.statParts?.(store.get('body'));
-    if (regainBefore > 0.05 && parts) {
-      const left = labels.STAT_KEYS.reduce((sum, key) => sum + parts[key].toRegain, 0);
-      const got = Math.max(0, regainBefore - left);
-      return got >= 0.05 ? labels.REST_COPY.regained(regainBefore, got) : null;
-    }
-    return gapBefore != null && gapBefore >= 14 ? labels.REST_COPY.formBack : null;
   }
 
   function noticeCard(now) {

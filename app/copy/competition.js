@@ -5,8 +5,11 @@ export const competition = {
   recordPending: '신청은 다음 업데이트에서 열려요.',
   viewGuide: '안내 보기',
   viewContestGuide: name => `${name} 안내 보기`,
-  standing: ({ ahead, of }) => `예상 기록이 같은 리그 ${of}명 중 ${ahead}명보다 빨라요.`,
-  aheadCount: ({ ahead, of }) => `내 리그 ${of}명 기준 · ${ahead}명보다 빠른 예상 기록`,
+  // 0명일 때(2026-12-12 2달째): "10명 중 0명보다 빨라요"는 어색해서, 리그에 막 올라온 사람에게 "아직 뒤쪽"으로 담백하게
+  standing: ({ ahead, of }) => ahead > 0 ? `예상 기록이 같은 리그 ${of}명 중 ${ahead}명보다 빨라요.`
+    : `예상 기록은 같은 리그 ${of}명 가운데 아직 뒤쪽이에요. 달릴수록 따라잡아요.`,
+  aheadCount: ({ ahead, of }) => ahead > 0 ? `내 리그 ${of}명 기준 · ${ahead}명보다 빠른 예상 기록`
+    : `내 리그 ${of}명 기준 · 예상 기록은 아직 뒤쪽`,
   /** 라이벌과의 차이(2026-12-12 2~4주차): "· 54.9초 뒤"는 누가 뒤인지 헷갈려서 문장으로. gap = 나 − 라이벌(양수면 내가 늦음) */
   rivalSentence: (name, seconds, expected = false) => {
     const gap = Math.round(Math.abs(seconds) * 10) / 10;
@@ -28,6 +31,9 @@ export const competition = {
   growthPast: '4주 전',
   growthNow: '지금',
   growthUnavailable: '시작하고 4주 뒤부터 비교할 수 있어요.',
+  /** 쉬는 동안·되찾는 동안에는 줄어든 숫자를 표로 견주지 않는다(2026-12-12 2달째, 원칙 9-1) */
+  growthResting: '쉬어 가는 중이에요. 다시 달리면 4주 전과 견줘 보여 드려요. 리그·배지는 그대로예요.',
+  growthRegaining: '다시 올라오는 중이에요. 4주 전만큼 오르면 견줘 보여 드려요.',
   expectedRiver: '강변 5km 예상 기록',
   meanStats: '평균 능력치',
   runDays: '최근 4주 달린 날',

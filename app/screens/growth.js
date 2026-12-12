@@ -14,6 +14,7 @@ import { reasonText } from '../copy/engine-text.js';
 import { competition as copy } from '../copy/competition.js';
 import { comparisonRuns } from '../game/lib/data.js';
 import { bodyNotice, newLookGap, lookGetBox } from '../run/lib/body-notice.js';
+import { comparisonRest } from '../run/lib/rest-line.js';
 import { formatTime } from '../game/lib/ui.js';
 import { packs as PACKS_COPY } from '../copy/packs.js';
 import { TESTER_EDITION } from '../core/tester-edition.js';
@@ -252,6 +253,13 @@ export function mount(container, ctx) {
     const input = growthInputs(pastRuns, { ...ctx.engineOptions(pastAt), now: pastAt });
     const past = snapshot(engine.rebuildBody(input.runs, input.options), pastRuns, pastAt);
     const present = snapshot(readBody(), runs, at);
+    // 쉬는 동안·되찾는 동안에는 줄어든 숫자를 표로 견주지 않고 한 줄만(2026-12-12 2달째·오래 쉰 뒤, 원칙 9-1)
+    const rest = comparisonRest({ pastMean: past[1], nowMean: present[1], nowDays: present[2] });
+    if (rest) {
+      comparisonSection.replaceChildren(heading(copy.growthTitle),
+        h('p', { class: 'rn-sub', 'data-rest': rest }, rest === 'resting' ? copy.growthResting : copy.growthRegaining));
+      return;
+    }
     const metrics = [[copy.expectedRiver, formatTime], [copy.meanStats, n => n.toFixed(1)], [copy.runDays, copy.days]];
     comparisonSection.replaceChildren(heading(copy.growthTitle), h('table', { style: { width: '100%' } },
       h('thead', {}, h('tr', {}, h('td', {}), h('th', { scope: 'col' }, copy.growthPast), h('th', { scope: 'col' }, copy.growthNow))),

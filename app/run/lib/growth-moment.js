@@ -251,7 +251,8 @@ export function showGrowthMoment({ ctx, result, summary, runId, runIds, distance
       summary.bondLine && h('p', { class: 'j4-caption', 'data-bond': 'true' }, '♥ ' + summary.bondLine),
       result.newItems?.length && h('p', { class: 'j4-caption', 'data-new-items': 'true' }, GROWTH.newItems(itemNames)),
       restText && h('p', { class: 'j4-caption', 'data-rest': 'true' }, restText),
-      result.sweatFull && !summary.hasCap && h('p', { class: 'j4-caption' }, GROWTH.sweatFull),
+      // 땀방울이 가득 찼다는 줄("쓰면 다시 모여요")은 상점으로 이끄는 말이라, 하루·주간·능력치 한도 문구가 나오는 날에는 뺀다(원칙 9-1, 2026-12-12 2달째: 주간 한도 날에 함께 나왔다)
+      result.sweatFull && !summary.hasCap && !summary.capMessage && !Object.values(result.capped ?? {}).some(Boolean) && h('p', { class: 'j4-caption' }, GROWTH.sweatFull),
       result.giftWeekFull && ctx.giftCopy?.TEXT?.weekFull && h('p', { class: 'j4-caption' }, ctx.giftCopy.TEXT.weekFull),
       giftEntries.length && giftLine(giftEntries),
     ].filter(Boolean);

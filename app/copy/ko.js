@@ -87,7 +87,9 @@ export const REST = {
   rule: '폼은 최근 6주 달리기로 오르내려요. 28일 넘게 쉬면 기본기가 조금 줄지만 80%는 남아요.',
   week3: '쉬어 가는 중이에요. 리그·배지는 그대로예요.',
   formBack: '폼이 다시 올라오고 있어요.',
-  regained: (total, got) => `기본기 +${got.toFixed(1)} 되찾음 · ${total.toFixed(1)} 중`,
+  // "1.7 중"이 어색해서(2026-12-12 2달째): 다 되찾았으면 그렇게, 아니면 남은 몫도 돌아온다고
+  regained: (total, got) => got >= total - 0.05 ? `쉬기 전 기본기를 다 되찾았어요 · +${got.toFixed(1)}`
+    : `기본기 +${got.toFixed(1)} 되찾음 · 남은 ${(total - got).toFixed(1)}도 곧 돌아와요`,
   welcomeBack: league => `다시 만나서 반가워요 · 내 리그 ${league}`,
   toRegain: total => `되찾을 기본기 ${total.toFixed(1)} · 다시 달리면 3배 빨리 돌아와요`,
 };

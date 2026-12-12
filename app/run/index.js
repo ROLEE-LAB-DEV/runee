@@ -22,6 +22,7 @@ import { SHARE } from '../copy/share.js';
 import { release as RELEASE_COPY } from '../copy/release.js';
 import { cardSize } from './lib/card-layout.js';
 import { enterImmersive, growthBatteryLine, noticeText, showGrowthMoment } from './lib/growth-moment.js';
+import { restBefore, restLineAfter } from './lib/rest-line.js';
 import { growthSummary, runDistanceLine } from './lib/growth-summary.js';
 export { growthSummary } from './lib/growth-summary.js';   // 결과 화면 하나로(2026-12-12): 홈도 같은 요약을 쓴다
 import { recentLevelThree, checkRunQuietly, growthFeedback } from './lib/notices.js';
@@ -1243,6 +1244,8 @@ function growthCard(run, ctx, signal, share, pauseMap) {
       const recent = (ctx.store.get('runs') ?? []).filter(record => (record.applied || record.past === true) && record.id !== run.id);
       const preview = checkRunQuietly(ctx, run, recent);
       const firstGoalBefore = ctx.store.get('goals')?.firstMetWeek;
+      // 쉬고 돌아온 한 줄(되찾은 기본기)을 홈과 같은 셈으로: 반영 전에 잰다(2026-12-12 2달째·오래 쉰 뒤)
+      const rest = (() => { try { return restBefore({ engine: ctx.engine, store: ctx.store, runId: run.id }); } catch { return null; } })();
       const result = ctx.applyRun ? await ctx.applyRun(run.id) : applyLocalRun(ctx, run.id);
       if (result?.stageUp) updateSavedLook(ctx.store, run);
       if (signal.aborted) return;
@@ -1284,7 +1287,8 @@ function growthCard(run, ctx, signal, share, pauseMap) {
         certify, grow,
         ...summary.notices.filter(({ level }) => level === 1).map(noticeText)));
       pauseMap?.();
-      showGrowthMoment({ ctx, result, summary, runId: run.id, distanceM: run.distanceM, signal, returnFocus: certify, petCard: !meeting, onClose: () => {
+      const restText = (() => { try { return restLineAfter({ engine: ctx.engine, store: ctx.store, before: rest }); } catch { return null; } })();
+      showGrowthMoment({ ctx, result, summary, runId: run.id, distanceM: run.distanceM, signal, returnFocus: certify, restText, petCard: !meeting, onClose: () => {
         if (meeting && ctx.pets?.queue().some(entry => entry.key === meeting.key)) ctx.pets.openMeet(meeting);
       } });
     } catch {
