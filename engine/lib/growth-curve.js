@@ -215,26 +215,140 @@ function creditSession(session, day, usual, baseline, allowHard, hardYesterday, 
   return { profile, target, estimatedZ5 };
 }
 
+// ───── 날마다 센 값 쌓아 두기(2026-12-13, briefs/개발-오래쓴사람-속도.md) ─────
+// dailyCredits는 기록을 날짜 순서로 하루씩 접어 가는 계산이라, 어떤 날의 결과는 그날까지의 기록에만 달려 있다.
+// 그래서 날마다 "그날을 세기 앞의 상태"를 남겨 두고, 다음에 앞부분(같은 날의 같은 기록들)이 같은 입력이 오면
+// 처음 달라진 날부터만 다시 센다. 세는 식은 그대로라 결과는 처음부터 센 것과 한 자리도 다르지 않다
+// (시험: engine/test/fold-cache.test.js가 무작위 기록 여러 벌로 처음부터 센 값과 견준다).
+//  - 날의 열쇠: 그날 기록들의 계산에 쓰이는 값 전부(달린 길은 경로 내용, 얼린 경로면 같은 배열인지로).
+//  - 목표 기록(targetId)·요약 날(summaryDay)은 날의 결과를 바꾸지 않으므로, 쌓은 값에서 그 날만 다시 세거나 골라 읽는다.
+const FOLD_CACHE_SIZE = 8;
+const foldCache = [];
+/** 쌓아 둔 날 값을 비운다(시험에서 처음부터 센 값과 견줄 때) */
+export function clearFoldCache() { foldCache.length = 0; }
+const routeIds = new WeakMap();   // 얼린(바뀔 수 없는) 경로 배열 → 번호. 같은 배열이면 내용을 다시 읽지 않는다
+let nextRouteId = 1;
+
+const num = (n) => (Object.is(n, -0) ? '-0' : String(n));
+function routeSig(route) {
+  if (!Array.isArray(route)) return 'x';
+  const known = routeIds.get(route);
+  if (known) return '#' + known;
+  if (Object.isFrozen(route) && route.every((p) => p !== null && typeof p === 'object' && Object.isFrozen(p))) {
+    const id = nextRouteId++;
+    routeIds.set(route, id);
+    return '#' + id;
+  }
+  return JSON.stringify(route.map((p) => [p?.lat, p?.lon, p?.t]));
+}
+/** @param {import('./runs.js').RunPart} part */
+const partSig = (part) => [JSON.stringify(part.id), num(part.start), num(part.end), part.day, num(part.seconds), num(part.distance),
+  num(part.climb), part.zones ? part.zones.map(num).join(',') : 'n', part.activity ?? 'u', part.notRun ?? 'u', part.manual ? 1 : 0,
+  part.edges ? routeSig(part.route) : 'n'].join('\u0001');
+/** @param {import('./runs.js').Session} session */
+const sessionSig = (session) => `${num(session.start)}:${num(session.end)}:${session.day}:${session.parts.map(partSig).join('\u0002')}`;
+
+const newFold = () => ({ speeds: [], distances: [], runningDays: [], habitDays: [], hardDay: -Infinity, ranBefore: false });
+const copyFold = (s) => ({ speeds: s.speeds.slice(), distances: s.distances.slice(), runningDays: s.runningDays.slice(),
+  habitDays: s.habitDays.slice(), hardDay: s.hardDay, ranBefore: s.ranBefore });
+
+/** 앞 k개 날의 결과로 days·rawWeeks·pastRaw를 다시 만든다(처음부터 센 것과 같은 순서·같은 덧셈) */
+function booksFrom(outs, k) {
+  const days = new Map();
+  const rawWeeks = new Map();
+  const pastRaw = new Map();
+  for (let i = 0; i < k; i++) {
+    const out = outs[i];
+    const weekStart = monday(out.date);
+    rawWeeks.set(weekStart, (rawWeeks.get(weekStart) ?? 0) + out.dayRaw + out.pastRaw);
+    if (out.pastRaw > 0) pastRaw.set(out.date, out.pastRaw);
+    if (out.entry) days.set(out.date, out.entry);
+  }
+  return { days, rawWeeks, pastRaw };
+}
+
+/**
+ * 기록을 날(같은 날짜가 이어진 묶음)마다 센 결과. 앞부분이 같은 앞선 결과가 있으면 그 뒤부터만 센다.
+ * @param {import('./runs.js').Session[]} sessions @param {number} since
+ */
+function foldDays(sessions, since) {
+  const groups = [];
+  for (let i = 0; i < sessions.length;) {
+    const date = sessions[i].day;
+    let j = i;
+    let sig = '';
+    while (j < sessions.length && sessions[j].day === date) sig += sessionSig(sessions[j++]) + '\u0003';
+    groups.push({ date, from: i, to: j, sig });
+    i = j;
+  }
+  let base = null;
+  let keep = 0;
+  for (const entry of foldCache) {
+    if (!Object.is(entry.since, since)) continue;
+    const n = Math.min(entry.sigs.length, groups.length);
+    let k = 0;
+    while (k < n && entry.sigs[k] === groups[k].sig) k++;
+    if (!base || k > keep) {
+      base = entry;
+      keep = k;
+    }
+  }
+  if (base && keep === groups.length && keep === base.sigs.length) {
+    foldCache.splice(foldCache.indexOf(base), 1);
+    foldCache.unshift(base);
+    return { fold: base, groups };
+  }
+  const outs = base ? base.outs.slice(0, keep) : [];
+  const snaps = base ? base.snaps.slice(0, keep) : [];
+  const state = copyFold(!base || keep === 0 ? newFold() : keep < base.snaps.length ? base.snaps[keep] : base.final);
+  const books = booksFrom(outs, keep);
+  for (let g = keep; g < groups.length; g++) {
+    snaps.push(copyFold(state));
+    outs.push(creditDate(sessions, groups[g].from, groups[g].to, state, books, sessions[0].day, since, undefined).out);
+  }
+  const fold = { since, sigs: groups.map((group) => group.sig), outs, snaps, final: copyFold(state), days: books.days };
+  foldCache.unshift(fold);
+  if (foldCache.length > FOLD_CACHE_SIZE) foldCache.pop();
+  return { fold, groups };
+}
+
 /**
  * @param {import('./runs.js').Session[]} sessions @param {string} [targetId] @param {number} [summaryDay]
  * @param {number} [since] 가입한 시각(밀리초). 그 앞에 시작한 달리기는 기준(평소 속도·시간·거리, 알림)에만 쓰고 성장·땀방울·도장에는 넣지 않는다.
  */
 export function dailyCredits(sessions, targetId, summaryDay, since = -Infinity) {
-  const days = new Map();
-  const speeds = [];
-  const distances = [];
-  const runningDays = [];
-  const habitDays = [];        // 알림 기준용: 최근 28일의 달린 날(alertBaseline)
-  const rawWeeks = new Map();
-  const pastRaw = new Map();   // 가입 전 날의 부하(주간 알림의 기준에만 쓴다)
-  let hardDay = -Infinity;
+  const { fold, groups } = foldDays(sessions, since);
   let target;
+  if (targetId !== undefined) {
+    // 목표 기록이 든 날만 쌓아 둔 그 앞 상태에서 다시 센다(그 밖의 날 결과는 목표와 상관없다)
+    for (let g = groups.length - 1; g >= 0 && target === undefined; g--) {
+      const { from, to } = groups[g];
+      if (!sessions.slice(from, to).some((session) => session.parts.some((part) => part.id === targetId))) continue;
+      target = creditDate(sessions, from, to, copyFold(fold.snaps[g]), booksFrom(fold.outs, g), sessions[0].day, since, targetId).target;
+    }
+  }
   let battery;
-  const freshBattery = () => dayBattery(0, Math.min(60, usualTime(runningDays, summaryDay).noticeUsual), false);
-  let ranBefore = false; // 이전 날짜에 달린 기록이 한 번이라도 있었는지(첫 기록 알림 판정)
-  for (let index = 0; index < sessions.length;) {
-    const date = sessions[index].day;
-    if (summaryDay !== undefined && date > summaryDay && !battery) battery = freshBattery();
+  if (summaryDay !== undefined) {
+    const freshBattery = (runningDays) => dayBattery(0, Math.min(60, usualTime(runningDays, summaryDay).noticeUsual), false);
+    groups.forEach((group, g) => {
+      if (group.date > summaryDay && !battery) battery = freshBattery(fold.snaps[g].runningDays);
+      if (group.date === summaryDay) battery = dayBattery(fold.outs[g].elapsed, fold.outs[g].usual, fold.outs[g].capHit);
+    });
+    if (!battery) battery = freshBattery(fold.final.runningDays);
+  }
+  return { days: new Map(fold.days), target, battery };
+}
+
+/**
+ * 한 날(같은 날짜가 이어진 기록 묶음 sessions[from..to))을 센다. state(최근 속도·거리·달린 날 등)와 books(days·rawWeeks·pastRaw)를 고친다.
+ * @returns {{out: object, target: object | undefined}} out = 그날 결과(쌓아 두는 값), target = 목표 기록의 몫
+ */
+function creditDate(sessions, from, to, state, books, firstDay, since, targetId) {
+  const { speeds, distances, runningDays, habitDays } = state;
+  const { days, rawWeeks, pastRaw } = books;
+  let target;
+  {
+    const date = sessions[from].day;
     const book = () => ({ raw: 0, load: 0, sweatLoad: 0, time: 0, easy: 0, elapsed: 0, xp: zeros(), totalXp: 0,
       hill: 0, hard: 0, zoneTime: zeros(), distance: 0 });
     const day = book();
@@ -250,7 +364,7 @@ export function dailyCredits(sessions, targetId, summaryDay, since = -Infinity) 
     let minutesToday = 0;
     for (const entry of distances) longest = Math.max(longest, entry.distance);
 
-    while (index < sessions.length && sessions[index].day === date) {
+    for (let index = from; index < to;) {
       const session = sessions[index++];
       while (speeds.length && speeds[0].start < session.start - 90 * DAY_MS) speeds.shift();
       const recent = speeds.filter((entry) => entry.start >= session.start - 30 * DAY_MS).slice(-10);
@@ -262,7 +376,7 @@ export function dailyCredits(sessions, targetId, summaryDay, since = -Infinity) 
       const paceKnown = enough || longPace > shortPace;
       const past = session.start < since;
       const elapsedBeforeSession = past ? pastDay.elapsed : day.elapsed;
-      const { profile, target: credit, estimatedZ5 } = creditSession(session, past ? pastDay : day, usual, baseline, allowHard, hardDay === date - 1, targetId, paceKnown);
+      const { profile, target: credit, estimatedZ5 } = creditSession(session, past ? pastDay : day, usual, baseline, allowHard, state.hardDay === date - 1, targetId, paceKnown);
       speeds.push(...profile.paceSamples);
       const firstToday = minutesToday === 0;
       minutesToday += profile.runningMinutes;
@@ -275,36 +389,39 @@ export function dailyCredits(sessions, targetId, summaryDay, since = -Infinity) 
       let recentRaw = day.raw + pastDay.raw;
       for (let i = 1; i <= 6; i++) recentRaw += (days.get(date - i)?.raw ?? 0) + (pastRaw.get(date - i) ?? 0);
       let weeklyBaseline = 0;
-      if (weekStart - monday(sessions[0].day) >= 28) {
+      if (weekStart - monday(firstDay) >= 28) {
         for (let i = 1; i <= 4; i++) weeklyBaseline += (rawWeeks.get(weekStart - 7 * i) ?? 0) / 4;
       }
       target = { ...credit, date, weekStart, distanceOver: longest > 0 && day.distance + pastDay.distance >= longest * 1.3,
         soft: credit.beforeSoft ? clamp(1 - credit.afterSoft / credit.beforeSoft, 0, 1) : 0,
         curve,
-        notices: credit.part.activity === 'walk' ? [] : growthNotices({ usual, noticeUsual, usualKnown, alertKnown, alertUsual, habitLong, firstRecord: !ranBefore && firstToday && credit.raw > 0, welcomeBack: ranBefore && !longest && firstToday && credit.raw > 0, today: day.elapsed + pastDay.elapsed, distance: day.distance + pastDay.distance, longest,
+        notices: credit.part.activity === 'walk' ? [] : growthNotices({ usual, noticeUsual, usualKnown, alertKnown, alertUsual, habitLong, firstRecord: !state.ranBefore && firstToday && credit.raw > 0, welcomeBack: state.ranBefore && !longest && firstToday && credit.raw > 0, today: day.elapsed + pastDay.elapsed, distance: day.distance + pastDay.distance, longest,
           estimatedZ5, recentRaw, weeklyBaseline, mark, baseline,
           spike: credit.spike, battery: curve.battery.after,
           speedLimit: profile.speedLimit }) };
     }
 
-    if (date === summaryDay) battery = dayBattery(day.elapsed, usual, Boolean(capMark(day)));
+    // 요약 날의 성장 여유(dailyCredits가 골라 읽는다)
+    const out = { date, elapsed: day.elapsed, usual, capHit: Boolean(capMark(day)), dayRaw: day.raw, pastRaw: pastDay.raw, entry: null };
     if (minutesToday >= 10 - 1e-9) {
       runningDays.push({ date, minutes: minutesToday });
       if (runningDays.length > 10) runningDays.shift();
       habitDays.push({ date, minutes: minutesToday });
       while (habitDays.length && habitDays[0].date < date - ALERT_BASELINE.windowDays) habitDays.shift();
     }
-    if (day.hard + pastDay.hard > 10) hardDay = date;
+    if (day.hard + pastDay.hard > 10) state.hardDay = date;
     const metres = day.distance + pastDay.distance;
     if (metres > 0) distances.push({ date, distance: metres });
-    if (day.raw + pastDay.raw > 0 || metres > 0) ranBefore = true;
-    if (targetId !== undefined) rawWeeks.set(weekStart, (rawWeeks.get(weekStart) ?? 0) + day.raw + pastDay.raw);
+    if (day.raw + pastDay.raw > 0 || metres > 0) state.ranBefore = true;
+    // 주간 부하는 목표 기록의 알림에만 읽히지만, 쌓아 둔 값을 목표와 상관없이 쓰려고 늘 적는다(결과는 같다)
+    rawWeeks.set(weekStart, (rawWeeks.get(weekStart) ?? 0) + day.raw + pastDay.raw);
     if (pastDay.raw > 0) pastRaw.set(date, pastDay.raw);
-    if (!day.load) continue;
-    days.set(date, { raw: day.raw, load: day.load, sweatLoad: day.sweatLoad,
-      minutes: day.time, easy: day.easy, xp: day.xp,
-      stamp: minutesJoined >= 10 - 1e-9 });   // 하루 10분 이상 달린 날(쉼을 세는 기준). 가입 전 달리기는 세지 않는다
+    if (day.load) {
+      out.entry = Object.freeze({ raw: day.raw, load: day.load, sweatLoad: day.sweatLoad,
+        minutes: day.time, easy: day.easy, xp: Object.freeze(day.xp),
+        stamp: minutesJoined >= 10 - 1e-9 });   // 하루 10분 이상 달린 날(쉼을 세는 기준). 가입 전 달리기는 세지 않는다
+      days.set(date, out.entry);
+    }
+    return { out, target };
   }
-  if (summaryDay !== undefined && !battery) battery = freshBattery();
-  return { days, target, battery };
 }

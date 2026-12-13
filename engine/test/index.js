@@ -13,3 +13,4 @@ import './pet.test.js';
 import './joined.test.js';
 import './body9.test.js';
 import './fairness.test.js';
+import './fold-cache.test.js';

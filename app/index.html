@@ -14,7 +14,7 @@
   <!-- 이 방의 뼈대 스타일(화면 틀·여백만) -->
   <link rel="stylesheet" href="core/shell.css">
   <!-- 화면 스타일(베이직·포근)을 첫 화면 전에 입힌다. 자세한 것은 core/ui-style.js -->
-  <script>try{var t=JSON.parse(localStorage.getItem('runee.v1.__transaction')||'{}')||{},s=t.settings?t.settings[0]:JSON.parse(localStorage.getItem('runee.v1.settings')||'null');document.documentElement.dataset.style=s&&(s.uiStyle==='cozy'||s.uiStyle==='sport')?s.uiStyle:'sport'}catch(e){document.documentElement.dataset.style='sport'}</script>
+  <script>try{var h=JSON.parse(localStorage.getItem('runee.v2.head')||'null'),t=h&&h.keys?{}:JSON.parse(localStorage.getItem('runee.v1.__transaction')||'{}')||{},s=h&&h.keys?(h.keys.settings===undefined?null:JSON.parse(localStorage.getItem('runee.v2.k.settings~'+h.keys.settings)||'null')):t.settings?t.settings[0]:JSON.parse(localStorage.getItem('runee.v1.settings')||'null');document.documentElement.dataset.style=s&&(s.uiStyle==='cozy'||s.uiStyle==='sport')?s.uiStyle:'sport'}catch(e){document.documentElement.dataset.style='sport'}</script>
 </head>
 <body class="rn-app">
   <div id="frame">

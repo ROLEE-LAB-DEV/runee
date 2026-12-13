@@ -47,7 +47,7 @@ export function readRun(run, zone) {
     }
   }
   const route = Array.isArray(run.route) ? run.route : null;
-  const edges = timedRoute(route, seconds) ? routeEdges(route, seconds) : null;
+  const edges = edgesOf(route, seconds);
   // 달리기 판정 세 겹: ① 종류(달리기·러닝머신만 달리기) ② 기록 방식(손 입력은 뺀다) ③ 달리는 발걸음의 몫.
   // 값이 없는 겹은 건너뛴다(예전 기록과 결과가 같다). 발걸음은 '달리기'로 표시된 기록도 걸음으로 돌린다.
   const share = run.runCadenceShare;
@@ -58,6 +58,26 @@ export function readRun(run, zone) {
   return { id: run.id, start, end, day: localDay(start, run.utcOffsetMinutes === undefined ? offset : offsetMs(run.utcOffsetMinutes)), seconds, edges, activity,
     distance: edges ? sum(edges.map((edge) => edge.distance)) : run.distanceM,
     climb: climb ?? 0, zones, route, notRun, manual: run.source === 'manual' || run.recordingMethod === 'manual' };
+}
+
+// 얼린(바뀔 수 없는) 경로는 구간을 한 번만 센다(2026-12-13, 앱은 저장한 경로를 얼려서 넘긴다). 결과는 같은 식으로 센 값이고 함께 얼린다.
+const edgeMemo = new WeakMap();
+const frozenPoints = (route) => Object.isFrozen(route) && route.every((p) => p !== null && typeof p === 'object' && Object.isFrozen(p));
+/** @param {Point[] | null} route @param {number} seconds */
+function edgesOf(route, seconds) {
+  const compute = () => (timedRoute(route, seconds) ? routeEdges(route, seconds) : null);
+  if (!route) return compute();
+  let bySeconds = edgeMemo.get(route);
+  if (!bySeconds) {
+    if (!frozenPoints(route)) return compute();
+    bySeconds = new Map();
+    edgeMemo.set(route, bySeconds);
+  }
+  if (!bySeconds.has(seconds)) {
+    const edges = compute();
+    bySeconds.set(seconds, edges && Object.freeze(edges.map((edge) => Object.freeze(edge))));
+  }
+  return bySeconds.get(seconds);
 }
 
 /** @param {RunPart} a @param {RunPart} b */

@@ -72,4 +72,8 @@ test('인증 그림: 두 결의 색이 있고, 기본 지도는 스포츠 흑연
 test('화면 스타일: 저장소가 묶어 둔 값(__transaction)을 먼저 읽는다', () => {
   const items = { 'runee.v1.__transaction': JSON.stringify({ settings: [{ uiStyle: 'cozy' }] }), 'runee.v1.settings': '{"uiStyle":"sport"}' };
   assert.equal(readSavedStyle({ getItem: k => items[k] ?? null }), 'cozy');
+  // 칸을 나눈 형식(2026-12-13): 목차가 있으면 목차가 가리키는 settings 칸을 읽는다
+  const v2 = { 'runee.v2.head': JSON.stringify({ v: 2, keys: { settings: 'ab1' }, routes: {} }), 'runee.v2.k.settings~ab1': '{"uiStyle":"cozy"}', ...items, 'runee.v1.__transaction': JSON.stringify({ settings: [{ uiStyle: 'sport' }] }) };
+  assert.equal(readSavedStyle({ getItem: k => v2[k] ?? null }), 'cozy');
+  assert.equal(readSavedStyle({ getItem: k => ({ 'runee.v2.head': JSON.stringify({ v: 2, keys: {}, routes: {} }) })[k] ?? null }), 'sport');
 });

@@ -361,6 +361,7 @@ character.render(el, ch, { pose, size, petStage, petWear })
 - **오류 모음** `core/error-log.js`: 전역 오류·약속 거부·`ctx.reportError(error, where)`를 localStorage `runee.errors`(store와 따로, 최근 200개·약 120KB)에 둔다. **진단 파일** `core/diagnostics.js`(설정 > 문제 보내기): 빌드·기종·안드로이드·웹뷰 버전·화면 크기·최근 오류 50개·헬스 가져오기 요약(개수·기록 방식별·출처별). 건강 기록 내용·달린 길·이름은 넣지 않는다.
 - **빌드 번호** `core/build-info.js`: `mobile/scripts/build-debug.mjs`가 빌드마다 `versionCode`(1970년부터 지난 분)·`versionName`(`0.1.YYYYMMDD`)·시각을 gradle과 `app/build-info.json`(앱 파일 안에만 생김)에 넣는다. 웹은 파일이 없어 "웹 판".
 - **저장 한도** `core/store.js`: `store.usage()`(글자 수·한도 5백만 대비)와 한도 초과 시 `runee:storage-full` 알림(앱이 안내 토스트). 달린 길은 점이 200개를 넘으면 `run/lib/route-slim.js`로 줄여 저장(소수 6자리 + 오차 2m 이내 점 빼기, 시작·끝·시각·구간 끊김 유지).
+- **저장 칸 나누기(2026-12-13)** `core/store.js`: 키마다 칸 하나(`runee.v2.k.<키>~<꼬리표>`), 달린 길은 시작한 달마다 칸 하나(`runee.v2.r.<YYYY-MM>~<꼬리표>`, 이름표를 한 번만 적어 약 40% 작게), 목차 `runee.v2.head`. 바뀐 칸만 새 꼬리표로 쓰고 목차를 마지막에 한 번 바꾼다(실패하면 앞 자료 그대로). `store.get('runs')`의 `route`는 얼린 배열(고칠 수 없음)이라 고치려면 새 배열을 만든다. 옛 형식(`runee.v1.__transaction`)은 처음 열 때 한 번 옮기고 같은지 확인한 뒤 지운다(실패하면 옛 형식으로 계속). 엔진은 날마다 센 값을 쌓아 두므로 앱 쪽 엔진 기억(`engine-memo.js`)은 걷어 냈다. 결과 [`briefs/개발-오래쓴사람-속도-결과.md`](../briefs/개발-오래쓴사람-속도-결과.md).
 
 ## 21. 가져오기 한 장 요약·GIF 속도·웹 빌드 정보 (2026-11-21)
 

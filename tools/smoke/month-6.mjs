@@ -25,6 +25,7 @@ const { values } = parseArgs({ options: {
   until: { type: 'string', default: '180' }, from: { type: 'string', default: '1' },
   checks: { type: 'string', default: '90,120,180' }, stress: { type: 'boolean' }, shots: { type: 'boolean' },
   view: { type: 'string' }, 'open-gifts': { type: 'boolean' }, profile: { type: 'boolean' }, 'profile-apply': { type: 'string' },
+  'first-open': { type: 'boolean' }, 'apply-one': { type: 'boolean' },
 } });
 const person = values.person;
 const CHECKS = values.checks.split(',').map(Number).filter(Boolean);
@@ -230,10 +231,15 @@ await withBrowser(repo, 412, 915, new AbortController().signal, async (page, bro
   const storage = () => page.eval(`(() => { let total = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); total += k.length + (localStorage.getItem(k) ?? '').length; }
     const raw = localStorage.getItem('runee.v1.__transaction') ?? '{}'; const snap = JSON.parse(raw); const keys = {};
     for (const [k, v] of Object.entries(snap)) keys[k] = JSON.stringify(v).length;
+    // 칸을 나눈 형식(2026-12-13): 키마다 칸 하나 + 달린 길은 달마다 칸 하나. snapshotChars는 가장 큰 칸(한 번에 다시 쓰는 가장 큰 글)
+    const head = JSON.parse(localStorage.getItem('runee.v2.head') ?? 'null'); let largest = raw.length; let routeChars = 0; let routeSlots = 0;
+    if (head) { largest = 0; for (const [k, tag] of Object.entries(head.keys)) { const n = (localStorage.getItem('runee.v2.k.' + k + '~' + tag) ?? '').length; keys[k] = n; largest = Math.max(largest, n); }
+      for (const [m, tag] of Object.entries(head.routes)) { const n = (localStorage.getItem('runee.v2.r.' + m + '~' + tag) ?? '').length; routeChars += n; routeSlots++; largest = Math.max(largest, n); }
+      keys['(달린 길 ' + routeSlots + '칸)'] = routeChars; }
     const top = Object.entries(keys).sort((a, b) => b[1] - a[1]).slice(0, 8);
     const s = window.runee.store; const t0 = performance.now(); for (let i = 0; i < 5; i++) s.set('settings', { ...(s.get('settings') ?? {}) }); const writeMs = (performance.now() - t0) / 5;
     const runs = s.get('runs') ?? [];
-    return { totalChars: total, snapshotChars: raw.length, top, writeMs: Math.round(writeMs * 10) / 10, runs: runs.length, routed: runs.filter(r => r.route?.length).length, certs: (s.get('certs') ?? []).length, battles: (s.get('battles') ?? []).length, history: (s.get('history') ?? []).length, inventory: (s.get('inventory') ?? []).length }; })()`);
+    return { totalChars: total, snapshotChars: largest, layout: head ? 'v2' : 'v1', top, writeMs: Math.round(writeMs * 10) / 10, runs: runs.length, routed: runs.filter(r => r.route?.length).length, certs: (s.get('certs') ?? []).length, battles: (s.get('battles') ?? []).length, history: (s.get('history') ?? []).length, inventory: (s.get('inventory') ?? []).length }; })()`);
   // 탭 하나: 해시로 옮겨 가서 화면이 그려질 때까지(두 번의 그리기 뒤) 시간과 길이
   const measureRoute = async (route, prep = '') => {
     await slow(true);
@@ -382,8 +388,24 @@ await withBrowser(repo, 412, 915, new AbortController().signal, async (page, bro
       await writeFile(join(outDir, `_반영-${k}.txt`), log.join('\n'));
       return;
     }
+    // --first-open: 넣은 저장소를 처음 여는 시간(4배 느리게). 옛 형식 저장이면 새 앱은 여기서 칸 나누기 옮기기를 한 번 한다(2026-12-13)
+    if (values['first-open']) { metrics.firstOpenMs = await coldHome(); note(`보기 첫 열기(4배): ${metrics.firstOpenMs}ms`); }
     await checkpoint(String(n));
     if (values.stress) await stress();
+    // --apply-one: 다음 날 기록 하나를 가져와 "성장에 반영하기"를 누른 때부터 결과 장면까지(4배 느리게)
+    if (values['apply-one']) {
+      const list = JSON.parse(saved.workouts || '[]');
+      const last = list.at(-1);
+      const next = { ...last, platformId: last.platformId + '-one', startDate: new Date(Date.parse(last.startDate) + 86400000).toISOString(), endDate: new Date(Date.parse(last.endDate) + 86400000).toISOString() };
+      await setWorkouts([...list, next]);
+      await setClock(new Date(Date.parse(next.endDate) + 3600000 + 9 * 3600000).toISOString().slice(0, 10), '22:00');
+      await openApp(); await drainSheets('반영앞', { shotOn: false });
+      await slow(true);
+      await importWatch();
+      await slow(false);
+      metrics.applyOne = applyTimes.at(-1) ?? null;
+      note(`보기 기록 하나 반영(4배): ${JSON.stringify(metrics.applyOne)}`);
+    }
     await writeFile(join(outDir, `_보기-${n}.json`), JSON.stringify(metrics, null, 1) + '\n');
     return;
   }

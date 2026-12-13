@@ -31,6 +31,7 @@ function withStorage(t) {
   const values = new Map();
   const backend = {
     writes: 0,
+    heads: 0,
     failWrites: false,
     get length() { return values.size; },
     key: i => [...values.keys()][i] ?? null,
@@ -38,6 +39,7 @@ function withStorage(t) {
     setItem(key, value) {
       if (this.failWrites) throw new Error('quota exceeded');
       this.writes++;
+      if (key === 'runee.v2.head') this.heads++;   // 저장 칸을 나눈 뒤(2026-12-13) 확정은 목차 쓰기 한 번
       values.set(key, String(value));
     },
     removeItem: key => values.delete(key),
@@ -79,9 +81,9 @@ for (const includeRoute of [true, false]) {
     assert.equal(backup.appVersion, 'v0');
     assert.deepEqual(store.get('runs'), original.runs);
     load({ ...EMPTY_STATE, onboardingDraft: { stepId: 'name' }, dev: { petsPhase2: true } });
-    const writes = backend.writes;
+    const heads = backend.heads;
     restoreBackup(store, engine, backup, { now });
-    assert.equal(backend.writes - writes, 1);
+    assert.equal(backend.heads - heads, 1);   // 한 번에 확정(바뀐 칸들을 쓰고 목차를 한 번 바꾼다)
     if (includeRoute) {
       assert.deepEqual(dump(), original);
     } else {

@@ -27,7 +27,9 @@ test('첫 입력과 배경음악 설정으로 재생을 제어하고 토글·크
     music.unlock();
     music.duck();
     assert.deepEqual(calls, []);
-    assert.deepEqual(JSON.parse(values.get('runee.v1.settings')), { sound: false, music: false, musicVolume: 65 });
+    // 저장 칸(2026-12-13부터 runee.v2.k.<키>~<꼬리표>)에 그대로 남았다
+    const slot = [...values.keys()].find(key => key.startsWith('runee.v2.k.settings~'));
+    assert.deepEqual(JSON.parse(values.get(slot)), { sound: false, music: false, musicVolume: 65 });
     assert.equal(musicVolume(store.get('settings')), 65);
     store.set('settings', { ...store.get('settings'), music: true });
     assert.deepEqual(calls, [true]);

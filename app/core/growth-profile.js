@@ -4,7 +4,7 @@ import { replayGrowthRun, runHistoryForGrowth } from './run-growth-replay.js';
 import { joinDayStart, markPastRuns } from './past-runs.js';
 import { kstDay, recordDay } from './kst.js';
 import { STAGE_COUNT } from './stage9.js';
-import { optionsKey, runsKey } from './engine-memo.js';
+
 // 엔진 2.x에 넘기는 처음 설정의 시작 몫과, 기록으로 몸을 다시 만드는 일(개발 5차 가, 2026-11-20).
 // 순수 함수만 있어 node에서도 시험할 수 있다. 계산 규칙은 design/A4-성장모델.md 5장.
 //   시작 능력치 = 10 + 5 × (lean − 0.15) / 0.25, 0.1점 단위, 남은 몫은 lean이 큰 칸부터. 합계 5.
@@ -193,6 +193,33 @@ export function rebuildInputs(engine, runs, profile, now = new Date()) {
   return { records, options: { ...options, now: clock } };
 }
 
+// 몸 다시 세기 지문의 열쇠(2026-12-12 core/engine-memo.js에서 옮김. 엔진이 날마다 센 값을 쌓아 두게 되어(2026-12-13) 엔진 기억 층은 걷어 냈다)
+//  - 기록 열쇠: 기록 전체를 글로 바꾸되 달린 길(route)은 점 개수·처음·끝 점으로 줄인다(저장한 길은 바뀌지 않는다).
+//  - 시각: 모든 기록이 지금보다 앞서 끝났으면 엔진 결과는 "그날"에만 달려 있으므로(엔진 calculationDays) 날짜로 줄인다.
+const KST_MIN = 540;
+const routeSig = route => { const a = route[0], b = route.at(-1); return `route:${route.length}:${a?.t}:${a?.lat}:${a?.lon}:${b?.t}:${b?.lat}:${b?.lon}`; };
+/** 기록 목록의 열쇠(달린 길은 줄여서) */
+export const runsKey = runs => JSON.stringify(runs, (key, value) => (key === 'route' && Array.isArray(value) ? routeSig(value) : value));
+
+/** 설정의 열쇠: now는 모든 기록이 앞서 끝났으면 그 지역 날짜로 줄인다 */
+export function optionsKey(runs, options) {
+  if (!options || typeof options !== 'object') return JSON.stringify(options ?? null);
+  const { now, ...rest } = options;
+  let nowKey = now;
+  const time = typeof now === 'string' && now.length > 10 ? Date.parse(now) : NaN;
+  if (Number.isFinite(time)) {
+    let lastEnd = -Infinity;
+    for (const run of Array.isArray(runs) ? runs : []) {
+      const end = Date.parse(run?.startedAt) + (Number(run?.durationSec) || 0) * 1000;
+      if (Number.isFinite(end) && end > lastEnd) lastEnd = end;
+    }
+    const offset = (Number.isFinite(options.utcOffsetMinutes) ? options.utcOffsetMinutes : KST_MIN) * 60000;
+    // 자정 바로 그 순간은 엔진이 앞날로 센다(lastDay = 지금 - 1ms)라서 열쇠도 그렇게
+    if (time > lastEnd) nowKey = 'day:' + new Date(time - 1 + offset).toISOString().slice(0, 10) + ':' + new Date(time + offset).toISOString().slice(0, 10);
+  }
+  return JSON.stringify(rest) + '|' + nowKey;
+}
+
 // 짧은 지문(FNV-1a 32비트 + 길이): 몸을 마지막으로 다시 센 입력을 store 'app'.bodyKey에 남길 때 쓴다
 export function fingerprint(text) {
   let h = 0x811c9dc5;
@@ -202,7 +229,7 @@ export function fingerprint(text) {
 
 /**
  * 앱을 열 때 "몸을 다시 셀 필요가 있나"를 가리는 지문(2026-12-12 3달째 이후: 기록이 쌓이면 앱을 열 때마다 몇 초씩 걸렸다).
- * 엔진 판 + 엔진에 넘길 기록·설정(시계는 모든 기록이 앞서 끝났으면 날짜로 줄인다, core/engine-memo.js) + 지금 저장된 몸.
+ * 엔진 판 + 엔진에 넘길 기록·설정(시계는 모든 기록이 앞서 끝났으면 날짜로 줄인다, 위 optionsKey) + 지금 저장된 몸.
  * 몸이 다른 곳(반영·처음 설정·백업)에서 바뀌면 몸 지문이 달라져 다시 센다. 가입 전 기록 바로잡기(markPastRuns)를 먼저 한 뒤에 부른다.
  */
 export function bodyInputKey(store, engine, now = new Date()) {

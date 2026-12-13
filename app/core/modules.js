@@ -1,7 +1,7 @@
 // 다른 방의 모듈을 불러오는 곳. 파일이 없으면 "준비 중"으로 두고, 생기면 다음 화면 이동 때 자동으로 끼운다.
 import * as characterLite from './character-lite.js';
 import * as engineLite from './engine-lite.js';
-import { memoEngine } from './engine-memo.js';
+
 
 const url = rel => new URL(rel, import.meta.url).href;
 
@@ -42,8 +42,8 @@ export async function load(rel) {
 export async function loadShared() {
   const [ch, en] = await Promise.all([load(CHARACTER), load(ENGINE)]);
   const character = { ...characterLite, ...(ch || {}), options: ch?.options || characterLite.options };
-  // 진짜 엔진이면 같은 기록·같은 날의 계산을 다시 쓰는 기억 층을 씌운다(2026-12-12, core/engine-memo.js)
-  const engine = en ? memoEngine({ ...engineLite, ...en }) : { ...engineLite };
+  // 진짜 엔진은 날마다 센 값을 스스로 쌓아 두고 새 날만 더 센다(2026-12-13, engine/lib/growth-curve.js). 앞의 기억 층(core/engine-memo.js)은 걷어 냈다.
+  const engine = en ? { ...engineLite, ...en } : { ...engineLite };
   return {
     character, engine,
     status: {

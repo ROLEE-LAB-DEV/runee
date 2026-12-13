@@ -3,8 +3,9 @@
 // <html data-style="..."> 하나로 design/tokens.css의 색·모서리·그림자가 바뀐다. 캐릭터·펫 그림은 같다.
 export const UI_STYLES = ['sport', 'cozy'];
 export const DEFAULT_UI_STYLE = 'sport';
-const STORAGE_KEY = 'runee.v1.settings'; // core/store.js의 PREFIX + 'settings'
-const SNAPSHOT_KEY = 'runee.v1.__transaction'; // store.js가 묶어 저장한 값({ 키: [값] })이 있으면 이쪽이 먼저다
+const STORAGE_KEY = 'runee.v1.settings'; // 옛 형식: core/store.js의 PREFIX + 'settings'
+const SNAPSHOT_KEY = 'runee.v1.__transaction'; // 옛 형식: store.js가 묶어 저장한 값({ 키: [값] })이 있으면 이쪽이 먼저다
+const HEAD_KEY = 'runee.v2.head'; // 칸을 나눈 형식(2026-12-13): 목차 { keys: { settings: 꼬리표 } } → runee.v2.k.settings~꼬리표
 
 export const styleOf = settings => (UI_STYLES.includes(settings?.uiStyle) ? settings.uiStyle : DEFAULT_UI_STYLE);
 
@@ -24,6 +25,8 @@ export function applyStyle(style, doc = globalThis.document) {
 /** 저장소를 거치지 않고 바로 읽는다(첫 화면이 그려지기 전 깜빡임을 줄이려고 index.html에서 쓴다). */
 export function readSavedStyle(storage = globalThis.localStorage) {
   try {
+    const head = JSON.parse(storage?.getItem(HEAD_KEY) ?? 'null');
+    if (head?.keys) return styleOf(head.keys.settings === undefined ? null : JSON.parse(storage.getItem(`runee.v2.k.settings~${head.keys.settings}`) ?? 'null'));
     const snap = JSON.parse(storage?.getItem(SNAPSHOT_KEY) ?? 'null');
     if (snap && Object.hasOwn(snap, 'settings')) return styleOf(snap.settings[0]);
     return styleOf(JSON.parse(storage?.getItem(STORAGE_KEY) ?? 'null'));

@@ -2,7 +2,7 @@ import { clamp, GROWTH_SCALE, LOOK_REST, STAT_KEYS, statObject, sum, zeros } fro
 import { GIFT } from './gift.js';
 import { dateLabel, localDay, localMidnight, monday, offsetMs, timestamp } from './dates.js';
 import { baseOf, bend, DECAY, displayStats, formOf, newBody, rawBase, rawXp, roundTenth, stageAt, stageFloor, stageOf, START_TOTAL, unbend } from './body.js';
-import { dailyCredits, runCurve, XP_NORM } from './growth-curve.js';
+import { clearFoldCache, dailyCredits, runCurve, XP_NORM } from './growth-curve.js';
 import { growthReasons } from './growth-feedback.js';
 import { cellOf, leagueOf, nextOpponentCell, power } from './ladder.js';
 import { readRun, sessionsThrough } from './runs.js';
@@ -76,6 +76,46 @@ function weeklyCredits(days) {
   return weeks;
 }
 
+// ───── 몸 계산의 중간 상태 쌓아 두기(2026-12-13, briefs/개발-오래쓴사람-속도.md) ─────
+// calculate는 첫 날부터 마지막 날까지 하루씩 몸을 굴린다. 월요일마다 "그날을 굴리기 앞의 상태"를 남겨 두고,
+// 다음 계산에서 그 월요일 앞의 날 결과가 모두 같으면(dailyCredits가 쌓아 둔 같은 날 값) 그 월요일부터만 굴린다.
+// 월요일에서 끊는 까닭: 한 주의 인정 비율(week.ratio)은 그 주의 모든 날에 달려 있어서, 주 중간에서 끊으면 같은 주의 뒷날 기록이 앞날 값을 바꾼다.
+// 주말 보너스(date < asOf)는 끊는 월요일이 asOf보다 늦지 않을 때만 다시 쓴다. 굴리는 식은 그대로라 결과는 처음부터 센 것과 같다.
+const BODY_CACHE_SIZE = 8;
+const bodyCache = [];
+/** 쌓아 둔 날 값과 몸 계산 상태를 모두 비운다(시험에서 처음부터 센 값과 견줄 때) */
+export function clearGrowthCache() { bodyCache.length = 0; clearFoldCache(); }
+
+/** days(Map)의 날짜가 늘 커지는 순서인가(아니면 쌓아 둔 값을 쓰지 않는다) */
+function increasingDays(days) {
+  let last = -Infinity;
+  for (const date of days.keys()) {
+    if (!(date > last)) return false;
+    last = date;
+  }
+  return true;
+}
+
+/** 다시 쓸 수 있는 가장 늦은 월요일의 상태(없으면 null) */
+function bodyResume(days, startKey, firstDay, asOf, lastDay) {
+  if (asOf === null || !increasingDays(days)) return null;
+  const dates = Array.from(days.keys());
+  const entries = Array.from(days.values());
+  let best = null;
+  for (const entry of bodyCache) {
+    if (entry.startKey !== startKey || entry.firstDay !== firstDay) continue;
+    // 처음 달라진 날
+    let i = 0;
+    const n = Math.min(entry.dates.length, dates.length);
+    while (i < n && entry.dates[i] === dates[i] && entry.entries[i] === entries[i]) i++;
+    const firstDiff = i < n ? Math.min(entry.dates[i], dates[i]) : i < dates.length ? dates[i] : i < entry.dates.length ? entry.dates[i] : Infinity;
+    for (const [date, state] of entry.checkpoints) {
+      if (date <= firstDiff && date <= asOf && date <= lastDay + 1 && (!best || date > best.date)) best = { date, state, entry };
+    }
+  }
+  return best;
+}
+
 /**
  * 기록 전체로 몸을 처음부터 셈한다(design/A4-성장모델.md 2장·3장).
  * @param {Session[]} sessions @param {number | null} asOf @param {number | null} lastDay
@@ -114,8 +154,25 @@ function calculate(sessions, asOf, lastDay, targetId, summaryDay, start = zeros(
   let week;
   const regain = (stat, amount) => { live[stat] += amount + Math.min(xp[stat] - live[stat], (DECAY.regain - 1) * amount); };
   const firstDay = days.keys().next().value;
-  for (let date = firstDay; date <= lastDay; date++) {
-    if (date === firstDay || monday(date) === date) week = weeks.get(monday(date));
+  const startKey = start.join(',');
+  const cacheable = asOf !== null && increasingDays(days);
+  const checkpoints = new Map();
+  const snapshot = () => ({ xp: xp.slice(), live: live.slice(), training: training.slice(), weekXp: weekXp.slice(),
+    formAtRest: formAtRest.slice(), recoveryLimit: recoveryLimit.slice(), lastRun, returnUntil, idle, look, masteryBefore,
+    comeback, stamped, strength, peak, cell });
+  let from = firstDay;
+  const resume = cacheable ? bodyResume(days, startKey, firstDay, asOf, lastDay) : null;
+  if (resume) {
+    const s = resume.state;
+    xp.splice(0, 5, ...s.xp); live.splice(0, 5, ...s.live); training.splice(0, 5, ...s.training); weekXp.splice(0, 5, ...s.weekXp);
+    formAtRest = s.formAtRest.slice(); recoveryLimit = s.recoveryLimit.slice();
+    ({ lastRun, returnUntil, idle, look, masteryBefore, comeback, stamped, strength, peak, cell } = s);
+    for (const [date, state] of resume.entry.checkpoints) if (date <= resume.date) checkpoints.set(date, state);
+    from = resume.date;
+  }
+  for (let date = from; date <= lastDay; date++) {
+    if (cacheable && date !== firstDay && monday(date) === date && date <= asOf && !checkpoints.has(date)) checkpoints.set(date, snapshot());
+    if (date === from || monday(date) === date) week = weeks.get(monday(date));
     const day = days.get(date);
     const since = date - lastRun;
     if (day) {
@@ -180,6 +237,10 @@ function calculate(sessions, asOf, lastDay, targetId, summaryDay, start = zeros(
     strength = power(statsAt(live, training));
     peak = Math.max(peak, strength);
     cell = nextOpponentCell(cell, strength);
+  }
+  if (cacheable) {
+    bodyCache.unshift({ startKey, firstDay, dates: Array.from(days.keys()), entries: Array.from(days.values()), checkpoints });
+    if (bodyCache.length > BODY_CACHE_SIZE) bodyCache.pop();
   }
   body.mastery = statObject(xp.map(baseOf));
   body.base = statObject(live.map(baseOf));

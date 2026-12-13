@@ -103,30 +103,12 @@ test('기록 탭: 달마다 묶고, 지난 인증·지난 대결도 열 개씩 �
   assert.match(src, /moreButton\(certs\.length/);
 });
 
-// ── 기록이 쌓여도 느려지지 않게: 엔진 계산 기억(core/engine-memo.js)과 몸 다시 세기 지문(growth-profile.js bodyInputKey) ──
-import { memoEngine, optionsKey, runsKey } from '../engine-memo.js';
+// ── 기록이 쌓여도 느려지지 않게: 몸 다시 세기 지문(growth-profile.js bodyInputKey) ──
+// 엔진 계산 기억(core/engine-memo.js)은 2026-12-13에 걷어 냈다(엔진이 날마다 센 값을 쌓아 둔다, engine/test/fold-cache.test.js).
 import * as realEngine from '../../../engine/index.js';
-import { bodyInputKey, rebuildFromRuns } from '../growth-profile.js';
+import { bodyInputKey, rebuildFromRuns, optionsKey, runsKey } from '../growth-profile.js';
 
-test('엔진 기억: 같은 기록·같은 날이면 다시 세지 않고, 결과는 엔진과 같고 사본이다', () => {
-  let calls = 0;
-  const fake = { growthBattery: (runs, options) => { calls++; return { left: runs.length, at: options.now }; }, other: () => 'x', VERSION: '9' };
-  const memo = memoEngine(fake);
-  const runs = runsFor(2, [0, 3]);
-  const a = memo.growthBattery(runs, { now: '2027-03-01T10:00:00.000Z' });
-  a.left = 99;   // 받은 쪽이 고쳐도
-  const b = memo.growthBattery(structuredClone(runs), { now: '2027-03-01T10:05:00.000Z' });   // 같은 날 5분 뒤 · 새 사본
-  assert.equal(calls, 1);
-  assert.equal(b.left, 4, '기억은 그대로');
-  memo.growthBattery(runs, { now: '2027-03-02T10:00:00.000Z' });   // 다음 날
-  memo.growthBattery([...runs, { ...runs[0], id: 'new', startedAt: '2027-03-01T09:00:00.000Z' }], { now: '2027-03-02T10:00:00.000Z' });   // 기록이 늘면
-  assert.equal(calls, 3);
-  assert.equal(memo.other(), 'x');
-  assert.equal(memo.VERSION, '9');
-  assert.equal(memoEngine(memo), memo, '두 번 씌우지 않는다');
-});
-
-test('엔진 기억: 끝나지 않은 기록이 있으면 시각을 줄이지 않고, 달린 길은 점 개수·끝 점으로 센다', () => {
+test('몸 다시 세기 지문의 열쇠: 끝나지 않은 기록이 있으면 시각을 줄이지 않고, 달린 길은 점 개수·끝 점으로 센다', () => {
   const run = { id: 'a', startedAt: '2027-03-01T09:50:00.000Z', durationSec: 1800, distanceM: 5000 };
   assert.notEqual(optionsKey([run], { now: '2027-03-01T10:00:00.000Z' }), optionsKey([run], { now: '2027-03-01T10:05:00.000Z' }));
   assert.equal(optionsKey([run], { now: '2027-03-01T11:00:00.000Z' }), optionsKey([run], { now: '2027-03-01T12:00:00.000Z' }));
@@ -135,18 +117,6 @@ test('엔진 기억: 끝나지 않은 기록이 있으면 시각을 줄이지 �
   const route = [{ lat: 1, lon: 2, t: 0 }, { lat: 1.1, lon: 2.1, t: 10 }, { lat: 1.2, lon: 2.2, t: 20 }];
   assert.equal(runsKey([{ ...run, route }]), runsKey([{ ...run, route: [route[0], { lat: 9, lon: 9, t: 9 }, route[2]] }]));
   assert.notEqual(runsKey([{ ...run, route }]), runsKey([{ ...run, route: route.slice(0, 2) }]));
-});
-
-test('엔진 기억: 진짜 엔진의 몸 다시 세기·성장 여유·이어 달리기·선물 날짜가 기억 없이 센 값과 같다', () => {
-  const memo = memoEngine({ ...realEngine });
-  const runs = runsFor(6, [0, 2, 4]).map(r => ({ ...r, utcOffsetMinutes: 540 }));
-  const options = { now: '2027-03-25T12:00:00.000Z' };
-  for (const name of ['rebuildBody', 'growthBattery', 'weeklyStreak', 'giftDays']) {
-    const plain = realEngine[name](runs, options);
-    assert.deepEqual(memo[name](runs, options), plain, name);
-    assert.deepEqual(memo[name](runs, { now: '2027-03-25T13:00:00.000Z' }), realEngine[name](runs, { now: '2027-03-25T13:00:00.000Z' }), name + ' 같은 날 다른 시각');
-  }
-  assert.ok(memo.__memo.hit >= 4);
 });
 
 test('몸 다시 세기 지문: 같은 날 다시 열면 같고, 기록·몸·날이 바뀌면 달라진다', () => {

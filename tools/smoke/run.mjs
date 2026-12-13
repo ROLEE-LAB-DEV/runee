@@ -89,9 +89,13 @@ node tools/smoke/run.mjs --phone   (USB로 꽂은 폰의 runee 웹뷰, tools/pho
       if (values.style && mode !== 'phone') {
         // 문서를 열 때마다(견본을 넣고 다시 읽을 때도) 저장된 설정의 화면 스타일을 고른 값으로 둔다
         await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { const v = ${JSON.stringify(values.style)}; const k = 'runee.v1.settings', t = 'runee.v1.__transaction';
-          const s = JSON.parse(localStorage.getItem(k) || '{}') || {}; s.uiStyle = v; localStorage.setItem(k, JSON.stringify(s));
-          const snap = JSON.parse(localStorage.getItem(t) || 'null');
-          if (snap && snap.settings) { snap.settings = [{ ...(snap.settings[0] || {}), uiStyle: v }]; localStorage.setItem(t, JSON.stringify(snap)); } } catch {}` });
+          const v1 = !localStorage.getItem('runee.v2.head');
+          if (v1) { const s = JSON.parse(localStorage.getItem(k) || '{}') || {}; s.uiStyle = v; localStorage.setItem(k, JSON.stringify(s)); }
+          const snap = v1 ? JSON.parse(localStorage.getItem(t) || 'null') : null;
+          if (snap && snap.settings) { snap.settings = [{ ...(snap.settings[0] || {}), uiStyle: v }]; localStorage.setItem(t, JSON.stringify(snap)); }
+          const head = JSON.parse(localStorage.getItem('runee.v2.head') || 'null');   // 칸을 나눈 형식(2026-12-13): 목차가 가리키는 settings 칸을 고친다
+          if (head && head.keys) { const tag = head.keys.settings || 'style'; const slot = 'runee.v2.k.settings~' + tag; const cur = JSON.parse(localStorage.getItem(slot) || '{}') || {};
+            cur.uiStyle = v; localStorage.setItem(slot, JSON.stringify(cur)); if (!head.keys.settings) { head.keys.settings = tag; localStorage.setItem('runee.v2.head', JSON.stringify(head)); } } } catch {}` });
       }
       if (values.scale && mode !== 'phone') {
         await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: Number(values.scale), mobile: true, screenWidth: width, screenHeight: height });
