@@ -220,7 +220,8 @@ test('배지 보드는 다음 수집 보상만 펴고 받은 보상과 이후 �
 });
 
 test('주간 목표는 다음 장비 한 줄을 펴고 더 남은 장비가 있을 때만 접는 목록을 낸다', t => {
-  for (const [achieved, next, later] of [[2, 3, [4, 6, 8]], [6, 8, []], [8, null, []]]) {
+  // 2026-12-13부터 확정 품질 고르기(12·16·20번째)가 켜져 있다. 그 줄은 "…품질로 골라요"라 아래 lines()에는 잡히지 않고 접는 목록만 남긴다.
+  for (const [achieved, next, later, folded] of [[2, 3, [4, 6, 8], true], [6, 8, [], true], [8, null, [], true]]) {
     const container = h('main', {});
     const store = storeOf({ goals: { achieved } });
     const screen = mountGoals(container, { store, goals: goalsLib.make(store), goalsLib, catalog, labels, ui });
@@ -228,7 +229,7 @@ test('주간 목표는 다음 장비 한 줄을 펴고 더 남은 장비가 있�
     const lines = values => values.filter(line => line.endsWith('장비 고르기')).map(line => Number(line.match(/^\d+/)[0]));
     assert.deepEqual(lines(texts(container, true)), next == null ? [] : [next]);
     const details = [...walk(container)].find(el => el.tag === 'details');
-    assert.equal(Boolean(details), later.length > 0);
+    assert.equal(Boolean(details), folded);
     if (details) {
       assert.equal(details.attrs.open, undefined);
       assert.deepEqual(texts(details.kids[0]), ['보상 모두 보기']);

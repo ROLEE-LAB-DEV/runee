@@ -72,19 +72,19 @@ function race(seed, me = runner(flat(31))) {
   return { input, place, rank: place.rank };
 }
 
+// 시드는 엔진 3.2(2026-12-13 상성 다시 맞추기)에서 다시 골랐다: 4는 신발을 빼도 순위가 같고, 4주 전 몸이면 순위가 뒤진다.
 test('순위가 같으면 신발 비교 문구가 없다', () => {
-  const { input, place, rank } = race(1);
+  const { input, place, rank } = race(4);
   const store = memoryStore();
   assert.equal(engine.battleWhatIf(input, { gear: [top] }).rank, rank);
   assert.equal(resultComparison({ engine, store }, input, place, at), null);
 });
 
 test('신발을 뺀 판에서도 다른 장비는 유지하고, 빼서 순위가 나빠질 때만 문구를 쓴다', () => {
-  // 시드 5: 신발을 빼면 오히려 순위가 올라간다(대결의 무작위 흐름 때문). 2026-12-07 전에는 이때도 "없었다면 N위" 문구가 떴다.
-  const { input, place, rank } = race(5);
-  const prior = engine.battleWhatIf(input, { gear: [top] });
-  assert.ok(prior.rank < rank);
-  assert.equal(resultComparison({ engine, store: memoryStore() }, input, place, at), null);
+  // 엔진 3.1까지는 신발을 빼면 오히려 순위가 오르는 시드(5)가 있었다(대결의 무작위 흐름 때문). 3.2에서는 1~60 시드에 그런 판이 없어,
+  // "빼서 순위가 좋아지면 문구 없음"은 아래 '장비를 뺀 쪽 순위가 더 좋거나 같으면…' 시험(가짜 엔진)이 맡는다.
+  const better = [...Array(60).keys()].map(seed => race(seed + 1)).find(r => engine.battleWhatIf(r.input, { gear: [top] }).rank < r.rank);
+  if (better) assert.equal(resultComparison({ engine, store: memoryStore() }, better.input, better.place, at), null);
   const worse = [...Array(40).keys()].map(seed => race(seed + 1)).find(r => engine.battleWhatIf(r.input, { gear: [top] }).rank > r.rank);
   assert.ok(worse, '신발을 빼면 순위가 나빠지는 시드가 있다');
   assert.equal(resultComparison({ engine, store: memoryStore() }, worse.input, worse.place, at),
@@ -92,7 +92,7 @@ test('신발을 뺀 판에서도 다른 장비는 유지하고, 빼서 순위가
 });
 
 test('4주 전부터 키운 러너가 그때보다 앞서면 성장 비교를 먼저 보여 준다', () => {
-  const { input, place, rank } = race(1);
+  const { input, place, rank } = race(4);
   const profile = { joinedAt: '2026-09-20T03:00:00.000Z', growth: { start: flat(1) } };
   const now = '2026-10-23T03:00:00.000Z';
   const store = memoryStore({ profile, runs: [] });

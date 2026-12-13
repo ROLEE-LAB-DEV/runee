@@ -308,7 +308,7 @@ function applyRunDraft(store, engine, runId) {
   }
   // 아직 보여 주지 않은 승급: 처음 한 번만 반영 전 칸으로 적고, 그 뒤로는 화면이 확인할 때까지 그대로 둔다
   if (engine.cellOf) ladderSeen.ensureSeen(store, engine, isBodyV2(saved) ? saved : engine.newBody?.());
-  store.set('body', cleanBody(result.body));
+  store.set('body', cleanBody(ladderSeen.keepAcrossRules(store, engine, result.body, { moveSeen: false })));
   const before = store.get('character')?.stage || 1;
   const ch = store.get('character');
   const after = stageWithFloor(engine, result.body, ch);              // 보이는 단계(그림·이름)

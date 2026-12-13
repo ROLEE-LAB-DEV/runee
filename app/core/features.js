@@ -54,9 +54,9 @@ export function applyFriendsFlag(store, search = globalThis.location?.search ?? 
 }
 
 // 주간 목표 사다리(2026-12-12 사용자 결정 "8주 뒤 확정 품질 고르기", 2026-12-13 경제 정리 2차): 주간 목표 12·16·20번째 달성에
-// 템포 장비를 우수·특선 품질로 골라 받는다. 출시 뒤 1~3달에 켠다(켜는 시점은 본기지가 정한다). 켜려면 GOAL_LADDER_ON을 true로 바꾼다.
-// 개발 확인용: 주소 뒤 ?ladder=1 (끄기 ?ladder=0). 한 번 켜면 이 기기에 저장된다. 저장 위치: store 'dev' = { goalLadder: true }
-export const GOAL_LADDER_ON = false;
+// 템포 장비를 우수·특선 품질로 골라 받는다. 2026-12-13 사용자 결정으로 출시 판부터 켠다(briefs/결정-2026-12-13-대결.md).
+// 끄려면 GOAL_LADDER_ON을 false로 바꾼다. 꺼 두었을 때만 개발 확인용 ?ladder=1 (끄기 ?ladder=0)이 뜻이 있다. 저장 위치: store 'dev' = { goalLadder: true }
+export const GOAL_LADDER_ON = true;
 export function goalLadder(store) {
   if (GOAL_LADDER_ON) return true;
   try { return store?.get?.('dev')?.goalLadder === true; } catch { return false; }

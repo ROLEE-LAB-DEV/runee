@@ -35,16 +35,16 @@ const ladderStore = (achieved, extra = {}) => memoryStore({ dev: { goalLadder: t
 const make = s => makeGoals(s, null, { onLadderGear: draft => tidyGiftGear(draft) });
 
 // ── 1. 사다리 ──
-test('사다리는 스위치가 켜졌을 때만: 기본은 꺼짐, 켜면 12·16·20번째가 보상 번호에 더해진다', () => {
-  assert.equal(GOAL_LADDER_ON, false);
-  assert.equal(goalLadder(memoryStore({})), false);
-  assert.equal(goalLadder(memoryStore({ dev: { goalLadder: true } })), true);
+test('사다리는 출시 판부터 켜져 있다(2026-12-13 결정): 12·16·20번째가 보상 번호에 더해진다', () => {
+  assert.equal(GOAL_LADDER_ON, true);
+  assert.equal(goalLadder(memoryStore({})), true);
+  assert.equal(goalLadder(memoryStore({ dev: { goalLadder: false } })), true);
   assert.deepEqual(rewardCounts(false), [1, 2, 3, 4, 6, 8]);
   assert.deepEqual(rewardCounts(true), [1, 2, 3, 4, 6, 8, 12, 16, 20]);
-  // 꺼져 있으면 12번째에 닿아도 대기 목록에 넣지 않는다
-  const off = memoryStore({ goals: goalsAt(12) });
-  make(off).status([]);
-  assert.deepEqual(off.get('goals').pending, []);
+  // 개발 표시가 없는 보통 저장소도 12번째에 닿으면 대기 목록에 넣는다
+  const plain = memoryStore({ goals: goalsAt(12), inventory: [], wallet: { sweat: 0, materials: {} } });
+  make(plain).status([]);
+  assert.deepEqual(plain.get('goals').pending.map(p => p.no), [12]);
 });
 
 test('사다리 12·16·20: 닿으면 대기에 넣고, 스위치를 나중에 켠 사람도 지난 칸을 한 번씩 받는다', () => {

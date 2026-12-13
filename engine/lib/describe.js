@@ -1,6 +1,7 @@
-﻿import { statValues, sum } from './constants.js';
+﻿import { COURSES, statValues, sum } from './constants.js';
+import { courseLevels } from './ladder.js';
 import { gradeAt, resolveCourse } from './race.js';
-import { rankedStrategies } from './strategy.js';
+import { FIT_TUNING, rankedStrategies } from './strategy.js';
 import { FORECAST } from './forecast.js';
 
 /** @typedef {import('./race.js').Place} Place */
@@ -19,6 +20,48 @@ export function describeStrategy(stats, course) {
     closer: '스퍼트와 각력을 살려 막판에 치고 나가기 좋아요.',
   };
   return { suggested, why: reasons[suggested] };
+}
+
+/**
+ * 코스 상성(2026-12-13, briefs/개발-상성-다시맞추기.md). 강변은 스퍼트·지속력, 언덕은 각력, 10km는 지구력이 빛난다(race.js RULES.v2).
+ * 내 몸이 코스마다 "같은 기록을 내는 고른 몸"으로 몇 점짜리인지(courseLevels)를 평균과 견준 값에서, 같은 평균의 "보통 몸"(실제로 달려 쌓은
+ * 몸의 보통 비율, 리그 상대의 바탕)이 갖는 값을 뺀다. 리그 상대보다 이 코스에서 얼마나 유리한지다.
+ * MATCHUP.margin(점) 넘게 높으면 잘 맞음, 그만큼 낮으면 힘듦. 0.1점은 칸 안 상대 한 명 사이(0.2점)의 절반쯤이다.
+ * (sim/a4/s23-matchup.mjs --real: 느리게 많이 달린 몸은 10km, 빠르게 짧게는 강변, 언덕은 언덕 코스에서 0.1~0.4점 높다.)
+ */
+export const MATCHUP = Object.freeze({ margin: 0.1 });
+function edgesOf(stats) {
+  const levels = courseLevels(stats);
+  const mean = levels.reduce((total, level) => total + level, 0) / levels.length;
+  return levels.map((level) => level - mean);
+}
+const COURSE_EDGE = {
+  'river-5k': { stats: ['sprint', 'tempo'], line: '평평하고 짧아서 스퍼트와 지속력이 좋은 러너가 유리해요.', short: '이 코스는 스퍼트와 지속력이 좋은 러너가 유리해요.' },
+  'hill-5k': { stats: ['legs'], line: '가운데 오르막이 길어서 각력이 센 러너가 유리해요.', short: '이 코스는 각력이 센 러너가 유리해요.' },
+  'final-hill-10k': { stats: ['endurance'], line: '거리가 길어서 지구력이 좋은 러너가 유리해요.', short: '이 코스는 지구력이 좋은 러너가 유리해요.' },
+};
+const COURSE_STAT_KEYS = ['cardio', 'tempo', 'endurance', 'sprint', 'legs'];
+const FIT_LINE = { good: '내 러너와 잘 맞는 코스예요.', even: '내 러너에겐 무난한 코스예요.' };
+
+/**
+ * @param {import('./constants.js').Stats} stats 장비를 뺀 몸 @param {string | import('./constants.js').Course} course
+ * @returns {{course: string, favored: string[], fit: 'good' | 'even' | 'bad', edge: number, best: string, bestName: string, line: string, mine: string, tip: string | null}}
+ */
+export function courseFit(stats, course) {
+  const known = resolveCourse(course);
+  const values = statValues(stats, 100);
+  const average = sum(values) / values.length;
+  const typical = Object.fromEntries(COURSE_STAT_KEYS.map((key, i) => [key, Math.min(100, average * FIT_TUNING.v2.shape[i])]));
+  const own = edgesOf(stats);
+  const base = edgesOf(typical);
+  const edges = COURSES.map((option, i) => ({ id: option.id, name: option.name, edge: own[i] - base[i] }));
+  const here = edges.find(({ id }) => id === known.id);
+  const best = edges.reduce((a, b) => b.edge > a.edge + 1e-9 ? b : a);
+  const fit = here.edge >= MATCHUP.margin ? 'good' : here.edge <= -MATCHUP.margin ? 'bad' : 'even';
+  const edge = COURSE_EDGE[known.id];
+  const mine = fit === 'bad' ? '내 러너에겐 조금 힘든 코스예요. ' + best.name + '가 더 잘 맞아요.' : FIT_LINE[fit];
+  return { course: known.id, favored: edge.stats, fit, edge: here.edge, best: best.id, bestName: best.name, line: edge.line, mine,
+    tip: fit === 'bad' ? edge.short + ' 내 러너에겐 ' + best.name + '가 더 잘 맞아요.' : null };
 }
 
 const LINEUP_WHY = {
@@ -75,7 +118,7 @@ const rangeText = ({ low, high }) => low === high ? low + '위' : low + '~' + hi
 export function nextTip({ result, meId, stats, course, strategy, advice, recent }) {
   const place = findPlace(result, meId);
   if (!place || place.rank === 1) return null;
-  if (advice?.plans?.[advice.suggested]) return advisedTip({ result, meId, place, course, strategy, advice, recent });
+  if (advice?.plans?.[advice.suggested]) return advisedTip({ result, meId, place, course, strategy, advice, recent, stats });
 
   const known = resolveCourse(course);
   const { suggested } = describeStrategy(stats, known);
@@ -105,7 +148,7 @@ function uphillIn(known, decisive) {
     .some((progress) => progress >= start && progress < end && gradeAt(known, progress) > 0);
 }
 
-function advisedTip({ result, meId, place, course, strategy, advice, recent }) {
+function advisedTip({ result, meId, place, course, strategy, advice, recent, stats }) {
   const known = resolveCourse(course);
   const { plans, suggested } = advice;
   const used = plans[strategy];
@@ -117,6 +160,9 @@ function advisedTip({ result, meId, place, course, strategy, advice, recent }) {
   if (used && place.rank > used.high) {
     candidates.push({ key: 'luck', text: '이번엔 운이 따르지 않았어요. 이 상대들과는 보통 ' + rangeText(used) + '쯤 해요.' });
   }
+  // 코스가 내 몸과 안 맞았으면 그것부터(상성, 2026-12-13). 다음 판에 코스를 바꿔 볼 수 있게 더 맞는 코스를 말한다
+  const fit = stats ? courseFit(stats, known) : null;
+  if (fit?.tip) candidates.push({ key: 'matchup', text: fit.tip });
   // 승부가 갈린 구간(결과 화면의 "진 이유" 줄)과 같은 곳을 말한다. 능력치 이야기만 하고 작전은 바꾸라 하지 않는다
   const segment = result.decisive?.segment;
   if (uphillIn(known, result.decisive)) candidates.push({ key: 'hill', text: '오르막이 많은 코스에선 각력이 빛나요.' });

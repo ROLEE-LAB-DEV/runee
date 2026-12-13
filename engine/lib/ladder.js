@@ -5,7 +5,7 @@ import { COURSES, GEAR_CAP, GEAR_ORDER, STAT_KEYS, clamp, statObject, statValues
 import { gearBonus } from './gear.js';
 import { expectedTime, resolveCourse } from './race.js';
 import { seededRandom, validateSeed } from './rng.js';
-import { rankedStrategies } from './strategy.js';
+import { FIT_TUNING, rankedStrategies } from './strategy.js';
 
 /** @typedef {import('./constants.js').Stats} Stats */
 
@@ -45,13 +45,17 @@ function levelFor(times, target) {
   return lo + (times[lo] - target) / (times[lo] - times[hi]);
 }
 
-/** 달리기 힘. 장비는 넣지 않는다. @param {Stats} stats */
-export function power(stats) {
+/** 코스마다 그 기록을 내는 고른 몸의 수준(장비 뺌). 평균이 달리기 힘이고, 평균과의 차이가 그 코스와 맞는 정도다(2026-12-13). @param {Stats} stats */
+export function courseLevels(stats) {
   statValues(stats, 100);
   const times = table();
-  let total = 0;
-  COURSES.forEach((course, i) => { total += levelFor(times[i], expectedTime(stats, undefined, course)); });
-  return total / COURSES.length;
+  return COURSES.map((course, i) => levelFor(times[i], expectedTime(stats, undefined, course)));
+}
+
+/** 달리기 힘. 장비는 넣지 않는다. @param {Stats} stats */
+export function power(stats) {
+  const levels = courseLevels(stats);
+  return levels.reduce((total, level) => total + level, 0) / levels.length;
 }
 
 /** @param {number} cell */
@@ -108,6 +112,7 @@ const BACK = ['바람', '토끼', '제비', '솔', '걸음', '구름', '물결',
   '새', '발', '돌이', '길', '씨앗', '여우', '다람쥐', '고래', '나비', '별', '강', '마루'];
 // 몸 모양: -1 고른 몸, 0 심폐, 1 지속력, 2 지구력, 3 스퍼트, 4 각력. 칸마다 한 칸씩 돌려 코스마다 강한 사람이 달라지게 한다.
 const SHAPES = [-1, 2, 3, 0, 4, 1, -1, 3, 2, 4];
+const TYPICAL = FIT_TUNING.v2.shape;
 const SLOTS = {
   shoes: { max: 0.5, stats: ['tempo', 'sprint', 'legs'] },
   top: { max: 0.4, stats: ['endurance', 'tempo'] },
@@ -172,7 +177,8 @@ export function cellRoster(cell) {
     const target = low + (k + 0.5) / ROSTER_SIZE * width;         // 칸의 폭에 고르게
     const focus = SHAPES[(k + cell) % SHAPES.length];
     const boost = 6 + 4 * random();
-    const shape = STAT_KEYS.map((_, i) => target + (focus < 0 ? 0 : i === focus ? boost : -boost / 4) + (random() - 0.5));
+    // 바탕은 실제로 달려 쌓은 몸의 보통 비율(스퍼트가 조금 낮음, strategy.js FIT_TUNING.v2.shape). 2026-12-13부터.
+    const shape = STAT_KEYS.map((_, i) => target * TYPICAL[i] + (focus < 0 ? 0 : i === focus ? boost : -boost / 4) + (random() - 0.5));
     const stats = tuneToPower(shape, target);
     const index = cell * ROSTER_SIZE + k;
     const a = index % FRONT.length;

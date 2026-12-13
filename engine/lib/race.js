@@ -2,7 +2,7 @@ import { COURSES, DRAFT_SAVING, PASS_COST, STRATEGIES, VERSION, clamp, statValue
 import { gearBonus } from './gear.js';
 import { seededRandom, validateSeed } from './rng.js';
 import { makeReplay, decisiveSegment } from './replay.js';
-import { tunePlan } from './strategy.js';
+import { FIT_TUNING, tunePlan } from './strategy.js';
 
 /** @typedef {import('./constants.js').Stats} Stats */
 /** @typedef {import('./constants.js').Strategy} Strategy */
@@ -16,6 +16,37 @@ const PLANS = {
   even: { initial: 1, kickAt: 0.88, kickMultiplier: 1, adaptiveCap: 1.02, phaseBonus: 0 },
   closer: { initial: 0.98, kickAt: 0.80, kickMultiplier: 1.3, adaptiveCap: 0, phaseBonus: 0 },
 };
+
+/**
+ * 코스마다 몸의 어느 쪽이 얼마나 빛나는가(2026-12-13, briefs/개발-상성-다시맞추기.md).
+ * v04는 sim/v04(파이썬)와 같은 옛 계산이다. 세 코스가 같은 식이라 같은 힘의 몸끼리 코스를 바꿔도 순위가 거의 그대로였다.
+ * v2는 코스마다 다르게 둔다: 강변 5km는 스퍼트·지속력·심폐, 언덕 5km는 각력, 막판 언덕 10km는 지구력.
+ *   base·tempo: 순항 속도 = base + tempo × 지속력 / cap: 체력 통 = 60 + cap × (50 + 지구력 − 평균)
+ *   eff: 힘 아끼기 = 1 − eff × (심폐 − 평균) / legMix: 초반(심폐)·막판(스퍼트)에 섞이는 각력 몫
+ *   early·late·final: 초반(0~30%)·후반(50%~)·막판(80%~) 속도에 붙는 능력치 몫 / hill·hillMin·hillMax: 오르막에서 각력이 덜어 주는 몫
+ */
+export const RULES = Object.freeze({
+  v04: Object.freeze(Object.fromEntries(['flat', 'hill', 'finalHill'].map((kind) => [kind, Object.freeze({
+    base: 3.3, tempo: 0.004, cap: 0.5, eff: 0.004, legMix: 0.3, early: 0.375, late: 0.25, final: 0.625, hill: 0.6, hillMin: 0.5, hillMax: Infinity,
+  })]))),
+  v2: Object.freeze({
+    flat: Object.freeze({ base: 3.295, tempo: 0.0041, cap: 0.5, eff: 0.004, legMix: 0.28, early: 0.375, late: 0.235, final: 0.64, hill: 0.6, hillMin: 0.5, hillMax: 1.5 }),
+    hill: Object.freeze({ base: 3.3, tempo: 0.004, cap: 0.5, eff: 0.0044, legMix: 0.34, early: 0.39, late: 0.24, final: 0.64, hill: 1.14, hillMin: 0.5, hillMax: 1.5 }),
+    finalHill: Object.freeze({ base: 3.305, tempo: 0.0039, cap: 0.5, eff: 0.004, legMix: 0.29, early: 0.37, late: 0.27, final: 0.61, hill: 0.6, hillMin: 0.5, hillMax: 1.5 }),
+  }),
+});
+export const DEFAULT_RULES = 'v2';
+
+/** 그 코스에서의 작전(코스가 작전 값을 덮어쓸 수 있다) */
+function planFor(rule, strategy) {
+  return rule.plans?.[strategy] ? { ...PLANS[strategy], ...rule.plans[strategy] } : PLANS[strategy];
+}
+
+function rulesOf(input) {
+  const id = input.rules ?? DEFAULT_RULES;
+  if (!Object.hasOwn(RULES, id)) throw new RangeError('Invalid rules');
+  return { id, ...RULES[id] };
+}
 
 /** @param {string | Course} course @returns {Course} */
 export function resolveCourse(course) {
@@ -49,8 +80,9 @@ export function raceLuck(seed, { id }, scale = LUCK.classic) {
  * 그날 컨디션 같은 운의 폭(속도의 ±몫). classic은 sim/v04와 같은 값(±2%)이고, league는 리그·연습 대결에 쓰는 값이다.
  * 2026-12-12(briefs/개발-대결공정감-평소기준.md): 칸 안 러너 열 명의 실력 차는 강변 5km에서 십여 초인데 ±2%는 ±30초라서
  * 경기 전 예상과 결과가 거의 상관이 없었다. 앱의 대결은 폭을 줄여 능력치·장비 차이가 결과에 드러나게 한다.
+ * 2026-12-13(briefs/결정-2026-12-13-대결.md): ±0.3% → ±0.15%. 같은 실력에서 장비 0 대 +2가 100판에 90판쯤 이기게(sim/a4/s21: 91.8%).
  */
-export const LUCK = Object.freeze({ classic: 0.02, league: 0.003 });
+export const LUCK = Object.freeze({ classic: 0.02, league: 0.0015 });
 
 function luckOf(input) {
   if (input.luck === undefined) return LUCK.classic;
@@ -67,16 +99,17 @@ export function gradeAt(course, fraction) {
 }
 
 /** @param {number[]} stats @param {Strategy} strategy @param {ReturnType<typeof raceLuck>} luck @param {number} condition */
-function makeRunner(stats, strategy, { noise, blockDraw }, condition = 50, plan = PLANS[strategy]) {
+function makeRunner(stats, strategy, { noise, blockDraw }, condition = 50, plan = PLANS[strategy], rule = RULES.v04.flat) {
   const [cardio, tempo, endurance, sprint, legs] = stats;
   const average = sum(stats) / 5;
-  const capacity = 60 + 0.5 * (50 + endurance - average);
+  const capacity = 60 + rule.cap * (50 + endurance - average);
+  const own = 1 - rule.legMix;
   return {
-    strategy, plan, blockDraw, capacity, tank: capacity, elapsed: 0,
-    cruise: (3.3 + 0.004 * tempo) * (1 + 0.0002 * (condition - 50)) * (1 + noise),
-    efficiency: clamp(1 - 0.004 * (cardio - average), 0.7, 1.3),
-    legRelative: legs - average, early: 0.7 * cardio + 0.3 * legs, late: endurance,
-    final: 0.7 * sprint + 0.3 * legs, kickMax: 0.04 + 0.07 * sprint / 100,
+    strategy, plan, rule, blockDraw, capacity, tank: capacity, elapsed: 0,
+    cruise: (rule.base + rule.tempo * tempo) * (1 + 0.0002 * (condition - 50)) * (1 + noise),
+    efficiency: clamp(1 - rule.eff * (cardio - average), 0.7, 1.3),
+    legRelative: legs - average, early: own * cardio + rule.legMix * legs, tempo, late: endurance,
+    final: own * sprint + rule.legMix * legs, kickMax: 0.04 + 0.07 * sprint / 100,
     blockedUntil: -1, kicking: false, tired: false,
   };
 }
@@ -94,7 +127,7 @@ function advance(runner, fraction, grade, k, remaining, step, draft, war, nearby
   let consumption = runner.efficiency * (draft ? 1 - DRAFT_SAVING : 1) * (war ? 1.06 : 1);
   let hillSpeed = 1;
   if (grade > 0) {
-    const factor = Math.max(0.5, 1 - 0.6 * runner.legRelative / 100);
+    const factor = Math.min(runner.rule.hillMax, Math.max(runner.rule.hillMin, 1 - runner.rule.hill * runner.legRelative / 100));
     consumption *= 1 + 4 * grade * factor;
     hillSpeed -= 3 * grade * factor;
   } else if (grade < 0) {
@@ -128,9 +161,9 @@ function advance(runner, fraction, grade, k, remaining, step, draft, war, nearby
   }
 
   let phaseSpeed = 1;
-  if (fraction < 0.3) phaseSpeed += 0.375 * (runner.early - 50) / 100;
-  if (fraction >= 0.5) phaseSpeed += 0.25 * (runner.late - 50) / 100;
-  if (fraction >= 0.8) phaseSpeed += 0.625 * (runner.final - 50) / 100;
+  if (fraction < 0.3) phaseSpeed += runner.rule.early * (runner.early - 50) / 100;
+  if (fraction >= 0.5) phaseSpeed += runner.rule.late * (runner.late - 50) / 100;
+  if (fraction >= 0.8) phaseSpeed += runner.rule.final * (runner.final - 50) / 100;
   if ((runner.strategy === 'front' && fraction < 0.3) ||
       (runner.strategy === 'even' && fraction >= 0.5) ||
       (runner.strategy === 'closer' && fraction >= 0.8)) phaseSpeed += plan.phaseBonus;
@@ -218,6 +251,7 @@ function runRace(input, tune, record) {
   const { entrants, seed } = input;
   validateSeed(seed);
   const luck = luckOf(input);
+  const rules = rulesOf(input);
   const { id, name, distanceM, kind } = resolveCourse(input.course);
   const course = { id, name, distanceM, kind };
   const ids = new Set();
@@ -228,8 +262,8 @@ function runRace(input, tune, record) {
     ids.add(entrant.id);
     if (entrant.isMe && perspective === undefined) perspective = index;
     const gear = statValues(gearBonus(entrant.gear).total);
-    const plan = tune(PLANS[entrant.strategy], entrant.strategy, stats);
-    return makeRunner(stats.map((value, i) => value + gear[i]), entrant.strategy, raceLuck(seed, entrant, luck), entrant.condition, plan);
+    const plan = tune(planFor(rules[kind], entrant.strategy), entrant.strategy, stats, FIT_TUNING[rules.id]);
+    return makeRunner(stats.map((value, i) => value + gear[i]), entrant.strategy, raceLuck(seed, entrant, luck), entrant.condition, plan, rules[kind]);
   });
   return { course, runners, perspective, ...simulate(runners, course, record) };
 }
@@ -258,7 +292,7 @@ export function battle(input) {
       gapSec: timeSec - runners[perspective].elapsed };
   }
   return { version: VERSION, seed, course, places, withoutGear,
-    decisive: decisiveSegment(perspective ?? order[0], course, checkpoints, details, events),
+    decisive: decisiveSegment(perspective ?? order[0], course, checkpoints, details, events, runners),
     replay: makeReplay(entrants, course, checkpoints, events, seed) };
 }
 
@@ -281,12 +315,13 @@ export function battleWhatIf(input, change) {
 }
 
 /** @param {Stats} stats @param {Stats | undefined} gearTotal @param {string | Course} course */
-export function expectedTime(stats, gearTotal, course) {
+export function expectedTime(stats, gearTotal, course, rules = DEFAULT_RULES) {
   const base = statValues(stats, 100);
   const gear = gearTotal === undefined ? zeros() : statValues(gearTotal, 1);
   if (sum(gear) > 2 + 1e-12) throw new RangeError('Gear bonus exceeds cap');
-  const runner = makeRunner(base.map((value, i) => value + gear[i]), 'even', { noise: 0, blockDraw: 1 });
   const known = resolveCourse(course);
+  const rule = rulesOf({ rules })[known.kind];
+  const runner = makeRunner(base.map((value, i) => value + gear[i]), 'even', { noise: 0, blockDraw: 1 }, 50, planFor(rule, 'even'), rule);
   const step = known.distanceM / STEPS;
   const k = 0.92 * 85 / known.distanceM;
   for (let j = 0; j < STEPS; j++) {

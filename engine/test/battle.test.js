@@ -3,13 +3,15 @@ import assert from 'node:assert/strict';
 import { battle, battleReward, COURSES, describeStrategy, expectedTime, gearBonus, makeOpponents, nextTip, STAT_KEYS } from '../index.js';
 import { raceLuck, raceOrder } from '../lib/race.js';
 import { decisiveSegment, makeReplay } from '../lib/replay.js';
-import { tunePlan } from '../lib/strategy.js';
+import { FIT_TUNING, STRATEGY_TUNING, tunePlan } from '../lib/strategy.js';
 import { COMMENTARY, commentaryFor } from '../lib/commentary.js';
 
 const stats = (value = 50) => Object.fromEntries(STAT_KEYS.map((key) => [key, value]));
 const entry = (id, values = {}) => ({ id, name: id, stats: stats(), strategy: 'even', ...values });
 const duel = { entrants: [entry('나', { isMe: true }), entry('봄바람', { strategy: 'closer' })], course: 'river-5k', seed: 9 };
 const close = (first, second) => assert.ok(Math.abs(first - second) < 1e-9, first + ' vs ' + second);
+// 실제로 달려 쌓은 몸의 보통 비율(v2 작전 맞춤의 기준). 다섯이 같은 몸은 v2에서 "스퍼트가 보통보다 센 몸"이다.
+const typical = (value = 50) => Object.fromEntries(STAT_KEYS.map((key, i) => [key, value * FIT_TUNING.v2.shape[i]]));
 
 test('gear trims by slot then stat, accounts for all cuts, and leaves input unchanged', () => {
   const items = [
@@ -84,7 +86,7 @@ test('commentary has at least 30 distinct respectful lines matched to the race c
   assert.ok(sample(.9, COURSES[2], 'closer').has('연습 봄바람 선수가 막판에 치고 나가 선두에 섰어요.'));
 });
 
-test('commentary replays exactly and keeps the places and times from engine 1.7', () => {
+test('commentary replays exactly and keeps the places and times from engine 1.7 (rules v04)', () => {
   const entrants = [entry('me', { name: '나', isMe: true }),
     entry('bot-1', { name: '연습 봄바람', strategy: 'closer' })];
   const previousTimes = [
@@ -93,7 +95,7 @@ test('commentary replays exactly and keeps the places and times from engine 1.7'
     [2865.867054398273, 2903.8336718195674],
   ];
   for (const [i, course] of COURSES.entries()) {
-    const input = { entrants, course, seed: 9 };
+    const input = { entrants, course, seed: 9, rules: 'v04' };
     const { places, replay } = battle(input);
     assert.deepEqual(replay.events, battle(structuredClone(input)).replay.events);
     assert.deepEqual(places.map(({ id, rank }) => [id, rank]), [['me', 1], ['bot-1', 2]]);
@@ -274,18 +276,23 @@ test('the recommended strategy adds speed in its phase for each specialist body'
       assert.ok(tunePlan(basePlan, other, values).phaseBonus <= 0);
     }
   }
-  const body = stats(25.1);
+  const body = typical(25.1);
   assert.equal(describeStrategy(body, duel.course).suggested, 'even');
   for (const plan of ['front', 'even', 'closer']) {
     close(tunePlan(basePlan, plan, Object.values(body)).phaseBonus, 0);
   }
+  // 다섯이 같은 몸: v2에서는 스퍼트가 보통보다 세서 막판 스퍼트, 옛 기준(v04)에서는 덤 없음
+  const flat = Object.values(stats(25.1));
+  assert.ok(tunePlan(basePlan, 'closer', flat).phaseBonus > 0);
+  for (const plan of ['front', 'even', 'closer']) close(tunePlan(basePlan, plan, flat, STRATEGY_TUNING).phaseBonus, 0);
 });
 
 test('strategy recommendations and official rewards include history and daily limit', () => {
   const course = duel.course;
-  assert.equal(describeStrategy(stats(), course).suggested, 'even');
-  assert.equal(describeStrategy({ ...stats(), legs: 56 }, course).suggested, 'closer');
-  assert.equal(describeStrategy({ ...stats(), cardio: 51 }, course).suggested, 'front');
+  assert.equal(describeStrategy(typical(), course).suggested, 'even');
+  assert.equal(describeStrategy({ ...typical(), legs: 59 }, course).suggested, 'closer');
+  assert.equal(describeStrategy({ ...typical(), cardio: 52 }, course).suggested, 'front');
+  assert.equal(describeStrategy({ ...typical(), endurance: 52 }, course).suggested, 'even');
   const result = battle(duel);
   const [winner, second] = result.places;
   const reward = (meId, history = [], todayCount = 0) => battleReward({ result, meId, history, todayCount });

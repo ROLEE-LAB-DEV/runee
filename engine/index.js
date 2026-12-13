@@ -8,6 +8,6 @@ export { MEDALS, MEDAL_SLOT, COURSE_MASTER_WINS, BADGE_COLLECTION, medalsFrom, b
 export { gearBonus } from './lib/gear.js';
 export { battle, battleWhatIf, expectedTime, gearTimeDelta, LUCK } from './lib/race.js';
 export { battleForecast, forecastPlan, rankRange, FORECAST } from './lib/forecast.js';
-export { power, cellOf, cellLow, leagueOf, ladderAt, cellRoster, pickLineup, cellStanding, typicalGear, LADDER, SETTLING } from './lib/ladder.js';
+export { power, courseLevels, cellOf, cellLow, leagueOf, ladderAt, cellRoster, pickLineup, cellStanding, typicalGear, LADDER, SETTLING } from './lib/ladder.js';
 export { makeOpponents } from './lib/match.js';
-export { BATTLE_SWEAT, battleReward, describeStrategy, nextTip, planAdvice } from './lib/describe.js';
+export { BATTLE_SWEAT, battleReward, courseFit, describeStrategy, MATCHUP, nextTip, planAdvice } from './lib/describe.js';

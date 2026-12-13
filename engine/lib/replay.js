@@ -74,7 +74,19 @@ function neighbors(point, index) {
   return [point.order[rank - 1], point.order[rank + 1]].filter((neighbor) => neighbor !== undefined);
 }
 
-function lossReason(index, rival, checkpoints, details, from, to) {
+// 사건(지침·막힘·막판 스퍼트·오르막·선두 다툼·힘)이 없으면, 그 구간을 맡는 능력치를 견준다(2026-12-13 상성): 앞(0~40%)은 심폐력,
+// 가운데(40~60%)는 지속력, 네 번째(60~80%)는 지구력, 마지막(80~100%)은 스퍼트. 앞 선수가 STAT_GAP점 넘게 높을 때만 말한다.
+const STAT_GAP = 2;
+function statReason(me, other, from, steps) {
+  if (!me || !other) return null;
+  const at = from / steps;
+  if (at < 0.4) return other.early - me.early > STAT_GAP ? '앞 선수가 심폐력이 좋아 초반에 더 빨랐어요.' : null;
+  if (at < 0.6) return other.tempo - me.tempo > STAT_GAP ? '앞 선수가 지속력이 좋아 같은 속도를 더 길게 이어 갔어요.' : null;
+  if (at < 0.8) return other.late - me.late > STAT_GAP ? '앞 선수가 지구력이 좋아 후반에도 속도를 지켰어요.' : null;
+  return other.final - me.final > STAT_GAP ? '앞 선수가 스퍼트가 좋아 막판에 더 빨랐어요.' : null;
+}
+
+function lossReason(index, rival, checkpoints, details, from, to, runners) {
   const reasons = [
     '힘이 다해 속도를 줄였어요.',
     '앞선 선수들 사이에서 속도를 올리기 어려웠어요.',
@@ -99,10 +111,11 @@ function lossReason(index, rival, checkpoints, details, from, to) {
   }
   const strongest = Math.max(...scores);
   if (strongest > 0) return reasons[scores.indexOf(strongest)];
-  return from === 0 ? '앞 선수보다 초반 속도가 느렸어요.' : '앞 선수가 이 구간을 더 빠르게 지났어요.';
+  return statReason(runners?.[index], runners?.[rival], from, checkpoints.length - 1)
+    ?? (from === 0 ? '앞 선수보다 초반 속도가 느렸어요.' : '앞 선수가 이 구간을 더 빠르게 지났어요.');
 }
 
-function lossSegment(index, rival, course, checkpoints, details, segmentSize) {
+function lossSegment(index, rival, course, checkpoints, details, segmentSize, runners) {
   const gap = (step) => checkpoints[step].times[index] - checkpoints[step].times[rival];
   let segment = 0;
   let increase = -Infinity;
@@ -120,17 +133,18 @@ function lossSegment(index, rival, course, checkpoints, details, segmentSize) {
   const range = (fromM / 1000) + '~' + (toM / 1000) + 'km 구간에서';
   const amount = increase < 1 ? '1초 미만으로' : Math.round(increase) + '초';
   const text = increase > 1e-9
-    ? range + ' 앞 선수와 ' + amount + ' 벌어졌어요. ' + lossReason(index, rival, checkpoints, details, from, to)
+    ? range + ' 앞 선수와 ' + amount + ' 벌어졌어요. ' + lossReason(index, rival, checkpoints, details, from, to, runners)
     : range + ' 앞 선수와의 시간 차이가 거의 없었어요.';
   return { segment: SEGMENTS[segment], fromM, toM, text };
 }
 
 /** @param {number} index @param {Course} course @param {Checkpoint[]} checkpoints @param {StepDetail[][]} details @param {RaceEvent[]} events */
-export function decisiveSegment(index, course, checkpoints, details, events) {
+/** runners(선택): 러너마다 구간 능력치 {early, tempo, late, final}. 주면 진 이유에 능력치 차이를 말할 수 있다. */
+export function decisiveSegment(index, course, checkpoints, details, events, runners) {
   const segmentSize = (checkpoints.length - 1) / SEGMENTS.length;
   const finishOrder = checkpoints.at(-1).order;
   const finishRank = finishOrder.indexOf(index);
-  if (finishRank > 0) return lossSegment(index, finishOrder[finishRank - 1], course, checkpoints, details, segmentSize);
+  if (finishRank > 0) return lossSegment(index, finishOrder[finishRank - 1], course, checkpoints, details, segmentSize, runners);
 
   let best = { segment: 0, rankChange: -Infinity, gapChange: -Infinity, rival: undefined };
   for (let segment = 0; segment < SEGMENTS.length; segment++) {

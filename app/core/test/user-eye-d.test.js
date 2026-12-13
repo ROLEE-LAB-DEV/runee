@@ -8,6 +8,7 @@ import * as catalog from '../catalog.js';
 import * as contestLog from '../contest-log.js';
 import * as goalsLib from '../goals.js';
 import * as labels from '../labels.js';
+import { LADDER_TEXT } from '../../copy/economy.js';
 import * as medals from '../medals.js';
 
 function h(tag, attrs, ...children) {
@@ -110,12 +111,14 @@ test('배지 보드는 다음 수집 보상만 펼쳐 두고 받은 보상과 �
 const detailsParent = (root, details) => find(root, node => node.children?.includes(details));
 
 test('주간 목표는 다음 장비만 펼쳐 두고 이후 장비를 접으며 마지막 장비 뒤에는 땀방울을 안내한다', t => {
-  for (const [achieved, next, later] of [[0, 1, [2, 3, 4, 6, 8]], [5, 6, [8]], [7, 8, []], [8, null, []]]) {
+  // 2026-12-13부터 확정 품질 고르기(12·16·20번째)가 켜져 있다.
+  for (const [achieved, next, later] of [[0, 1, [2, 3, 4, 6, 8, 12, 16, 20]], [5, 6, [8, 12, 16, 20]], [7, 8, [12, 16, 20]], [8, 12, [16, 20]]]) {
     const store = stateStore({ goals: { achieved } });
     const container = h('main', {});
     const screen = mountGoals(container, { store, goalsLib, goals: goalsLib.make(store), ui, catalog, labels });
     t.after(() => screen.unmount());
-    const gearLine = no => `${no}번째 달성 · ${labels.GRADES[goalsLib.gradeForAchievement(no)]} 장비 고르기`;
+    const gearLine = no => goalsLib.ladderStep(no) ? LADDER_TEXT.reward(no, goalsLib.ladderStep(no).quality)
+      : `${no}번째 달성 · ${labels.GRADES[goalsLib.gradeForAchievement(no)]} 장비 고르기`;
     const details = later.length ? closedDetails(container) : null;
     const pattern = /^\d+번째 달성 · /;
     const visible = details ? detailsParent(container, details).children.filter(node => node !== details) : [container];

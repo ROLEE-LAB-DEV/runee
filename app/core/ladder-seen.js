@@ -43,3 +43,27 @@ export function acknowledge(store, engine) {
   store.set('ladder', { ...(store.get('ladder') || {}), seen: next });
   return next;
 }
+
+/**
+ * 계산 규칙이 바뀐 날(엔진 판이 달라짐) 같은 기록으로 다시 센 힘이 조금 달라져 "내 리그" 칸이 움직이지 않게 한다(2026-12-13 상성 다시 맞추기).
+ * 무작위 몸 3,000명으로 재 보니 힘은 평균 0.05점, 많아야 0.3점 움직였고 0.8%가 한 칸 내려가고 1.7%가 한 칸 올라갔다.
+ *   - 내려간 사람: 판이 바뀌기 전 칸의 아래 경계를 바닥(ladder.floor)으로 지킨다. 그 뒤로도 그 칸 밑으로 내려가 보이지 않는다.
+ *   - 올라간 사람: 아직 보여 주지 않은 승급이 없었다면(seen이 그 전 칸) 축하 없이 seen을 새 칸으로 옮긴다(달리지 않았는데 "올라갔어요"가 뜨지 않게).
+ * 처음 부를 때(ladder.engine이 없을 때)도 판이 바뀐 것으로 본다. 몸을 저장하기 직전에 부르고, 돌려준 몸을 저장한다.
+ * 기록 반영 중에는 moveSeen: false로 부른다(그 기록으로 진짜 오른 칸의 축하를 삼키지 않게. 보통은 앱을 열 때 이미 처리됨).
+ */
+export function keepAcrossRules(store, engine, body, { moveSeen = true } = {}) {
+  if (!body || !Number.isFinite(body.peakPower) || !engine?.cellOf || !engine.cellLow || !engine.VERSION) return body;
+  const ladder = store.get('ladder') || {};
+  let floor = Number.isFinite(ladder.floor) ? ladder.floor : null;
+  if (ladder.engine !== engine.VERSION) {
+    const before = store.get('body');
+    const prevCell = before && Number.isFinite(before.peakPower) ? engine.cellOf(before.peakPower) : null;
+    const nextCell = engine.cellOf(body.peakPower);
+    let seen = readSeen(store);
+    if (prevCell !== null && nextCell < prevCell) floor = Math.max(floor ?? 0, engine.cellLow(prevCell));
+    if (moveSeen && prevCell !== null && nextCell > prevCell && seen && seen.cell >= prevCell) seen = mark(engine, nextCell);
+    store.set('ladder', { ...ladder, engine: engine.VERSION, ...(floor !== null ? { floor } : {}), ...(seen ? { seen } : {}) });
+  }
+  return floor !== null && body.peakPower < floor ? { ...body, peakPower: floor } : body;
+}

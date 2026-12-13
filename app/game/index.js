@@ -224,6 +224,14 @@ export function mount(container, ctx) {
       el('div', { className: 'rg-panel-body' }, gear,
         me.gear.length ? hint(gearEffect) : null,
         clipped > 0 ? hint('최대치를 넘은 ' + points(clipped) + '점은 빠졌어요.') : null));
+    // 코스 상성(2026-12-13): 이 코스에서 유리한 몸과, 내 러너와 맞는 정도. 다음 판에 코스를 바꿔 볼 수 있게 더 맞는 코스도 말한다
+    let matchupLine = null;
+    try {
+      const fit = engine.courseFit?.(me.stats, course);
+      if (fit) matchupLine = el('p', { className: 'rn-sub rg-matchup' }, fit.line + ' ' + fit.mine);
+    } catch (error) {
+      console.warn('[runee] 코스 상성 오류', error);
+    }
     const forecastLine = hint(engine.forecastPlan ? copy.forecastPending : copy.standing(standing));
     forecastLine.setAttribute('aria-live', 'polite');
     let promotion = null;
@@ -249,7 +257,8 @@ export function mount(container, ctx) {
           el('p', { className: 'rn-sub' }, (realStage ?? look.stage) + '단계')), runner),
         stats),
       gearDetails,
-      el('section', { className: 'rg-section' }, title('코스 고르기'), el('div', { className: 'rn-chips rg-courses', role: 'group', 'aria-label': '코스' }, courses)),
+      el('section', { className: 'rg-section' }, title('코스 고르기'), el('div', { className: 'rn-chips rg-courses', role: 'group', 'aria-label': '코스' }, courses),
+        matchupLine),
       card(title('리그 안 내 위치'), hint('내 리그 · ' + leagueLabel(engine.leagueOf(peakCell))),
         peakCell !== cell ? hint('오늘 달릴 리그 · ' + leagueLabel(engine.leagueOf(cell))) : null,
         forecastLine, draft.settling ? hint(copy.settling) : null),

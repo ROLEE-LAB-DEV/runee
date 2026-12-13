@@ -4,6 +4,7 @@ import { replayGrowthRun, runHistoryForGrowth } from './run-growth-replay.js';
 import { joinDayStart, markPastRuns } from './past-runs.js';
 import { kstDay, recordDay } from './kst.js';
 import { STAGE_COUNT } from './stage9.js';
+import { keepAcrossRules } from './ladder-seen.js';
 
 // 엔진 2.x에 넘기는 처음 설정의 시작 몫과, 기록으로 몸을 다시 만드는 일(개발 5차 가, 2026-11-20).
 // 순수 함수만 있어 node에서도 시험할 수 있다. 계산 규칙은 design/A4-성장모델.md 5장.
@@ -241,7 +242,7 @@ export function bodyInputKey(store, engine, now = new Date()) {
 export function rebuildStoredBody(store, engine, now = new Date()) {
   if (!store.get('app')?.onboarded) return;
   markPastRuns(store); // 가입 전 기록이 성장에 들어가 있던 자료를 바로잡는다(이미 준 땀방울·선물은 그대로)
-  const body = rebuildFromRuns(engine, runHistoryForGrowth(store), store.get('profile'), now);
+  const body = keepAcrossRules(store, engine, rebuildFromRuns(engine, runHistoryForGrowth(store), store.get('profile'), now));
   store.set('body', body);
   const character = store.get('character');
   if (character) {

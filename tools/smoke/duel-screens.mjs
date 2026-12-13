@@ -53,6 +53,16 @@ await withBrowser(repo, 412, 915, new AbortController().signal, async (page, bro
   }
   await wait(`!document.querySelector('.rg-entry')?.innerText.includes('미리 달려 보는 중')`, '경기 전 예상');
   await shot('1-출전', '.rg-entry .rn-card:has(.rn-sub, .rn-cap) + .rg-section, .rg-entry h2');
+  // 코스 상성 한 줄(2026-12-13 상성 다시 맞추기)
+  await page.eval(`[...document.querySelectorAll('.rg-entry h2')].find(h => h.textContent.includes('코스 고르기'))?.scrollIntoView({ block: 'center' })`);
+  await shot('1-출전-코스');
+  for (const [i, name] of [[1, '언덕'], [2, '10km'], [0, null]]) {
+    await page.eval(`document.querySelectorAll('.rg-course-option')[${i}]?.click()`);
+    await wait(`!document.querySelector('.rg-entry')?.innerText.includes('미리 달려 보는 중')`, '경기 전 예상');
+    if (!name) continue;
+    await page.eval(`[...document.querySelectorAll('.rg-entry h2')].find(h => h.textContent.includes('코스 고르기'))?.scrollIntoView({ block: 'center' })`);
+    await shot('1-출전-코스-' + name);
+  }
   await page.eval(`[...document.querySelectorAll('.rg-entry h2')].find(h => h.textContent.includes('리그 안 내 위치'))?.scrollIntoView({ block: 'center' })`);
   await shot('1-출전-예상');
   await click('작전 고르기');

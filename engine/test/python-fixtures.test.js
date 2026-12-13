@@ -80,7 +80,8 @@ test('Python v04 battle fixtures', { skip: !existsSync(battleFixture) }, () => {
   const cases = JSON.parse(readFileSync(battleFixture, 'utf8'));
   assert.ok(Array.isArray(cases) && cases.length > 0);
   for (const { name, entrants, course, seed, expect } of cases) {
-    const { places } = battle({ entrants, course, seed });
+    // 2026-12-13부터 기본 규칙은 v2(코스마다 다른 상성). 파이썬 v04와 같은 옛 계산은 rules: 'v04'로 그대로 남아 있다.
+    const { places } = battle({ entrants, course, seed, rules: 'v04' });
     assert.deepEqual(places.map((p) => p.id), expect.places.map((p) => p.id), name + ' order');
     places.forEach((place, i) => approximate(place.timeSec, expect.places[i].timeSec, name + ' ' + place.id));
   }
