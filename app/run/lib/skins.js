@@ -1,6 +1,7 @@
 // 상점에서 사는 인증 틀·미니맵 테마를 인증 그림에 실제로 입히는 곳 (2026-11-19 화면 다듬기 1차).
 // 고른 값은 store 'skins' = { frame: 'none'|틀 아이템 id, theme: 'default'|테마 아이템 id }.
 // 기본 틀·테마(고르지 않음)는 지금 모습 그대로다. 그림 파일 없이 코드(색·테두리·무늬)로만 그린다.
+import { LADDER_FRAMES } from '../../copy/economy.js';
 export const FRAMES = [
   { id: 'none', name: '기본', owned: true },
   // 담백한 틀 2종(2026-11-24 5차): 그림 없이 코드로 그린 얇은 선. 기본 틀과 같이 늘 쓸 수 있다(무료). 세 비율 모두 같은 코드로 그린다.
@@ -17,6 +18,9 @@ export const FRAMES = [
   { id: 'frame-first-test', name: '첫 시험 틀', reward: true },
   // 고마움 틀(2026-12-08, design/A16 본기지 판단 4): 점검 사과 같은 "모두에게 드리는 선물"용 행사 전용 틀. 가졌을 때만 보이고 코드로 그린다(복숭아빛 선 + 아래 "runee · 고마워요" 띠)
   { id: 'frame-thanks', name: '고마움 틀', reward: true },
+  // 주간 목표 사다리 기념 틀(2026-12-13 경제 정리 2차): 가졌을 때만 보이고 코드로 그린다(선 두 겹 + 아래 "runee · 주간 목표 N번" 띠)
+  ...[['frame-goal-12', '#8fd6c3', '#1f3d36'], ['frame-goal-16', '#8fc3ee', '#1d2b4f'], ['frame-goal-20', '#f2c14e', '#3a2a12']].map(([id, line, fill]) =>
+    ({ id, name: LADDER_FRAMES[id].name, reward: true, band: { label: LADDER_FRAMES[id].band, line, fill } })),
 ];
 export const MAP_THEMES = [
   { id: 'default', name: '기본', theme: 'game', owned: true },
@@ -293,6 +297,7 @@ export function drawFrameSkin(ctx, id, w, h) {
   else if (id === 'frame-cherry-s') cherry(ctx, w, h);
   else if (id === 'frame-first-test') firstTest(ctx, w, h);
   else if (id === 'frame-thanks') thanks(ctx, w, h);
+  else { const band = FRAMES.find(f => f.id === id)?.band; if (band) bandFrame(ctx, w, h, band); }
 }
 
 const FONT = '"Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
@@ -309,6 +314,21 @@ function firstTest(ctx, w, h) {
   ctx.strokeStyle = TESTER_GOLD; ctx.lineWidth = 3 * k;
   ctx.beginPath(); ctx.roundRect((w - pw) / 2, cy - ph / 2, pw, ph, ph / 2); ctx.fill(); ctx.stroke();
   ctx.fillStyle = TESTER_GOLD; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, w / 2, cy + k);
+  ctx.restore();
+}
+
+// 띠 틀(주간 목표 사다리 기념): 첫 시험 틀과 같은 자리·크기, 색과 글만 다르다
+function bandFrame(ctx, w, h, { label, line, fill }) {
+  thinLine(ctx, w, h, line);
+  ctx.save();
+  const k = w / 1080;
+  ctx.font = `800 ${22 * k}px ${FONT}`;
+  const pw = ctx.measureText(label).width + 40 * k, ph = 34 * k, cy = h - 22 * k;
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = line; ctx.lineWidth = 3 * k;
+  ctx.beginPath(); ctx.roundRect((w - pw) / 2, cy - ph / 2, pw, ph, ph / 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(label, w / 2, cy + k);
   ctx.restore();
 }

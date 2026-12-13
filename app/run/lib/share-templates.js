@@ -148,6 +148,7 @@ export function titleOf(data, legacyKey = 'title') {
 function datedNumbers(data) {
   const n = numberText(data);
   if (n.date && !data.isSampleRoute && data.runNth) n.date += ' · ' + SHARE.runOrdinal(data.runNth);
+  if (n.date && !data.isSampleRoute && data.shoeMark) n.date += ' · ' + SHARE.shoeMark(data.shoeMark);   // 함께 달린 신발이 그날 100·300·500km를 넘었으면
   return n;
 }
 

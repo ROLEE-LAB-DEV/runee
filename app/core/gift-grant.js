@@ -13,6 +13,7 @@ import * as walletLib from './wallet.js';
 import { ITEMS, GIFT_LOOKS, giftGearTemplate } from './catalog.js';
 import { weekStats, met } from './goals.js';
 import { VARIANT, QUALITY } from './gift-copy.js';
+import { carryShoeKm } from './shoe-km.js';
 
 const GEAR_SLOTS = ['shoes', 'top', 'accessory'];
 const DAY = 86_400_000;
@@ -22,6 +23,13 @@ const QUALITY_RANK = { plain: 0, fine: 1, select: 2 };
 
 /** 저장된 보관함 줄이 선물 장비인가(처음 지급·주간 목표 장비·배지·기념품·겉모습 조각은 아니다) */
 export const isGiftGear = e => !!e && e.source === 'gift' && GEAR_SLOTS.includes(e.slot) && !e.badge && !e.keepsake && !!e.bonus;
+/**
+ * 정리하지 않고 견주기만 하는 장비(2026-12-13 경제 정리 2차): 주간 목표 사다리로 확정한 장비, 은퇴 선반에 올린 신발.
+ * 이것보다 못하거나 같은 선물 장비는 받는 순간 땀방울 5가 되지만, 이것 자체는 땀방울로 바뀌지 않는다.
+ */
+const shelvedIds = s => new Set(s?.get?.('shoeShelf')?.ids ?? []);
+export const isKeptGear = (e, shelf = new Set()) => !!e && GEAR_SLOTS.includes(e.slot) && !!e.bonus && !e.badge && !e.keepsake
+  && (e.source === 'goal-ladder' || (shelf.has(e.id) && isGiftGear(e)));
 /** 겹침을 가르는 열쇠: 칸 · 등급 · 능력치 */
 export const giftGearKey = e => `${e.slot}|${e.grade ?? 0}|${e.stat ?? Object.keys(e.bonus || {})[0]}`;
 const gearValue = e => Object.values(e.bonus || {})[0] ?? 0;
@@ -34,20 +42,22 @@ export const compareGiftGear = (a, b) => (gearValue(a) - gearValue(b)) || ((QUAL
  */
 export function tidyGiftGear(s) {
   const inventory = s.get('inventory', []) || [];
+  const shelf = shelvedIds(s);
   const best = new Map();
-  for (const e of inventory) if (isGiftGear(e)) {
+  // 지킬 장비(사다리·은퇴 선반)를 먼저 넣어, 같으면 지킬 장비가 남는다
+  for (const e of [...inventory.filter(e => isKeptGear(e, shelf)), ...inventory.filter(e => isGiftGear(e) && !isKeptGear(e, shelf))]) {
     const key = giftGearKey(e);
     const kept = best.get(key);
     if (!kept || compareGiftGear(e, kept) > 0) best.set(key, e);
   }
-  const removed = inventory.filter(e => isGiftGear(e) && best.get(giftGearKey(e)) !== e);
+  const removed = inventory.filter(e => isGiftGear(e) && !isKeptGear(e, shelf) && best.get(giftGearKey(e)) !== e);
   if (!removed.length) return { count: 0, sweat: 0 };
   s.set('inventory', inventory.filter(e => !removed.includes(e)));
   const character = s.get('character');
   if (character?.equipped) {
     const equipped = { ...character.equipped };
     let changed = false;
-    for (const e of removed) if (equipped[e.slot] === e.id) { equipped[e.slot] = best.get(giftGearKey(e)).id; changed = true; }
+    for (const e of removed) if (equipped[e.slot] === e.id) { const next = best.get(giftGearKey(e)).id; carryShoeKm(s, e.id, next); equipped[e.slot] = next; changed = true; }
     if (changed) s.set('character', { ...character, equipped });
   }
   const sweat = walletLib.make(s).earnGift(GEAR_DUPLICATE_SWEAT * removed.length);
@@ -127,8 +137,10 @@ function deliver(s, gift, item, index, userId, now) {
     if (converted.includes(id)) return { ...shown, itemId: null, first: false, converted: true, amount: GEAR_DUPLICATE_SWEAT, added: 0 };
     const entry = { id, from: tpl?.id ?? null, slot: item.slot, grade: item.grade, quality: item.quality, stat: item.stat,
       bonus: { ...item.bonus }, name, got, paid: false, source: 'gift', gift: { kind: gift.kind, key: gift.key } };
-    const same = inventory.filter(e => isGiftGear(e) && giftGearKey(e) === giftGearKey(entry));
-    const kept = same.reduce((top, e) => (!top || compareGiftGear(e, top) > 0 ? e : top), null);
+    const shelf = shelvedIds(s);
+    const same = inventory.filter(e => isGiftGear(e) && !isKeptGear(e, shelf) && giftGearKey(e) === giftGearKey(entry));
+    const guards = inventory.filter(e => isKeptGear(e, shelf) && giftGearKey(e) === giftGearKey(entry));
+    const kept = [...guards, ...same].reduce((top, e) => (!top || compareGiftGear(e, top) > 0 ? e : top), null);
     if (kept && compareGiftGear(entry, kept) <= 0) {
       // 이미 같거나 더 좋은 것이 있다: 새 장비는 받는 순간 땀방울 5
       s.set('giftGearConverted', [...converted, id].slice(-500));
@@ -140,8 +152,9 @@ function deliver(s, gift, item, index, userId, now) {
     s.set('inventory', [...inventory.filter(e => !same.includes(e)), entry]);
     if (!same.length) return { ...shown, itemId: id, first };
     const character = s.get('character');
-    const worn = same.some(e => character?.equipped?.[e.slot] === e.id);
-    if (worn) s.set('character', { ...character, equipped: { ...character.equipped, [item.slot]: id } });
+    const wornEntry = same.find(e => character?.equipped?.[e.slot] === e.id);
+    const worn = !!wornEntry;
+    if (worn) { carryShoeKm(s, wornEntry.id, id); s.set('character', { ...character, equipped: { ...character.equipped, [item.slot]: id } }); }
     s.set('giftGearConverted', [...converted, ...same.map(e => e.id)].slice(-500));
     const amount = GEAR_DUPLICATE_SWEAT * same.length;
     const added = walletLib.make(s).earnGift(amount);

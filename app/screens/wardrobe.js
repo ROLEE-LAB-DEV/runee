@@ -21,7 +21,8 @@ import { noteOutfitChange, noteSetTap } from '../core/trial-stats.js';
 import { ensurePacks } from './pack-download.js';
 import { bagGroups, isFresh } from '../core/bag-group.js';
 import { packs as PACK_TEXT } from '../copy/packs.js';
-import { ECONOMY } from '../copy/economy.js';
+import { ECONOMY, LADDER_TEXT, SHOE_KM } from '../copy/economy.js';
+import { onShelf, RETIRE_KM, shelve, shoeKm, shoeKmMap, shoeMark, unshelve } from '../core/shoe-km.js';
 /** 지금 낀 조합(current)을 후보 조합(next)으로 바꿨을 때 강변 5km 예상이 몇 초 달라지는가(음수 = 빨라짐). 맨몸 대비가 아니다 */
 export function swapSeconds(engine, stats, current, next, course = 'river-5k') {
   return engine.gearTimeDelta(stats, next, course).seconds - engine.gearTimeDelta(stats, current, course).seconds;
@@ -368,6 +369,7 @@ export function mount(container, ctx0) {
       ctx.toast(removing ? '집에서 기다려요' : '함께 달려요');
       return;
     }
+    if (!removing && item.slot === 'shoes') unshelve(store, item.id);   // 선반의 신발을 다시 신으면 선반에서 내린다
     if (saveCharacter(character => ({ equipped: { ...character.equipped, [item.slot]: removing ? null : item.id } }))) {
       ctx.toast(removing ? '장착을 해제했어요' : item.slot === 'pet' ? '펫과 함께해요' : '장착했어요');
     }
@@ -379,6 +381,13 @@ export function mount(container, ctx0) {
     const gear = gearForItem(item, current, selected);
     const estimate = timeEstimate(item, gear, selected, current);
     const got = item.got && Number.isFinite(Date.parse(item.got)) ? labels.dateKo(item.got) : '날짜 정보 없음';
+    const km = item.slot === 'shoes' ? shoeKm(store, item.id) : 0;
+    const shelvedNow = item.slot === 'shoes' && onShelf(store, item.id);
+    const canShelve = km >= RETIRE_KM && !shelvedNow;
+    const shelfAction = canShelve && !selected ? [{ label: SHOE_KM.shelve, onclick: () => {
+      if (shelve(store, item.id)) ctx.toast(SHOE_KM.shelved(item.name));
+      if (fromSlot) { openSlot(item.slot); return false; }
+    } }] : [];
     openSheet({
       title: item.name,
       body: h('div', { class: 'rn-stack rn-wardrobe__detail' },
@@ -388,10 +397,15 @@ export function mount(container, ctx0) {
         estimate ? h('p', { class: 'rn-sub' }, estimate) : null,
         cutNote(engine.gearBonus(gear)),
         h('dl', { class: 'rn-stack' },
-          h('div', { class: 'rn-between' }, h('dt', {}, '받은 곳'), h('dd', {}, moneyFree(item.how) || '정보 없음')),
-          h('div', { class: 'rn-between' }, h('dt', {}, '받은 날'), h('dd', {}, got)))),
+          h('div', { class: 'rn-between' }, h('dt', {}, '받은 곳'), h('dd', {}, item.ladder ? LADDER_TEXT.pickSub(item.ladder, item.quality) : moneyFree(item.how) || '정보 없음')),
+          h('div', { class: 'rn-between' }, h('dt', {}, '받은 날'), h('dd', {}, got)),
+          km > 0 ? h('div', { class: 'rn-between', 'data-shoe-km': String(km) }, h('dt', {}, SHOE_KM.label),
+            h('dd', { class: 'rn-num' }, SHOE_KM.value(km) + (shoeMark(km) ? ' · ' + SHOE_KM.markShort(shoeMark(km)) : ''))) : null),
+        km > 0 ? h('p', { class: 'rn-cap' }, SHOE_KM.info) : null,
+        canShelve && selected ? h('p', { class: 'rn-cap' }, SHOE_KM.shelveWorn) : null),
       actions: [
-        { label: selected ? '빼기' : '장착하기', cls: 'primary', onclick: () => {
+        ...shelfAction,
+        { label: shelvedNow && !selected ? SHOE_KM.wearAgain : selected ? '빼기' : '장착하기', cls: 'primary', onclick: () => {
           changeEquipment(item);
           if (fromSlot) focusSlot(item.slot);
           else panel.querySelector('[data-control="item-' + item.id + '"]')?.focus();
@@ -401,12 +415,21 @@ export function mount(container, ctx0) {
     });
   }
 
-  function equipmentRow(item, equippedGear, fromSlot = false) {
+  // 함께 달린 신발(2026-12-13 경제 정리 2차): 신발마다 함께 달린 km와 100·300·500km 기념 표시. 성능과 상관없다
+  function shoeLine(item, kmMap) {
+    if (item.slot !== 'shoes') return null;
+    const km = shoeKm(store, item.id, kmMap);
+    if (!(km > 0)) return null;
+    const mark = shoeMark(km);
+    return h('span', { class: 'rn-item__sub rn-wardrobe__shoe-km', 'data-shoe-km': String(km) }, SHOE_KM.together(km) + (mark ? ' · ' + SHOE_KM.markShort(mark) : ''));
+  }
+
+  function equipmentRow(item, equippedGear, fromSlot = false, kmMap = null) {
     const selected = equipped(item.slot) === item.id;
     const estimate = timeEstimate(item, gearForItem(item, equippedGear, selected), selected, equippedGear);
     return itemRow(item, {
       description: bonusSummary(item),
-      extra: estimate ? h('span', { class: 'rn-item__sub' }, estimate) : null,
+      extra: [estimate ? h('span', { class: 'rn-item__sub' }, estimate) : null, shoeLine(item, kmMap)],
       end: h('span', { class: 'rn-wardrobe__item-badges' }, itemBadges(item),
         selected ? badge(wornLabel(item), 'accent') : null),
       onclick: () => openDetail(item, fromSlot),
@@ -417,14 +440,20 @@ export function mount(container, ctx0) {
     const items = ctx.ownedItems();
     const owned = ownedBySlot(items, slot);
     const gear = equippedBonuses(items, store.get('character'));
+    const kmMap = slot === 'shoes' ? shoeKmMap(store.get('runs') ?? [], store.get('gearLine')) : null;
+    // 은퇴 선반에 올린 신발은 목록 아래 따로 모은다(언제든 다시 신을 수 있다)
+    const shelved = owned.filter(item => slot === 'shoes' && onShelf(store, item.id) && equipped('shoes') !== item.id);
     openSheet({
       title: SLOTS[slot],
       body: h('div', { class: 'rn-stack' },
         owned.length ? null : h('p', { class: 'rn-sub' }, '아직 가진 아이템이 없어요.'),
         h('ul', { class: 'rn-list' }, [
-          ...owned.map(item => equipmentRow(item, gear, true)),
+          ...owned.filter(item => !shelved.includes(item)).map(item => equipmentRow(item, gear, true, kmMap)),
           ...lockedBySlot(items, slot).map(item => lockedRow(item, gear)),
-        ])),
+        ]),
+        shelved.length ? h('section', { class: 'rn-stack', 'data-shoe-shelf': '' },
+          h('h3', { class: 'rn-body' }, SHOE_KM.shelfTitle), h('p', { class: 'rn-sub' }, SHOE_KM.shelfLead),
+          h('ul', { class: 'rn-list' }, shelved.map(item => equipmentRow(item, gear, true, kmMap)))) : null),
       actions: [{ label: '닫기', onclick: () => focusSlot(slot) }],
     });
   }
@@ -576,9 +605,12 @@ export function mount(container, ctx0) {
   function nextGearLine(items) {
     const goals = ctx.goals.read();
     const achieved = goals?.achieved ?? 0;
-    const nextNo = [1, 2, 3, 4, 6, 8].find(no => no > achieved);
+    const ladderOn = Boolean(ctx.goals.ladderOn?.());
+    const nextNo = ctx.goalsLib.rewardCounts(ladderOn).find(no => no > achieved);
     if (!nextNo) return null;
     const left = nextNo - achieved;
+    const step = ladderOn ? ctx.goalsLib.ladderStep(nextNo) : null;   // 주간 목표 12·16·20번째(2026-12-13 경제 정리 2차)
+    if (step) return LADDER_TEXT.next(nextNo, step.quality, left);
     const grade = ctx.goalsLib.gradeForAchievement(nextNo);
     return `다음 ${GRADES[grade]} 장비까지 주간 목표 달성 ${left}번`;
   }
@@ -601,6 +633,7 @@ export function mount(container, ctx0) {
           h('p', { class: 'rn-cap' }, '장비'),
           h('p', { class: 'rn-body' }, item ? [gradeBadge(item), ' ', item.name] : '비어 있어요'),
           h('p', { class: 'rn-sub rn-num' }, item ? bonusSummary(item) : ''),
+          slot === 'shoes' && item && shoeMark(shoeKm(store, item.id)) ? h('p', { class: 'rn-cap rn-wardrobe__shoe-mark', 'data-shoe-mark': '' }, SHOE_KM.mark(shoeMark(shoeKm(store, item.id)))) : null,
           h('p', { class: 'rn-cap' }, '스킨'),
           lookBtn,
           h('p', { class: 'rn-cap rn-wardrobe__gray' }, '능력치 없음')));

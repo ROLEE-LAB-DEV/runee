@@ -34,6 +34,7 @@ import { runnerBox, runnerPlacement, usableImage } from './lib/share-design.js';
 import { canvasPoint, editFor, hitBox, limitRunnerHeight, lockupMove, passingTap, reduceShareEdit, rememberShareStyle, runnerSizePatch, snapRunner } from './lib/share-edit.js';
 import { automaticTitle, PHOTO_PLACES, safeArea, titleOf, titleSuggestionKey } from './lib/share-templates.js';
 import { panelForBoard, routePanelAvailable, runOrdinal, SAFE, SHARE_PANELS, sharePanels, stickerTone } from './lib/share-rules.js';
+import { shoeMarkOn } from '../core/shoe-km.js';
 import { transact } from '../core/run-merge.js';
 import { pickScene, sceneLines } from './lib/scenes.js';
 import { describeDistance, runExclusionLine } from './lib/run-descriptions.js';
@@ -1570,6 +1571,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   const runs = ctx.store.get('runs');
   const thisWeekNth = weekNth(runs, run);
   const runNth = runOrdinal(runs, run.id, ctx.store.get('profile')?.joinedAt);
+  const shoeMark = shoeMarkOn(runs, ctx.store.get('gearLine'), run.id);   // 함께 달린 신발 100·300·500km를 넘은 날(2026-12-13)
   const who = updateSavedLook(ctx.store, run) ?? runnerLook(ctx);
   const originalStyle = ctx.store.get('settings')?.shareStyle ?? {};
   const autoTitle = automaticTitle(run);
@@ -1636,7 +1638,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
       run: template === 'month' ? monthRun : run,
       route: previousWeek() ? weekRoute : route, map: mapState.map, theme: skins.theme === 'default' ? 'default' : themeName(skins.theme),
       frame: skins.frame, numbers: template === 'proof' ? { pace: proofPace() } : numbers,
-      runNth, weekNth: thisWeekNth, medalMark: medalMark?.input.checked ? mapState.medal : null,
+      runNth, shoeMark, weekNth: thisWeekNth, medalMark: medalMark?.input.checked ? mapState.medal : null,
       isSampleRoute: isSampleRoute || isSampleRun(run),
       size: cardSize(activeDestination()),
       character: { img: sprite, solo: sprite, petEnd: mapState.petEnd },

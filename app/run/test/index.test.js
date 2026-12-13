@@ -53,7 +53,7 @@ test('성장 요약은 두 엔진의 이유와 한도를 읽고 설정에 따라
     stage: '2단계로 성장했어요!',
     sweat: 12,
   });
-  assert.equal(growthSummary(result, { run: { durationSec: 1800 } }).timeLine, '30분 달려서 능력치가 모두 0.5 올랐어요');
+  assert.equal(growthSummary(result, { run: { durationSec: 1800 } }).timeLine, '30분 달렸고, 능력치는 다 합쳐 0.5 올랐어요');
   assert.equal(growthSummary(result, { bodyChangeVisible: false }).stage, '');
   assert.equal(growthSummary(result, { stats: { cardio: { name: '테스트 이름' } } }).gains[0].label, '테스트 이름');
 });
@@ -61,7 +61,7 @@ test('성장 요약은 두 엔진의 이유와 한도를 읽고 설정에 따라
 test('달리기 결과는 오른 능력치 합계를 한 자리로 보여 준다', () => {
   const result = { gains: { cardio: 1.2, endurance: 1.1, tempo: 0.9, sprint: 0.7, legs: 0.4 } };
   const summary = growthSummary(result, { run: { durationSec: 1204 } });
-  assert.equal(summary.timeLine, '20분 달려서 능력치가 모두 4.3 올랐어요');
+  assert.equal(summary.timeLine, '20분 달렸고, 능력치는 다 합쳐 4.3 올랐어요');
 });
 
 test('성장 요약은 걷기 거리 비유와 제외 이유를 각각 한 줄로 만든다', () => {

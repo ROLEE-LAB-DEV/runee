@@ -1,5 +1,6 @@
-const REWARD_COUNTS = [1, 2, 3, 4, 6, 8];
 import { josa } from '../copy/josa.js';
+import { LADDER_TEXT } from '../copy/economy.js';
+import { QUALITY } from '../copy/terms.js';
 import { GOAL_HISTORY, voice } from '../copy/voice.js';
 import { ALL_REWARDS } from '../copy/rewards.js';
 // 이번 주 달성은 주가 끝난 뒤 정산(core/goals.js settle)에서 센다(2026-12-11)
@@ -11,12 +12,17 @@ export function mount(container, ctx) {
   const { catalog, engine, goals, goalsLib, labels, store, toast, ui } = ctx;
   const { button, card, empty, h, icon, info, INFO, itemImg, note, sheet } = ui;
   const { ITEMS, itemById } = catalog;
-  const { TARGET_CHOICES, GOAL_SWEAT, gradeForAchievement, recentAverage, recommendedChoice } = goalsLib;
+  const { TARGET_CHOICES, GOAL_SWEAT, gradeForAchievement, recentAverage, recommendedChoice, rewardCounts, ladderStep } = goalsLib;
   const { GRADES, SLOTS, STATS } = labels;
   const runs = () => store.get('runs') ?? [];
   const sub = text => h('p', { class: 'rn-sub' }, text);
   const heading = text => h('h2', { class: 'rn-h3' }, text);
-  const rewardLabel = ({ no, grade }) => `${no}번째 달성 · ${GRADES[grade]} 장비 고르기`;
+  // 주간 목표 사다리(12·16·20번째, 2026-12-13 경제 정리 2차)는 스위치가 켜졌을 때만 보인다
+  const ladderOn = () => Boolean(goals.ladderOn?.());
+  const rewardLabel = ({ no, grade, ladder, quality }) => {
+    const step = ladder || (ladderOn() && ladderStep?.(no)) ? ladderStep(no) : null;
+    return step ? LADDER_TEXT.reward(no, quality ?? step.quality) : `${no}번째 달성 · ${GRADES[grade]} 장비 고르기`;
+  };
   const unit = target => target.type === 'days' ? '회' : '분';
   const page = h('div', { class: 'rn-page rn-goals' });
   let changingTarget = false;
@@ -127,7 +133,7 @@ export function mount(container, ctx) {
 
   // metNow: 이번 주 목표를 이미 채웠는데 아직 정산 전(주가 끝난 뒤에 센다). "0번 달성 · 1번 남았어요"로 보이지 않게(2026-12-11 첫 주 점검)
   function rewardsCard(achieved, metNow = false) {
-    const [next, ...later] = REWARD_COUNTS.filter(no => no > achieved);
+    const [next, ...later] = rewardCounts(ladderOn()).filter(no => no > achieved);
     const left = next ? next - achieved - (metNow ? 1 : 0) : 0;
     const gearReward = no => rewardLabel({ no, grade: gradeForAchievement(no) });
     return card(h('div', { class: 'rn-stack' },
@@ -143,7 +149,7 @@ export function mount(container, ctx) {
         : sub(`달성할 때마다 땀방울 +${GOAL_SWEAT}`)));
   }
 
-  function gearOptions(title, items, select, hint) {
+  function gearOptions(title, items, select, hint, quality) {
     let timeText = () => null;
     if (items.length && typeof engine?.gearTimeDelta === 'function') {
       const stats = engine.displayStats(store.get('body'));
@@ -161,8 +167,8 @@ export function mount(container, ctx) {
 
     const list = h('ul', { class: 'rn-list' }, items.map(item => {
       const [stat, value] = Object.entries(item.bonus ?? {})[0] ?? [];
-      const details = [SLOTS[item.slot], STATS[stat] ? `${STATS[stat].name} +${value}` : null];
-      const estimate = timeText(item);
+      const details = [SLOTS[item.slot], STATS[stat] ? `${STATS[stat].name} +${value}` : null, item.ladder ? QUALITY[item.quality] : null];
+      const estimate = item.owned ? LADDER_TEXT.ownedSub(quality ?? item.quality) : timeText(item);
       return h('li', {}, h('button', {
         type: 'button', class: 'rn-item rn-goals__option', onclick: event => select(item, event.currentTarget),
       }, h('span', { class: 'rn-item__thumb', 'aria-hidden': 'true' }, itemImg(item)),
@@ -179,22 +185,26 @@ export function mount(container, ctx) {
   }
 
   function openReward(entry) {
+    const keepsakeName = id => itemById(id)?.name ?? LADDER_TEXT.frameFallback;
     const body = gearOptions(rewardLabel(entry), goals.options(entry, ITEMS), (item, opener) => {
       const original = [...body.childNodes];
       const confirm = button('고르기', () => {
         const pending = goals.read()?.pending?.some(reward => reward.no === entry.no);
         const available = pending && goals.options(entry, ITEMS).some(option => option.id === item.id);
         const chosen = available && goals.choose(entry.no, item);
-        toast(chosen ? `${josa(item.name, '을/를')} 골랐어요!` : '이 장비를 지금은 고를 수 없어요.');
+        toast(!chosen ? '이 장비를 지금은 고를 수 없어요.' : chosen.keepsake ? LADDER_TEXT.gotKeepsake(keepsakeName(chosen.keepsake))
+          : entry.ladder ? LADDER_TEXT.got(item.name) : `${josa(item.name, '을/를')} 골랐어요!`);
         closeSheet();
       }, 'primary');
-      body.replaceChildren(h('p', {}, `${josa(item.name, '을/를')} 고를까요?`),
+      const question = !entry.ladder ? `${josa(item.name, '을/를')} 고를까요?`
+        : item.owned ? LADDER_TEXT.confirmKeepsake(keepsakeName(item.keepsakeId)) : LADDER_TEXT.confirm(item.name, item.quality);
+      body.replaceChildren(h('p', {}, question),
         h('div', { class: 'rn-row' }, confirm, button('다시 고르기', () => {
           body.replaceChildren(...original);
           opener.focus();
         }, 'ghost')));
       confirm.focus();
-    }, null);
+    }, entry.ladder ? LADDER_TEXT.hint : null, entry.quality);
   }
 
   function picksCard(picks) {
@@ -202,6 +212,14 @@ export function mount(container, ctx) {
     return card(h('div', { class: 'rn-stack' }, heading('지금까지 고른 장비'),
       picks.length ? sub(canSwap ? '같은 종류·등급 안에서 일주일에 한 번 바꿀 수 있어요.' : '이번 주에는 이미 바꿨어요') : null,
       picks.length ? h('ul', { class: 'rn-list' }, picks.map(pick => {
+        if (pick.ladder) {
+          const owned = pick.keepsakeId ? itemById(pick.keepsakeId) : (store.get('inventory') ?? []).find(entry => entry?.id === pick.itemId);
+          return h('li', { class: 'rn-item rn-goals__pick' },
+            h('div', { class: 'rn-item__body' },
+              h('div', { class: 'rn-item__title' }, owned?.name ?? LADDER_TEXT.missing),
+              h('div', { class: 'rn-item__sub' }, pick.keepsakeId ? LADDER_TEXT.keepsakeSub(pick.no) : LADDER_TEXT.pickSub(pick.no, pick.quality)),
+              pick.keepsakeId ? null : h('div', { class: 'rn-item__sub' }, LADDER_TEXT.fixed)));
+        }
         const item = itemById(pick.itemId);
         const alternatives = ITEMS.filter(option => option.slot === pick.slot && option.grade === pick.grade
           && option.id !== pick.itemId && !option.later);

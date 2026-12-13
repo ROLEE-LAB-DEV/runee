@@ -4,6 +4,9 @@
 //                  swapWeek: 마지막으로 종류를 바꾼 주 }
 import { isRecordedRun } from './run-eligibility.js';
 import { kstDay, kstMonday, recordDay } from './kst.js';
+import { goalLadder } from './features.js';
+import { GIFT } from '../../engine/lib/gift.js';
+import { VARIANT } from '../copy/terms.js';
 
 export const TARGET_CHOICES = [
   { type: 'days', n: 2, label: '주 2회' }, { type: 'days', n: 3, label: '주 3회' }, { type: 'days', n: 4, label: '주 4회' },
@@ -12,6 +15,37 @@ export const TARGET_CHOICES = [
 export const GOAL_SWEAT = 30;
 // n번째 달성: 1·2·3번째 좋음(1), 4·6·8번째 뛰어남(2). 그 밖은 고르기 없음
 export const gradeForAchievement = n => ([1, 2, 3].includes(n) ? 1 : [4, 6, 8].includes(n) ? 2 : null);
+
+/**
+ * 주간 목표 사다리(2026-12-12 사용자 결정 "8주 뒤 확정 품질 고르기", 경제 정리 2차). 스위치(features.goalLadder)가 켜졌을 때만.
+ * 12번째: 템포 신발 가운데 원하는 종류 하나를 우수로 · 16번째: 템포 의류 하나를 우수로 · 20번째: 원하는 템포 장비 하나를 특선으로.
+ * 무작위가 없다. 수치는 선물 장비와 같은 셈(엔진 GIFT.base[칸][2] + qualityBonus). 레이스 등급은 열지 않는다.
+ * 같은 종류(칸·템포·능력치)에서 그 품질 이상을 이미 가졌으면 그 종류 대신 미리 정한 기념 인증 틀(코드로 그림)을 받는다.
+ * pending 줄: { no, grade: 2, ladder: true, quality, slots }. picks 줄: { no, grade: 2, ladder: true, itemId, slot, quality, stat, at } 또는 기념 틀이면 { …, keepsakeId }.
+ */
+export const LADDER = Object.freeze([
+  Object.freeze({ no: 12, quality: 'fine', slots: Object.freeze(['shoes']), keepsakeId: 'frame-goal-12' }),
+  Object.freeze({ no: 16, quality: 'fine', slots: Object.freeze(['top']), keepsakeId: 'frame-goal-16' }),
+  Object.freeze({ no: 20, quality: 'select', slots: Object.freeze(['shoes', 'top', 'accessory']), keepsakeId: 'frame-goal-20' }),
+]);
+const LADDER_GRADE = 2;
+const QUALITY_RANK = { plain: 0, fine: 1, select: 2 };
+export const ladderStep = no => LADDER.find(step => step.no === no) ?? null;
+/** 보상이 있는 달성 번호(사다리가 켜졌으면 12·16·20을 더함) */
+export const rewardCounts = ladderOn => [1, 2, 3, 4, 6, 8, ...(ladderOn ? LADDER.map(step => step.no) : [])];
+/** 사다리 장비 하나(보관함 줄 모양). 이름·그림은 같은 칸·템포·능력치의 견본 장비(from)를 빌린다 */
+export function ladderGear(step, slot, stat, template) {
+  const value = Math.round((GIFT.base[slot][LADDER_GRADE] + GIFT.qualityBonus[slot][step.quality]) * 100) / 100;
+  return { id: `ladder-${step.no}-${slot}-${stat}`, from: template?.id ?? null, slot, grade: LADDER_GRADE, quality: step.quality, stat,
+    bonus: { [stat]: value }, name: template?.name ? `${VARIANT[stat] ?? ''} ${template.name}`.trim() : null, baseName: template?.name ?? null,
+    paid: false, source: 'goal-ladder', ladder: step.no };
+}
+/** 같은 종류(칸·템포·능력치)에서 그 품질 이상을 이미 가졌는가. 품질이 적힌 장비(선물·사다리)만 센다(주간 목표 4·6·8번째 장비는 일반과 같다) */
+export function ownsQuality(inventory, slot, stat, quality) {
+  return (inventory || []).some(entry => entry && entry.slot === slot && entry.grade === LADDER_GRADE && !entry.badge && !entry.keepsake
+    && (entry.stat ?? Object.keys(entry.bonus || {})[0]) === stat && (QUALITY_RANK[entry.quality] ?? -1) >= (QUALITY_RANK[quality] ?? 0));
+}
+
 const DAY = 86400000;
 const ymd = d => d.toISOString().slice(0, 10);
 export const weekKey = date => kstMonday(kstDay(date));
@@ -93,12 +127,46 @@ export function firstGoalWeek(goals, runs, settings) {
         weekStats(runs, week, settings)))) ?? null;
 }
 
-export function make(store, wallet) {
+export function make(store, wallet, { onLadderGear } = {}) {
   const nextMonday = d => ymd(new Date(labelDate(weekKey(d)).getTime() + 7 * DAY));
   // 바꾼 목표(nextTarget)는 그 주 월요일이 되면 target이 된다
   const promote = (g, now) => { if (g?.nextTarget && weekKey(now) >= g.nextTarget.from) { g.target = { type: g.nextTarget.type, n: g.nextTarget.n }; delete g.nextTarget; return true; } return false; };
   const read = () => store.get('goals') || null;
+  // 사다리 칸에 닿았는데 아직 대기·고른 목록에 없으면 넣는다(스위치를 나중에 켠 사람도 이미 지난 칸을 한 번씩 받는다)
+  const ensureLadder = g => {
+    if (!g || !goalLadder(store)) return false;
+    let added = false;
+    for (const step of LADDER) {
+      if ((g.achieved ?? 0) < step.no) continue;
+      if ((g.pending || []).some(p => p.no === step.no && p.ladder) || (g.picks || []).some(p => p.no === step.no && p.ladder)) continue;
+      (g.pending ||= []).push({ no: step.no, grade: LADDER_GRADE, ladder: true, quality: step.quality, slots: [...step.slots] });
+      added = true;
+    }
+    if (added) g.pending.sort((a, b) => a.no - b.no);
+    return added;
+  };
   const write = g => { store.set('goals', g); return g; };
+  // 사다리 고르기: 무작위 없이 고른 그대로. 같은 종류에서 그 품질 이상이 있으면 기념 틀을 넣는다(이미 있으면 아무것도 더하지 않음).
+  // 장비를 넣은 뒤에는 겹친 선물 장비 정리(onLadderGear: gift-grant의 tidyGiftGear)를 부른다. 사다리 장비 자체는 정리 대상이 아니다.
+  const chooseLadder = (g, index, option) => {
+    const entry = g.pending[index];
+    const step = ladderStep(entry.no);
+    if (!step || !option || !step.slots.includes(option.slot) || !GIFT.variants[option.slot]?.includes(option.stat)) return false;
+    const inv = store.get('inventory', []) || [];
+    const at = new Date().toISOString();
+    g.pending.splice(index, 1);
+    if (ownsQuality(inv, option.slot, option.stat, step.quality)) {
+      if (!inv.some(x => x.id === step.keepsakeId)) inv.push({ id: step.keepsakeId, got: at, paid: false, source: 'goal-ladder' });
+      g.picks.push({ no: entry.no, grade: LADDER_GRADE, ladder: true, slot: option.slot, stat: option.stat, quality: step.quality, keepsakeId: step.keepsakeId, at });
+      store.set('inventory', inv); write(g); return { keepsake: step.keepsakeId };
+    }
+    const { baseName, ...gear } = ladderGear(step, option.slot, option.stat, option.from ? { id: option.from, name: option.baseName } : null);
+    if (!inv.some(x => x.id === gear.id)) inv.push({ ...gear, got: at });
+    g.picks.push({ no: entry.no, grade: LADDER_GRADE, ladder: true, itemId: gear.id, slot: gear.slot, stat: gear.stat, quality: gear.quality, at });
+    store.set('inventory', inv); write(g);
+    onLadderGear?.(store);
+    return { itemId: gear.id };
+  };
   return {
     read,
     /** 목표를 정한다(바꾸면 다음 주부터 적용: startedWeek는 처음 한 번만) */
@@ -111,8 +179,9 @@ export function make(store, wallet) {
       else g.nextTarget = { type: choice.type, n: choice.n, from: nextMonday(now) };
       return write(g);
     },
+    ladderOn: () => goalLadder(store),
     status(runs, now = new Date()) {
-      const g = read(); if (g && promote(g, now)) write(g);
+      const g = read(); if (g && (promote(g, now) | ensureLadder(g))) write(g);
       const wk = weekKey(now); const st = weekStats(runs, wk, store.get('settings'));
       const done = Boolean(g?.completedBeforeDelete?.includes(wk)) || met(g?.target, st);
       return { goals: g, weekStart: wk, ...st, target: g?.target || null, nextTarget: g?.nextTarget || null, changeNow: !g?.target || g.startedWeek === wk, met: done };
@@ -133,17 +202,35 @@ export function make(store, wallet) {
           const grade = gradeForAchievement(g.achieved); if (grade) g.pending.push({ no: g.achieved, grade });
         }
       }
+      ensureLadder(g);
       if (gained || true) write(g);
       return gained;
     },
     /** 이번 고르기에서 고를 수 있는 아이템: 그 등급이 아직 아닌 칸의 같은 등급 아이템 */
     options(entry, items) {
-      const g = read(); const doneSlots = new Set((g?.picks || []).filter(p => p.grade === entry.grade).map(p => p.slot));
+      if (entry?.ladder) return this.ladderOptions(entry, items);
+      const g = read(); const doneSlots = new Set((g?.picks || []).filter(p => p.grade === entry.grade && !p.ladder).map(p => p.slot));
       const owned = new Set((store.get('inventory', []) || []).map(x => x.id)); // 이미 가진 장비를 또 고르면 보상이 사라진다
       return items.filter(i => ['shoes', 'top', 'accessory'].includes(i.slot) && i.grade === entry.grade && !doneSlots.has(i.slot) && !i.later && !owned.has(i.id));
     },
+    /**
+     * 사다리 칸에서 고를 수 있는 것: 칸마다 템포 장비 종류(능력치)마다 하나. 같은 종류에서 그 품질 이상을 이미 가졌으면
+     * owned: true와 기념 틀(keepsake)을 붙인다(고르면 장비 대신 기념 틀을 받는다).
+     */
+    ladderOptions(entry, items) {
+      const step = ladderStep(entry.no); if (!step) return [];
+      const inv = store.get('inventory', []) || [];
+      const template = (slot, stat) => (items || []).find(i => i.slot === slot && i.grade === LADDER_GRADE && i.bonus?.[stat] !== undefined && i.source !== 'gift')
+        || (items || []).find(i => i.slot === slot && i.grade === LADDER_GRADE && i.source !== 'gift') || null;
+      return step.slots.flatMap(slot => GIFT.variants[slot].map(stat => {
+        const gear = ladderGear(step, slot, stat, template(slot, stat));
+        return { ...gear, art: template(slot, stat)?.art ?? null, proto: template(slot, stat)?.proto ?? null,
+          owned: ownsQuality(inv, slot, stat, step.quality), keepsakeId: step.keepsakeId };
+      }));
+    },
     choose(no, item) {
       const g = read(); const i = g.pending.findIndex(p => p.no === no); if (i < 0) return false;
+      if (g.pending[i].ladder) return chooseLadder(g, i, item);
       const entry = g.pending.splice(i, 1)[0];
       g.picks.push({ no, grade: entry.grade, itemId: item.id, slot: item.slot, at: new Date().toISOString() });
       const inv = store.get('inventory', []) || []; if (!inv.some(x => x.id === item.id)) inv.push({ id: item.id, got: new Date().toISOString(), paid: false, source: 'weekly-goal' });
@@ -153,7 +240,7 @@ export function make(store, wallet) {
     canSwap(now = new Date()) { return read()?.swapWeek !== weekKey(now); },
     swap(oldId, newItem, now = new Date()) {
       const g = read(); if (!g || g.swapWeek === weekKey(now)) return false;
-      const pk = g.picks.find(p => p.itemId === oldId && p.slot === newItem.slot && p.grade === newItem.grade); if (!pk) return false;
+      const pk = g.picks.find(p => !p.ladder && p.itemId === oldId && p.slot === newItem.slot && p.grade === newItem.grade); if (!pk) return false;   // 사다리로 확정한 장비는 바꾸지 않는다
       pk.itemId = newItem.id; g.swapWeek = weekKey(now);
       let inv = (store.get('inventory', []) || []).filter(x => x.id !== oldId); if (!inv.some(x => x.id === newItem.id)) inv.push({ id: newItem.id, got: new Date().toISOString(), paid: false, source: 'weekly-goal' });
       store.set('inventory', inv);

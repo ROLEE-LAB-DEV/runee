@@ -21,7 +21,7 @@ export const competition = {
   forecastResult: (rank, { low, high }) => {
     const range = competition.rankRange({ low, high });
     if (rank < low) return `미리 달려 볼 때는 보통 ${range}쯤이었는데, 그보다 잘 달렸어요!`;
-    if (rank > high) return `미리 달려 볼 때는 보통 ${range}쯤이었는데, 이번엔 ${rank - high}계단 아래로 들어왔어요.`;
+    if (rank > high) return `미리 달려 볼 때는 보통 ${range}쯤이었는데, 이번엔 ${rank}위로 들어왔어요.`;   // 2026-12-13: "2계단 아래로 들어왔어요"보다 순위를 그대로
     return `미리 달려 본 대로 ${range} 안에 들었어요.`;
   },
   settling: '막 올라왔으니 처음 세 경기는 바로 아래에서 달리던 러너들도 섞여 달려요.',
@@ -58,7 +58,8 @@ export const competition = {
   growthNow: '지금',
   growthUnavailable: '시작하고 4주 뒤부터 비교할 수 있어요.',
   /** 쉬는 동안·되찾는 동안에는 줄어든 숫자를 표로 견주지 않는다(2026-12-12 2달째, 원칙 9-1) */
-  growthResting: '쉬어 가는 중이에요. 다시 달리면 4주 전과 견줘 보여 드려요. 리그·배지는 그대로예요.',
+  // 2026-12-13: 내 리그 칸의 "쉬어 가는 중이에요. 리그·배지는 그대로예요."와 같은 말을 되풀이하지 않게 견주기 얘기만 남겼다
+  growthResting: '다시 달리기 시작하면 4주 전과 견줘 보여 드릴게요.',
   growthRegaining: '다시 올라오는 중이에요. 4주 전만큼 오르면 견줘 보여 드려요.',
   expectedRiver: '강변 5km 예상 기록',
   meanStats: '평균 능력치',

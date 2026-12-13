@@ -52,3 +52,23 @@ export function applyFriendsFlag(store, search = globalThis.location?.search ?? 
   setFriendsCode(store, on);
   return true;
 }
+
+// 주간 목표 사다리(2026-12-12 사용자 결정 "8주 뒤 확정 품질 고르기", 2026-12-13 경제 정리 2차): 주간 목표 12·16·20번째 달성에
+// 템포 장비를 우수·특선 품질로 골라 받는다. 출시 뒤 1~3달에 켠다(켜는 시점은 본기지가 정한다). 켜려면 GOAL_LADDER_ON을 true로 바꾼다.
+// 개발 확인용: 주소 뒤 ?ladder=1 (끄기 ?ladder=0). 한 번 켜면 이 기기에 저장된다. 저장 위치: store 'dev' = { goalLadder: true }
+export const GOAL_LADDER_ON = false;
+export function goalLadder(store) {
+  if (GOAL_LADDER_ON) return true;
+  try { return store?.get?.('dev')?.goalLadder === true; } catch { return false; }
+}
+export function applyLadderFlag(store, search = globalThis.location?.search ?? '', hash = globalThis.location?.hash ?? '') {
+  const params = new URLSearchParams(String(search).replace(/^\?/, ''));
+  const q = String(hash).split('?')[1];
+  if (q) for (const [k, v] of new URLSearchParams(q)) if (!params.has(k)) params.set(k, v);
+  const flag = params.get('ladder');
+  if (flag !== '0' && flag !== '1') return false;
+  const on = flag === '1';
+  if ((store?.get?.('dev')?.goalLadder === true) === on) return false;
+  store.set('dev', { ...(store.get('dev') || {}), goalLadder: on });
+  return true;
+}

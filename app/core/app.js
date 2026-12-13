@@ -38,7 +38,7 @@ import { openPetMeet as openPetMeetUi, petMeetCard } from '../screens/pet-meet.j
 import { runnerType as runnerTypeOf, TYPES as RUNNER_TYPES } from './runner-type.js';
 import * as linesLib from './lines.js';
 import * as giftsLib from './gifts.js';
-import { grantGifts, weekFullFor, resolveOwned } from './gift-grant.js';
+import { grantGifts, weekFullFor, resolveOwned, tidyGiftGear } from './gift-grant.js';
 import * as giftCopy from './gift-copy.js';
 import * as ladderSeen from './ladder-seen.js';
 import { openGifts as openGiftSheetUi, giftCard } from '../screens/gift-sheet.js';
@@ -111,7 +111,7 @@ function migrateJacketGift() {
 }
 
 function ensureInitialState() {
-  try { features.applyUrlFlags(store); features.applyFriendsFlag(store); } catch (e) { console.warn('[features]', e); }   // ?phase=2 로 2차 펫 스위치(개발 확인용)
+  try { features.applyUrlFlags(store); features.applyFriendsFlag(store); features.applyLadderFlag(store); } catch (e) { console.warn('[features]', e); }   // ?phase=2 로 2차 펫 스위치(개발 확인용)
   migrateIds();
   try { migrateJacketGift(); } catch (e) { console.warn('[migrate]', e); }
   try { appearance.migrate(store); petLib.persist(store); } catch (e) { console.warn('[migrate]', e); }
@@ -171,7 +171,7 @@ function buildCtx(route, params) {
     applyRun, ownedItems, stageNow, retryPending, pendingRuns,
     /** 잡은 오류를 기기 안 오류 모음에 남긴다(설정 > 문제 보내기) */
     reportError: (error, where) => logError(error, 'caught', { where }),
-    wallet: walletLib.make(store), goals: goalsLib.make(store, walletLib.make(store)), goalsLib,
+    wallet: walletLib.make(store), goals: goalsLib.make(store, walletLib.make(store), { onLadderGear: s => tidyGiftGear(s) }), goalsLib,
     growthBattery, weeklyStreak, milestones,
     /** B3: 배지·숨은 배지, 내 대회 기록장, 겉모습 두 겹·내 모습 고정, 펫, 처음 설정 설문 값 */
     badges, contestLog, appearance, pet: petLib, onboardingLib,

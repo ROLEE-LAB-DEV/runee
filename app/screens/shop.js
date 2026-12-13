@@ -6,6 +6,32 @@ import { outfitCards } from './outfit-cards.js';
 import { noteSetTap, noteSweatBuy, noteWishSeen, setWish, wished, WISH_IDS } from '../core/trial-stats.js';
 import { WISH } from '../copy/tester.js';
 import { TESTER_EDITION } from '../core/tester-edition.js';
+import { SHOP_FOLD } from '../copy/economy.js';
+const CAT = SHOP_FOLD.cat;
+const isMapId = id => id === 'frame-night-s' || id.startsWith('frame-map-');
+// 상점 칸(2026-12-13 경제 정리 2차). 순서대로 화면에 놓인다
+export const FOLDS = [
+  { key: 'outfit', title: SHOP_FOLD.outfit },
+  { key: 'shoes', title: SHOP_FOLD.shoes, has: product => product.cat === CAT.skin && product.id.startsWith('skin-shoes') },
+  { key: 'frame', title: SHOP_FOLD.frame, has: product => product.cat === CAT.decor && !isMapId(product.id) },
+  { key: 'map', title: SHOP_FOLD.map, has: product => product.cat === CAT.decor && isMapId(product.id) },
+  { key: 'head', title: SHOP_FOLD.head, has: product => product.cat === CAT.head || (product.cat === CAT.skin && !product.id.startsWith('skin-shoes')) },
+  { key: 'patch', title: SHOP_FOLD.patch, has: product => product.cat === CAT.patch },
+  { key: 'pet', title: SHOP_FOLD.pet, has: product => product.cat === CAT.pet },
+];
+/** 상품이 들어갈 칸. 어느 칸에도 맞지 않으면 null(시험이 잡는다) */
+export const foldOf = product => (product.id.startsWith('outfit-') ? 'outfit' : FOLDS.find(fold => fold.has?.(product))?.key ?? null);
+/**
+ * 처음 그릴 때 펼칠 칸(2026-12-13): 새로 들어온 것이 있는 칸은 모두, 그런 칸이 없으면 지금 살 수 있는 것이 있는 칸 가운데 맨 앞 하나만.
+ * 땀방울이 몇백만 있어도 거의 모든 상품을 살 수 있어서 "살 수 있는 칸을 모두 펼치기"로는 상점이 짧아지지 않는다.
+ * 나머지 칸은 접힌 채 이름 옆에 "지금 살 수 있는 게 N개 있어요"가 보인다. counts = [{ key, buyable, fresh }] (화면 순서)
+ */
+export function foldsToOpen(counts) {
+  const fresh = counts.filter(c => c.fresh > 0).map(c => c.key);
+  if (fresh.length) return new Set(fresh);
+  const first = counts.find(c => c.buyable > 0);
+  return new Set(first ? [first.key] : []);
+}
 export function mount(container, ctx) {
   const { catalog, labels, store, toast, ui, wallet } = ctx;
   const { badge, button, card, h, icon, info, INFO, itemImg, loadCss, sheet, soon } = ui;
@@ -241,8 +267,45 @@ export function mount(container, ctx) {
     return h('section', { class: 'rn-stack' }, h('h2', { class: 'rn-h2' }, title), content);
   }
 
+  // 칸별로 접기(2026-12-13 경제 정리 2차): 상점이 기간과 상관없이 7,300px쯤 되어 옷·신발 색·인증 틀·지도·소품·패치·펫 꾸미기로 나눠 접는다.
+  // 처음 열 때는 지금 살 수 있는 것(가지지 않았고 땀방울이 넉넉함)이나 새로 들어온 것(지난번 상점에 없던 것)이 있는 칸만 펼친다.
+  // 새로 들어온 것: store 'shopSeen' = 지난번까지 본 상품 id. 처음 상점을 열면 그때 있던 상품은 모두 본 것으로 적는다(첫날 모든 칸이 펼쳐지지 않게).
+  const seenBefore = (() => {
+    const saved = store.get('shopSeen');
+    const ids = mergedProducts().flatMap(product => product.ids);
+    if (!Array.isArray(saved)) { store.set('shopSeen', ids); return new Set(ids); }
+    const seen = new Set(saved);
+    if (ids.some(id => !seen.has(id))) store.set('shopSeen', [...new Set([...saved, ...ids])]);
+    return seen;
+  })();
+  const folds = Object.fromEntries(FOLDS.map(fold => {
+    const grid = fold.key === 'outfit' ? null : h('div', { class: 'rn-grid-2 rn-shop__grid' });
+    const hint = h('span', { class: 'rn-shop__fold-hint rn-sub' });
+    const el = h('details', { class: 'rn-card rn-card--flat rn-shop__fold', 'data-fold': fold.key },
+      h('summary', {}, h('span', { class: 'rn-h3' }, fold.title), hint),
+      grid ?? h('div', {}));
+    return [fold.key, { ...fold, el, grid, hint, counts: null }];
+  }));
+  /** 칸 이름 옆 짧은 말, 처음 그릴 때 한 번만 펼칠지 정한다(그 뒤로는 이용자가 연 대로 둔다) */
+  function updateFold(key, products, ownedIds) {
+    const fold = folds[key];
+    const owned = product => product.ids.some(id => ownedIds.has(id));
+    const buyable = products.filter(product => !product.later && !owned(product) && product.price <= wallet.total()).length;
+    const fresh = products.filter(product => !owned(product) && product.ids.some(id => !seenBefore.has(id))).length;
+    fold.hint.textContent = SHOP_FOLD.hint({ fresh, buyable, owned: products.filter(owned).length, total: products.length });
+    fold.el.hidden = !products.length;
+    fold.counts = { key, buyable, fresh };
+  }
+  /** 처음 한 번만 펼칠 칸을 정한다(그 뒤로는 이용자가 연 대로 둔다) */
+  let foldsDecided = false;
+  function decideFolds() {
+    if (foldsDecided) return;
+    foldsDecided = true;
+    const open = foldsToOpen(FOLDS.map(fold => folds[fold.key].counts).filter(Boolean));
+    for (const fold of Object.values(folds)) fold.el.open = open.has(fold.key);
+  }
+
   const balance = h('div', { 'aria-live': 'polite' });
-  const sweatGrid = h('div', { class: 'rn-grid-2 rn-shop__grid' });
   const laterGrid = h('div', { class: 'rn-grid-2 rn-shop__grid' });
   const productOf = item => mergedProducts().find(product => product.ids.includes(item.id));
   const outfitOptions = {
@@ -264,6 +327,7 @@ export function mount(container, ctx) {
   const outfits = outfitCards(ctx, { ...outfitOptions, visible: (item, owned) => !comingOutfit(item, owned) });
   const laterOutfits = outfitCards(ctx, { ...outfitOptions, visible: comingOutfit });
   const refreshOutfits = () => { outfits.refresh(); laterOutfits.refresh(); };
+  folds.outfit.el.replaceChildren(folds.outfit.el.firstChild, outfits.el);
 
 
   function updateBalance() {
@@ -278,7 +342,17 @@ export function mount(container, ctx) {
     refreshOutfits();
     const isOwned = product => product.ids.some(id => ownedIds.has(id));
     const isComing = product => product.later && !isOwned(product);
-    sweatGrid.replaceChildren(...list.filter(product => !isComing(product)).map(product => productCard(product, isOwned(product))));
+    const shown = list.filter(product => !isComing(product));
+    for (const fold of Object.values(folds)) {
+      if (!fold.grid) continue;
+      const products = shown.filter(product => foldOf(product) === fold.key);
+      fold.grid.replaceChildren(...products.map(product => productCard(product, isOwned(product))));
+      updateFold(fold.key, products, ownedIds);
+    }
+    // 옷 칸: 상점에 값이 있는 옷(배색·낱개 옷)으로 센다. 세트(돈)는 "곧 열려요"에 있다
+    const outfitProducts = mergedProducts().filter(product => product.id.startsWith('outfit-') && (product.phase !== 2 || phase2) && !product.hidden);
+    updateFold('outfit', outfitProducts.filter(product => !isComing(product)), ownedIds);
+    decideFolds();
     laterGrid.replaceChildren(...list.filter(isComing).map(product => productCard(product, false)));
   }
 
@@ -289,19 +363,20 @@ export function mount(container, ctx) {
     h('div', { class: 'rn-card rn-card--tinted rn-card--tight rn-row' },
       h('p', { style: { flex: '1', minWidth: '0' } }, '능력치는 달리기로만 올라요. 상점에서는 꾸미기 아이템만 팔아요.'),
       info('상점 안내', INFO.shop)),
-    section(LOOK.shape.sectionOutfit, outfits.el),
-    section(LOOK.shape.sectionDecor, sweatGrid),
+    ...FOLDS.map(fold => folds[fold.key].el),
     h('section', {}, card(h('div', { class: 'rn-stack' },
       h('h2', { class: 'rn-h2' }, performance.name),
       h('p', { class: 'rn-sub' }, performance.note),
       h('p', { class: 'rn-sub' }, LOOK.shopGoalHint)))),
     PAID_SHOP_OPEN ? null : section(WISH.section, card(h('div', { class: 'rn-stack' }, h('p', { class: 'rn-sub' }, WISH.lead), wishList))),
-    section('팔지 않는 것', card(h('ul', { class: 'rn-list rn-shop__list' }, notSold.map(name =>
-      h('li', { class: 'rn-item' },
-        h('span', { class: 'rn-item__thumb' }, icon('lock')),
-        h('div', { class: 'rn-item__body' },
-          h('div', { class: 'rn-item__title' }, name),
-          h('div', { class: 'rn-item__sub' }, '이건 팔지 않아요'))))))),
+    h('details', { class: 'rn-card rn-card--flat rn-shop__fold', 'data-fold': 'not-sold' },
+      h('summary', {}, h('span', { class: 'rn-h3' }, '팔지 않는 것'), h('span', { class: 'rn-shop__fold-hint rn-sub' }, SHOP_FOLD.notSold)),
+      h('ul', { class: 'rn-list rn-shop__list' }, notSold.map(name =>
+        h('li', { class: 'rn-item' },
+          h('span', { class: 'rn-item__thumb' }, icon('lock')),
+          h('div', { class: 'rn-item__body' },
+            h('div', { class: 'rn-item__title' }, name),
+            h('div', { class: 'rn-item__sub' }, '이건 팔지 않아요')))))),
     h('details', { class: 'rn-card rn-card--flat rn-shop__later' },
       h('summary', {}, '곧 열려요'),
       h('div', { class: 'rn-stack' }, laterOutfits.el, laterGrid,

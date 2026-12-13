@@ -86,6 +86,7 @@ export const SHARE = {
   made: { png: '그림을 만들었어요', sticker: '그림을 만들었어요', video: '영상을 만들었어요', gif: 'GIF를 만들었어요' },
   sample: '견본 길',
   runOrdinal: number => `${number}번째 러닝`,
+  shoeMark: km => `이 신발로 ${km}km`,
   moments: ['아침', '낮', '저녁', '밤'],
   fallbackTitle: '러닝',
   emptySticker: '스티커에 저장할 내용이 없어요.',

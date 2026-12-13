@@ -17,7 +17,7 @@ export const LONG_GOALS = {
   records: '내 기록',
   longest: km => `가장 길게 달린 날은 ${km}km예요.`,
   best5k: pace => `5km 넘게 달린 날 가운데 가장 빠른 페이스는 1km에 ${pace}예요.`,
-  totals: (days, km) => `지금까지 ${days.toLocaleString('ko-KR')}일 동안 ${km.toLocaleString('ko-KR')}km를 달렸어요.`,
+  totals: (days, km) => `지금까지 ${days.toLocaleString('ko-KR')}일 달렸고, 합치면 ${km.toLocaleString('ko-KR')}km예요.`,   // days는 달린 날 수("104일 동안"이면 기간으로 읽혀서 2026-12-13 고침)
   // 홈 막대 아래 한 줄: "누적 500km까지 38km 남았어요". 칭호 목표는 길어서 "배지 6개까지 1개 남았어요"
   homeLine: goal => `${goal.kind === 'collection' ? `배지 ${goal.goal}개` : goal.title}까지 ${LONG_GOALS.left(goal.left, goal.unit)}`,
   // 가장 높은 모습(9단계)에 닿은 뒤의 한 줄은 ko.js LOOK.top("달리는 동안 이 모습이 이어져요"), 여기는 오른 날만

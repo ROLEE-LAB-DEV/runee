@@ -1,5 +1,6 @@
 import { MEDALS as ENGINE_MEDALS, MEDAL_SLOT as ENGINE_MEDAL_SLOT, COURSE_MASTER_WINS } from '../../engine/lib/medal.js';
 import { PETS as ENGINE_PETS } from '../../engine/lib/pet.js';
+import { LADDER_FRAMES } from '../copy/economy.js';
 // 아이템·대회·상점의 견본 목록(앱에 들어 있는 고정 자료). 이용자가 가진 것은 store 'inventory'에 있다.
 // 수치(bonus)는 캐릭터 대결에서만 반영된다. 상한은 게임 방의 engine.gearBonus가 정한다.
 // art: app/assets/ 아래 경로(캐릭터 방이 채움). proto: 시제품 그림 이름(임시 대체, 없으면 글자 자리표시).
@@ -120,6 +121,11 @@ export const ITEMS = [
   it('frame-first-test', 'frame', '첫 시험 틀', 0, {}, null, '테스터 기념: 서로 다른 날 인증 2번 저장(도심 흑백 배색 러닝복과 함께)', { source: 'tester', secret: true }),
   // 점검 사과 등 "모두에게 드리는 선물"용 고마움 틀(2026-12-08, A16 본기지 판단 4): 행사 전용, 능력치 0. 그림 파일 없이 코드로 그린다(run/lib/skins.js)
   it('frame-thanks', 'frame', '고마움 틀', 0, {}, null, '모두에게 드리는 선물(행사로만 받아요)', { source: 'event', secret: true }),
+  // 주간 목표 사다리 기념 틀(2026-12-13 경제 정리 2차): 12·16·20번째 달성에서 고른 종류를 이미 그 품질 이상으로 가졌을 때 장비 대신 받는다.
+  //   능력치 0, 팔지 않는다, 가졌을 때만 보인다(secret). 그림 파일 없이 코드로 그린다(run/lib/skins.js)
+  it('frame-goal-12', 'frame', LADDER_FRAMES['frame-goal-12'].name, 0, {}, null, LADDER_FRAMES['frame-goal-12'].how, { source: 'goal-ladder', secret: true }),
+  it('frame-goal-16', 'frame', LADDER_FRAMES['frame-goal-16'].name, 0, {}, null, LADDER_FRAMES['frame-goal-16'].how, { source: 'goal-ladder', secret: true }),
+  it('frame-goal-20', 'frame', LADDER_FRAMES['frame-goal-20'].name, 0, {}, null, LADDER_FRAMES['frame-goal-20'].how, { source: 'goal-ladder', secret: true }),
   it('skin-acc-blue', 'skinAccessory', '파랑 액세서리', 0, {}, 'item-acc-visor', '땀방울 100', { source: 'shop', color: '#3b82f6', sweat: 100, lookSlot: 'accessory' }),
   // 완주 선물의 겉모습 조각(개발 5차 라, A5 3-1). 능력치 0, 팔지 않는다(상점 목록에 없음). rarity: 'basic' 80% · 'rare' 20%(엔진이 정함).
   // 어떤 조각인지는 core/gift-grant.js가 이용자 번호·날짜로 정한다(가지지 않은 것 가운데서).

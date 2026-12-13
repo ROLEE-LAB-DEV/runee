@@ -45,7 +45,7 @@ export const GROWTH = {
   gearBonus: value => `장비 +${value.toFixed(1)}`,
   /** 달린 시간이 보상으로 들어간 것을 한 줄로(결과 화면). 달리라고 권하지 않고 받은 것만 말한다. */
   // 땀방울은 화면의 "땀방울 +N" 칸에 따로 있어서 여기서는 빼고 한 번만 보인다("+28" 중복 표시, 2026-11-24)
-  timeReward: (minutes, sweat, growth) => (Number(growth) > 0 ? `${minutes}분 달려서 능력치가 모두 ${growth} 올랐어요` : `${minutes}분 달렸어요`),
+  timeReward: (minutes, sweat, growth) => (Number(growth) > 0 ? `${minutes}분 달렸고, 능력치는 다 합쳐 ${growth} 올랐어요` : `${minutes}분 달렸어요`),
   battery: (before, after) => {
     if (before !== after) return `성장 여유가 ${before}%에서 ${after}%가 됐어요`;
     return after === 100 ? '성장 여유는 100%, 아직 넉넉해요' : `성장 여유는 ${after}%예요`;

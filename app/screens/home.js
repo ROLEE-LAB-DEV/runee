@@ -393,7 +393,6 @@ export function mount(container, ctx) {
     const mine = e.ladderAt(body.peakPower);
     const today = e.leagueOf(body.cell ?? e.cellOf(body.power ?? body.peakPower));
     const myLabel = labels.leagueLabel(mine), todayLabel = labels.leagueLabel(today);
-    const away = restDays != null && restDays >= 28;
     const sameCell = (body.cell ?? mine.cell) === mine.cell;
     const toNext = mine.summit ? null : mine.toNextSeconds > 0 ? HOME_GROWTH.promotion(mine.toNextSeconds) : HOME_GROWTH.promotionClose;
     const inCell = mine.summit ? 1 : Math.max(0, Math.min(1, 1 - mine.toNext / Math.max(0.1, mine.high - mine.low)));
@@ -404,8 +403,7 @@ export function mount(container, ctx) {
       h('div', { class: 'rn-progress', role: 'progressbar', 'aria-label': '다음 승급까지', 'aria-valuenow': Math.round(inCell * 100), 'aria-valuemin': 0, 'aria-valuemax': 100 },
         h('i', { style: { '--val': inCell } })),
       h('p', { class: 'rn-sub rn-num' }, mine.summit ? '가장 높은 리그에 올랐어요' : toNext),
-      !away && !sameCell ? h('p', { class: 'rn-sub' }, `오늘은 ${todayLabel} 러너들과 달려요`) : null,
-      away && !sameCell ? h('p', { class: 'rn-sub' }, `오늘의 상대 · ${todayLabel} 러너들`) : null,
+      !sameCell ? h('p', { class: 'rn-sub' }, `오늘은 ${todayLabel} 러너들과 달려요`) : null,   // 오래 쉰 뒤에도 같은 말로(2026-12-13, 옛 "오늘의 상대 · … 러너들")
       toRegainTotal > 0 ? h('p', { class: 'rn-sub', 'data-rest': 'true' }, labels.REST_COPY.toRegain(toRegainTotal))
         : restDays != null && restDays >= 21 && restDays < 28 ? h('p', { class: 'rn-sub', 'data-rest': 'true' }, labels.REST_COPY.week3) : null);
   }

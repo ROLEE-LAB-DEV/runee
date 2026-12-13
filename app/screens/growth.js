@@ -223,7 +223,7 @@ export function mount(container, ctx) {
     return h('section', { class: 'rn-card rn-stack', 'aria-label': '내 리그' },
       h('div', { class: 'rn-between' }, titleWithInfo(heading('내 리그'), '내 리그와 오늘의 상대', INFO.league), h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '8px' } }, ui.leagueEmblem(mine, 36), badge(labels.leagueLabel(mine), 'accent'))),
       h('p', { class: 'rn-sub rn-num' }, mine.summit ? '가장 높은 리그에 올랐어요' : mine.toNextSeconds > 0 ? `강변 5km 캐릭터 기록을 약 ${Math.max(1, Math.round(mine.toNextSeconds))}초 줄이면 승급해요` : '다음 승급이 가까워요'),
-      h('p', { class: 'rn-sub' }, sameCell ? `오늘의 상대 · ${labels.leagueLabel(today)} 러너들` : `오늘은 ${labels.leagueLabel(today)} 러너들과 달려요`),
+      h('p', { class: 'rn-sub' }, `오늘은 ${labels.leagueLabel(today)} 러너들과 달려요`),   // 2026-12-13: 옛 "오늘의 상대 · … 러너들"
       restNote ? h('p', { class: 'rn-sub', 'data-rest': 'true' }, restNote) : null);
   }
 
@@ -292,7 +292,7 @@ export function mount(container, ctx) {
     const past = snapshot(engine.rebuildBody(input.runs, input.options), pastRuns, pastAt);
     const present = snapshot(readBody(), runs, at);
     // 쉬는 동안·되찾는 동안에는 줄어든 숫자를 표로 견주지 않고 한 줄만(2026-12-12 2달째·오래 쉰 뒤, 원칙 9-1)
-    const rest = comparisonRest({ pastMean: past[1], nowMean: present[1], nowDays: present[2] });
+    const rest = comparisonRest({ pastMean: past[1], nowMean: present[1], nowDays: present[2], restDays: restDaysFrom(runs) });
     if (rest) {
       comparisonSection.replaceChildren(heading(copy.growthTitle),
         h('p', { class: 'rn-sub', 'data-rest': rest }, rest === 'resting' ? copy.growthResting : copy.growthRegaining));

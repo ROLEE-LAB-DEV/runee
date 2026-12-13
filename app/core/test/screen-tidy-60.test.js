@@ -71,5 +71,5 @@ test('홈: 오래 쉰 뒤 리그 칸에 인사 줄을 따로 두지 않는다(�
   const src = read('screens/home.js');
   assert.doesNotMatch(src, /welcomeBack\(/);
   assert.match(src, /voice\('backLong'\)/);
-  assert.match(src, /오늘의 상대 · /);
+  assert.match(src, /오늘은 \$\{todayLabel\} 러너들과 달려요/);   // 2026-12-13 경제 정리 2차: "오늘의 상대 · … 러너들"을 말로
 });

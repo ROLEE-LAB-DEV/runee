@@ -46,8 +46,12 @@ export function restLineAfter({ engine, store, before }) {
 /**
  * 캐릭터 탭 "4주 전과 지금"(2026-12-12 2달째): 쉬는 동안이나 되찾는 중에 줄어든 숫자(평균 능력치 20.3 → 18.9, 달린 날 9일 → 0일)를
  * 표로 견주지 않는다(원칙 9-1). 최근 4주 달린 날이 없으면 'resting', 있는데 평균 능력치가 4주 전보다 낮으면 'regaining', 아니면 null(표를 보인다).
+ * 2026-12-13 경제 정리 2차: 최근 4주 안에 달린 날이 있어도 마지막 달리기 뒤로 7일 넘게 쉬는 중(restDays ≥ 7)이면 아직 다시 달리기 전이라
+ * "다시 올라오는 중"이 아니라 'resting'으로 본다(한 달 쉰 사람이 쉬는 중에 "올라오는 중"을 보던 일).
  */
-export function comparisonRest({ pastMean, nowMean, nowDays }) {
+export const REST_PAUSE_DAYS = 7;
+export function comparisonRest({ pastMean, nowMean, nowDays, restDays = null }) {
   if (!(nowDays > 0)) return 'resting';
+  if (restDays != null && restDays >= REST_PAUSE_DAYS && Number(nowMean) < Number(pastMean) - 0.05) return 'resting';
   return Number(nowMean) < Number(pastMean) - 0.05 ? 'regaining' : null;
 }

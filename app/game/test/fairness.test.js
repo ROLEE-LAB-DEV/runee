@@ -74,7 +74,7 @@ test('예상 문구: 범위·결과 비교·승급 직후 안내', () => {
   assert.equal(competition.planRange({ low: 3, high: 5 }), '이 작전이면 보통 3~5위쯤 해요.');
   assert.equal(competition.forecastResult(2, { low: 3, high: 5 }), '미리 달려 볼 때는 보통 3~5위쯤이었는데, 그보다 잘 달렸어요!');
   assert.equal(competition.forecastResult(4, { low: 3, high: 5 }), '미리 달려 본 대로 3~5위 안에 들었어요.');
-  assert.equal(competition.forecastResult(7, { low: 3, high: 5 }), '미리 달려 볼 때는 보통 3~5위쯤이었는데, 이번엔 2계단 아래로 들어왔어요.');
+  assert.equal(competition.forecastResult(7, { low: 3, high: 5 }), '미리 달려 볼 때는 보통 3~5위쯤이었는데, 이번엔 7위로 들어왔어요.');
   const spoken = [competition.forecastPending, competition.settling, competition.settlingLineup, competition.planRange({ low: 1, high: 2 }),
     competition.forecast({ low: 1, high: 2, runs: 32, rivals: 7 }), competition.forecastResult(1, { low: 2, high: 3 }), competition.aheadCount({ forecast: { low: 2, high: 3 } })];
   for (const text of spoken) {

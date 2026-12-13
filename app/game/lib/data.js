@@ -274,6 +274,30 @@ export function reconcileBattleRewards(store) {
   if (applied.size !== previouslyApplied) save.earnBattle(sweat, [...applied].slice(-300));
 }
 
+/**
+ * 대결 기록 줄여 적기(2026-12-13 경제 정리 2차). 한 판 약 3.6K자 → 약 0.8K자.
+ * 남기는 것: 화면(지난 대결·홈)·기록장(contest-log)·보상 계산(엔진 battleReward의 history)·승급 직후 판정·다음 작전이 읽는 값.
+ * 빼는 것: 다른 일곱 러너의 능력치·장비 합(entrants, 판 번호(seed)와 칸으로 다시 만들 수 있다), 다른 러너들의 순위 줄(places는 내 줄만),
+ * 승부처 설명 글(decisive, 결과 화면에서만 씀), 코스의 거리·종류(이름과 id만). 보상 칸(rewards)은 지갑 다시 정산이 읽어 그대로 둔다.
+ * 내 능력치(myStats)는 나중에 다시 달려 보기를 위해 남긴다. 옛 기록(줄이기 전)도 그대로 읽히고, 다음 저장 때 같은 방식으로 줄어든다.
+ */
+export function compactBattle(record) {
+  if (!record || typeof record !== 'object' || record.compact === 1) return record;
+  const meId = record.meId || 'me';
+  const { entrants, decisive, places, course, ...rest } = record;
+  const mine = Array.isArray(places) ? places.find(place => place?.id === meId) : null;
+  const myEntrant = Array.isArray(entrants) ? entrants.find(entrant => entrant?.id === meId) : null;
+  const out = { ...rest, compact: 1 };
+  if (course && typeof course === 'object') out.course = { id: course.id, name: course.name };
+  else if (course !== undefined) out.course = course;
+  if (Array.isArray(places)) {
+    out.places = mine ? [{ id: mine.id, rank: mine.rank, timeSec: mine.timeSec, ...(mine.gapSec !== undefined ? { gapSec: mine.gapSec } : {}) }] : [];
+    if (!Number.isInteger(out.of)) out.of = places.length;
+  }
+  if (myEntrant?.stats && !out.myStats) out.myStats = myEntrant.stats;
+  return out;
+}
+
 export function recordBattle({ store, engine, draft, result, rewards, history, at, contestId, strategy, todayCount }) {
   const meId = draft.me.id;
   const { places, decisive, course, withoutGear } = result;
@@ -318,7 +342,7 @@ export function recordBattle({ store, engine, draft, result, rewards, history, a
       || copy.officialRecord,
   };
   const records = [...history, record].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-  store.set('battles', records.slice(-200));
+  store.set('battles', records.slice(-200).map(compactBattle));   // 옛 기록도 이때 함께 줄여 적는다(2026-12-13)
   reconcileBattleRewards(store);
   // 주간 대결 땀방울 횟수와 1월 시험 숫자는 지갑 입금 뒤에 남긴다(입금이 끊겨도 경기 목록으로 다시 셀 수 있다)
   if (rewards.official && rewards.sweat > 0) store.set('battleWeek', { week: weekOf(dayOf(at)), paid: rewards.weekPaid ?? 1 });
