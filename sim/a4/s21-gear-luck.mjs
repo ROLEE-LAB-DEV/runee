@@ -14,7 +14,7 @@ import { cellWidth } from '../../engine/lib/ladder.js';
 const args = process.argv.slice(2);
 const N = Number(args.find((a) => /^\d+$/.test(a)) ?? 6000);
 const luckName = args.includes('--luck') ? args[args.indexOf('--luck') + 1] : 'league';
-const luck = LUCK[luckName];
+const luck = LUCK[luckName] ?? Number(luckName); // 숫자도 받는다(예: --luck 0.0015)
 const half = args.includes('--half');
 const Q = half
   ? { shoes: { fine: 0.02, select: 0.04 }, top: { fine: 0.02, select: 0.04 }, accessory: { fine: 0.01, select: 0.02 } }
