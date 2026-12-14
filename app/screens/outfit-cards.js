@@ -10,7 +10,13 @@ export function shapeGroups(catalog, visible = () => true) {
   const groups = [];
   const tee = items.filter(item => !item.shape);
   if (tee.length) groups.push({ id: 'tee', name: LOOK.shape.tee, items: tee });
-  items.filter(item => item.shape).forEach(item => groups.push({ id: item.key, name: LOOK.shape[item.key] ?? item.name, items: [item] }));
+  // 같은 모양의 다른 색(group, 예: 금빛 레이스 킷)은 그 모양 카드에 색 하나로 더한다
+  for (const item of items.filter(item => item.shape)) {
+    const id = item.group ?? item.key;
+    const found = groups.find(group => group.id === id);
+    if (found) found.items.push(item);
+    else groups.push({ id, name: LOOK.shape[id] ?? item.name, items: [item] });
+  }
   return groups;
 }
 

@@ -151,7 +151,10 @@ export function showGrowthMoment({ ctx, result, summary, runId, runIds, distance
   const title = batch && !stage ? GROWTH.batchTitle(batch.count) : moment.title;
   // 한 줄 소식(이번 주 목표·행사·수집·친해짐·기록 기념·쉬고 돌아온 몫·선물 다 받은 주)
   const goalLine = baselineOnly ? null : goalMetLine(ctx, runIds ?? [runId]);
-  const itemNames = (result.newItems ?? []).map(id => ctx.catalog?.itemById?.(id)?.name).filter(Boolean);
+  // 금빛 레이스 킷(8단계 기념색)은 따로 한 줄로 알린다(GROWTH.raceGold). 나머지 기록 기념은 이름을 모아 한 줄
+  const raceGold = (result.newItems ?? []).includes('tint-race-gold');
+  const otherItems = (result.newItems ?? []).filter(id => id !== 'tint-race-gold');
+  const itemNames = otherItems.map(id => ctx.catalog?.itemById?.(id)?.name).filter(Boolean);
   // 리그 승급(2026-12-12 2~4주차): 기록 하나를 반영해도 그 자리에서 "산책로 리그 3 → 산책로 리그 2 승급"을 알린다.
   //   예전에는 한꺼번에 반영한 묶음에서만 보였고, 하나씩 반영하면 다음에 대결 화면을 열 때에야 늦게 알았다.
   //   보여 준 뒤 확인 처리한다(core/ladder-seen.js) — 대결 화면이 같은 승급을 또 꺼내지 않게.
@@ -251,7 +254,8 @@ export function showGrowthMoment({ ctx, result, summary, runId, runIds, distance
       eventDoneNote(result, () => go('inbox')),
       summary.collectionLine && h('p', { class: 'j4-caption', 'data-collection': 'true' }, summary.collectionLine),
       summary.bondLine && h('p', { class: 'j4-caption', 'data-bond': 'true' }, '♥ ' + summary.bondLine),
-      result.newItems?.length && h('p', { class: 'j4-caption', 'data-new-items': 'true' }, GROWTH.newItems(itemNames)),
+      otherItems.length && h('p', { class: 'j4-caption', 'data-new-items': 'true' }, GROWTH.newItems(itemNames)),
+      raceGold && h('p', { class: 'j4-caption', 'data-race-gold': 'true' }, GROWTH.raceGold),
       restText && h('p', { class: 'j4-caption', 'data-rest': 'true' }, restText),
       // 땀방울이 가득 찼다는 줄("쓰면 다시 모여요")은 상점으로 이끄는 말이라, 하루·주간·능력치 한도 문구가 나오는 날에는 뺀다(원칙 9-1, 2026-12-12 2달째: 주간 한도 날에 함께 나왔다)
       result.sweatFull && !summary.hasCap && !summary.capMessage && !Object.values(result.capped ?? {}).some(Boolean) && h('p', { class: 'j4-caption' }, GROWTH.sweatFull),

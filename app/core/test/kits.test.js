@@ -80,6 +80,32 @@ test('레이스 킷은 7단계(옛 4단계)에 처음 닿으면, 이미 7단계 
   assert.deepEqual(milestones.grant(s5, { stage: 8 }), []);   // 두 번 주지 않는다
 });
 
+test('금빛 레이스 킷(레이스 킷 기념색, 2026-12-14)은 8단계에 처음 닿으면 받고(7단계는 못 받음), 이미 8단계 이상이면 다음 실행 때 받는다. 팔지 않는다. 레이스 킷 그림을 금빛으로 칠한다', async () => {
+  const mod = await import('../../character/whole-race.js'); setRaceData(mod);
+  const item = ITEMS.find(i => i.id === 'tint-race-gold');
+  assert.equal(item.slot, 'outfit'); assert.equal(item.key, 'race-gold'); assert.equal(item.group, 'race'); assert.deepEqual(item.unlock, { stage: 8 });
+  assert.equal(item.source, 'milestone'); assert.ok(!item.price && !item.sweat && !item.rarity);
+  assert.equal(item.grade, 0); assert.deepEqual(item.stats ?? {}, {});
+  assert.ok(![...SHOP.money, ...SHOP.sweat].some(p => p.id === 'tint-race-gold'));
+  assert.ok(!STARTER_IDS.includes('tint-race-gold'));
+  assert.equal(acquireOf(item).kind, 'earn');
+  const s7 = memory({ runs: [], inventory: [] });
+  const got7 = milestones.grant(s7, { stage: 7 });
+  assert.ok(got7.includes('outfit-race') && !got7.includes('tint-race-gold'));
+  assert.deepEqual(milestones.grant(s7, { stage: 8 }), ['tint-race-gold']);   // 7단계 킷 → 8단계 기념색
+  assert.ok(milestones.grant(s7, { stage: 9 }).includes('patch-race-day'));   // → 9단계 패치
+  const old = memory({ runs: [], inventory: [{ id: 'outfit-race' }] });   // 이미 9단계인 기존 이용자: 다음 실행에서 같은 길로 받는다
+  assert.ok(milestones.grant(old, { stage: 9 }).includes('tint-race-gold'));
+  assert.ok(!milestones.grant(old, { stage: 9 }).includes('tint-race-gold'));   // 두 번 주지 않는다
+  // 그림: 레이스 킷 그림 + 금빛 배색(상의만), 레이스 킷 그림이 없는 id면 기본 옷
+  const { OUTFIT_PALETTES } = await import('../../character/tint.js');
+  assert.equal(OUTFIT_PALETTES['race-gold'].length, 5);
+  assert.ok(OUTFIT_PALETTES['race-gold'][0] && OUTFIT_PALETTES['race-gold'][1] && !OUTFIT_PALETTES['race-gold'][2]);
+  assert.equal(kitOfOutfit('race-gold'), 'race');
+  const r = character.resolve(baseCh({ outfit: 'race-gold' }, 8), 'stand');
+  assert.equal(r.kit, 'race'); assert.equal(r.outfit, 'race-gold'); assert.ok(r.src.includes('-race'));
+});
+
 test('넥워머 하프집은 첫 주간 목표를 채우면 받는다(끝난 주 정산·이번 주 채움 모두), 목표를 안 채웠으면 못 받는다. 팔지 않는다', () => {
   const item = ITEMS.find(i => i.id === 'outfit-halfzip');
   assert.equal(item.slot, 'outfit'); assert.equal(item.key, 'halfzip'); assert.equal(item.source, 'milestone');

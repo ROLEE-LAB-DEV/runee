@@ -72,6 +72,10 @@ export const ITEMS = [
   // 달려서 받는 한 벌 옷 둘(2026-11-24 5차, 사용자 결정). 능력치 0, 팔지 않는다(상점 값 없음). 같은 칸(옷)이라 배색 러닝복·재킷과 둘 중 하나만 입는다.
   //   레이스 킷: 4단계에 처음 닿으면 받는다(이미 4단계 이상이면 다음 실행 때, core/milestones.js). 하프집: 첫 주간 목표를 채우면 받는다(정해서 줌, 무작위 아님).
   it('outfit-race', 'outfit', '레이스 킷', 0, {}, null, '7단계에 처음 오르면 받아요', { source: 'milestone', color: '#2a55c4', key: 'race', shape: true, unlock: { stage: 7 } }),
+  // 레이스 킷 기념색(2026-12-14 사용자 결정): 8단계에 처음 오르면 받는다(7단계 레이스 킷 → 8단계 기념색 → 9단계 레이스 기념 패치). 팔지 않는다, 능력치 0.
+  //   그림을 따로 두지 않고 레이스 킷 그림을 금빛으로 칠한다(tint.js OUTFIT_PALETTES['race-gold']). 옷 카드에서는 레이스 킷 카드의 두 번째 색으로 보인다(group).
+  //   이미 8단계 이상인 이용자는 다음 실행 때 받는다(core/app.js settleOnStart → milestones.grant).
+  it('tint-race-gold', 'outfit', '금빛 레이스 킷', 0, {}, null, '8단계에 처음 오르면 받아요', { source: 'milestone', color: '#d4a62a', key: 'race-gold', group: 'race', shape: true, iconBase: 'outfit-race', unlock: { stage: 8 } }),
   it('outfit-halfzip', 'outfit', '넥워머 하프집', 0, {}, null, '첫 주간 목표를 채우면 받아요', { source: 'milestone', color: '#7a2a3a', key: 'halfzip', shape: true, unlock: { weekGoal: 1 } }),
   // 출시 새 옷 3벌(2026-11-26 사용자 결정, design/A11 "한 옷에는 한 길"). 능력치 0. 옷 하나에 얻는 길은 하나뿐이다.
   //   겨울 아이보리·올블랙: 돈으로만 사는 완성 코디 세트(옷 + 맞춘 신발·밑창·양말 색 + 머리 소품, SETS). 결제는 아직 없다(값표를 누르면 "곧 열려요", core/trial-stats.js가 센다).

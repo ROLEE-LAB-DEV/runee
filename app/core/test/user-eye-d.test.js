@@ -129,3 +129,30 @@ test('주간 목표는 다음 장비만 펼쳐 두고 이후 장비를 접으며
     else assert.ok(texts(container).includes(`달성할 때마다 땀방울 +${goalsLib.GOAL_SWEAT}`));
   }
 });
+
+// 2026-12-14(대결·보상 뒷정리): 12번째부터는 화면을 열 때 사다리 칸(12·16·20)을 고르기 대기열에 써 넣어서(goals.js ensureLadder)
+//   읽기만 하는 가짜 저장소로는 열 수 없었다. 쓸 수 있는 저장소로 "마지막 장비(20번째) 뒤 땀방울 안내" 갈래를 다시 본다.
+test('주간 목표 20번 달성 뒤에는 앞으로 받을 장비 대신 땀방울 안내만 보인다(쓸 수 있는 저장소)', t => {
+  for (const achieved of [20, 27]) {
+    const state = { goals: { target: { type: 'days', n: 2 }, startedWeek: '2026-06-01', settled: [], achieved, pending: [], picks: [] } };
+    const store = { get: (key, fallback) => state[key] ?? fallback, set: (key, value) => { state[key] = value; }, subscribe: () => () => {} };
+    const container = h('main', {});
+    const screen = mountGoals(container, { store, goalsLib, goals: goalsLib.make(store), ui, catalog, labels });
+    t.after(() => screen.unmount());
+    assert.ok(texts(container).includes(`지금까지 ${achieved}번 달성`), String(achieved));
+    assert.ok(texts(container).includes(`달성할 때마다 땀방울 +${goalsLib.GOAL_SWEAT}`), String(achieved));
+    assert.ok(!texts(container).includes('앞으로 받을 장비'), String(achieved));
+    assert.equal(find(container, node => node.tag === 'details' && texts(node.children?.[0] ?? {}).join('') === '보상 모두 보기'), undefined);
+    // 고르지 않은 사다리 칸(12·16·20)은 대기열에 남아 고를 수 있다(땀방울 안내와 함께 보인다)
+    assert.deepEqual((state.goals.pending ?? []).filter(p => p.ladder).map(p => p.no), [12, 16, 20]);
+  }
+  // 20번째를 고른 뒤라면 더 고를 것이 없다
+  const done = { goals: { target: { type: 'days', n: 2 }, startedWeek: '2026-06-01', settled: [], achieved: 20, pending: [],
+    picks: [12, 16, 20].map(no => ({ no, ladder: true, slot: 'shoes', stat: 'tempo', quality: 'q', at: '2026-12-01T00:00:00Z' })) } };
+  const store = { get: (key, fallback) => done[key] ?? fallback, set: (key, value) => { done[key] = value; }, subscribe: () => () => {} };
+  const container = h('main', {});
+  const screen = mountGoals(container, { store, goalsLib, goals: goalsLib.make(store), ui, catalog, labels });
+  t.after(() => screen.unmount());
+  assert.ok(texts(container).includes(`달성할 때마다 땀방울 +${goalsLib.GOAL_SWEAT}`));
+  assert.deepEqual((done.goals.pending ?? []).filter(p => p.ladder), []);
+});
