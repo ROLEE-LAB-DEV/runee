@@ -247,7 +247,7 @@ export async function flowNative(page, url, step, options = {}) {
     await step('위치 기록 중(가짜 경로)', true, async () => {
       const points = makeRoute({ km: routeKm, stepM: routeStepM });
       await driveRoute((method, params) => page.send(method, params), points, { intervalMs: routeIntervalMs });
-      const text = await page.eval("document.querySelector('.j4-recording')?.textContent.trim()");
+      const text = await page.eval("(document.querySelector('.j4-recording') ?? document.querySelector('#screen'))?.innerText.replace(/\\s+/g, ' ').trim().slice(0, 200)");   // .j4-recording은 화면에서 빠졌다(2026-12-14): 없으면 화면 글
       note(`위치 기록 화면 값(${(routeKm * 1000)}m 길): ${text}`);
       const drains = await calls('RuneeTrack', 'drain');
       note(`가짜 위치 서비스가 넘긴 점: ${drains.at(-1)?.info?.total ?? 0}개 (넘긴 횟수 ${drains.length})${drains.length ? ' · 마지막 ' + JSON.stringify(drains.at(-1).info.last) : ''}`);

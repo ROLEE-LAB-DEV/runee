@@ -115,14 +115,16 @@ export function giftTotals(entries) {
   let sweat = 0;
   const gear = { select: 0, fine: 0, plain: 0 };
   const looks = [];
+  let converted = 0;   // 겹쳐서 땀방울로 받은 장비·겉모습 개수
   for (const entry of entries) for (const item of entry.items ?? []) {
+    if (item.converted && (item.type === 'gear' || item.type === 'look')) converted += 1;
     if (item.type === 'gear' && item.converted) sweat += item.added ?? 0;
     else if (item.type === 'gear') { gear[item.quality] = (gear[item.quality] ?? 0) + 1; sweat += item.added ?? 0; }
     else if (item.type === 'look' && item.converted) sweat += item.added ?? 0;
     else if (item.type === 'look') looks.push(item.name);
     else sweat += item.added ?? 0;
   }
-  return { sweat, gear, gearCount: Object.values(gear).reduce((a, b) => a + b, 0), looks };
+  return { sweat, gear, gearCount: Object.values(gear).reduce((a, b) => a + b, 0), looks, converted };
 }
 function summaryOf(entries) {
   const t = giftTotals(entries);
@@ -131,6 +133,7 @@ function summaryOf(entries) {
     t.sweat ? h('p', { class: 'gift-item__name rn-num' }, GIFT_SUMMARY.sweat(t.sweat)) : null,
     t.gearCount ? h('p', { class: 'rn-body rn-num' }, GIFT_SUMMARY.gear(t.gearCount, parts)) : null,
     t.looks.length ? h('p', { class: 'rn-body' }, GIFT_SUMMARY.looks(t.looks.slice(0, 6), Math.max(0, t.looks.length - 6))) : null,
+    t.converted && GIFT_SUMMARY.converted ? h('p', { class: 'rn-body', 'data-gift-converted': String(t.converted) }, GIFT_SUMMARY.converted(t.converted)) : null,
     t.gearCount > 1 ? h('p', { class: 'rn-sub' }, GIFT_SUMMARY.sameGear) : null);
 }
 

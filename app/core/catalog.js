@@ -270,7 +270,7 @@ export const EVENT_REWARDS = () => ITEMS.filter(item => eventRewardOk(item.id)).
 const c = (o) => ({ status: 'soon', reviewing: [], rewards: [], gear: false, ...o });
 export const CONTESTS = [
   c({ id: 'daily', kind: 'battle', name: '오늘의 대결', when: '언제든 · 하루 공식 경기 3번', status: 'open',
-      desc: '매일 열려요. 능력치와 장비로 겨뤄요.', rewards: ['땀방울 1위 10 · 2위 8 · 3위 6 · 그 외 4 (3경기 모두 하면 +3)'], who: '누구나' }),
+      desc: '매일 열려요. 능력치와 장비로 겨뤄요.', rewards: ['한 주 첫 공식 대결 세 판에 땀방울 5씩 (최근 7일 안에 달린 날이 있을 때)'], who: '누구나' }),   // 보상 글: 2026-12-12 경제 정리 1차(주 15). 예전 "1위 10 · 2위 8…"은 안 쓴다
   c({ id: 'rookie', kind: 'battle', name: '신인전', when: '언제든', status: 'soon',
       desc: '시작 8주 안의 러너끼리 겨뤄요.', rewards: ['신인 칭호(기념)'], who: '시작 8주 이내' }),
   c({ id: 'start-cup', kind: 'battle', name: '스타트 컵', when: '다음 업데이트', status: 'soon',

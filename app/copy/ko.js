@@ -61,7 +61,15 @@ export const GROWTH = {
   sweatFull: '땀방울이 가득 찼어요. 쓰면 다시 모여요.',
   /** 8단계 첫 달성 기념색(2026-12-14): 다른 기록 기념과 따로 한 줄 */
   raceGold: '8단계 기념으로 금빛 레이스 킷을 받았어요. 옷장에서 갈아입을 수 있어요.',
-  newItems: names => (names.length ? `기록 기념으로 ${josa(names.join(', '), '을/를')} 받았어요` : '기록 기념을 받았어요'),
+  /** 7·9단계에 처음 올라 받은 것(2026-12-14): 8단계 금빛 레이스 킷 줄과 같은 말투. 진짜 기록 기념(첫 5km 등)은 newItems */
+  stageItem: (stage, name, wear) => `${stage}단계 기념으로 ${josa(name, '을/를')} 받았어요.${wear ? ' ' + wear : ''}`,
+  stageItemWear: { outfit: '옷장에서 갈아입을 수 있어요.', patch: '옷장에서 달 수 있어요.' },
+  // 이름에 이미 "기념"이 들어 있으면(첫 5km 기록 기념) 앞의 "기록 기념으로"를 뺀다: "기록 기념으로 첫 5km 기록 기념, …"이 겹쳐 읽혔다(2026-12-14). 둘이면 "A과 B"
+  newItems: names => {
+    if (!names.length) return '기록 기념을 받았어요';
+    const list = names.length === 2 ? `${josa(names[0], '과/와')} ${names[1]}` : names.join(', ');
+    return `${names.some(name => name.includes('기념')) ? '' : '기록 기념으로 '}${josa(list, '을/를')} 받았어요`;
+  },
 };
 
 /** 캐릭터 탭 첫 주 접기(2026-12-12): 내 모습·다음 모습·능력치 말고는 "더 보기" 안에 */

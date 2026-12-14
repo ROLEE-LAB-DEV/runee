@@ -832,7 +832,8 @@ export function mount(container, ctx0) {
     renderPreview();
     renderPanel();
   }
-  const bagWhere = item => LOOK.bag.where[item.source === 'gift' || item.from ? 'gift' : item.source === 'weekly-goal' ? 'weekly' : (LOOK.bag.where[item.source] ? item.source : 'other')];
+  // 7·9단계에 처음 올라 받은 것(레이스 킷·레이스 기념 패치)은 "단계 기념"(2026-12-14). 나머지 기록으로 받은 것은 "기록 기념"
+  const bagWhere = item => LOOK.bag.where[item.source === 'gift' || item.from ? 'gift' : item.unlock?.stage && LOOK.bag.where.stage ? 'stage' : item.source === 'weekly-goal' ? 'weekly' : (LOOK.bag.where[item.source] ? item.source : 'other')];
   const isWearableItem = item => item.slot === 'outfit' || item.lookSlot || item.patch || ['shoes', 'top', 'accessory', 'medal', 'tattoo', 'charm'].includes(item.slot);
   const bagOpen = new Set();   // 펼친 묶음(화면을 다시 그려도 유지)
   let bagSince = null;         // 이번에 가방을 연 시점의 "마지막으로 본 때". 이보다 뒤에 받은 것만 NEW
