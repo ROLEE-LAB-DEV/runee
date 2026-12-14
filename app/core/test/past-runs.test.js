@@ -113,7 +113,7 @@ test('가입한 날 한국 0시부터 성장에 들어가고, 자정 전 시작�
   assert.deepEqual(store.get('runs').map(isWaitingRun), [false, false, true]);
   assert.equal(applyRunToStore(store, engine, yesterday.id), null);
   assert.equal(applyRunToStore(store, engine, crossing.id), null);
-  const result = applyRunToStore(store, engine, today.id);
+  const result = applyRunToStore(store, engine, today.id, { now: new Date(at(1)) });
   assert.ok(result.gains.endurance > 0);
   assert.ok(result.notices.some(n => n.code === 'first-record'));
   assert.ok(result.sweat > 0);
@@ -148,7 +148,7 @@ test('업데이트로 열린 기록은 한 번 반영하고, 이미 반영한 �
   });
   const rollGift = t.mock.fn(input => ({ ...engine.rollGift(input), items: [{ type: 'sweat', amount: 5 }] }));
   const en = { ...engine, rollGift };
-  assert.ok(applyRunToStore(store, en, already.id).sweat > 0);
+  assert.ok(applyRunToStore(store, en, already.id, { now: new Date(at(1)) }).sweat > 0);
   const awarded = gifts.read(store);
   const originalWallet = store.get('wallet');
   const applied = store.get('runs')[0];
@@ -159,7 +159,7 @@ test('업데이트로 열린 기록은 한 번 반영하고, 이미 반영한 �
   assert.equal(isWaitingRun(store.get('runs')[1]), true);
   assert.deepEqual(store.get('runs')[0], applied);
   assert.equal(applyRunToStore(store, en, already.id), null);
-  const result = applyRunToStore(store, en, old.id);
+  const result = applyRunToStore(store, en, old.id, { now: new Date(at(1)) });
   assert.ok(result.gains.endurance > 0);
   assert.ok(result.sweat > 0);
   assert.deepEqual(result.gifts, []);

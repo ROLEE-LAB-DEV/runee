@@ -11,7 +11,7 @@ import * as gifts from './gifts.js';
 import { recordDay } from './kst.js';
 import * as walletLib from './wallet.js';
 import { ITEMS, GIFT_LOOKS, giftGearTemplate } from './catalog.js';
-import { weekStats, met, lateOpen } from './goals.js';
+import { weekStats, met, lateOpen, LATE_DAYS } from './goals.js';
 import { VARIANT, QUALITY } from './gift-copy.js';
 import { carryShoeKm } from './shoe-km.js';
 
@@ -181,6 +181,13 @@ function deliver(s, gift, item, index, userId, now) {
   return { ...item };
 }
 
+/**
+ * 달린 날 선물을 늦게 들어온 기록으로 새로 주는 기간(2026-12-14 사용자 결정): 그 날이 끝나고 LATE_DAYS(28일)까지.
+ * 주간 목표·주간 완주 선물과 같은 기간이다. 오래 묵은 기록을 한꺼번에 가져와도 지난 달 선물이 쏟아지지 않는다.
+ * 기간이 지난 날의 기록은 기록·인증·성장에는 그대로 쓰이고, 그날 선물만 새로 주지 않는다. 이미 받은 선물은 그대로.
+ */
+export const dailyGiftOpen = (key, now = new Date()) => now.getTime() < new Date(key + 'T00:00:00+09:00').getTime() + (1 + LATE_DAYS) * DAY;
+
 // 기록이 지워져도 이미 받은 선물은 그 주의 한도에 든다.
 function dailyGiftKeys(keys, ledger, start, cap) {
   const countByWeek = new Map();
@@ -209,7 +216,7 @@ export function grantGifts(s, engine, { now = new Date() } = {}) {
   const userId = ensureUserId(s);
   const runs = (s.get('runs', []) || []).filter(r => r && r.applied);
   const ledger = gifts.read(s);
-  const daily = dailyGiftKeys(engine.giftDays(runs, { now: iso(now) }), ledger, start, engine.GIFT?.dailyPerWeek ?? 3)
+  const daily = dailyGiftKeys(engine.giftDays(runs, { now: iso(now) }).filter(key => dailyGiftOpen(key, now)), ledger, start, engine.GIFT?.dailyPerWeek ?? 3)
     .map(key => ({ kind: 'daily', key, order: key }));
   const weekly = goalWeeks(s.get('goals'), runs, { fromKey: gifts.dayKey(start), now })
     .filter(key => !gifts.has(ledger, 'weekly', key)).map(key => ({ kind: 'weekly', key, order: addDays(key, 6) + '~' }));

@@ -159,7 +159,7 @@ test('성장 반영과 선물이 한 번에 저장되고, 주의 넷째 날은 "
   assert.equal(weekFullFor(s, engine, run(13)), false);
   // 새 주의 첫 달리기 → 선물 하나가 결과에 담긴다
   s.set('runs', [...s.get('runs'), run(16, { applied: false, h: 7 })]);
-  const next = applyRunToStore(s, engine, 'r16');
+  const next = applyRunToStore(s, engine, 'r16', { now: NOW });
   assert.deepEqual(next.gifts.map(e => e.key), ['2026-11-16']);
   assert.equal(next.giftWeekFull, false);
   assert.deepEqual(gifts.unseen(s).map(e => e.key), ['2026-11-09', '2026-11-11', '2026-11-13', '2026-11-16']);

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { make as makeGoals, LATE_DAYS, lateOpen, weekKey, GOAL_SWEAT } from '../goals.js';
-import { goalWeeks } from '../gift-grant.js';
+import { goalWeeks, dailyGiftOpen } from '../gift-grant.js';
 import { catchUpHealthRuns, CATCH_UP_WEEKS } from '../health-import.js';
 import { itemById } from '../catalog.js';
 import { VOICE } from '../../copy/voice.js';
@@ -208,4 +208,12 @@ test('9단계 패치 이름은 "레이스 패치"(저장 id는 그대로)', () =
   const patch = itemById('patch-race-day');
   assert.equal(patch.name, '레이스 패치');
   assert.equal(GROWTH.stageItem(9, patch.name, GROWTH.stageItemWear.patch), '9단계 기념으로 레이스 패치를 받았어요. 옷장에서 달 수 있어요.');
+});
+
+test('달린 날 선물도 같은 기간: 그 날이 끝나고 28일까지만 새로 준다', () => {
+  assert.equal(LATE_DAYS, 28);
+  assert.equal(dailyGiftOpen('2026-11-14', at('2026-12-12', '23:59')), true);   // 11-14가 끝나고 28일째 밤
+  assert.equal(dailyGiftOpen('2026-11-14', at('2026-12-13', '00:00')), false);  // 그다음 날 0시부터는 새로 주지 않음
+  assert.equal(dailyGiftOpen('2026-12-13', at('2026-12-15')), true);           // 일요일에 뛰고 화요일에 연 보통의 경우
+  assert.equal(dailyGiftOpen('2025-12-01', at('2026-12-14')), false);          // 1년 묵은 기록
 });

@@ -284,11 +284,12 @@ function applyRun(runId) {
   return applyRunToStore(store, shared.status.engine === 'real' ? shared.engine : null, runId);
 }
 
-export function applyRunToStore(store, engine, runId) {
-  return store.transaction(draft => applyRunDraft(draft, engine, runId));
+// now: 선물 기간(달린 날이 끝나고 28일) 판정 시각. 시험이 고정 날짜로 부를 때만 넘긴다
+export function applyRunToStore(store, engine, runId, { now } = {}) {
+  return store.transaction(draft => applyRunDraft(draft, engine, runId, now));
 }
 
-function applyRunDraft(store, engine, runId) {
+function applyRunDraft(store, engine, runId, now = new Date()) {
   const runs = store.get('runs', []);
   const run = runs.find(r => r.id === runId);
   const profile = store.get('profile');
@@ -367,7 +368,7 @@ function applyRunDraft(store, engine, runId) {
   try { petQueue = syncPets(store, engine).added; } catch (e) { console.warn('[pets]', e); }
   // 완주 선물: 성장 반영과 같은 저장 묶음에서 굴려 원장에 잠그고 받은 것을 넣는다(실패하면 다음에 앱을 열 때 다시)
   let gifts = [], giftWeekFull = false;
-  try { gifts = grantGifts(store, engine); giftWeekFull = !gifts.some(g => g.kind === 'daily') && weekFullFor(store, engine, run); }
+  try { gifts = grantGifts(store, engine, { now }); giftWeekFull = !gifts.some(g => g.kind === 'daily') && weekFullFor(store, engine, run, now); }
   catch (e) { console.warn('[gifts] 선물을 정하지 못했어요', e); gifts = []; }
   return { eventsDone, gifts, giftWeekFull, collection, petQueue, bondUp, newItems, notices, curve: result.curve || null, gains: result.gains || {}, reasons, capped: result.capped || {}, stageUp, look: lookInfo(engine, body, result.body), ladder: result.ladder ?? null, sweat: gained, sweatFull: sweat > gained };
 }
