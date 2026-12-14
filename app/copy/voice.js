@@ -15,6 +15,8 @@ export const VOICE = {
     stageUpLine: n => `${n}단계로 성장`,
     goalDoneStamp: '이번 주 목표 달성',
     goalDoneToast: sweat => `지난주 목표 달성 · 땀방울 +${sweat}`,
+    // 늦게 들어온 기록으로 채운 주(2026-12-14): weeks 몇 주, sweat 받은 땀방울, lastWeek 그 한 주가 지난주인가
+    lateGoalToast: (weeks, sweat, lastWeek) => lastWeek ? `늦게 들어온 기록 반영 · 지난주 목표 달성 · 땀방울 +${sweat}` : `늦게 들어온 기록 반영 · 목표 달성 ${weeks}주 더 · 땀방울 +${sweat}`,
     emptyRuns: '아직 기록이 없어요',
     emptyToday: '오늘 기록 없음',
     emptyChanges: '아직 변화가 없어요',
@@ -32,6 +34,7 @@ export const VOICE = {
     stageUpLine: n => `${n}단계로 성장했어요!`,
     goalDoneStamp: '이번 주 목표를 달성했어요',
     goalDoneToast: sweat => `지난주 목표를 달성했어요! 땀방울 +${sweat}`,
+    lateGoalToast: (weeks, sweat, lastWeek) => lastWeek ? `늦게 들어온 기록까지 세 보니 지난주 목표도 채웠어요. 땀방울 +${sweat}` : `늦게 들어온 기록까지 세 보니 목표를 채운 주가 ${weeks}주 늘었어요. 땀방울 +${sweat}`,
     emptyRuns: '첫 기록을 기다리고 있어요',
     emptyToday: '오늘 달린 기록이 아직 없어요',
     emptyChanges: '달린 날마다 여기에 변화가 남아요',

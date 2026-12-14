@@ -1,4 +1,6 @@
 export const competition = {
+  // 처음 대결하는 사람의 리그 줄(2026-12-14): 본 적 없는 아래 리그에서 올라왔다고 하지 않고 시작 칸만
+  firstLeague: league => `${league}에서 시작해요`,
   viewBattle: '대결 보기',
   battlesLater: '리그·컵 대결은 다음 업데이트에서 열려요.',
   recordsLater: '기록 대회 신청은 다음 업데이트에서 열려요.',

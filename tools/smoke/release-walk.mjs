@@ -4,8 +4,10 @@
 //   2부 누르기 훑기: 탭마다 눈에 보이는 단추를 하나씩 눌러 "눌러도 아무 일 없음", 가로로 넘친 것, 깨진 그림, "준비 중" 글을 센다
 //   3부 첫 대결: 대회 → 대결 보기 → 상성 한 줄 → 작전 → 결과 → 다음 작전
 //   4부 1년 쓴 사람: 1년치 달리기를 한꺼번에 가져와 반영 → 7·8·9단계 받는 줄, 주간 목표 사다리(확정 고르기), 신발 거리, 선물함
+//   5부 늦게 들어온 기록(2026-12-14): 월·수에 뛰고 일요일 기록은 정산(화요일) 뒤에 들어온다 → 앱을 열 때 조용히 읽어 그 주 목표 달성으로 세는지, 알림 한 줄
+//        (1부 뒤, 4부 앞에 돈다. 4부가 시계를 1년 뒤로 옮기므로)
 // 화면 글은 결과 파일(`--out`/_기록.txt)에, 캡처는 꼭 필요한 것만 JPEG로 남긴다. 앱 코드는 바꾸지 않는다.
-// 쓰는 법: node tools/smoke/release-walk.mjs [--out tmp/release-walk] [--only 1,2,3,4] [--shots]
+// 쓰는 법: node tools/smoke/release-walk.mjs [--out tmp/release-walk] [--only 1,2,3,4,5] [--shots]
 import { fileURLToPath } from 'node:url';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -17,7 +19,7 @@ import { installFakePhone } from './fake-phone.mjs';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 const { values } = parseArgs({ options: {
-  out: { type: 'string', default: 'tmp/release-walk' }, only: { type: 'string', default: '1,2,3,4' }, shots: { type: 'boolean' },
+  out: { type: 'string', default: 'tmp/release-walk' }, only: { type: 'string', default: '1,2,3,4,5' }, shots: { type: 'boolean' },
 } });
 const parts = new Set(values.only.split(','));
 const outDir = join(repo, values.out);
@@ -290,6 +292,42 @@ await withBrowser(repo, 412, 915, new AbortController().signal, async (page, bro
     await shot('대결-결과');
     if (!await page.eval(`Boolean(document.querySelector('[aria-label="승부 구간과 다음 작전"]'))`)) problem('대결 결과: "승부 구간과 다음 작전" 칸 없음');
     note(`상태: ${await state()} · 대결 ${await page.eval(`JSON.stringify((window.runee.store.get('battles') ?? []).map(b => ({ official: b.official, place: b.place, sweat: b.sweat ?? null })))`)}`);
+  });
+
+  // ───── 5부: 늦게 들어온 기록 ─────
+  if (parts.has('5')) await step('늦게 들어온 기록', async () => {
+    const early = [...PAST, workout('d1', '2027-02-08', '19:40', 32, 5100), workout('l-wed', '2027-02-10', '20:00', 31, 5000)];
+    const goalsNow = () => page.eval(`JSON.stringify((({ achieved, missed, settled }) => ({ achieved, missed, settled }))(window.runee.store.get('goals') ?? {}))`);
+    // 수요일 밤: 앱을 열면 수요일 기록을 조용히 읽어 온다(가져오기 단추를 누르지 않음)
+    await setClock('2027-02-10', '21:00');
+    await setWorkouts(early);
+    await openApp('#/home', 'home');
+    await drainSheets('늦은 기록 수요일');
+    await wait(`(window.runee.store.get('runs') ?? []).some(r => r.startedAt?.startsWith('2027-02-10'))`, '수요일 기록 조용히 읽기', 20000)
+      .catch(() => problem('늦은 기록: 앱을 열 때 수요일 기록을 읽지 않음'));
+    // 다음 주 화요일: 일요일 기록은 아직 폰에 없다 → 지난주(2회)는 못 채움으로 정산
+    await setClock('2027-02-16', '12:00');
+    await openApp('#/home', 'home');
+    await drainSheets('늦은 기록 화요일');
+    note(`늦은 기록 · 화요일 정산 뒤 ${await goalsNow()}`);
+    // 그날 저녁 워치가 일요일 기록을 늦게 올렸다 → 앱을 다시 열면 조용히 읽고 그 주 목표 달성으로 센다
+    await setClock('2027-02-16', '20:00');
+    await setWorkouts([...early, workout('l-sun', '2027-02-14', '08:30', 60, 10000)]);
+    await page.send('Page.navigate', { url: 'about:blank' });
+    await page.send('Page.navigate', { url: url + '#/home' });
+    const seen = await until(() => page.eval(`(t => /늦게 들어온 기록/.test(t) ? t : '')(document.getElementById('rn-toast')?.innerText ?? '')`).catch(() => ''), '늦은 기록 알림', 20000).catch(() => '');
+    note(`늦은 기록 · 알림: ${seen || '(없음)'}`);
+    await shot('늦은기록-알림');
+    if (!/늦게 들어온 기록/.test(seen)) problem('늦은 기록: 알림 한 줄이 안 보임');
+    await delay(3000);
+    const g = JSON.parse(await goalsNow());
+    note(`늦은 기록 · 다시 연 뒤 ${JSON.stringify(g)}`);
+    if (g.achieved !== 1) problem(`늦은 기록: 달성 ${g.achieved}번(1번이어야 함)`);
+    await openApp('#/goals', 'goals');
+    await drainSheets('늦은 기록 목표');
+    note(`\n### 늦은 기록 · 목표\n${await textOf(false)}`);
+    await shot('늦은기록-목표');
+    await layoutCheck('늦은 기록 목표');
   });
 
   // ───── 4부: 1년 쓴 사람 ─────

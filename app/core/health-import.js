@@ -11,6 +11,7 @@ import { recordingMethod } from './health.js';
 import { consolidateInto, deletedRunMatcher, mergedIds, transact } from './run-merge.js';
 import { baselineOf, joinDayStart, markPastRuns, startedBeforeJoin } from './past-runs.js';
 import { isWaitingRun } from './run-eligibility.js';
+import { gate as ageGate } from './friends.js';
 
 const isQuotaError = e => e?.name === 'QuotaExceededError' || e?.code === 22 || e?.code === 1014 || /quota/i.test(String(e?.message ?? ''));
 const ACTIVITY = { running: 'run', trackAndField: 'run', runningTreadmill: 'treadmill' };
@@ -200,3 +201,21 @@ export async function importHealthRuns(ctx, { weeks, env, apply = true, now = Da
     return { error: String(error?.message ?? error) };
   }
 }
+
+/**
+ * 앱을 열 때·앞으로 가져올 때 새 기록을 조용히 읽어 온다(2026-12-14, 늦게 가져온 기록도 그 주 목표에 세기).
+ * 허락 창은 띄우지 않는다: 처음 설정을 마쳤고, 나이 확인을 지났고, 헬스 커넥트 필수 허락(달린 기록)이 이미 있을 때만 읽는다.
+ * 성장 반영은 하지 않는다(apply: false). 들어온 기록은 홈의 "성장에 반영하기"에서 이용자가 반영한다. 주간 목표는 반영 전 기록으로도 센다.
+ * 아이폰(HealthKit)은 읽기 허락 여부를 앱에 알려 주지 않아(health.status의 required: null) 여기서는 읽지 않는다. 화면의 가져오기 단추는 그대로.
+ * → importHealthRuns의 결과, 읽지 않았으면 null
+ */
+export async function catchUpHealthRuns(ctx, { env, now = Date.now(), weeks = CATCH_UP_WEEKS } = {}) {
+  if (!ctx?.store?.get('app')?.onboarded || ageGate(ctx.store.get('profile')) === 'under') return null;
+  const avail = await health.health.available(env);
+  if (!avail?.available) return null;
+  const status = await health.health.status(env);
+  if (status?.required !== true) return null;
+  return importHealthRuns(ctx, { weeks, env, apply: false, now });
+}
+/** 조용히 읽는 범위(주): 늦은 기록을 받아 주는 기간(core/goals.js LATE_DAYS 28일 + 그 주 7일)을 덮는다 */
+export const CATCH_UP_WEEKS = 5;

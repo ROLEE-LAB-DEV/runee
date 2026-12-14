@@ -240,14 +240,18 @@ export function mount(container, ctx) {
     } catch (error) {
       console.warn('[runee] 승급 확인 오류', error);
     }
+    const firstEntry = !(store.get('battles') ?? []).length && !(store.get('contestLog') ?? []).length;
     const content = el('div', { className: 'rg-screen rg-entry', 'data-theme': 'night' },
       el('header', { className: 'rg-entry-cover' },
         el('div', { className: 'rg-page-head' }, titleWithMatchInfo(ctx, title('캐릭터 대결', 1), official), badge(modeLabel())),
         title(course.name), rival ? el('p', { className: 'rn-sub' }, copy.rival(runnerName(rival.name), rival.gapSec)) : null,
         trend.length ? hint(copy.rivalTrend(trend)) : null),
-      promotion ? el('p', { className: 'rn-card rn-card--tinted rn-card--tight rg-promotion', role: 'status' },
-        promotion.leagueUp ? '새 리그로 승급했어요. ' : '승급했어요. ',
-        promotion.from ? leagueLabel(promotion.from) + ' → ' + leagueLabel(promotion.to) : leagueLabel(promotion.league)) : null,
+      // 처음 대결하는 사람(대결 기록이 없음)에게는 본 적 없는 아래 리그에서 "승급했어요"라고 하지 않고 시작 칸만 말한다(2026-12-14 본기지 결정)
+      firstEntry ? el('p', { className: 'rn-card rn-card--tinted rn-card--tight rg-promotion', role: 'status', 'data-first-league': '' },
+        copy.firstLeague(leagueLabel(engine.leagueOf(peakCell))))
+        : promotion ? el('p', { className: 'rn-card rn-card--tinted rn-card--tight rg-promotion', role: 'status' },
+          promotion.leagueUp ? '새 리그로 승급했어요. ' : '승급했어요. ',
+          promotion.from ? leagueLabel(promotion.from) + ' → ' + leagueLabel(promotion.to) : leagueLabel(promotion.league)) : null,
       el('p', { className: 'rn-card rn-card--tinted rn-card--tight rg-rule' },
         el('strong', {}, '달리기로 올린 능력치 + 장착한 장비'), '로 겨뤄요(장비 효과 최대 +' + points(engine.GEAR_CAP.total) + ')'),
       official ? el('p', { className: 'rn-cap rg-week-sweat' }, sweatLine(draft.sweat)) : null,

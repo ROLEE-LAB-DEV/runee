@@ -52,6 +52,8 @@ import { migrate as migrateStore } from './migrate.js';
 import { restoreBackup } from './backup.js';
 import { installErrorLog, logError } from './error-log.js';
 import { consolidateStore } from './run-merge.js';
+import { catchUpHealthRuns } from './health-import.js';
+import { voice } from '../copy/voice.js';
 import { askOnce as askBirthOnce } from './birth-picker.js';
 
 // 앱 안에서 만든 화면(app/screens/*.js). 각 파일은 mount(container, ctx)를 내보낸다.
@@ -617,6 +619,42 @@ export async function start() {
   setTimeout(packNotice, 1500);
   startBodyPacks();
   startEventFeed();
+  startGoalCatchUp();
+}
+
+// ───── 늦게 들어온 기록과 주간 목표 (2026-12-14 사용자 결정, briefs/개발-늦은기록-주간목표.md) ─────
+// 달린 시각이 그 주 안이면 늦게 가져와도 그 주 목표에 센다(core/goals.js settle의 missed, 받아 주는 기간 LATE_DAYS).
+//   · 기록이 들어올 때마다(헬스 커넥트 가져오기·앱 GPS 기록·백업 되살리기 뒤) 주간 목표를 다시 본다.
+//   · 늦게 채운 주가 생기면 한 줄로 알린다(벌처럼 보이는 말은 쓰지 않는다, 원칙 9-1).
+//   · 앱을 열 때·앞으로 가져올 때 헬스 커넥트 허락이 이미 있으면 지난 5주를 조용히 읽어 온다(성장 반영은 홈에서 이용자가 누른다).
+function lateGoalNotice() {
+  try {
+    const weeks = goalsLib.make(store).takeLateNotice();
+    if (!weeks.length) return;
+    const lastWeek = goalsLib.weekKey(new Date(Date.now() - 7 * 86400000));
+    toast(voice('lateGoalToast', weeks.length, goalsLib.GOAL_SWEAT * weeks.length, weeks.length === 1 && weeks[0] === lastWeek));
+  } catch (e) { console.warn('[goals] late', e); }
+}
+function settleGoalsNow() {
+  if (restoringBackup || !store.get('app')?.onboarded) return;
+  try { goalsLib.make(store, walletLib.make(store)).settle(store.get('runs', []) || []); } catch (e) { console.warn('[goals] settle', e); }
+  lateGoalNotice();
+}
+let goalTimer = null;
+let healthCatchUpAt = 0;
+function startGoalCatchUp() {
+  store.subscribe('runs', () => { clearTimeout(goalTimer); goalTimer = setTimeout(settleGoalsNow, 0); });
+  setTimeout(lateGoalNotice, 1200);   // 앱을 열 때 정산(settleOnStart)에서 늦게 채운 주
+  const pull = async () => {
+    if (document.hidden || Date.now() - healthCatchUpAt < 30 * 60000) return;
+    healthCatchUpAt = Date.now();
+    try {
+      const result = await catchUpHealthRuns(ctx);
+      if (result?.added > 0 && document.body.dataset.route === 'home' && !ui.topLayer?.()) render({ quiet: true });
+    } catch (e) { console.warn('[health] catch-up', e); }
+  };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
+  setTimeout(pull, 800);
 }
 
 // ───── 행사·소식 목록 (2026-12-08, design/A16 3-2·4장, core/event-feed.js) ─────

@@ -72,7 +72,7 @@ export const ITEMS = [
   // 달려서 받는 한 벌 옷 둘(2026-11-24 5차, 사용자 결정). 능력치 0, 팔지 않는다(상점 값 없음). 같은 칸(옷)이라 배색 러닝복·재킷과 둘 중 하나만 입는다.
   //   레이스 킷: 4단계에 처음 닿으면 받는다(이미 4단계 이상이면 다음 실행 때, core/milestones.js). 하프집: 첫 주간 목표를 채우면 받는다(정해서 줌, 무작위 아님).
   it('outfit-race', 'outfit', '레이스 킷', 0, {}, null, '7단계에 처음 오르면 받아요', { source: 'milestone', color: '#2a55c4', key: 'race', shape: true, unlock: { stage: 7 } }),
-  // 레이스 킷 기념색(2026-12-14 사용자 결정): 8단계에 처음 오르면 받는다(7단계 레이스 킷 → 8단계 기념색 → 9단계 레이스 기념 패치). 팔지 않는다, 능력치 0.
+  // 레이스 킷 기념색(2026-12-14 사용자 결정): 8단계에 처음 오르면 받는다(7단계 레이스 킷 → 8단계 기념색 → 9단계 레이스 패치). 팔지 않는다, 능력치 0.
   //   그림을 따로 두지 않고 레이스 킷 그림을 금빛으로 칠한다(tint.js OUTFIT_PALETTES['race-gold']). 옷 카드에서는 레이스 킷 카드의 두 번째 색으로 보인다(group).
   //   이미 8단계 이상인 이용자는 다음 실행 때 받는다(core/app.js settleOnStart → milestones.grant).
   it('tint-race-gold', 'outfit', '금빛 레이스 킷', 0, {}, null, '8단계에 처음 오르면 받아요', { source: 'milestone', color: '#d4a62a', key: 'race-gold', group: 'race', shape: true, iconBase: 'outfit-race', unlock: { stage: 8 } }),
@@ -93,11 +93,11 @@ export const ITEMS = [
   it('socks-sage', 'skinSocks', '세이지 양말', 0, {}, null, '땀방울 100', { source: 'shop', color: '#7d9870', sweat: 100, lookSlot: 'socks' }),
   // 가슴 패치 7종(2026-11-24 밤샘 그림, 겉모습·능력치 0). 번호표와 가슴의 같은 자리에 하나만 단다(appearance.patch / bib). slot 'patch'.
   //   완주 패치 3: 한 번에 5km·10km·하프 이상 달린 기록이 있으면 받는다(B3 4-2 기록 기념과 같은 규칙, core/milestones.js). 달리기로만 얻고 팔지 않는다.
-  //   크루 패치 3: 땀방울 상점(소품 값 150). 레이스 기념 패치: 5단계 첫 달성 때 영구로 받는다(research/52 4장, 팔지 않는다).
+  //   크루 패치 3: 땀방울 상점(소품 값 150). 레이스 패치(옛 이름 레이스 기념 패치, 2026-12-14 줄임. id 그대로): 5단계 첫 달성 때 영구로 받는다(research/52 4장, 팔지 않는다).
   it('patch-finish-5k', 'patch', '5km 완주 패치', 0, {}, null, '한 번에 5km 이상 달림', { source: 'milestone', patch: true, unlock: { longestM: 5000 } }),
   it('patch-finish-10k', 'patch', '10km 완주 패치', 0, {}, null, '한 번에 10km 이상 달림', { source: 'milestone', patch: true, unlock: { longestM: 10000 } }),
   it('patch-finish-half', 'patch', '하프 완주 패치', 0, {}, null, '한 번에 21.1km 이상 달림', { source: 'milestone', patch: true, unlock: { longestM: 21097 } }),
-  it('patch-race-day', 'patch', '레이스 기념 패치', 0, {}, null, '9단계에 처음 오르면 받아요', { source: 'milestone', patch: true, unlock: { stage: 9 } }),
+  it('patch-race-day', 'patch', '레이스 패치', 0, {}, null, '9단계에 처음 오르면 받아요', { source: 'milestone', patch: true, unlock: { stage: 9 } }),
   it('patch-crew-wave', 'patch', '물결 크루 패치', 0, {}, null, '땀방울 150', { source: 'shop', patch: true, sweat: 150 }),
   it('patch-crew-mountain', 'patch', '산길 크루 패치', 0, {}, null, '땀방울 150', { source: 'shop', patch: true, sweat: 150 }),
   it('patch-crew-bolt', 'patch', '러닝화 크루 패치', 0, {}, null, '땀방울 150', { source: 'shop', patch: true, sweat: 150 }),

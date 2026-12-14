@@ -1,7 +1,9 @@
 // 주간 목표(B2 4-1). 이용자가 직접 고르고, 어떤 목표를 골라도 보상이 같다. 못 채운 주는 아무 표시도 하지 않는다.
 // store 'goals': { target:{type:'days'|'minutes', n}, startedWeek:'YYYY-MM-DD'(월요일), settled:[주 시작일...],
 //                  achieved: 달성 횟수(누적, 연속 아님), pending:[{no, grade}] 아직 안 쓴 고르기, picks:[{no, grade, itemId, slot, at}],
-//                  swapWeek: 마지막으로 종류를 바꾼 주 }
+//                  swapWeek: 마지막으로 종류를 바꾼 주,
+//                  missed:[{week, type, n}] 못 채우고 정산한 주와 그때의 목표(늦게 들어온 기록으로 다시 볼 주, LATE_DAYS 안),
+//                  lateNotice:[주 시작일...] 늦게 채웠는데 아직 알리지 않은 주 }
 import { isRecordedRun } from './run-eligibility.js';
 import { kstDay, kstMonday, recordDay } from './kst.js';
 import { goalLadder } from './features.js';
@@ -52,6 +54,13 @@ export const weekKey = date => kstMonday(kstDay(date));
 const midnight = key => new Date(key + 'T00:00:00+09:00');
 const labelDate = key => new Date(key + 'T00:00:00Z');
 export const mondayOf = date => midnight(weekKey(date));
+/**
+ * 늦게 들어온 기록을 그 주 목표에 받아 주는 기간(2026-12-14): 그 주가 끝나고(다음 주 월요일 0시) 28일까지.
+ * 헬스 커넥트가 따로 허락 없이 읽어 주는 범위(30일)와 거의 같고, 앱을 한 달 넘게 안 연 사람에게 지난 달 보상이 한꺼번에 쏟아지지 않게 한다.
+ * 주간 목표 달성 횟수와 주간 완주 선물(core/gift-grant.js goalWeeks)이 같은 기간을 쓴다.
+ */
+export const LATE_DAYS = 28;
+export const lateOpen = (key, now = new Date()) => now.getTime() < midnight(key).getTime() + (7 + LATE_DAYS) * DAY;
 
 /** 그 주(월~일)의 실제 달린 날 수(하루 10분 이상, 직접 입력 제외)와 달린 분 합계 */
 export function weekStats(runs, weekStart, settings) {
@@ -186,25 +195,54 @@ export function make(store, wallet, { onLadderGear } = {}) {
       const done = Boolean(g?.completedBeforeDelete?.includes(wk)) || met(g?.target, st);
       return { goals: g, weekStart: wk, ...st, target: g?.target || null, nextTarget: g?.nextTarget || null, changeNow: !g?.target || g.startedWeek === wk, met: done };
     },
-    /** 끝난 주(다음 주 월요일 23:59가 지난 주)를 한 번씩 정산한다. 새로 달성한 횟수를 돌려준다 */
+    /**
+     * 끝난 주(다음 주 월요일 23:59가 지난 주)를 한 번씩 정산한다. 새로 달성한 횟수를 돌려준다(늦게 채운 주 포함).
+     * 못 채운 주는 그 주의 목표와 함께 missed에 적어 두고, 그 주가 끝나고 LATE_DAYS 안에 그 주 기록이 늦게 들어와 채우면
+     * 그때 달성으로 센다(2026-12-14 사용자 결정 "달린 시각이 그 주 안이면 늦게 가져와도 센다"). 늦게 센 주는 lateNotice에 모아
+     * 화면이 한 번 알린다. 한 번 센 주는 missed에서 빠지므로 두 번 세지 않는다. 이미 준 것은 거두지 않는다.
+     */
     settle(runs, now = new Date()) {
       const g = read(); if (!g?.target) return 0;
       const settings = store.get('settings');
       let gained = 0; const cutoff = now.getTime();
+      const count = () => {
+        g.achieved += 1; gained += 1; wallet?.earnBattle(GOAL_SWEAT);
+        const grade = gradeForAchievement(g.achieved); if (grade) g.pending.push({ no: g.achieved, grade });
+      };
+      // 옛 저장(missed가 없음): 받아 주는 기간 안의 정산된 주 가운데 지금 기록으로도 못 채운 주만 적어 둔다(이미 채운 주는 센 것으로 본다)
+      if (!Array.isArray(g.missed)) {
+        g.missed = (g.settled || []).filter(key => lateOpen(key, now) && !g.completedBeforeDelete?.includes(key)
+          && !met(g.target, weekStats(runs, key, settings))).map(key => ({ week: key, type: g.target.type, n: g.target.n }));
+      }
+      // 1) 전에 못 채운 주를 다시 본다(정산 차례보다 먼저: 달성 번호가 주 차례에 가깝게)
+      const still = [];
+      for (const miss of g.missed) {
+        if (!miss?.week || !lateOpen(miss.week, now)) continue;   // 받아 주는 기간이 지나면 지운다
+        if (g.completedBeforeDelete?.includes(miss.week) || met(miss, weekStats(runs, miss.week, settings))) {
+          count();
+          g.lateNotice = [...(g.lateNotice || []), miss.week].slice(-10);
+        } else still.push(miss);
+      }
+      g.missed = still;
+      // 2) 새로 끝난 주를 정산한다
       for (let w = labelDate(g.startedWeek); Number.isFinite(w.getTime()); w = new Date(w.getTime() + 7 * DAY)) {
         const key = ymd(w); const deadline = midnight(key).getTime() + 8 * DAY - 60000; // 다음 주 월요일 23:59
         if (deadline > cutoff) break;
         if (g.settled.includes(key)) continue;
         if (g.nextTarget && key >= g.nextTarget.from) promote(g, midnight(key));
         g.settled.push(key);
-        if (g.completedBeforeDelete?.includes(key) || met(g.target, weekStats(runs, key, settings))) {
-          g.achieved += 1; gained += 1; wallet?.earnBattle(GOAL_SWEAT);
-          const grade = gradeForAchievement(g.achieved); if (grade) g.pending.push({ no: g.achieved, grade });
-        }
+        if (g.completedBeforeDelete?.includes(key) || met(g.target, weekStats(runs, key, settings))) count();
+        else if (lateOpen(key, now)) g.missed.push({ week: key, type: g.target.type, n: g.target.n });
       }
       ensureLadder(g);
-      if (gained || true) write(g);
+      write(g);
       return gained;
+    },
+    /** 늦게 채운 주(아직 알리지 않은 것)를 꺼내고 지운다. 없으면 [] */
+    takeLateNotice() {
+      const g = read(); const weeks = g?.lateNotice || [];
+      if (weeks.length) { delete g.lateNotice; write(g); }
+      return weeks;
     },
     /** 이번 고르기에서 고를 수 있는 아이템: 그 등급이 아직 아닌 칸의 같은 등급 아이템 */
     options(entry, items) {

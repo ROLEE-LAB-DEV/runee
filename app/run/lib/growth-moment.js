@@ -151,8 +151,8 @@ export function showGrowthMoment({ ctx, result, summary, runId, runIds, distance
   const title = batch && !stage ? GROWTH.batchTitle(batch.count) : moment.title;
   // 한 줄 소식(이번 주 목표·행사·수집·친해짐·기록 기념·쉬고 돌아온 몫·선물 다 받은 주)
   const goalLine = baselineOnly ? null : goalMetLine(ctx, runIds ?? [runId]);
-  // 단계로 받은 것(7 레이스 킷 · 8 금빛 레이스 킷 GROWTH.raceGold · 9 레이스 기념 패치)은 단계 차례로 한 줄씩. 나머지 기록 기념은 이름을 모아 한 줄
-  // 7·9단계에 처음 올라 받은 것(레이스 킷·레이스 기념 패치)은 "7단계 기념으로 …" 한 줄씩(2026-12-14). 나머지만 "기록 기념으로 …"
+  // 단계로 받은 것(7 레이스 킷 · 8 금빛 레이스 킷 GROWTH.raceGold · 9 레이스 패치)은 단계 차례로 한 줄씩. 나머지 기록 기념은 이름을 모아 한 줄
+  // 7·9단계에 처음 올라 받은 것(레이스 킷·레이스 패치)은 "7단계 기념으로 …" 한 줄씩(2026-12-14). 나머지만 "기록 기념으로 …"
   const stageItems = (result.newItems ?? []).map(id => ctx.catalog?.itemById?.(id)).filter(item => item?.unlock?.stage).sort((a, b) => a.unlock.stage - b.unlock.stage);   // 7 → 8(금빛 레이스 킷, raceGold 줄) → 9 차례로
   const otherItems = (result.newItems ?? []).filter(id => !stageItems.some(item => item.id === id));
   const itemNames = otherItems.map(id => ctx.catalog?.itemById?.(id)?.name).filter(Boolean);

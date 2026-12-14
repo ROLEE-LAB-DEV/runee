@@ -14,7 +14,7 @@ test('7·9단계로 받은 것은 8단계 금빛 레이스 킷 줄과 같은 말
   assert.equal(kit.unlock.stage, 7);
   assert.equal(patch.unlock.stage, 9);
   assert.equal(GROWTH.stageItem(7, kit.name, GROWTH.stageItemWear.outfit), '7단계 기념으로 레이스 킷을 받았어요. 옷장에서 갈아입을 수 있어요.');
-  assert.equal(GROWTH.stageItem(9, patch.name, GROWTH.stageItemWear.patch), '9단계 기념으로 레이스 기념 패치를 받았어요. 옷장에서 달 수 있어요.');
+  assert.equal(GROWTH.stageItem(9, patch.name, GROWTH.stageItemWear.patch), '9단계 기념으로 레이스 패치를 받았어요. 옷장에서 달 수 있어요.');
   assert.equal(GROWTH.raceGold, '8단계 기념으로 금빛 레이스 킷을 받았어요. 옷장에서 갈아입을 수 있어요.');
   const src = readFileSync(new URL('../../run/lib/growth-moment.js', import.meta.url), 'utf8');
   assert.match(src, /sort\(\(a, b\) => a\.unlock\.stage - b\.unlock\.stage\)/, '7 → 8 → 9 차례로');

@@ -11,7 +11,7 @@ import * as gifts from './gifts.js';
 import { recordDay } from './kst.js';
 import * as walletLib from './wallet.js';
 import { ITEMS, GIFT_LOOKS, giftGearTemplate } from './catalog.js';
-import { weekStats, met } from './goals.js';
+import { weekStats, met, lateOpen } from './goals.js';
 import { VARIANT, QUALITY } from './gift-copy.js';
 import { carryShoeKm } from './shoe-km.js';
 
@@ -107,7 +107,11 @@ export function goalWeeks(goals, runs, { fromKey, now = new Date() }) {
   const out = [];
   const today = gifts.dayKey(now);
   for (let wk = goals.startedWeek > mondayKey(fromKey) ? goals.startedWeek : mondayKey(fromKey); wk <= today; wk = addDays(wk, 7)) {
-    const target = goals.nextTarget && wk >= goals.nextTarget.from ? goals.nextTarget : goals.target;
+    // 끝나고 LATE_DAYS가 지난 주는 늦게 들어온 기록으로 새로 주지 않는다(주간 목표 달성 횟수와 같은 기간, 2026-12-14)
+    if (!lateOpen(wk, now)) continue;
+    // 못 채우고 정산한 주는 그때의 목표로 본다(그 뒤에 바꾼 목표로 다시 재지 않게)
+    const missed = goals.missed?.find(entry => entry.week === wk);
+    const target = missed ?? (goals.nextTarget && wk >= goals.nextTarget.from ? goals.nextTarget : goals.target);
     if (met(target, weekStats(runs, wk))) out.push(wk);
   }
   return out;
