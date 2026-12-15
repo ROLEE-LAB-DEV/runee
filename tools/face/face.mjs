@@ -8,7 +8,8 @@
 //   node tools/face/face.mjs pull                       그림이 아직 없는 사진을 work/<id>/photo.jpg 로 내려받기(+ order.json: 인물·체형)
 //   (그림 그리기: 그림 방 도구. work/<id>/out/ 에 whole/<인물>-L<n>-<자세>[...].webp 와 -mask.webp 를 둔다)
 //   node tools/face/face.mjs pack <id> [--face-id <이름>] work/<id>/out 을 묶어 work/<id>/<그림 id>.face 만들기
-//   node tools/face/face.mjs push <id> [파일.face]      그림 묶음 올리기(이용자 앱이 다음에 열 때 선물함에 뜬다)
+//   node tools/face/face.mjs push <id> [파일.face] [--force]  그림 묶음 검사 뒤 올리기(이용자 앱이 다음에 열 때 선물함에 뜬다).
+//                                                       잘렸거나 그 사람이 고른 몸과 다른 묶음은 막는다(--force: 몸이 달라도 올림)
 //   node tools/face/face.mjs drop <id>                  문지기의 사진 지우기 + 이 PC의 work/<id>/photo.jpg 지우기
 //   node tools/face/face.mjs clean <id>                 이 PC의 work/<id> 폴더 통째로 지우기(묶음을 올린 뒤)
 import { mkdir, readFile, writeFile, readdir, rm, stat } from 'node:fs/promises';
@@ -77,11 +78,30 @@ export async function pack(id, { faceId, people, work = WORK } = {}) {
   return { file, faceId: fid, v, bytes: bytes.length, count: files.length };
 }
 
-export async function push(id, file, env) {
+/**
+ * 올리기 전에 묶음을 검사한다(2026-12-16 끝까지 시험: 잘린 파일·남의 묶음이 그대로 올라가던 것을 막음).
+ *   people = 앱 인물 목록. 꼴·그림마다의 SHA-256을 맞추고, 주문서(order.json)가 있으면 인물이 같은지 본다(force면 건너뜀).
+ */
+export async function checkPack(bytes, { people, order, force = false } = {}) {
+  if (!people) throw new Error('검사할 인물 목록(people)이 없어요.');
+  const r = readFacePack(bytes, people);
+  if (!r.ok) throw new Error('묶음 검사에 걸렸어요: ' + r.reason);
+  for (const f of r.files) if (await sha(bytes.subarray(f.start, f.start + f.b)) !== f.h) throw new Error(`묶음 검사에 걸렸어요: broken (${f.n})`);
+  if (order && !force && (order.person !== r.meta.person || (order.bodyType && order.bodyType !== r.meta.bodyType))) {
+    throw new Error(`이 사람이 고른 몸(${order.person}/${order.bodyType})과 묶음의 몸(${r.meta.person}/${r.meta.bodyType})이 달라요. 맞는 묶음인지 보고, 일부러 올리려면 --force`);
+  }
+  return r;
+}
+
+export async function push(id, file, env, { people, force = false } = {}) {
   checkId(id);
-  const path = file ?? (await readdir(join(WORK, id))).filter(n => n.endsWith('.face')).map(n => join(WORK, id, n))[0];
+  const path = file ?? (await readdir(join(WORK, id)).catch(() => [])).filter(n => n.endsWith('.face')).map(n => join(WORK, id, n))[0];
   if (!path) throw new Error('올릴 .face 파일이 없어요. 먼저 pack 을 해 주세요.');
   const bytes = new Uint8Array(await readFile(path));
+  // 주문서: pull 한 폴더의 order.json, 없으면(clean 한 뒤 다시 올림 등) 문지기 사진 목록의 인물·체형
+  let order = await readFile(join(WORK, id, 'order.json'), 'utf8').then(JSON.parse, () => null);
+  if (!order) { const p = (await list(env)).find(x => x.id === id); order = p?.person ? { person: p.person, bodyType: p.body } : null; }
+  await checkPack(bytes, { people: people ?? (await import('../../app/character/whole-data.js')).PEOPLE, order, force });
   const v = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
   return (await api(`/v1/admin/result/${id}`, { method: 'PUT', body: bytes, headers: { 'Content-Type': 'application/octet-stream', 'X-Runee-Version': v } }, env)).json();
 }
@@ -101,7 +121,7 @@ if (process.argv[1]?.replace(/\\/g, '/').endsWith('tools/face/face.mjs')) {
     if (cmd === 'list') for (const p of await list()) console.log(`${p.id.slice(0, 12)}…  ${p.at}  ${p.person}/${p.body}  ${(p.bytes / 1024).toFixed(0)}KB  ${p.result ? '그림 있음' : '기다림'}  ${p.id}`);
     else if (cmd === 'pull') { const t = await pull(); console.log(`내려받음 ${t.length}장 → ${WORK}`); }
     else if (cmd === 'pack') { const { PEOPLE } = await import('../../app/character/whole-data.js'); const r = await pack(id, { faceId: flag('--face-id'), people: PEOPLE }); console.log(`묶음 ${r.file} (${r.count}장, ${(r.bytes / 1048576).toFixed(1)}MB)`); }
-    else if (cmd === 'push') console.log(await push(id, rest[0]));
+    else if (cmd === 'push') console.log(await push(id, rest.find(a => !a.startsWith('--')), undefined, { force: rest.includes('--force') }));
     else if (cmd === 'drop') { await drop(id); console.log('사진을 지웠어요.'); }
     else if (cmd === 'clean') { await clean(id); console.log('처리 폴더를 지웠어요.'); }
     else console.log('쓰는 법: list | pull | pack <id> | push <id> [파일] | drop <id> | clean <id>  (자세한 것은 tools/face/README.md)');

@@ -286,6 +286,71 @@ test('지우기를 눌렀는데 연결이 안 되면 폰에서는 지우고, 다
   assert.equal(gate.env.FACES.map.size, 0);
 });
 
+test('연결 없이 지운 뒤 다시 열기 전에 새 사진을 보내면: 옛 코드를 먼저 마저 지우고 새 코드로 보낸다(새 사진이 지워지지 않는다)', async t => {
+  const gate = await startLocalGate({ port: 0 });
+  t.after(() => gate.close());
+  fresh({ profile: { birthDate: '1990-01-01' } });
+  globalThis.RUNEE_FACE_GATE = gate.url;
+  await face.sendPhoto(store, jpeg(), { consent: CONSENT });
+  const oldKey = face.read(store).key;
+  const off = () => Promise.reject(new TypeError('Failed to fetch'));
+  await face.removeFace(store, { fetchImpl: off });
+  assert.equal(face.read(store).pendingDelete, true);
+  assert.equal((await face.sendPhoto(store, jpeg(), { consent: CONSENT, fetchImpl: off })).reason, 'offline', '아직 연결이 없으면 보내지 않는다');
+  const r = await face.sendPhoto(store, jpeg(), { consent: CONSENT });
+  assert.equal(r.ok, true, '옛 사진 때문에 "오늘은 이미"가 뜨지 않는다');
+  const f = face.read(store);
+  assert.notEqual(f.key, oldKey, '새 코드');
+  assert.equal(f.pendingDelete, false);
+  assert.deepEqual([...gate.env.FACES.map.keys()], [`photo/${await keyHash(f.key)}.jpg`], '옛 사진은 지워지고 새 사진만');
+  await face.onOpen(store, { force: true });
+  assert.equal(face.status(store), 'sent', '다시 열어도 새 사진은 그대로');
+  assert.equal(gate.env.FACES.map.size, 1);
+});
+
+test('운영자 올리기 검사(12-16 끝까지 시험): 잘린 묶음·그림 바이트가 바뀐 묶음·고른 몸과 다른 묶음은 막고, --force는 몸만 건너뛴다', async t => {
+  const gate = await startLocalGate({ port: 0 });
+  const work = await mkdtemp(join(tmpdir(), 'runee-face-'));
+  t.after(async () => { await gate.close(); await rm(work, { recursive: true, force: true }); });
+  process.env.RUNEE_FACE_WORK = work;
+  const tool = await import('../../../tools/face/face.mjs?push' + Date.now());
+  const env = { RUNEE_FACE_URL: gate.url, RUNEE_FACE_ADMIN: gate.adminToken };
+  fresh({ profile: { birthDate: '1994-03-03' } });
+  globalThis.RUNEE_FACE_GATE = gate.url;
+  await face.sendPhoto(store, jpeg(), { consent: CONSENT });
+  const [p] = await tool.pull(env);
+  const good = await pack(ME, { faceId: 'fpush01' });
+  const put = async (name, bytes) => { const f = join(work, name); await writeFile(f, bytes); return f; };
+  await assert.rejects(tool.push(p.id, await put('cut.face', good.subarray(0, Math.floor(good.length * 0.7))), env, { people: PEOPLE }), /묶음 검사/);
+  const flipped = good.slice(); flipped[flipped.length - 3] ^= 0xff;
+  await assert.rejects(tool.push(p.id, await put('flip.face', flipped), env, { people: PEOPLE }), /broken/);
+  const other = await pack(OTHER ?? ME, { faceId: 'fpush02' });
+  if (OTHER) {
+    await assert.rejects(tool.push(p.id, await put('other.face', other), env, { people: PEOPLE }), /달라요/);
+    // 처리 폴더를 지운 뒤(clean)에도 문지기 사진 목록의 인물로 견준다
+    await tool.clean(p.id);
+    await assert.rejects(tool.push(p.id, await put('other2.face', other), env, { people: PEOPLE }), /달라요/);
+    assert.equal((await tool.push(p.id, join(work, 'other2.face'), env, { people: PEOPLE, force: true })).ok, true, '--force는 몸이 달라도 올린다');
+  }
+  assert.equal((await tool.push(p.id, await put('good.face', good), env, { people: PEOPLE })).ok, true);
+  assert.equal([...gate.env.FACES.map.keys()].filter(k => k.startsWith('result/')).length, 1);
+});
+
+test('시험 문지기도 사진 7일 자동 삭제를 흉내 낸다(그림은 남긴다)', async t => {
+  const gate = await startLocalGate({ port: 0 });
+  t.after(() => gate.close());
+  fresh({ profile: { birthDate: '1990-01-01' } });
+  globalThis.RUNEE_FACE_GATE = gate.url;
+  await face.sendPhoto(store, jpeg(), { consent: CONSENT });
+  const id = await keyHash(face.read(store).key);
+  const up = await fetch(`${gate.url}/v1/admin/result/${id}`, { method: 'PUT', body: await pack(), headers: { Authorization: `Bearer ${gate.adminToken}`, 'X-Runee-Version': 'v0001' } });
+  assert.equal(up.status, 200);
+  assert.equal(await gate.sweep(), 0, '7일 전에는 지우지 않는다');
+  assert.equal(await gate.sweep(Date.now() + 7 * 86400_000 + 1000), 1, '7일이 지나면 사진을 지운다');
+  assert.deepEqual([...gate.env.FACES.map.keys()], [`result/${id}.face`]);
+  assert.equal((await face.check(store)).state, 'ready', '그림은 그대로 받을 수 있다');
+});
+
 test('화면 글: 겁주는 말·재촉·결제 안내가 없고, 동의에 꼭 들어갈 것이 다 있다', () => {
   const all = JSON.stringify(FACE);
   for (const bad of [/측정|근력|부상/, /벌칙|패널티|실패한/, /결제|구매|유료/, /서둘러|지금 바로|마감/, /축하합니다|획득/]) assert.doesNotMatch(all, bad);

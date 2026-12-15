@@ -223,6 +223,12 @@ export async function sendPhoto(store, bytes, { consent, fetchImpl, now = new Da
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes ?? []);
   if (u8.length < 3 || u8[0] !== 0xff || u8[1] !== 0xd8 || u8[2] !== 0xff) return { ok: false, reason: 'other' };
   if (u8.length > MAX_PHOTO_BYTES) return { ok: false, reason: 'big' };
+  // 연결이 없을 때 지우기를 눌렀다면(pendingDelete) 옛 코드의 사진·그림을 먼저 마저 지운다(2026-12-16 끝까지 시험).
+  //   그러지 않으면 옛 코드로 보내 "오늘은 이미 받았어요"(429)가 뜨거나, 보낸 새 사진을 다음에 열 때 지우기가 함께 지웠다.
+  if (read(store).pendingDelete) {
+    const d = await finishDelete(store, { fetchImpl });
+    if (d.server === 'later') return { ok: false, reason: 'offline' };
+  }
   const ch = store.get('character');
   const person = personOf(ch), bodyType = ch?.bodyType ?? PEOPLE[person]?.bodyType ?? '';
   const key = ensureKey(store);
