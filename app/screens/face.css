@@ -1,0 +1,10 @@
+/* 나를 닮은 러너 화면 (2026-12-16, design/A18). 둥글기는 tokens.css 값을 쓴다 */
+.rn-face__runner { display: flex; justify-content: center; min-height: 120px; }
+.rn-face__list { margin: 0; padding-left: 1.2em; list-style: disc; display: grid; gap: 8px; }
+.rn-face__check { display: flex; gap: 8px; align-items: flex-start; min-height: 44px; }
+.rn-face__check input { width: 22px; height: 22px; flex: none; margin-top: 2px; }
+.rn-face__pair { display: flex; gap: 12px; align-items: flex-end; justify-content: center; }
+.rn-face__photo { width: 120px; height: 160px; object-fit: cover; border-radius: var(--r-md); }
+.rn-face__entry { display: grid; gap: 2px; width: 100%; text-align: left; cursor: pointer; }
+.rn-face__code { font-family: ui-monospace, "Consolas", monospace; font-size: 1.15rem; letter-spacing: 0.04em; word-break: break-all; user-select: all; }
+.rn-face__foot { padding: 0 4px; }

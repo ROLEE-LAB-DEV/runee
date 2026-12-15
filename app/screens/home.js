@@ -1,5 +1,6 @@
 import * as tester from '../core/tester.js';
 import { hasPending as inboxHasPending } from '../core/inbox.js';
+import * as faceLib from '../core/face.js';
 import { INBOX } from '../copy/inbox.js';
 import { TESTER } from '../copy/tester.js';
 import { GROWTH, HOME_GROWTH, LIMITS, LOOK } from '../copy/ko.js';
@@ -472,7 +473,7 @@ export function mount(container, ctx) {
     const settings = button(icon('settings'), () => navigate('settings'), 'icon circle');
     settings.setAttribute('aria-label', '설정');
     // 선물함 단추(A16 1-1): 늘 있다. 받을 것이 있으면 작은 점만(빨강 아님, 숫자·알림 없음)
-    const hasGift = inboxHasPending(store);
+    const hasGift = inboxHasPending(store) || (faceLib.enabled(store) && faceLib.receivable(store));   // 닮은 러너 그림도 선물함에 뜬다(A18)
     const giftBtn = h('button', { type: 'button', class: 'rn-btn rn-btn--icon rn-btn--circle home-gift-btn', 'aria-label': hasGift ? INBOX.buttonNew : INBOX.button,
       'data-gift': hasGift ? 'new' : null, onclick: () => navigate('inbox') }, icon('gift'), h('i', { class: 'home-gift-dot', 'aria-hidden': 'true', hidden: !hasGift }));
     const sweat = store.get('wallet')?.sweat ?? 0;

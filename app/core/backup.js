@@ -5,7 +5,7 @@ export const APP_VERSION = 'v0';
 const FORMAT = 'runee-backup';
 const LIST_KEYS = ['runs', 'deletedRuns', 'inventory', 'battles', 'certs', 'cards', 'history', 'entries', 'contestLog'];
 const OBJECT_KEYS = ['character', 'body', 'profile', 'wallet', 'goals', 'pets', 'settings', 'appearance',
-  'onboardingDraft', 'badges', 'ladder', 'dev', 'scenes', 'skins', 'trialStats', 'tester', 'inbox'];
+  'onboardingDraft', 'badges', 'ladder', 'dev', 'scenes', 'skins', 'trialStats', 'face', 'tester', 'inbox'];   // face: 닮은 러너의 내 그림 코드·받은 판(그림 바이트는 넣지 않는다, 2026-12-16 A18)
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isDate = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
 const isList = value => Array.isArray(value) && value.every(isObject);

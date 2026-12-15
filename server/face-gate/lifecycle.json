@@ -1,0 +1,10 @@
+{
+  "rules": [
+    {
+      "id": "photo-7days",
+      "enabled": true,
+      "conditions": { "prefix": "photo/" },
+      "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 604800 } }
+    }
+  ]
+}

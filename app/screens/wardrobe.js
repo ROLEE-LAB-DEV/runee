@@ -56,6 +56,8 @@ export function mount(container, ctx0) {
   const stageLabel = h('span', { class: 'rn-badge rn-wardrobe__stage-label', hidden: true });
   const stage = h('div', { class: 'rn-stage rn-wardrobe__stage', style: stageBg('home') ? { '--rn-stage-bg': `url('${stageBg('home')}')` } : null, 'data-bg': stageBg('home') ? '1' : null }, h('div', { class: 'rn-stage__floor' }), art, poses, stageLabel);
   const panel = h('div', { class: 'rn-stack-4' });
+  // 나를 닮은 러너 입구(2026-12-16, design/A18). 스위치가 꺼진 판에서는 없다
+  import('./face.js').then(m => { const el = m.faceEntry(ctx0); if (el && page.isConnected) page.insertBefore(el, panel); }).catch(() => {});
   const page = h('div', { class: 'rn-page rn-wardrobe' }, stage, tabs, panel);
   container.replaceChildren(page);
 

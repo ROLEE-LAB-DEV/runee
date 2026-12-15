@@ -21,6 +21,8 @@ import { hasCutId, cutDy, setCutIds } from './run-cuts.js';
 import * as packs from './packs.js';
 import { trimHatHair } from './hat-trim.js';
 import { kitPackId, headPackId } from './pack-files.js';
+import { faceFor, facePose, faceStage, faceSwap, faceHasId } from './face-art.js';   // 닮은 러너(2026-12-16, design/A18 5장)
+export { setFaceArt, faceArt, faceFor, onFaceArt } from './face-art.js';
 export { packs };
 export { runPose, cutAt, setCutIds };
 export { kitReady, COORDI, HEADS };
@@ -62,6 +64,16 @@ function normalize(ch) {
 export function resolve(ch, pose = 'stand', size = 400) {
   ch = normalize(ch);
   if (!POSES.includes(pose)) pose = 'stand';
+  // 닮은 러너(face-art.js): 묶음에 있는 자세·단계·옷으로 맞춘다. 머리색·피부·안경·머리 소품은 그림에 그린 그대로 둔다(칠하지 않는다)
+  const face = faceFor(ch);
+  if (face) {
+    const fpose = facePose(face, pose);
+    const kitN = kitOfOutfit(ch.outfit);
+    const kitStage = kitN ? faceStage(face, ch.stage, fpose, KITS[kitN]?.suffix.slice(1)) : null;
+    const stage = kitStage ?? faceStage(face, ch.stage, fpose) ?? ch.stage;
+    ch = { ...ch, stage, outfit: kitN && kitStage == null ? 'basic' : ch.outfit, head: null, look: { ...ch.look, hairColor: 'black', eyewear: null } };
+    if (CUT_POSE_SET.has(pose)) pose = fpose;
+  }
   const person = personOf(ch);
   const preview = !!ch.artPreview;   // 처음 설정 "다 큰 모습" 예시만(저장하지 않는 임시 자료): 앱 안에 남긴 L9 서기 그림을 쓴다(packs.js bodyArtStage)
   const P = WHOLE_PEOPLE[person], id = wholeId(person, ch.stage, pose, preview);
@@ -92,9 +104,18 @@ export function resolve(ch, pose = 'stand', size = 400) {
   // 가슴 패치(ch.patch = 카탈로그 patch-* id)는 번호표와 같은 자리라 하나만 그린다(패치가 먼저). 번호표 자리가 없는 그림이면 달지 않는다.
   const patch = ch.patch && /^patch-[a-z0-9-]+$/.test(ch.patch) && bibOf(rid) ? ch.patch : null;
   const bib = !patch && ch.bib && bibOf(rid) ? String(ch.bib).slice(0, 5) : null;
-  return { whole: true, person, id: rid, baseId: id, jacket, kit, patch, missing, soleHex, socksHex, head, src: wholeSrc(person, ch.stage, pose, false, kit, preview), srcSmall: wholeSrc(person, ch.stage, pose, true, kit, preview), baseSrc: wholeSrc(person, ch.stage, pose, false, false, preview), baseSrcSmall: wholeSrc(person, ch.stage, pose, true, false, preview), pose, character: ch,
+  const r = { whole: true, person, id: rid, baseId: id, jacket, kit, patch, missing, soleHex, socksHex, head, src: wholeSrc(person, ch.stage, pose, false, kit, preview), srcSmall: wholeSrc(person, ch.stage, pose, true, kit, preview), baseSrc: wholeSrc(person, ch.stage, pose, false, false, preview), baseSrcSmall: wholeSrc(person, ch.stage, pose, true, false, preview), pose, character: ch,
     hairColor, skin, baseSkin: P.skin, glasses, lens: null, outfit, shoeHex, bib, exactLook: (ch.look.eyewear !== 'glasses' || glasses) };
+  if (face) {
+    r.face = face;
+    r.skin = r.baseSkin; r.glasses = false;
+    for (const k of ['src', 'srcSmall', 'baseSrc', 'baseSrcSmall']) r[k] = faceSwap(face, r[k]) ?? r[k];
+  }
+  return r;
 }
+const CUT_POSE_SET = new Set(['run1b', 'run-mid', 'run2', 'run-mid2']);
+// 닮은 러너의 겹 그림(칠할 자리·옷 자리·안경): 묶음에 있으면 묶음 것, 없으면 기본 인물 것(몸은 같다)
+const fx = (r, url) => (r.face ? faceSwap(r.face, url) ?? url : url);
 
 const cache = new Map();
 function loadImg(src) {
@@ -142,14 +163,14 @@ function wholeLook(r, small) {
   const key = [src, r.hairColor, r.skin, r.glasses ? 'g' : '', r.jacket ? 'j:' + r.outfit : r.outfit, r.shoeHex || '', r.soleHex || '', r.socksHex || '', r.head || '', r.bib || '', r.patch || ''].join('|');
   if (!lookCache.has(key)) {
     const job = (async () => {
-      const [im, mask, gl] = await Promise.all([loadImg(src), loadImg(maskSrc(r.id)), r.glasses ? loadImg(glassesSrc(r.id)) : null]);
+      const [im, mask, gl] = await Promise.all([loadImg(src), loadImg(fx(r, maskSrc(r.id))), r.glasses ? loadImg(fx(r, glassesSrc(r.id))) : null]);
       const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
       const g = c.getContext('2d', { willReadFrequently: true });
       g.drawImage(im, 0, 0);
       if (gl) { const [x, y, w, h] = glassesBox(r.id), s = c.height / 1080; g.drawImage(gl, x * s, y * s, w * s, h * s); }
       tintCanvas(c, mask, { hair: r.hairColor, skin: r.skin, base: r.baseSkin, stats: statsOf(r.id) || undefined });
       if (dressed && clothStatsOf(r.id)) {
-        const [cloth, zone, bibImg, patchImg] = await Promise.all([loadImg(clothSrc(r.id)), loadImg(zoneSrc(r.id)),
+        const [cloth, zone, bibImg, patchImg] = await Promise.all([loadImg(fx(r, clothSrc(r.id))), loadImg(fx(r, zoneSrc(r.id))),
           r.bib || r.patch ? loadImg(bibSrc(r.pose)) : null, r.patch ? loadImg(patchSrc(r.patch, r.pose)).catch(() => null) : null]);
         tintCloth(c, cloth, zone, { palette: OUTFIT_PALETTES[r.outfit], shoe: r.shoeHex ? hexToLab(r.shoeHex) : null,
           sole: r.soleHex ? hexToLab(r.soleHex) : null, socks: r.socksHex ? hexToLab(r.socksHex) : null, mask, stats: clothStatsOf(r.id) });
@@ -284,6 +305,7 @@ export async function runFrames(ch, o = {}) {
 // 이 캐릭터의 전신 그림 주소 (달리기 결과·성장 화면처럼 <img>로 바로 쓰는 곳용). 색 칠하기(머리색·옷 배색)는 안 된 그린 그대로의 그림.
 export function figureSrc(ch, pose = 'stand', small = false) {
   const n = normalize(ch);
+  if (faceFor(n)) { const r = resolve(n, pose); return small ? r.srcSmall : r.src; }   // 닮은 러너: 묶음의 그림
   const person = personOf(n);
   const kit = kitOfOutfit(n.outfit);
   return wholeSrc(person, n.stage, pose, small, kit && hasKit(kit, wholeId(person, n.stage, pose)) && packs.kitReadyFor(person, kit) ? kit : false);
@@ -315,6 +337,7 @@ export function runCutsOf(ch) {
   if (r.kit) return none;
   const ok = id => {
     if (!hasCutId(id)) return false;
+    if (r.face && !faceHasId(r.face, id)) return false;   // 닮은 러너: 묶음에 그 컷이 있을 때만
     if (r.glasses && !glassesBox(id)) return false;
     if (r.head && !cutHeadOf(id)) return false;
     if ((r.bib || r.patch) && !bibOf(id)) return false;

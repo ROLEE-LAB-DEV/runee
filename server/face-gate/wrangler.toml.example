@@ -1,0 +1,32 @@
+# runee 닮은 러너 문지기 — wrangler 설정 견본 (2026-12-16). 아직 올리지 않았다.
+# 쓰는 법: 이 파일을 wrangler.toml 로 복사한 뒤, 대표 허락을 받고 README.md 순서대로 올린다.
+# 비밀값(ADMIN_TOKEN)은 이 파일에 적지 않는다: npx wrangler secret put ADMIN_TOKEN
+name = "runee-face-gate"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false            # 쓰는 주소는 아래 routes 하나뿐(*.workers.dev 주소를 켜지 않는다)
+
+# routes = [{ pattern = "face.<도메인>", custom_domain = true }]
+
+[[r2_buckets]]
+binding = "FACES"
+bucket_name = "runee-faces"    # 비공개 칸. 공개 주소(r2.dev·사용자 도메인)를 켜지 않는다
+
+[vars]
+# 앱이 부르는 출처: 안드로이드 감싸기(https://localhost), 이 PC 개발 화면. 쉼표로 나눈다
+ALLOWED_ORIGINS = "https://localhost,http://localhost:8803"
+
+# 하루 한 번 7일 지난 사진 지우기(R2 수명 규칙이 놓친 것까지)
+[triggers]
+crons = ["17 18 * * *"]        # UTC 18:17 = 한국 새벽 3:17
+
+# 요청 횟수 제한(Workers Rate Limiting). namespace_id는 계정 안에서 겹치지 않는 숫자
+[[ratelimits]]
+name = "API_LIMIT"
+namespace_id = "1001"
+simple = { limit = 60, period = 60 }     # 한 주소에서 1분에 60번
+
+[[ratelimits]]
+name = "PHOTO_LIMIT"
+namespace_id = "1002"
+simple = { limit = 3, period = 60 }      # 한 주소에서 사진 1분에 3장(같은 코드는 따로 20시간에 한 장)

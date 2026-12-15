@@ -23,6 +23,7 @@ import * as tester from './tester.js';
 import * as events from './events.js';
 import * as eventFeed from './event-feed.js';
 import * as inboxLib from './inbox.js';
+import * as faceLib from './face.js';   // 나를 닮은 러너(2026-12-16, design/A18)
 import * as contestLog from './contest-log.js';
 import * as appearance from './appearance.js';
 import * as petLib from './pet.js';
@@ -61,6 +62,7 @@ const SCREENS = {
   onboarding: 'onboarding', home: 'home', growth: 'growth', wardrobe: 'wardrobe', shop: 'shop',
   contests: 'contests', event: 'contests', friends: 'friends', records: 'records', settings: 'settings', goals: 'goals',
   inbox: 'inbox',   // 선물함(2026-12-08, design/A16)
+  face: 'face',     // 나를 닮은 러너(2026-12-16, design/A18). 스위치가 꺼져 있으면 화면이 홈으로 돌린다
 };
 // 다른 방이 만드는 화면. 파일이 없으면 "준비 중" 화면을 보여 준다.
 const SLOTS = { run: '오늘의 훈련', share: '인증', battle: '캐릭터 대결' };
@@ -68,7 +70,7 @@ const SLOTS = { run: '오늘의 훈련', share: '인증', battle: '캐릭터 대
 // 아래 탭(5칸). routes에 든 화면에 있으면 그 탭이 켜진다.
 export const TABS = [
   { id: 'home', label: '홈', to: 'home', routes: ['home', 'inbox'], icon: 'home' },
-  { id: 'character', label: '캐릭터', to: 'growth', routes: ['growth', 'wardrobe', 'goals', 'shop'], icon: 'user' },
+  { id: 'character', label: '캐릭터', to: 'growth', routes: ['growth', 'wardrobe', 'goals', 'shop', 'face'], icon: 'user' },
   { id: 'run', label: '달리기', to: 'run', routes: ['run', 'share'], icon: 'run', center: true },
   { id: 'contests', label: '대회', to: 'contests', routes: ['contests', 'event', 'battle', 'friends'], icon: 'trophy' },
   { id: 'records', label: '내 기록', to: 'records', routes: ['records'], icon: 'records' },
@@ -113,7 +115,7 @@ function migrateJacketGift() {
 }
 
 function ensureInitialState() {
-  try { features.applyUrlFlags(store); features.applyFriendsFlag(store); features.applyLadderFlag(store); } catch (e) { console.warn('[features]', e); }   // ?phase=2 로 2차 펫 스위치(개발 확인용)
+  try { features.applyUrlFlags(store); features.applyFriendsFlag(store); features.applyLadderFlag(store); faceLib.applyUrlFlag(store); } catch (e) { console.warn('[features]', e); }   // ?phase=2 로 2차 펫 스위치(개발 확인용)
   migrateIds();
   try { migrateJacketGift(); } catch (e) { console.warn('[migrate]', e); }
   try { appearance.migrate(store); petLib.persist(store); } catch (e) { console.warn('[migrate]', e); }
@@ -238,6 +240,7 @@ function buildCtx(route, params) {
         restoringBackup = false;
       }
       setTimeout(packNotice, 600);   // 다른 폰의 백업이면 입은 옷 그림이 이 폰에 없을 수 있다
+      startFace({ force: true });   // 닮은 러너: 백업에는 그림이 없으니 코드로 다시 묻는다
     },
     reload: () => render(),
   };
@@ -620,6 +623,7 @@ export async function start() {
   setTimeout(packNotice, 1500);
   startBodyPacks();
   startEventFeed();
+  startFace();
   startGoalCatchUp();
 }
 
@@ -697,6 +701,18 @@ async function showNoticeOnce(now = new Date()) {
  * 받는 동안·못 받았을 때 그림은 가진 가장 가까운 아래 단계(L3)로 보인다(character/packs.js bodyArtStage). 몸 꾸러미를 안 쓰는 판(L4~L9가 앱 안)에서는 아무것도 안 한다.
  */
 let bodyShown = null;
+/** 닮은 러너(core/face.js): 넣어 둔 그림을 그리기 모듈에 건네고, 문지기가 있으면 "내 그림 나왔나" 묻는다. 꺼진 판에서는 아무것도 하지 않는다 */
+function startFace({ force = false } = {}) {
+  if (!faceLib.enabled(store)) return;
+  const before = faceLib.status(store);
+  const redraw = () => { if (['home', 'inbox', 'wardrobe', 'growth'].includes(document.body.dataset.route)) render(); };   // 닮은 러너 화면은 고르는 중일 수 있어 다시 그리지 않는다
+  faceLib.init(store)
+    .then(() => { if (faceLib.status(store) === 'wearing') redraw(); })   // 첫 화면은 그림을 건네기 전에 그려졌다
+    .then(() => faceLib.onOpen(store, { force }))
+    .then(() => { if (faceLib.status(store) !== before) redraw(); })
+    .catch(e => console.warn('[face]', e));
+}
+
 function startBodyPacks() {
   const P = shared?.character?.packs;
   if (!P?.bodyPacked?.() || !P.ensureBody) return;

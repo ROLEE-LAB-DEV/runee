@@ -36,3 +36,7 @@ mobile/android/app/src/main/assets/adi-registration.properties
 
 # 게시용 처리방침·약관(이메일·사업장 주소·사업자번호가 들어감, 저장소에 올리지 않음)
 법무/게시본/
+
+# 닮은 러너 운영자 처리 폴더(이용자 사진·그림, 개인정보, 2026-12-16)
+tools/face/work/*
+!tools/face/work/.gitignore

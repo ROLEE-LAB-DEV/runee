@@ -28,6 +28,7 @@ import { mapDownloadsOn, setMapPolicy, shownMapPolicy } from '../run/lib/map-con
 import { sharedRegionMaps } from '../run/lib/region-maps.js';
 import { mapRegionsSetting } from './map-regions.js';
 import { bodyPackSetting } from './pack-settings.js';
+import { faceSettings } from './face.js';
 import { gate as ageGate } from '../core/friends.js';
 import { FEED } from '../copy/inbox.js';
 import { SETTINGS_PERMISSIONS as PERMISSION_COPY } from '../copy/permission-text.js';
@@ -482,7 +483,8 @@ export function mount(container, ctx) {
     section('캐릭터',
       button('이름 바꾸기', renameSheet, 'block'),
       button('캐릭터 다시 만들기', () => navigate('onboarding', { redo: '1' }), 'block'),
-      bodyPackSetting(ctx, { unsubscribers })),   // 받은 그림 자료(몸 꾸러미, 2026-12-10): 몸 꾸러미를 쓰는 판에서만
+      bodyPackSetting(ctx, { unsubscribers }),
+      faceSettings(ctx)),   // 나를 닮은 러너의 내 그림 코드(2026-12-16, design/A18). 스위치가 꺼진 판에서는 null. // 받은 그림 자료(몸 꾸러미, 2026-12-10): 몸 꾸러미를 쓰는 판에서만
     // 그림체는 T5로 확정(2026-11-19 본기지). 고를 묶음이 둘 이상일 때만 이 칸을 보인다.
     (ctx.character?.artPacks?.length > 1) ? section('그림체 미리보기', artPackPicker(),
       sub('고르는 중인 그림체를 미리 보는 기능이에요. 일부 그림은 지금 그림체로 보일 수 있어요.')) : null,

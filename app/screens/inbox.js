@@ -9,6 +9,9 @@ import * as tester from '../core/tester.js';
 import { INBOX as T } from '../copy/inbox.js';
 import { kstDay } from '../core/kst.js';
 import { isWearable, dressed, previewLook } from './look-preview.js';
+import * as faceLib from '../core/face.js';
+import { FACE } from '../copy/face.js';
+import { receiveFace } from './face.js';
 
 /**
  * 공지 한 건을 시트로 띄운다(A16 4장). ② 방이 앱을 열 때 하루 하나만 부르고 inbox.seenNotices에 적는다.
@@ -122,6 +125,28 @@ export function mount(container, ctx) {
       button(T.receive, () => receive(entry), ok ? 'primary sm' : 'sm'));
   }
 
+  /** 닮은 러너 그림 한 줄(2026-12-16, design/A18): 문지기가 그림이 있다고 했고 이 폰에 아직 없을 때 */
+  let faceBusy = false;
+  function faceRow() {
+    const again = faceLib.read(store).art?.missing;
+    const btn = button(faceBusy ? FACE.receiving : FACE.receive, async () => {
+      if (faceBusy) return;
+      faceBusy = true; draw();
+      const r = await receiveFace(ctx);
+      faceBusy = false;
+      if (page.isConnected) draw();
+      if (r.ok) showDone(FACE.received, null);
+    }, 'primary sm');
+    btn.dataset.control = 'face-receive';
+    return h('li', { class: 'rn-card rn-inbox__gift', 'data-entry': 'face' },
+      h('span', { class: 'rn-inbox__thumb' }, icon('gift')),
+      h('div', { class: 'rn-inbox__body' },
+        h('strong', { class: 'rn-body' }, FACE.inboxTitle),
+        h('span', { class: 'rn-sub' }, again ? FACE.inboxAgain : FACE.inboxNote),
+        h('span', { class: 'rn-cap' }, FACE.aiLine)),
+      btn);
+  }
+
   function claimedRow(entry) {
     return h('li', { class: 'rn-item rn-inbox__got' },
       h('span', { class: 'rn-item__body' },
@@ -135,7 +160,8 @@ export function mount(container, ctx) {
     views = [];
     const pending = inboxLib.pending(store);
     const got = inboxLib.claimed(store);
-    const notices = eventFeed.newsList(inboxLib.read(store));   // 시작한 소식, 끝난 지 30일까지(A16 1-2)
+    const notices = eventFeed.newsList(inboxLib.read(store));
+    const showFace = faceLib.enabled(store) && faceLib.receivable(store);   // 시작한 소식, 끝난 지 30일까지(A16 1-2)
     const back = button([icon('back'), '홈'], () => navigate('home'), 'ghost');
     page.replaceChildren(...[
       h('div', {}, back),
@@ -143,7 +169,7 @@ export function mount(container, ctx) {
       h('p', { class: 'rn-cap' }, T.lead),
       h('section', { class: 'rn-stack', 'aria-label': T.pendingHead },
         h('h2', { class: 'rn-h2' }, T.pendingHead),
-        pending.length ? h('ul', { class: 'rn-inbox__list' }, pending.map(pendingRow))
+        pending.length || showFace ? h('ul', { class: 'rn-inbox__list' }, showFace ? faceRow() : null, pending.map(pendingRow))
           : h('p', { class: 'rn-sub rn-inbox__empty' }, T.empty),
         pending.filter(inboxLib.allowed).length >= 2 ? button(T.receiveAll, receiveAll, 'block') : null),
       notices.length ? h('section', { class: 'rn-stack rn-inbox__news' },
@@ -159,10 +185,12 @@ export function mount(container, ctx) {
   }
 
   draw();
+  const stopFace = store.subscribe('face', () => { if (page.isConnected && !faceBusy) draw(); });
   const stop = store.subscribe('inbox', () => { if (!page.isConnected) return; const open = page.querySelector('.rn-inbox__claimed')?.open; draw(); if (open) page.querySelector('.rn-inbox__claimed')?.setAttribute('open', ''); });
   return {
     unmount() {
       stop();
+      stopFace();
       clearTimeout(doneTimer);
       closeSheet?.();
       views.forEach(v => v?.destroy?.());
