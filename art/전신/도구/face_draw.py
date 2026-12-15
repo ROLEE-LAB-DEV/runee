@@ -1,26 +1,30 @@
 # -*- coding: utf-8 -*-
 """닮은 러너 운영자 그림 도구 (2026-12-16 밤, 지시문 briefs/그림-닮은러너-Codex머리그리기.md, 결정 briefs/결정-2026-12-16-닮은러너.md)
-사진 한 장 → Codex로 "이용자가 고른 체형의 몸 판 위에" 머리 그리기 → 기존 몸·옷·9단계에 합성 → 앱 그림 묶음(.face, design/A18)
+사진 한 장 → Codex로 "이용자가 고른 체형의 몸 판 위에" 머리 그리기 → 기존 몸·옷 7벌·9단계·달리기 추가 컷에 합성 → 앱 그림 묶음(.face, design/A18)
+(12-16 다듬기, briefs/그림-닮은러너-다듬기.md) 사진을 받는 모델은 Codex 하나다. 운영자(Claude)는 사진을 열지 않는다:
+  지시문 p4는 Codex가 사진을 보고 특징을 스스로 정해 그린다(--desc 쓰지 않음). 검수판에는 사진을 넣지 않고, 닮음 판정은 check 단계의 Codex가 한다.
 
-처리 폴더: tools/face/work/<id>/ (git 밖). 운영 순서(프로젝트 맨 위에서, 한 사람 약 10~15분):
+처리 폴더: tools/face/work/<id>/ (git 밖). 운영 순서(프로젝트 맨 위에서, 한 사람 약 5~6분):
   node tools/face/face.mjs pull                                  # work/<id>/photo.jpg + order.json
-  python -I art/전신/도구/face_draw.py all <id> [--hair photo|<헤어id>] [--glasses] [--desc "얼굴 특징 한 줄"] [--kits base,jacket,race|all]
-      = shrink(사진을 긴 변 1024 JPEG로) → draw(Codex, 둥근 몸 4장·마른 몸 2장, 3장씩 포그라운드) → compose(9단계×자세×옷) → sheet(검수판) → pack(.face)
-      → 사진 지우기(photo.jpg와 줄인 사본). 문지기의 사진은 node tools/face/face.mjs drop <id> 로 지운다
-  (검수판 work/<id>/sheet.jpg를 눈으로 보고) node tools/face/face.mjs push <id> → drop <id> → clean <id>
-낱 단계: shrink | draw | compose | sheet | pack | wipe   (모두 <id> 하나를 받는다. 다시 돌리면 이미 있는 머리는 건너뛴다)
+  python -I art/전신/도구/face_draw.py all <id> [--hair photo|<헤어id>] [--glasses] [--kits all|base,jacket,race,...]
+      = shrink(사진을 긴 변 1024 JPEG로) → draw(Codex p4, 둥근 몸 4장·마른 몸 2장, 3장씩 포그라운드) → compose(9단계×자세×옷 7벌 + 달리기 추가 컷)
+        → sheet(검수판, 사진 없음) → check(Codex 닮음 판정 → check.md) → pack(.face) → wipe(이 PC의 사진·특징 글 지우기)
+  (검수판 work/<id>/sheet.jpg와 check.md를 보고) node tools/face/face.mjs push <id> → drop <id> → clean <id>
+  검수판·check.md만 본다. photo.jpg·photo-1024.jpg는 열지 않는다.
+낱 단계: shrink | draw | compose | sheet | check | describe | pack | wipe   (모두 <id> 하나를 받는다. 다시 돌리면 이미 있는 머리는 건너뛴다)
 시험용:  photo <T5 원본.png> <출력.jpg>   (기존 인물 그림에서 "사진 대신" 쓸 얼굴 사진 꼴을 만든다. 진짜 사진에는 쓰지 않는다)
+지시문 갈래(--variant): p4(기본) | p5(Codex가 describe로 특징 글을 따로 써서 p3에 넣음) | p3(--desc 사람이 쓴 특징 글, 옛 판) | p1 | p2
 
 order.json: { "person": "<이용자가 고른 기본 인물>", "bodyType": "round"|"slim" } (문지기에서 받은 그대로). 체격(남/여)은 인물 id(f-)로 정한다.
 받는 몸(머리를 그릴 몸 판·합성할 몸) = 그 체격·체형의 짧은 머리 인물: round-buzz / f-round-pixie / slim-buzz / f-slim-pixie.
 묶음의 그림 이름도 이 인물로 짓는다(앱은 입을 때 이 인물로 바꾸고, 벗으면 돌아간다: design/A18 5장). 그래야 옷 지도·번호표 자리가 틀과 맞는다.
-머리 장수: 둥근 몸 L1·L9 × 서기·달리기 = 4장(L1~L4는 L1 머리, L5~L9는 L9 머리), 마른 몸 L5 × 서기·달리기 = 2장(모든 단계).
-Codex: gpt-6.1-terra medium --ephemeral (전역 지침 표: 그림 작업). 몸 판·사진은 긴 변 1024 JPEG(품질 85)로 줄여 붙인다.
+머리 장수: 둥근 몸 L1·L9 × 서기·달리기 = 4장(L1~L4는 L1 머리, L5~L9는 L9 머리), 마른 몸 L5 × 서기·달리기 = 2장(모든 단계). 달리기 추가 컷(run-mid·run2)은 달리기 머리를 쓴다.
+Codex: 그리기·특징 글 gpt-6.1-terra medium, 닮음 판정 gpt-6.3-astra high, 모두 --ephemeral. 몸 판·사진은 긴 변 1024 JPEG(품질 85)로 줄여 붙인다.
 """
 import sys, os, json, re, shutil, subprocess, time, argparse
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np, cv2
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import head_only_compose as HC
 import face_compose as FC
@@ -103,6 +107,11 @@ STYLE = ("Art style: exactly the art style of the FIRST image: theatrical 3D ani
          "Do not ask questions. Do not run shell commands. In the final answer write the saved image path and any visible problem, one line each.\n")
 
 
+STUDY = ("BEFORE DRAWING: study the SECOND image closely and decide for yourself the 5 to 7 features that make this person recognizable "
+         "(for example face shape, eye shape and eyelids, eyebrow shape, nose, mouth and smile, cheeks, jawline, hairline, hair texture, facial hair, glasses, moles). "
+         "Keep every one of them in the new face. Do not write these features or any description of the person in your answer.\n")
+
+
 def hair_line(hair, pose):
     run = " While jogging, the hair moves only slightly and naturally; it keeps the same style." if pose == 'run' else ''
     if hair in (None, 'photo'):
@@ -144,6 +153,11 @@ def prompt(variant, sex, stage, pose, body, hair=None, glasses=False, desc=''):
          "SECOND image = a reference photo of a different person. Use it only for the face and the hair.\n"
          "CHANGE ONLY THE HEAD of the FIRST image: remove its face and hairstyle completely, with no trace of the old short hair, and give the character "
          "the face and hair of the person in the SECOND image.\n" + size + likeness + fullness + hair_line(hair, pose) + gl + STYLE)
+    if variant == 'p5':      # (12-16 다듬기) p3과 같되 "얼굴 특징 한 줄"을 Codex가 사진을 보고 따로 쓴 글(describe)로 채운다
+        return prompt('p3', sex, stage, pose, body, hair, glasses, desc)
+    if variant == 'p4':      # (12-16 다듬기) p3에서 "얼굴 특징 한 줄"(Claude가 사진을 보고 쓰던 것)을 빼고, Codex가 사진을 보고 특징을 스스로 정한다
+        p = prompt('p3', sex, stage, pose, body, hair, glasses, '')
+        return p.replace("LIKENESS:", STUDY + "LIKENESS:")
     if variant == 'p3':      # p1 + 같은 사람 확인 문장과 금지 목록을 더 분명하게
         p = p.replace("SECOND image = a reference photo of a different person.",
                       "SECOND image = a reference photo of a different person (the user who will play with this character; they must recognize themselves).") \
@@ -168,13 +182,14 @@ def order_of(d):
     return o, sex, body, RECEIVER[(body, sex)]
 
 
-def draw(d, variant='p1', hair='photo', glasses=False, desc='', only=None):
+def draw(d, variant='p4', hair='photo', glasses=False, desc='', only=None):
     """머리 그리기: raw/<L>-<자세>.png (초록 바탕 전신). 이미 있으면 건너뛴다. 3장씩 함께(포그라운드)"""
     o, sex, body, rcv = order_of(d)
     os.makedirs(os.path.join(d, 'raw'), exist_ok=True); os.makedirs(os.path.join(d, 'log'), exist_ok=True); os.makedirs(TMP, exist_ok=True)
     photo = os.path.join(d, 'photo-1024.jpg')
     if not os.path.exists(photo): raise SystemExit('먼저 shrink 를 돌려 주세요(사진을 긴 변 1024 JPEG로 줄임).')
     tp = os.path.join(TMP, os.path.basename(os.path.normpath(d)) + '-photo.jpg'); shutil.copy(photo, tp)
+    if variant == 'p5': desc = describe(d)
     jobs = [(L, pose) for L, pose in PLATES[body] if (not only or f'L{L}-{pose}' in only) and not os.path.exists(os.path.join(d, 'raw', f'L{L}-{pose}.png'))]
 
     def job(j):
@@ -194,7 +209,7 @@ def draw(d, variant='p1', hair='photo', glasses=False, desc='', only=None):
             for r in ex.map(job, jobs[i:i + 3]):
                 say('그림', *r); res.append(r)
     os.remove(tp)
-    meta = dict(variant=variant, hair=hair, glasses=glasses, desc=desc, receiver=rcv, body=body, sex=sex)
+    meta = dict(variant=variant, hair=hair, glasses=glasses, desc=('(desc.txt)' if variant == 'p5' else desc), receiver=rcv, body=body, sex=sex)
     log = os.path.join(d, 'draw.json'); old = json.load(open(log, encoding='utf-8')) if os.path.exists(log) else {'runs': []}
     old['runs'].append(dict(meta, at=time.strftime('%Y-%m-%d %H:%M'), seconds=round(time.time() - t0), calls=[list(r[:2]) for r in res]))
     json.dump(old, open(log, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
@@ -202,7 +217,11 @@ def draw(d, variant='p1', hair='photo', glasses=False, desc='', only=None):
 
 
 # ───────────────────────── 합성 ─────────────────────────
+RUN_EXTRA = ('run-mid', 'run2')      # 달리기 추가 컷(기본 옷만 있음, design/A18 4장). 머리는 첫 달리기(run) 머리를 쓴다
+
+
 def head_for(body, L, pose):
+    pose = 'run' if pose in RUN_EXTRA else pose
     if body == 'round': return f'L{1 if L <= 4 else 9}-{pose}'
     return f'L5-{pose}'
 
@@ -235,18 +254,19 @@ def compose(d, kits=('base', 'jacket', 'race')):
         ys = np.nonzero(bi[..., 3] > 128)[0]
         return ((ys.max() - g['y']) / hi['ref_body']) * hi['w'] / g['w']
     mul = {}
-    for pose in ('stand', 'run'):
+    poses = ('stand', 'run') + tuple(p for p in RUN_EXTRA if os.path.exists(APP + f'{rcv}-L1-{p}.webp'))
+    for pose in poses:
         rs = {L: ratio(L, pose) for L in range(1, 10)}
         for L in range(1, 10):
             tgt = rs[1] + (rs[9] - rs[1]) * (L - 1) / 8 if body == 'round' else rs[L]
             mul[(L, pose)] = float(np.clip(tgt / rs[L], 0.85, 1.15))
     stats = {}
     for L in range(1, 10):
-        for pose in ('stand', 'run'):
+        for pose in poses:
             b0 = f'{rcv}-L{L}-{pose}'
             ref = (np.asarray(Image.open(APP + b0 + '.webp').convert('RGBA')), np.asarray(Image.open(APP + b0 + '-mask.webp').convert('RGB')))
             rc = np.asarray(Image.open(APP + b0 + '-cloth.webp').convert('RGB'))[..., 0].astype(np.float32) / 255      # 기본 반팔 옷 지도: 어깨·가슴은 옛 목이 아니다
-            for kit in kits:
+            for kit in (kits if pose in ('stand', 'run') else ['base']):
                 sfx, mode = KITS[kit]
                 bn = b0 + sfx
                 if not os.path.exists(APP + bn + '.webp'): continue
@@ -273,20 +293,23 @@ def sheet(d, kits=('base', 'jacket', 'race'), photo=None, out=None):
     o, sex, body, rcv = order_of(d)
     od = os.path.join(d, 'out', 'whole')
     cell = 300; rows = []
-    ph = photo or os.path.join(d, 'photo-1024.jpg')
-    face = Image.open(ph).convert('RGB') if os.path.exists(ph) else Image.new('RGB', (cell, cell), (200, 200, 200))
-    face.thumbnail((cell, cell))
-    for kit in kits:
+    # 이용자 사진은 검수판에 넣지 않는다(운영자인 Claude가 사진을 보지 않게. 닮음 판정은 check 단계의 Codex가 한다).
+    # photo는 시험용 그림 얼굴(진짜 사진 아님)을 견줄 때만 준다.
+    face = None
+    if photo and os.path.exists(photo):
+        face = Image.open(photo).convert('RGB'); face.thumbnail((cell, cell))
+    for kit, pose in [(k, p) for k in kits for p in ('stand', 'run')] + [('base', p) for p in RUN_EXTRA]:
         sfx = KITS[kit][0]
-        for pose in ('stand', 'run'):
-            row = Image.new('RGB', (cell * 10, cell), (236, 236, 232)); row.paste(face, (0, 0))
-            for L in range(1, 10):
-                p = os.path.join(od, f'{rcv}-L{L}-{pose}{sfx}.webp')
-                if not os.path.exists(p): continue
-                im = Image.open(p).convert('RGBA'); im.thumbnail((cell, cell - 6), Image.LANCZOS)
-                bg = Image.new('RGBA', (cell, cell), (236, 236, 232, 255)); bg.alpha_composite(im, ((cell - im.width) // 2, cell - im.height))
-                row.paste(bg.convert('RGB'), (cell * L, 0))
-            rows.append(row)
+        row = Image.new('RGB', (cell * 10, cell), (236, 236, 232))
+        if face: row.paste(face, (0, 0))
+        else: ImageDraw.Draw(row).text((12, cell // 2 - 10), f'{kit}\n{pose}', fill=(60, 60, 60), font=ImageFont.load_default(size=28))
+        for L in range(1, 10):
+            p = os.path.join(od, f'{rcv}-L{L}-{pose}{sfx}.webp')
+            if not os.path.exists(p): continue
+            im = Image.open(p).convert('RGBA'); im.thumbnail((cell, cell - 6), Image.LANCZOS)
+            bg = Image.new('RGBA', (cell, cell), (236, 236, 232, 255)); bg.alpha_composite(im, ((cell - im.width) // 2, cell - im.height))
+            row.paste(bg.convert('RGB'), (cell * L, 0))
+        rows.append(row)
     small = Image.new('RGB', (cell * 10, 140), (255, 255, 255))
     x = 10
     for h in (120, 60):
@@ -307,6 +330,78 @@ def sheet(d, kits=('base', 'jacket', 'race'), photo=None, out=None):
     return out
 
 
+DESC_Q = """Do not run shell commands. Do not ask questions. The attached image is a photo of a person who will get a cartoon game character that looks like them.
+Write ONE line in English (at most 45 words) listing only the visible features an artist needs for likeness: face shape, jaw and chin, eye shape and eyelids, eyebrow shape and thickness,
+nose, mouth and smile, cheeks, skin tone, hair (length, part, fringe, texture, how it is tied, color), facial hair, glasses, moles.
+Do not mention age, gender, ethnicity, name, emotions or anything about identity. Output only that one line."""
+
+
+def describe(d):
+    """얼굴 특징 한 줄을 Codex가 사진을 보고 쓴다(사진을 보는 모델은 Codex 하나). 글은 처리 폴더 desc.txt에만 두고 화면에 찍지 않는다(운영자도 읽지 않는다)"""
+    photo = os.path.join(d, 'photo-1024.jpg'); out = os.path.join(d, 'desc.txt')
+    if os.path.exists(out): return open(out, encoding='utf-8').read().strip()
+    os.makedirs(TMP, exist_ok=True); tp = os.path.join(TMP, os.path.basename(os.path.normpath(d)) + '-desc.jpg'); shutil.copy(photo, tp)
+    os.makedirs(os.path.join(d, 'log'), exist_ok=True); t0 = time.time()
+    with open(os.path.join(d, 'log', 'describe.txt'), 'w', encoding='utf-8') as f:
+        subprocess.run(DESC_CODEX + ['-o', out, '--image=' + winpath(tp)], input=DESC_Q.encode('utf-8'), stdout=f, stderr=subprocess.STDOUT)
+    os.remove(tp)
+    txt = open(out, encoding='utf-8').read().strip().splitlines()[0][:400] if os.path.exists(out) else ''
+    open(out, 'w', encoding='utf-8').write(txt)
+    say(f'특징 글 {round(time.time() - t0)}초, {len(txt.split())}낱말 (내용은 desc.txt, 찍지 않음)')
+    return txt
+
+
+# ───────────────────────── Codex 닮음 검수 ─────────────────────────
+DESC_CODEX = [shutil.which('codex') or 'codex', 'exec', '-m', 'gpt-6.1-terra', '-c', 'model_reasoning_effort=medium', '--ephemeral', '--skip-git-repo-check']
+# 닮음 판정: 12-16 시험에서 terra medium(7초)은 같은 그림을 '성인 아님·닮음 중'으로, astra high는 '성인·닮음 상'으로 봐서 흔들렸다 → 그림 검수 상한인 astra high
+CHECK_CODEX = [shutil.which('codex') or 'codex', 'exec', '-m', 'gpt-6.3-astra', '-c', 'model_reasoning_effort=high', '--ephemeral', '--skip-git-repo-check']
+CHECK_Q = """You are checking a drawn game character against a photo. Do not run shell commands. Do not ask questions.
+FIRST image = a photo of a user. SECOND image = the character made for that user: top row = face close-ups at body stage 1, 5 and 9 (standing) and 5 (running); bottom row = the same character at small phone size.
+Answer in Korean, exactly in this form and nothing else (one line each):
+닮음: 상|중|하   (would the user recognize themselves at once? 상 = at once, 중 = after a moment, 하 = no)
+작은 크기 닮음: 상|중|하
+성인으로 보임: 예|아니오
+단계 사이 같은 사람: 예|아니오
+고칠 점: <the most important problem in one short line, or 없음>
+Never describe the person's face, body, age, gender or ethnicity. Never write anything that could identify them."""
+
+
+def check_sheet(d, out):
+    """닮음 검수용 그림 한 장(사진은 넣지 않는다): 얼굴 확대 4칸 + 폰 크기 줄. 긴 변 1024 JPEG"""
+    o, sex, body, rcv = order_of(d)
+    od = os.path.join(d, 'out', 'whole'); S = 256; tiles = []
+    for L, pose in ((1, 'stand'), (5, 'stand'), (9, 'stand'), (5, 'run')):
+        im = Image.open(os.path.join(od, f'{rcv}-L{L}-{pose}.webp')).convert('RGBA'); a = np.asarray(im)[..., 3]
+        ys, xs = np.nonzero(a > 128); top = ys.min(); h = ys.max() - top
+        cx = int(np.median(xs[(ys > top + .05 * h) & (ys < top + .12 * h)]))
+        bg = Image.new('RGBA', im.size, (236, 236, 232, 255)); bg.alpha_composite(im)
+        tiles.append(bg.crop((cx - int(.13 * h), top, cx + int(.13 * h), top + int(.26 * h))).convert('RGB').resize((S, S), Image.LANCZOS))
+    sh = Image.new('RGB', (S * 4, S + 140), (255, 255, 255))
+    for i, t in enumerate(tiles): sh.paste(t, (i * S, 0))
+    x = 10
+    for L in (1, 5, 9):
+        for pose in ('stand', 'run'):
+            im = Image.open(os.path.join(od, f'{rcv}-L{L}-{pose}.webp')).convert('RGBA'); s_ = 120 / im.height
+            im = im.resize((max(1, round(im.width * s_)), 120), Image.LANCZOS); bg = Image.new('RGBA', im.size, (255, 255, 255, 255)); bg.alpha_composite(im)
+            sh.paste(bg.convert('RGB'), (x, S + 10)); x += im.width + 8
+    to_jpg(sh, out)
+
+
+def check(d):
+    """사진을 보는 닮음 판정은 Codex(같은 OpenAI)만 한다. 결과 check.md(등급 몇 줄, 얼굴 설명 없음)를 운영자가 읽는다"""
+    photo = os.path.join(d, 'photo-1024.jpg')
+    if not os.path.exists(photo): raise SystemExit('사진(photo-1024.jpg)이 없어 닮음 검수를 못 해요(wipe 전에 돌린다).')
+    os.makedirs(TMP, exist_ok=True); base = os.path.basename(os.path.normpath(d))
+    cs = os.path.join(TMP, base + '-check.jpg'); tp = os.path.join(TMP, base + '-photo.jpg'); check_sheet(d, cs); shutil.copy(photo, tp)
+    out = os.path.join(d, 'check.md'); t0 = time.time()
+    with open(os.path.join(d, 'log', 'check.txt') if os.path.isdir(os.path.join(d, 'log')) else os.devnull, 'w', encoding='utf-8') as f:
+        subprocess.run(CHECK_CODEX + ['-o', out, '--image=' + ','.join([winpath(tp), winpath(cs)])], input=CHECK_Q.encode('utf-8'), stdout=f, stderr=subprocess.STDOUT)
+    os.remove(tp); os.remove(cs)
+    txt = open(out, encoding='utf-8').read().strip() if os.path.exists(out) else '(답 없음)'
+    say(f'닮음 검수 {round(time.time() - t0)}초\n' + txt)
+    return txt
+
+
 # ───────────────────────── 사진 다루기·묶음 ─────────────────────────
 def shrink(d):
     src = os.path.join(d, 'photo.jpg')
@@ -317,9 +412,11 @@ def shrink(d):
 
 def wipe(d):
     """이 PC의 사진(원본·줄인 사본)과 임시 사본 지우기. 문지기 쪽은 face.mjs drop"""
-    for n in ('photo.jpg', 'photo-1024.jpg'):
+    for n in ('photo.jpg', 'photo-1024.jpg', 'desc.txt'):      # 특징 글도 사진에서 나온 것이라 함께 지운다
         p = os.path.join(d, n)
         if os.path.exists(p): os.remove(p); say('지움', p)
+    lg = os.path.join(d, 'log', 'describe.txt')      # 특징 글이 Codex 출력으로 남는 기록
+    if os.path.exists(lg): os.remove(lg); say('지움', lg)
     if os.path.isdir(TMP):
         for n in os.listdir(TMP):
             if n.startswith(os.path.basename(os.path.normpath(d)) + '-'): os.remove(os.path.join(TMP, n))
@@ -361,8 +458,8 @@ def main():
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('cmd'); ap.add_argument('args', nargs='*')
-    ap.add_argument('--variant', default='p1'); ap.add_argument('--hair', default='photo'); ap.add_argument('--glasses', action='store_true')
-    ap.add_argument('--desc', default=''); ap.add_argument('--kits', default='base,jacket,race'); ap.add_argument('--only', default='')
+    ap.add_argument('--variant', default='p4'); ap.add_argument('--hair', default='photo'); ap.add_argument('--glasses', action='store_true')
+    ap.add_argument('--desc', default=''); ap.add_argument('--kits', default='all'); ap.add_argument('--only', default='')
     ap.add_argument('--face-id', default=None)
     a = ap.parse_args()
     kits = list(KITS) if a.kits == 'all' else a.kits.split(',')
@@ -374,11 +471,13 @@ def main():
     elif a.cmd == 'compose': compose(d, kits)
     elif a.cmd == 'sheet': sheet(d, kits)
     elif a.cmd == 'pack': pack(d, a.face_id)
+    elif a.cmd == 'check': check(d)
+    elif a.cmd == 'describe': describe(d)
     elif a.cmd == 'wipe': wipe(d)
     elif a.cmd == 'all':
         t0 = time.time()
         if os.path.exists(os.path.join(d, 'photo.jpg')): shrink(d)
-        draw(d, a.variant, a.hair, a.glasses, a.desc); compose(d, kits); sheet(d, kits); pack(d, a.face_id); wipe(d)
+        draw(d, a.variant, a.hair, a.glasses, a.desc); compose(d, kits); sheet(d, kits); check(d); pack(d, a.face_id); wipe(d)
         say(f'끝 {round(time.time() - t0)}초. 검수판을 보고 괜찮으면 node tools/face/face.mjs push <id> → drop <id> → clean <id>')
     else:
         raise SystemExit(__doc__)

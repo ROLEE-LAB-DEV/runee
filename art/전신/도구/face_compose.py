@@ -6,15 +6,23 @@
  2) 깃 옷(재킷·하프집): 옛 턱에 가려 있던 깃 윗선이 가로로 잘려 보였다 → 깃 윗선(열마다 맨 위 옷 픽셀)을 부드럽게 이어
     그 아래 빈 곳을 둘레 옷 색으로 메운다(깃이 새 턱 아래로 자연스럽게 올라오게).
 머리 그림은 make_head(raw, neck=0.62)로 목을 길게 뗀다(face_draw.compose가 부른다).
+(12-16 다듬기, briefs/그림-닮은러너-다듬기-결과.md)
+ 다듬기 1) 어두운 옷(차콜 긴팔·올블랙 재킷)을 '어두운 뒷머리 조각'으로 잘못 지워 목 옆에 계단 구멍이 났다 → 옷 지도가 덮는 곳은 빼고 지운다.
+ 다듬기 2) 깃 옷: 얼굴 지도 아래쪽이 넓고 평평해 '평평하게 잘린 턱'이 깃 위에 보였다 → 턱 끝을 바닥으로 한 좁은 반타원 안만 깃 앞에(chin_front).
+ 다듬기 3) 초록 기운 걷기(despill): 머리 그림의 피부가 아닌 픽셀에서 G를 max(R, B)로.
+ 다듬기 4) 목 둘레에 보이는 받는 몸의 작은 옛 조각(흰 점)을 뺀다.
 """
 import numpy as np, cv2
 from head_only_compose import lab_of, over, warp_rgba, body_geom, CL
+JAW_W, JAW_H = 0.40, 0.50      # 깃 앞 턱 반타원(얼굴폭 비율): 가로 반지름·세로 반지름
+DBG = {}      # 점검용: 마지막 place()의 중간 지도
 
 
 def place(head, body, bmask, mode='bare', pad_x=140, skin_match=True, ref=None, scale='body', old_neck=0.8, cloth=None, ref_cloth=None, scale_mul=1.0):
     """ref: 같은 인물·단계·자세의 기본 반팔 그림과 지도(얼굴 자리 읽기용. 싱글렛처럼 어깨 피부가 얼굴과 이어지는 옷에서 얼굴을 잘못 잡지 않게)
     scale: 'face' = 얼굴 폭 맞춤(머리 그림만으로), 'body' = 머리 그림의 ref_body와 받는 몸의 얼굴선~발바닥 길이 비율"""
     crop, hair_h, skin_h, face_h, hi = head
+    crop = despill(crop, hair_h, skin_h)
     pad = lambda x: np.pad(x, ((0, 0), (pad_x, pad_x), (0, 0)))            # 받는 몸보다 넓은 머리(긴 머리)가 틀 밖으로 잘리지 않게 좌우를 넓혀 둔다
     body = pad(body); bmask = pad(bmask)
     H_, W_ = body.shape[:2]
@@ -32,20 +40,23 @@ def place(head, body, bmask, mode='bare', pad_x=140, skin_match=True, ref=None, 
     rem &= rr < cR + 0.8 * wR
     # 머리카락 지도에 안 잡힌 받는 몸의 뒷머리 끝(어둡고 색이 옅은 조각, 픽시컷 뒷목): 지운 곳에 붙은 것만 몇 번 넓혀 지운다(2026-12-15 2차)
     labB = lab_of(body[..., :3]); darkB = (labB[..., 0] < 42) & (np.hypot(labB[..., 1], labB[..., 2]) < 16) & (skinR < 0.3) & (rr < cR + 0.8 * wR)
+    # (다듬기 1) 어두운 옷(차콜 긴팔·올블랙 재킷)은 뒷머리 조각이 아니다: 옷 지도가 덮는 곳은 '어두운 조각 지우기'에서 뺀다(12-16 7벌 검수: 목 옆 계단 구멍)
+    clothB = cv2.dilate((np.pad(cloth, ((0, 0), (pad_x, pad_x))) > 0.3).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0 if cloth is not None else np.zeros((H_, W_), bool)
+    darkB &= ~clothB
     for _ in range(6):
         grow = (cv2.dilate(rem.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0) & darkB & ~rem
         if not grow.any(): break
         rem |= grow
     # 지운 곳 둘레 4px 안의 반투명·어두운 윤곽 조각(받는 몸 원래 그림의 뒷목 테두리)도 지운다(2026-12-15 3차)
     ring = (cv2.dilate(rem.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0) & ~rem & (rr < cR + 0.8 * wR)
-    rem |= ring & (((body[..., 3] < 230) & (skinR < 0.5)) | ((labB[..., 0] < 50) & (skinR < 0.3) & (np.hypot(labB[..., 1], labB[..., 2]) < 20)))
+    rem |= ring & (((body[..., 3] < 230) & (skinR < 0.5)) | ((labB[..., 0] < 50) & (skinR < 0.3) & (np.hypot(labB[..., 1], labB[..., 2]) < 20))) & ~clothB
     # (닮은 러너 1) 옛 목 피부와 그 둘레 어두운 윤곽: 받는 몸의 피부 덩어리 가운데 턱 아래 old_neck·얼굴폭 ±0.75 안
     neckz = (rr < cR + old_neck * wR) & (rr > cR - 0.2 * wR) & (np.abs(xx - gR['cx']) < 0.75 * wR)
     oldneck = neckz & (skinR > 0.3)
     if ref_cloth is not None:      # 기본 반팔이 덮는 곳(어깨·가슴)은 옛 목이 아니다: 싱글렛 어깨 피부를 지우지 않게
         oldneck &= ~(np.pad(ref_cloth, ((0, 0), (pad_x, pad_x))) > 0.3)
     oldneck = cv2.dilate(oldneck.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
-    oldneck &= neckz & ((skinR > 0.1) | ((labB[..., 0] < 55) & (np.hypot(labB[..., 1], labB[..., 2]) < 22)) | (body[..., 3] < 230))
+    oldneck &= neckz & ((skinR > 0.1) | ((labB[..., 0] < 55) & (np.hypot(labB[..., 1], labB[..., 2]) < 22) & ~clothB) | (body[..., 3] < 230))
     rem |= oldneck
     if mode == 'collar':       # 깃 옷: 지우는 곳이 옷 위로 번지지 않게(옷은 피부·머리카락이 아님). 깃 위로 보이던 받는 몸의 목 피부도 지운다(새 머리의 목이 깃 뒤에서 보이게)
         rem &= (skinR > 0.3) | (hairR > 0.1) | (rr < cR) | (body[..., 3] < 200)
@@ -120,8 +131,19 @@ def place(head, body, bmask, mode='bare', pad_x=140, skin_match=True, ref=None, 
     clothR = cv2.GaussianBlur(clothR.astype(np.float32), (3, 3), 0.8)
     top[..., 3] = top[..., 3] * (1 - clothR * (1 - hair_on))
     if mode == 'collar':       # 깃 옷(재킷 도구와 같은 순서): 머리·목 전체가 옷 뒤, 머리카락만 옷 앞. 얼굴·목을 위에 올리면 깃 윗부분이 가로로 잘려 보였다(2026-12-15 1차)
-        top[..., 3] = hw[..., 3] * np.maximum(hair_on * bodysolid, np.clip(facew, 0, 1))      # 머리카락 + 턱 끝 위 얼굴은 깃 앞(목이 짧은 몸의 높은 깃이 턱을 덮지 않게, 2026-12-15 2차)
+        top[..., 3] = hw[..., 3] * np.maximum(hair_on * bodysolid, np.clip(chin_front(hw, facew, skinw, cR, wR, gR['cx'], rr, xx), 0, 1))      # 머리카락 + 턱 끝 위 얼굴은 깃 앞(목이 짧은 몸의 높은 깃이 턱을 덮지 않게, 2026-12-15 2차)
         front[..., 3] = 0
+    # (다듬기 4) 목 둘레에 보이는 받는 몸의 작은 옛 조각(흰 점·검은 점): 옷이 아니고, 보이는 부분이 작고, 그 아래를 새 머리 그림이 덮고 있으면 받는 몸에서 뺀다(새 목이 보이게)
+    specks = 0
+    zoneS = (rr > cR - 0.25 * wR) & (rr < cR + 0.8 * wR) & (np.abs(xx - gR['cx']) < 1.1 * wR)
+    visB = (bodyc[..., 3] > 40) & (top[..., 3] < 128) & (front[..., 3] < 128) & zoneS & ~clothB      # 최종 그림에서 받는 몸이 보이는 곳
+    nS, lS, sS, _ = cv2.connectedComponentsWithStats(visB.astype(np.uint8), 8)
+    for i in range(1, nS):
+        if sS[i, cv2.CC_STAT_AREA] > 0.012 * wR * wR: continue
+        m_ = lS == i
+        if (hw[..., 3][m_] > 128).mean() < 0.8: continue
+        bodyc[..., 3][(cv2.dilate(m_.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0) & ~clothB] = 0; specks += 1
+    DBG.update(rem=rem, bodyc=bodyc.copy(), clp=clp if mode == 'collar' else None, cR=cR, wR=wR, cx=gR['cx'], hw=hw.copy(), facew=facew.copy(), skinw=skinw.copy())
     comp = over(hw, bodyc)
     comp = over(comp, top)
     comp = over(comp, front)
@@ -172,7 +194,7 @@ def place(head, body, bmask, mode='bare', pad_x=140, skin_match=True, ref=None, 
     clip_edge = bool(xs.min() <= 1 or xs.max() >= W_ - 2 or ys.min() <= 1)
     bys = np.nonzero(orig_a > 127)[0]
     info = dict(scale=round(float(s), 4), face_w=round(wR, 1), chin=round(cR, 1), y_cut=round(float(y_cut), 1), skin_shift=None if shift is None else [round(float(v), 2) for v in shift],
-                gap_filled_px=gap_px, holes_left_px=holes_left, seam_dE=None if seam is None else round(seam, 2), clip_edge=clip_edge,
+                specks=specks, gap_filled_px=gap_px, holes_left_px=holes_left, seam_dE=None if seam is None else round(seam, 2), clip_edge=clip_edge,
                 face_per_body=round(float(wR / (bys.max() - bys.min())), 4))
     # 틀: 좌우 여백을 그림 범위로 다시 자른다(앱처럼 가로 4% 여백)
     x0 = max(0, xs.min() - 43); x1 = min(W_, xs.max() + 43)
@@ -180,4 +202,53 @@ def place(head, body, bmask, mode='bare', pad_x=140, skin_match=True, ref=None, 
     hmask = np.dstack([hair_o * 255, skin_o * 255, np.zeros_like(hair_o)]).clip(0, 255).astype(np.uint8)
     return comp[:, x0:x1], hmask[:, x0:x1], info
 
+def chin_line(hw, skinw, cR, wR, cx):
+    """(다듬기 2) 새 머리 그림에서 턱선(턱 아래 그늘 줄 = 턱 둘레에서 가장 어두운 곳)을 열마다 찾아 아래로 볼록한 2차 곡선으로 맞춘다. 못 찾으면 None.
+    새 턱 끝은 받는 몸의 턱(cR)에 맞춰 얹었으므로 그 둘레만 본다(입 그늘·옷 목둘레 그늘을 잡지 않게)"""
+    Lh = cv2.GaussianBlur(lab_of(np.clip(hw[..., :3], 0, 255).astype(np.uint8))[..., 0].astype(np.float32), (5, 5), 1.5)
+    xs, ys, ws = [], [], []
+    for x in range(int(cx - 0.45 * wR), int(cx + 0.45 * wR)):
+        t = abs(x - cx) / (0.45 * wR)      # 옆으로 갈수록 턱선이 올라간다: 찾는 범위도 올린다
+        ya, yb = int(cR - (0.12 + 0.35 * t * t) * wR), int(cR + (0.1 - 0.2 * t * t) * wR)
+        if yb - ya < 6: continue
+        col = Lh[ya:yb, x]; ok = (skinw[ya:yb, x] > 0.2) & (hw[ya:yb, x, 3] > 200)
+        if ok.sum() < 0.6 * len(ok): continue
+        col = np.where(ok, col, 999); i = int(np.argmin(col))
+        depth = float(min(col[:i + 1].max() if i else col[i], 200) - col[i])
+        if 0 < i < len(col) - 1 and depth > 3: xs.append(x); ys.append(ya + i); ws.append(depth)
+    if len(xs) < 0.3 * wR: return None
+    xs, ys, ws = np.array(xs, float) - cx, np.array(ys, float), np.array(ws)
+    for _ in range(2):      # 튀는 점을 빼고 다시 맞춘다
+        c = np.polyfit(xs, ys, 2, w=ws); r = ys - np.polyval(c, xs); keep = np.abs(r) < max(3.0, 2.0 * np.std(r))
+        xs, ys, ws = xs[keep], ys[keep], ws[keep]
+        if len(xs) < 10: return None
+    c = np.polyfit(xs, ys, 2, w=ws)
+    if c[0] < 0: c = np.array([0.0, c[1], c[2]])      # 위로 볼록한 턱은 없다
+    return c
 
+
+def chin_front(hw, facew, skinw, cR, wR, cx, rr, xx):
+    """깃 옷에서 깃 앞에 둘 얼굴. 얼굴 지도(facew)의 아래쪽은 폭이 넓어 목 옆까지 들어가, 깃 위로 '평평하게 잘린 턱'이 보였다(12-16 확대 흠).
+    턱 아래쪽(cR - 0.45 얼굴폭 아래)은 턱 끝(그늘 줄)을 바닥으로 하는 좁은 반타원 안의 얼굴 피부만 깃 앞에 둔다"""
+    c = chin_line(hw, skinw, cR, wR, cx)
+    tip = float(np.polyval(c, 0)) if c is not None else cR
+    tip = float(np.clip(tip, cR - 0.08 * wR, cR + 0.08 * wR)) + 2
+    a_, b_ = JAW_W * wR, JAW_H * wR
+    ell = (((xx - cx) / a_) ** 2 + ((rr - (tip - b_)) / b_) ** 2 <= 1) | (rr < tip - b_)
+    low = rr >= tip - 0.45 * wR
+    face = ((facew > 0.5) | (skinw > 0.3)) & ell & (np.abs(xx - cx) < 0.62 * wR)
+    out = np.where(low, face.astype(np.float32), facew)
+    out[rr[:, 0] > tip + 1] = 0
+    return cv2.GaussianBlur(out.astype(np.float32), (5, 5), 1.0)
+
+
+def despill(crop, hair_h, skin_h=None):
+    """(다듬기 3) 초록 바탕에서 떼어 낸 머리의 초록 기운 걷기: 피부가 아닌 머리 그림 픽셀(머리카락·곱슬 틈·가장자리)에서 G를 max(R, B)로 누른다.
+    곱슬 끝·머리카락 틈에 어두운 초록이 남아 확대하면 보였다(12-16 확대 흠). 피부(R이 가장 큼)는 바뀌지 않는다"""
+    c = crop.astype(np.float32).copy()
+    r, g, b, a = c[..., 0], c[..., 1], c[..., 2], c[..., 3]
+    m = (hair_h > 0.1) | (a < 250) | (cv2.dilate((a < 250).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0)
+    if skin_h is not None: m |= skin_h < 0.5      # 머리카락 지도에 안 잡힌 곱슬 틈(불투명)도. 피부·입술은 R이 가장 커서 원래 바뀌지 않는다
+    lim = np.maximum(r, b)
+    c[..., 1] = np.where(m & (g > lim), lim, g)
+    return c.astype(crop.dtype)
