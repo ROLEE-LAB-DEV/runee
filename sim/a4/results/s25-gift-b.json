@@ -1,0 +1,617 @@
+{
+ "N": 1000,
+ "luck": 0.0015,
+ "body": "scale",
+ "quality": {
+  "shoes": {
+   "plain": 0,
+   "fine": 0.02,
+   "select": 0.04
+  },
+  "top": {
+   "plain": 0,
+   "fine": 0.02,
+   "select": 0.04
+  },
+  "accessory": {
+   "plain": 0,
+   "fine": 0.01,
+   "select": 0.02
+  }
+ },
+ "qualityHalf": {
+  "shoes": {
+   "plain": 0,
+   "fine": 0.01,
+   "select": 0.02
+  },
+  "top": {
+   "plain": 0,
+   "fine": 0.01,
+   "select": 0.02
+  },
+  "accessory": {
+   "plain": 0,
+   "fine": 0.005,
+   "select": 0.01
+  }
+ },
+ "rows": [
+  {
+   "cell": 3,
+   "spot": "아래",
+   "body": "보통 몸",
+   "power": 16.39,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 3,
+   "spot": "아래",
+   "body": "스퍼트형",
+   "power": 16.38,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 3,
+   "spot": "아래",
+   "body": "언덕형",
+   "power": 16.42,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 3,
+   "spot": "아래",
+   "body": "고른 몸",
+   "power": 16.4,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 3,
+   "spot": "가운데",
+   "body": "보통 몸",
+   "power": 17.02,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 3,
+   "spot": "가운데",
+   "body": "스퍼트형",
+   "power": 17,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 3,
+   "spot": "가운데",
+   "body": "언덕형",
+   "power": 17.01,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 3,
+   "spot": "가운데",
+   "body": "고른 몸",
+   "power": 16.9,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 3,
+   "spot": "위",
+   "body": "보통 몸",
+   "power": 17.59,
+   "win": {
+    "worst": 20.3,
+    "plain": 25.6,
+    "best": 28.7,
+    "bestHalf": 27
+   },
+   "luckGap": 8.4,
+   "qualityGap": 3.1,
+   "qualityGapHalf": 1.4,
+   "luckGapHalf": 6.7
+  },
+  {
+   "cell": 3,
+   "spot": "위",
+   "body": "스퍼트형",
+   "power": 17.58,
+   "win": {
+    "worst": 6.6,
+    "plain": 7.9,
+    "best": 9,
+    "bestHalf": 8.4
+   },
+   "luckGap": 2.4,
+   "qualityGap": 1.1,
+   "qualityGapHalf": 0.5,
+   "luckGapHalf": 1.8
+  },
+  {
+   "cell": 3,
+   "spot": "위",
+   "body": "언덕형",
+   "power": 17.62,
+   "win": {
+    "worst": 16,
+    "plain": 19.7,
+    "best": 21.6,
+    "bestHalf": 20.7
+   },
+   "luckGap": 5.6,
+   "qualityGap": 1.9,
+   "qualityGapHalf": 1,
+   "luckGapHalf": 4.7
+  },
+  {
+   "cell": 3,
+   "spot": "위",
+   "body": "고른 몸",
+   "power": 17.5,
+   "win": {
+    "worst": 4.2,
+    "plain": 5.9,
+    "best": 7.3,
+    "bestHalf": 6.4
+   },
+   "luckGap": 3.1,
+   "qualityGap": 1.4,
+   "qualityGapHalf": 0.5,
+   "luckGapHalf": 2.2
+  },
+  {
+   "cell": 4,
+   "spot": "아래",
+   "body": "보통 몸",
+   "power": 18.42,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 4,
+   "spot": "아래",
+   "body": "스퍼트형",
+   "power": 18.4,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 4,
+   "spot": "아래",
+   "body": "언덕형",
+   "power": 18.45,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 4,
+   "spot": "아래",
+   "body": "고른 몸",
+   "power": 18.3,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 4,
+   "spot": "가운데",
+   "body": "보통 몸",
+   "power": 19.01,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 4,
+   "spot": "가운데",
+   "body": "스퍼트형",
+   "power": 19,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 4,
+   "spot": "가운데",
+   "body": "언덕형",
+   "power": 18.99,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 4,
+   "spot": "가운데",
+   "body": "고른 몸",
+   "power": 19,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 4,
+   "spot": "위",
+   "body": "보통 몸",
+   "power": 19.59,
+   "win": {
+    "worst": 17,
+    "plain": 22.5,
+    "best": 25,
+    "bestHalf": 23.8
+   },
+   "luckGap": 8,
+   "qualityGap": 2.5,
+   "qualityGapHalf": 1.3,
+   "luckGapHalf": 6.8
+  },
+  {
+   "cell": 4,
+   "spot": "위",
+   "body": "스퍼트형",
+   "power": 19.6,
+   "win": {
+    "worst": 4.9,
+    "plain": 6.8,
+    "best": 7.9,
+    "bestHalf": 7.2
+   },
+   "luckGap": 3,
+   "qualityGap": 1.1,
+   "qualityGapHalf": 0.4,
+   "luckGapHalf": 2.3
+  },
+  {
+   "cell": 4,
+   "spot": "위",
+   "body": "언덕형",
+   "power": 19.61,
+   "win": {
+    "worst": 11.3,
+    "plain": 12.4,
+    "best": 13.8,
+    "bestHalf": 13
+   },
+   "luckGap": 2.5,
+   "qualityGap": 1.4,
+   "qualityGapHalf": 0.6,
+   "luckGapHalf": 1.7
+  },
+  {
+   "cell": 4,
+   "spot": "위",
+   "body": "고른 몸",
+   "power": 19.6,
+   "win": {
+    "worst": 7.8,
+    "plain": 10.6,
+    "best": 12.6,
+    "bestHalf": 11.5
+   },
+   "luckGap": 4.8,
+   "qualityGap": 2,
+   "qualityGapHalf": 0.9,
+   "luckGapHalf": 3.7
+  },
+  {
+   "cell": 5,
+   "spot": "아래",
+   "body": "보통 몸",
+   "power": 20.39,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 5,
+   "spot": "아래",
+   "body": "스퍼트형",
+   "power": 20.4,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 5,
+   "spot": "아래",
+   "body": "언덕형",
+   "power": 20.4,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 5,
+   "spot": "아래",
+   "body": "고른 몸",
+   "power": 20.4,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 5,
+   "spot": "가운데",
+   "body": "보통 몸",
+   "power": 20.99,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 5,
+   "spot": "가운데",
+   "body": "스퍼트형",
+   "power": 21.01,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 5,
+   "spot": "가운데",
+   "body": "언덕형",
+   "power": 21,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 5,
+   "spot": "가운데",
+   "body": "고른 몸",
+   "power": 20.9,
+   "win": {
+    "worst": 0,
+    "plain": 0,
+    "best": 0,
+    "bestHalf": 0
+   },
+   "luckGap": 0,
+   "qualityGap": 0,
+   "qualityGapHalf": 0,
+   "luckGapHalf": 0
+  },
+  {
+   "cell": 5,
+   "spot": "위",
+   "body": "보통 몸",
+   "power": 21.59,
+   "win": {
+    "worst": 21,
+    "plain": 26.5,
+    "best": 30.9,
+    "bestHalf": 28.7
+   },
+   "luckGap": 9.9,
+   "qualityGap": 4.4,
+   "qualityGapHalf": 2.2,
+   "luckGapHalf": 7.7
+  },
+  {
+   "cell": 5,
+   "spot": "위",
+   "body": "스퍼트형",
+   "power": 21.57,
+   "win": {
+    "worst": 5.8,
+    "plain": 7,
+    "best": 8.8,
+    "bestHalf": 7.8
+   },
+   "luckGap": 3,
+   "qualityGap": 1.8,
+   "qualityGapHalf": 0.8,
+   "luckGapHalf": 2
+  },
+  {
+   "cell": 5,
+   "spot": "위",
+   "body": "언덕형",
+   "power": 21.62,
+   "win": {
+    "worst": 9.1,
+    "plain": 11.4,
+    "best": 13.4,
+    "bestHalf": 12.2
+   },
+   "luckGap": 4.3,
+   "qualityGap": 2,
+   "qualityGapHalf": 0.8,
+   "luckGapHalf": 3.1
+  },
+  {
+   "cell": 5,
+   "spot": "위",
+   "body": "고른 몸",
+   "power": 21.5,
+   "win": {
+    "worst": 1.4,
+    "plain": 2.9,
+    "best": 4,
+    "bestHalf": 3.4
+   },
+   "luckGap": 2.6,
+   "qualityGap": 1.1,
+   "qualityGapHalf": 0.5,
+   "luckGapHalf": 2
+  }
+ ]
+}

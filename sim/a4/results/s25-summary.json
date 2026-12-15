@@ -1,0 +1,460 @@
+{
+ "cells": {
+  "0": {
+   "n": 12,
+   "luck": 2.94,
+   "luckMax": 12.7,
+   "quality": 1.01,
+   "qualityMax": 4.5,
+   "luckA": 1.01,
+   "luckAMax": 4.5,
+   "luckB": 2.41,
+   "luckBMax": 10,
+   "qualityB": 0.48,
+   "qualityBMax": 2,
+   "luckAB": 0.48,
+   "luckABMax": 2,
+   "luckTopNormal": 12.7
+  },
+  "1": {
+   "n": 12,
+   "luck": 2.23,
+   "luckMax": 11.2,
+   "quality": 0.89,
+   "qualityMax": 4.6,
+   "luckA": 0.89,
+   "luckAMax": 4.6,
+   "luckB": 1.77,
+   "luckBMax": 8.8,
+   "qualityB": 0.43,
+   "qualityBMax": 2.2,
+   "luckAB": 0.43,
+   "luckABMax": 2.2,
+   "luckTopNormal": 11.2
+  },
+  "2": {
+   "n": 12,
+   "luck": 2.95,
+   "luckMax": 12.8,
+   "quality": 1.09,
+   "qualityMax": 4.7,
+   "luckA": 1.09,
+   "luckAMax": 4.7,
+   "luckB": 2.41,
+   "luckBMax": 10.7,
+   "qualityB": 0.55,
+   "qualityBMax": 2.6,
+   "luckAB": 0.55,
+   "luckABMax": 2.6,
+   "luckTopNormal": 12.8
+  },
+  "3": {
+   "n": 12,
+   "luck": 1.63,
+   "luckMax": 8.4,
+   "quality": 0.63,
+   "qualityMax": 3.1,
+   "luckA": 0.63,
+   "luckAMax": 3.1,
+   "luckB": 1.28,
+   "luckBMax": 6.7,
+   "qualityB": 0.28,
+   "qualityBMax": 1.4,
+   "luckAB": 0.28,
+   "luckABMax": 1.4,
+   "luckTopNormal": 8.4
+  },
+  "4": {
+   "n": 12,
+   "luck": 1.53,
+   "luckMax": 8,
+   "quality": 0.58,
+   "qualityMax": 2.5,
+   "luckA": 1.53,
+   "luckAMax": 8,
+   "luckB": 1.21,
+   "luckBMax": 6.8,
+   "qualityB": 0.27,
+   "qualityBMax": 1.3,
+   "luckAB": 1.21,
+   "luckABMax": 6.8,
+   "luckTopNormal": 8
+  },
+  "5": {
+   "n": 12,
+   "luck": 1.65,
+   "luckMax": 9.9,
+   "quality": 0.77,
+   "qualityMax": 4.4,
+   "luckA": 1.65,
+   "luckAMax": 9.9,
+   "luckB": 1.23,
+   "luckBMax": 7.7,
+   "qualityB": 0.36,
+   "qualityBMax": 2.2,
+   "luckAB": 1.23,
+   "luckABMax": 7.7,
+   "luckTopNormal": 9.9
+  },
+  "6": {
+   "n": 12,
+   "luck": 2.17,
+   "luckMax": 11.17,
+   "quality": 0.93,
+   "qualityMax": 4,
+   "luckA": 2.17,
+   "luckAMax": 11.17,
+   "luckB": 1.6,
+   "luckBMax": 8.67,
+   "qualityB": 0.36,
+   "qualityBMax": 1.5,
+   "luckAB": 1.6,
+   "luckABMax": 8.67,
+   "luckTopNormal": 11.17
+  },
+  "7": {
+   "n": 12,
+   "luck": 1.99,
+   "luckMax": 8.17,
+   "quality": 0.88,
+   "qualityMax": 3.5,
+   "luckA": 1.99,
+   "luckAMax": 8.17,
+   "luckB": 1.54,
+   "luckBMax": 7.33,
+   "qualityB": 0.43,
+   "qualityBMax": 1.83,
+   "luckAB": 1.54,
+   "luckABMax": 7.33,
+   "luckTopNormal": 8.17
+  },
+  "8": {
+   "n": 12,
+   "luck": 1.85,
+   "luckMax": 9,
+   "quality": 0.85,
+   "qualityMax": 5,
+   "luckA": 1.85,
+   "luckAMax": 9,
+   "luckB": 1.49,
+   "luckBMax": 6.83,
+   "qualityB": 0.49,
+   "qualityBMax": 2.83,
+   "luckAB": 1.49,
+   "luckABMax": 6.83,
+   "luckTopNormal": 9
+  },
+  "9": {
+   "n": 12,
+   "luck": 0.97,
+   "luckMax": 7.5,
+   "quality": 0.56,
+   "qualityMax": 3.33,
+   "luckA": 0.97,
+   "luckAMax": 7.5,
+   "luckB": 0.67,
+   "luckBMax": 5.5,
+   "qualityB": 0.25,
+   "qualityBMax": 1.33,
+   "luckAB": 0.67,
+   "luckABMax": 5.5,
+   "luckTopNormal": 7.5
+  },
+  "10": {
+   "n": 12,
+   "luck": 0.96,
+   "luckMax": 5.83,
+   "quality": 0.58,
+   "qualityMax": 3.17,
+   "luckA": 0.96,
+   "luckAMax": 5.83,
+   "luckB": 0.64,
+   "luckBMax": 4.67,
+   "qualityB": 0.26,
+   "qualityBMax": 2,
+   "luckAB": 0.64,
+   "luckABMax": 4.67,
+   "luckTopNormal": 5.83
+  },
+  "11": {
+   "n": 12,
+   "luck": 1.68,
+   "luckMax": 8.67,
+   "quality": 0.88,
+   "qualityMax": 4.17,
+   "luckA": 1.68,
+   "luckAMax": 8.67,
+   "luckB": 1.2,
+   "luckBMax": 6.17,
+   "qualityB": 0.39,
+   "qualityBMax": 1.67,
+   "luckAB": 1.2,
+   "luckABMax": 6.17,
+   "luckTopNormal": 8.67
+  },
+  "12": {
+   "n": 12,
+   "luck": 1.04,
+   "luckMax": 5.33,
+   "quality": 0.61,
+   "qualityMax": 3.83,
+   "luckA": 1.04,
+   "luckAMax": 5.33,
+   "luckB": 0.71,
+   "luckBMax": 3,
+   "qualityB": 0.28,
+   "qualityBMax": 1.5,
+   "luckAB": 0.71,
+   "luckABMax": 3,
+   "luckTopNormal": 5.33
+  },
+  "13": {
+   "n": 12,
+   "luck": 0.92,
+   "luckMax": 5,
+   "quality": 0.44,
+   "qualityMax": 3.17,
+   "luckA": 0.92,
+   "luckAMax": 5,
+   "luckB": 0.75,
+   "luckBMax": 3.5,
+   "qualityB": 0.28,
+   "qualityBMax": 1.67,
+   "luckAB": 0.75,
+   "luckABMax": 3.5,
+   "luckTopNormal": 5
+  },
+  "14": {
+   "n": 12,
+   "luck": 0.82,
+   "luckMax": 5.17,
+   "quality": 0.67,
+   "qualityMax": 3.67,
+   "luckA": 0.82,
+   "luckAMax": 5.17,
+   "luckB": 0.45,
+   "luckBMax": 3.67,
+   "qualityB": 0.29,
+   "qualityBMax": 2.17,
+   "luckAB": 0.45,
+   "luckABMax": 3.67,
+   "luckTopNormal": 5.17
+  },
+  "15": {
+   "n": 12,
+   "luck": 1.14,
+   "luckMax": 4.5,
+   "quality": 0.65,
+   "qualityMax": 3.17,
+   "luckA": 1.14,
+   "luckAMax": 4.5,
+   "luckB": 0.81,
+   "luckBMax": 2.83,
+   "qualityB": 0.32,
+   "qualityBMax": 1.5,
+   "luckAB": 0.81,
+   "luckABMax": 2.83,
+   "luckTopNormal": 4.5
+  },
+  "16": {
+   "n": 12,
+   "luck": 1.49,
+   "luckMax": 5.5,
+   "quality": 0.71,
+   "qualityMax": 2.67,
+   "luckA": 1.49,
+   "luckAMax": 5.5,
+   "luckB": 1.15,
+   "luckBMax": 4,
+   "qualityB": 0.38,
+   "qualityBMax": 1.17,
+   "luckAB": 1.15,
+   "luckABMax": 4,
+   "luckTopNormal": 5.5
+  },
+  "17": {
+   "n": 12,
+   "luck": 1.36,
+   "luckMax": 4.83,
+   "quality": 0.76,
+   "qualityMax": 2.67,
+   "luckA": 1.36,
+   "luckAMax": 4.83,
+   "luckB": 1,
+   "luckBMax": 4.17,
+   "qualityB": 0.4,
+   "qualityBMax": 2,
+   "luckAB": 1,
+   "luckABMax": 4.17,
+   "luckTopNormal": 4.83
+  },
+  "18": {
+   "n": 12,
+   "luck": 1.46,
+   "luckMax": 5.67,
+   "quality": 0.78,
+   "qualityMax": 2.83,
+   "luckA": 1.46,
+   "luckAMax": 5.67,
+   "luckB": 1.18,
+   "luckBMax": 5,
+   "qualityB": 0.5,
+   "qualityBMax": 1.67,
+   "luckAB": 1.18,
+   "luckABMax": 5,
+   "luckTopNormal": 5.33
+  },
+  "19": {
+   "n": 12,
+   "luck": 1.64,
+   "luckMax": 6.33,
+   "quality": 0.79,
+   "qualityMax": 3.83,
+   "luckA": 1.64,
+   "luckAMax": 6.33,
+   "luckB": 1.25,
+   "luckBMax": 4.33,
+   "qualityB": 0.4,
+   "qualityBMax": 1.83,
+   "luckAB": 1.25,
+   "luckABMax": 4.33,
+   "luckTopNormal": 6.33
+  }
+ },
+ "plainMeanOverCells": {
+  "luck": 1.62,
+  "quality": 0.75,
+  "luckA": 1.31,
+  "luckB": 1.24,
+  "qualityB": 0.37,
+  "luckAB": 0.93
+ },
+ "weighted": {
+  "주 2회 3km(느린 편)": {
+   "첫 8주": {
+    "luck": 2.18,
+    "quality": 0.82,
+    "luckA": 0.97,
+    "luckB": 1.75,
+    "qualityB": 0.39,
+    "luckAB": 0.54
+   },
+   "26주": {
+    "luck": 1.98,
+    "quality": 0.83,
+    "luckA": 1.61,
+    "luckB": 1.54,
+    "qualityB": 0.39,
+    "luckAB": 1.17
+   }
+  },
+  "주 2회 3km": {
+   "첫 8주": {
+    "luck": 2.2,
+    "quality": 0.83,
+    "luckA": 0.92,
+    "luckB": 1.76,
+    "qualityB": 0.4,
+    "luckAB": 0.48
+   },
+   "26주": {
+    "luck": 1.98,
+    "quality": 0.83,
+    "luckA": 1.59,
+    "luckB": 1.53,
+    "qualityB": 0.38,
+    "luckAB": 1.14
+   }
+  },
+  "주 3회 5km": {
+   "첫 8주": {
+    "luck": 1.97,
+    "quality": 0.82,
+    "luckA": 1.59,
+    "luckB": 1.52,
+    "qualityB": 0.37,
+    "luckAB": 1.15
+   },
+   "26주": {
+    "luck": 1.44,
+    "quality": 0.7,
+    "luckA": 1.33,
+    "luckB": 1.08,
+    "qualityB": 0.33,
+    "luckAB": 0.96
+   }
+  },
+  "주 3회 5km(빠르게 섞음)": {
+   "첫 8주": {
+    "luck": 2.02,
+    "quality": 0.83,
+    "luckA": 1.58,
+    "luckB": 1.56,
+    "qualityB": 0.38,
+    "luckAB": 1.12
+   },
+   "26주": {
+    "luck": 1.47,
+    "quality": 0.71,
+    "luckA": 1.34,
+    "luckB": 1.1,
+    "qualityB": 0.34,
+    "luckAB": 0.97
+   }
+  },
+  "주 4회 7km": {
+   "첫 8주": {
+    "luck": 1.61,
+    "quality": 0.74,
+    "luckA": 1.41,
+    "luckB": 1.22,
+    "qualityB": 0.35,
+    "luckAB": 1.02
+   },
+   "26주": {
+    "luck": 1.39,
+    "quality": 0.71,
+    "luckA": 1.33,
+    "luckB": 1.04,
+    "qualityB": 0.36,
+    "luckAB": 0.98
+   }
+  },
+  "주 3회 5km, 8주 뒤 4주 쉼": {
+   "첫 8주": {
+    "luck": 1.97,
+    "quality": 0.82,
+    "luckA": 1.59,
+    "luckB": 1.52,
+    "qualityB": 0.37,
+    "luckAB": 1.15
+   },
+   "26주": {
+    "luck": 1.58,
+    "quality": 0.75,
+    "luckA": 1.47,
+    "luckB": 1.18,
+    "qualityB": 0.35,
+    "luckAB": 1.07
+   }
+  },
+  "주 2회 3km, 4주 뒤 4주 쉼": {
+   "첫 8주": {
+    "luck": 2.82,
+    "quality": 1.05,
+    "luckA": 1.05,
+    "luckB": 2.3,
+    "qualityB": 0.53,
+    "luckAB": 0.53
+   },
+   "26주": {
+    "luck": 2.14,
+    "quality": 0.86,
+    "luckA": 1.48,
+    "luckB": 1.67,
+    "qualityB": 0.4,
+    "luckAB": 1.01
+   }
+  }
+ }
+}
