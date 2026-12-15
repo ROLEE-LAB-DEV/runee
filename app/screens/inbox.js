@@ -143,7 +143,8 @@ export function mount(container, ctx) {
       h('div', { class: 'rn-inbox__body' },
         h('strong', { class: 'rn-body' }, FACE.inboxTitle),
         h('span', { class: 'rn-sub' }, again ? FACE.inboxAgain : FACE.inboxNote),
-        h('span', { class: 'rn-cap' }, FACE.aiLine)),
+        h('span', { class: 'rn-cap' }, FACE.aiLine),
+        h('span', { class: 'rn-cap', 'data-face-wifi': '' }, FACE.wifiNote)),
       btn);
   }
 

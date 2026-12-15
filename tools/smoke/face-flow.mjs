@@ -197,7 +197,7 @@ try {
       expect(myKey?.length === 32, '코드가 만들어져야 함');
       const list = await op.list();
       expect(list.length === 1, `사진 ${list.length}장`);
-      expect(list[0].person === PERSON && list[0].body === 'round' && list[0].consent === '1', '메타: ' + JSON.stringify(list[0]));
+      expect(list[0].person === PERSON && list[0].body === 'round' && list[0].consent === '2', '메타: ' + JSON.stringify(list[0]));
       expect(!photos()[0].includes(myKey), '보관함 이름에 코드 원문');
       expect(f.request && !f.ready, '보낸 표시');
       return `${(list[0].bytes / 1024).toFixed(0)}KB`;
@@ -239,6 +239,7 @@ try {
     });
 
     await step('3. 앱을 다시 열면 선물함에 한 줄(홈 선물 점)', async () => {
+      await c.page.eval(`window.runee.store.set('face', { ...window.runee.store.get('face'), checkedAt: null })`);   // 닮은 러너 화면을 열 때 이미 한 번 물었다(3시간 규칙을 건너뛴 셈)
       await c.reload();
       await c.wait(`(window.runee.store.get('face') ?? null)?.ready?.sha?.length === 64`, '그림 있음 표시');
       await c.nav('inbox');

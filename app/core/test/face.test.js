@@ -17,7 +17,7 @@ import { makeBackup, readBackup, restoreBackup } from '../backup.js';
 import { makeCode, parseCode } from '../runner-code.js';
 import { makeFacePack, readFacePack, parseFaceFile } from '../../character/face-pack.js';
 import * as character from '../../character/index.js';
-import { FACE } from '../../copy/face.js';
+import { FACE, CONSENT_VERSION } from '../../copy/face.js';
 import { startLocalGate } from '../../../tools/face/local-gate.mjs';
 
 const PEOPLE = character.WHOLE_PEOPLE;
@@ -355,8 +355,42 @@ test('화면 글: 겁주는 말·재촉·결제 안내가 없고, 동의에 꼭 
   const all = JSON.stringify(FACE);
   for (const bad of [/측정|근력|부상/, /벌칙|패널티|실패한/, /결제|구매|유료/, /서둘러|지금 바로|마감/, /축하합니다|획득/]) assert.doesNotMatch(all, bad);
   const consent = FACE.consent.join(' ');
-  for (const must of [/그림을 만드는 데만/, /OpenAI/, /미국/, /운영자가.*사진을 직접 봐요/, /7일/, /그대로 쓸 수 있어요/, /언제든 지울 수/]) assert.match(consent, must);
+  for (const must of [/그림을 만드는 데만/, /OpenAI/, /미국/, /운영자는 보통 사진을 열어 보지 않아요/, /7일/, /그대로 쓸 수 있어요/, /언제든 지울 수/]) assert.match(consent, must);
   assert.match(FACE.adultCheck, /만 19세/);
   assert.match(FACE.aiLine, /생성형 AI/);
   assert.doesNotMatch(all, /문지기|해시|R2|Cloudflare|보관함 이름/, '만드는 사람 말이 화면에 없다');
+});
+
+test('닮은 러너 화면을 열 때: 3시간 안이어도 그림이 왔는지 묻고, 같은 화면에서 1분 안에는 다시 묻지 않는다', async t => {
+  const gate = await startLocalGate({ port: 0 });
+  t.after(() => gate.close());
+  fresh({ profile: { birthDate: '1990-01-01' } });
+  globalThis.RUNEE_FACE_GATE = gate.url;
+  await face.sendPhoto(store, jpeg(), { consent: CONSENT });
+  let asks = 0;
+  const counted = (u, i) => { if (String(u).includes('/v1/result') && !String(u).includes('/pack')) asks++; return fetch(u, i); };
+  const t0 = new Date('2026-12-16T09:00:00Z');
+  await face.onOpen(store, { fetchImpl: counted, now: t0 });                       // 앱을 열 때(처음이라 물음)
+  assert.equal(asks, 1);
+  await face.onOpen(store, { fetchImpl: counted, now: new Date(+t0 + 30 * 60_000) });   // 3시간 규칙: 막힘
+  assert.equal(asks, 1, '앱을 열 때는 3시간에 한 번만');
+  const screen = { fetchImpl: counted, every: face.SCREEN_CHECK_EVERY_MS };
+  await face.onOpen(store, { ...screen, now: new Date(+t0 + 30 * 60_000 + 10_000) });  // 화면 열기: 바로 물음(마지막 물음에서 30분 지남)
+  assert.equal(asks, 2, '화면을 열면 3시간이 안 됐어도 묻는다');
+  const r = await face.onOpen(store, { ...screen, now: new Date(+t0 + 30 * 60_000 + 40_000) });  // 30초 뒤
+  assert.equal(r.reason, 'recent');
+  assert.equal(asks, 2, '1분 안에는 다시 묻지 않는다');
+  await face.onOpen(store, { ...screen, now: new Date(+t0 + 30 * 60_000 + 80_000) });   // 70초 뒤
+  assert.equal(asks, 3);
+});
+
+test('화면 글: 동의에 "사진은 OpenAI만 받고 운영자는 보통 열지 않는다"가 있고, 옛 "직접 봐요"는 없다. 와이파이 안내도 있다', () => {
+  const consent = FACE.consent.join(' ');
+  assert.match(consent, /OpenAI/);
+  assert.match(consent, /운영자는 보통 사진을 열어 보지 않아요/);
+  assert.match(consent, /꼭 필요할 때만/);
+  assert.doesNotMatch(consent, /직접 봐요/);
+  assert.match(FACE.wifiNote, /와이파이/);
+  assert.match(FACE.wifiNote, /10MB/);
+  assert.ok(CONSENT_VERSION >= 2, '문구를 바꿨으니 동의 판을 올렸다');
 });

@@ -28,6 +28,7 @@ const KEY = 'face';
 export const ADULT_AGE = 19;
 export const MAX_PHOTO_BYTES = 1.5 * 1048576;
 export const CHECK_EVERY_MS = 3 * 3600 * 1000;   // 앱을 자주 열어도 세 시간에 한 번만 묻는다
+export const SCREEN_CHECK_EVERY_MS = 60 * 1000;   // 닮은 러너 화면을 열 때는 1분 안에 다시 묻지 않는다
 
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const dev = store => { try { return store?.get?.('dev') ?? {}; } catch { return {}; } };
@@ -299,12 +300,12 @@ async function finishDelete(store, { fetchImpl } = {}) {
 }
 
 /** 앱을 열 때: 못 보낸 지우기를 마저 보내고, 기다리는 그림이 있으면(또는 되살린 폰이면) 묻는다 */
-export async function onOpen(store, { fetchImpl, now = new Date(), force = false } = {}) {
+export async function onOpen(store, { fetchImpl, now = new Date(), force = false, every = CHECK_EVERY_MS } = {}) {
   if (!gateUrl(store)) return { ok: false, reason: 'off' };
   const f = read(store);
   if (f.pendingDelete) return finishDelete(store, { fetchImpl });
   if (!f.key) return { ok: false, reason: 'idle' };   // 코드가 있으면(보냈거나·되살렸거나·코드로 되찾았거나) 묻는다
-  if (!force && f.checkedAt && now - Date.parse(f.checkedAt) < CHECK_EVERY_MS) return { ok: false, reason: 'recent' };
+  if (!force && f.checkedAt && now - Date.parse(f.checkedAt) < every) return { ok: false, reason: 'recent' };
   return check(store, { fetchImpl, now });
 }
 

@@ -127,7 +127,7 @@ export function mount(container, ctx) {
       if (f.art?.person && f.art.person !== ctx.character?.personOf?.(store.get('character'))) acts.append(h('p', { class: 'rn-sub' }, T.otherBody));
       acts.append(button(T.wear, () => { faceLib.wearFace(store); ctx.toast(T.worn); draw(); }, 'primary block'));
     }
-    if (st === 'ready') acts.append(button(T.receive, async () => { if (busy) return; busy = true; draw(); await receiveFace(ctx); busy = false; draw(); }, 'primary block'));
+    if (st === 'ready') acts.append(h('p', { class: 'rn-cap', 'data-face-wifi': '' }, T.wifiNote), button(T.receive, async () => { if (busy) return; busy = true; draw(); await receiveFace(ctx); busy = false; draw(); }, 'primary block'));
     if (st === 'none' && gate()) acts.append(h('p', { class: 'rn-sub' }, T.entryHint), h('p', { class: 'rn-cap' }, T.free), button(T.entry, () => go('consent'), 'primary block'));
     if (st === 'sent') acts.append(h('p', { class: 'rn-sub' }, T.sentBody));
     if (st !== 'none') acts.append(button(st === 'sent' ? T.waitingCancel : T.remove, askRemove, 'ghost block'));
@@ -196,6 +196,8 @@ export function mount(container, ctx) {
     page.replaceChildren(h('div', {}, back()), header(T.title), ...body.filter(Boolean));
   }
   draw();
+  // 이 화면을 열면 그림이 왔는지 바로 묻는다(앱을 열 때 3시간 규칙과 별개, 같은 화면에서 1분 안 다시 묻기는 막는다)
+  faceLib.onOpen(store, { every: faceLib.SCREEN_CHECK_EVERY_MS }).catch(() => {});
   const stop = store.subscribe('face', () => { if (page.isConnected && step === 'home' && !busy) draw(); });
   return { unmount() { stop(); dropPhoto(); closeSheet?.(); views.forEach(v => v?.destroy?.()); } };
 }
