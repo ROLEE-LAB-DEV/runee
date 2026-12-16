@@ -30,6 +30,12 @@ export const competition = {
     return gap === 0 ? '같은 기록' : `${gap}초 ${seconds > 0 ? '뒤' : '앞'}`;
   },
   rival: (name, gap) => competition.rivalSentence(name, gap, true),
+  /** 출전 화면 라이벌 줄(2026-12-17 원칙 17 결정): 예상 대신 이 코스에서 지난번 결과만. gap = 나 − 라이벌, 없으면 이름만 */
+  rivalLast: (name, gap) => {
+    if (!Number.isFinite(gap)) return `라이벌 ${name}`;
+    const abs = Math.round(Math.abs(gap) * 10) / 10;
+    return abs === 0 ? `라이벌 ${name}, 지난번엔 같이 들어왔어요` : `라이벌 ${name}, 지난번엔 ${abs}초 ${gap > 0 ? '뒤졌어요' : '앞섰어요'}`;
+  },
   rivalTrend: (gaps) => `라이벌과 지난 경기 · ${gaps.map(competition.gap).join(' → ')}`,
   rivalResult: ({ name, gapSec }) => competition.rivalSentence(name, gapSec),
   pastRank: rank => `4주 전의 나였다면 ${rank}위였을 거예요.`,

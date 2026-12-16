@@ -515,3 +515,9 @@
 }
 @media (prefers-reduced-motion: reduce) { .rg-medal-pendant { animation: none; } }
 .rg-runner-tag.is-master { background: linear-gradient(135deg, #ffe08a, #e0a526); color: #3a2a00; }
+
+/* 코스 상성(2026-12-17): 한 문장만 보이고, 누르면 유리한 몸 설명 */
+.rg-matchup > summary { cursor: pointer; list-style: none; }
+.rg-matchup > summary::-webkit-details-marker { display: none; }
+.rg-matchup > summary::after { content: ' ⓘ'; opacity: 0.6; }
+.rg-matchup > p { margin-top: var(--sp-1); }

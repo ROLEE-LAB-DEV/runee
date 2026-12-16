@@ -88,6 +88,11 @@ test('대결: 라이벌과의 차이는 누가 앞섰는지 문장으로 말한�
   assert.equal(competition.rivalResult({ name: '은빛별', gapSec: 0 }), '라이벌 은빛별, 같은 기록이에요');
   assert.equal(competition.rival('은빛별', 1.4), '라이벌 은빛별보다 예상 기록이 1.4초 느려요');
   assert.equal(competition.rival('은빛별', -3), '라이벌 은빛별보다 예상 기록이 3초 빨라요');
+  // 2026-12-17 원칙 17: 출전 화면은 예상 대신 지난번 결과만
+  assert.equal(competition.rivalLast('은빛별'), '라이벌 은빛별');
+  assert.equal(competition.rivalLast('은빛별', 1.7), '라이벌 은빛별, 지난번엔 1.7초 뒤졌어요');
+  assert.equal(competition.rivalLast('은빛별', -2), '라이벌 은빛별, 지난번엔 2초 앞섰어요');
+  assert.equal(competition.rivalLast('은빛별', 0), '라이벌 은빛별, 지난번엔 같이 들어왔어요');
   assert.equal(competition.leagueCompare, undefined);   // 경기 전 예상과 견주는 줄은 지웠다(2026-12-16)
 });
 

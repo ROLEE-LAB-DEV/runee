@@ -202,7 +202,9 @@ export function mount(container, ctx) {
     let matchupLine = null;
     try {
       const fit = engine.courseFit?.(me.stats, course);
-      if (fit) matchupLine = el('p', { className: 'rn-sub rg-matchup' }, fit.line + ' ' + fit.mine);
+      // 2026-12-17(원칙 17): 늘 보이는 것은 내 러너와 맞는 정도 한 문장, 어떤 몸이 유리한지는 눌렀을 때
+      if (fit) matchupLine = el('details', { className: 'rg-matchup' },
+        el('summary', { className: 'rn-sub' }, fit.mine), el('p', { className: 'rn-cap' }, fit.line));
     } catch (error) {
       console.warn('[runee] 코스 상성 오류', error);
     }
@@ -216,8 +218,8 @@ export function mount(container, ctx) {
     const content = el('div', { className: 'rg-screen rg-entry', 'data-theme': 'night' },
       el('header', { className: 'rg-entry-cover' },
         el('div', { className: 'rg-page-head' }, titleWithMatchInfo(ctx, title('캐릭터 대결', 1), official), badge(modeLabel())),
-        title(course.name), rival ? el('p', { className: 'rn-sub' }, copy.rival(runnerName(rival.name), rival.gapSec)) : null,
-        trend.length ? hint(copy.rivalTrend(trend)) : null),
+        // 라이벌 줄(2026-12-17 원칙 17): 예상 기록 대신 이 코스에서 지난번 결과만 말한다
+        title(course.name), rival ? el('p', { className: 'rn-sub' }, copy.rivalLast(runnerName(rival.name), trend.at(-1))) : null),
       // 처음 대결하는 사람(대결 기록이 없음)에게는 본 적 없는 아래 리그에서 "승급했어요"라고 하지 않고 시작 칸만 말한다(2026-12-14 본기지 결정)
       firstEntry ? el('p', { className: 'rn-card rn-card--tinted rn-card--tight rg-promotion', role: 'status', 'data-first-league': '' },
         copy.firstLeague(leagueLabel(engine.leagueOf(peakCell))))
