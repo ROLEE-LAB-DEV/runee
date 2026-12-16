@@ -15,3 +15,5 @@ import './body9.test.js';
 import './fairness.test.js';
 import './fold-cache.test.js';
 import './matchup.test.js';
+import './growth-speed.test.js';
+import './route-summary.test.js';

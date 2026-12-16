@@ -119,10 +119,12 @@ function makeRunner(stats, strategy, { noise, blockDraw }, condition = 50, plan 
 /** @typedef {{step: number, index: number, type: 'kick' | 'pass' | 'blocked' | 'lead' | 'tired' | 'finish', n?: number, end?: boolean}} RaceEvent */
 /** @typedef {{times: number[], tank: number[], order: number[]}} Checkpoint */
 
-/** @param {Runner} runner @param {number} fraction @param {number} grade @param {number} k
- * @param {number} remaining @param {number} step @param {boolean} draft @param {boolean} war @param {number} nearby @param {boolean} record
- * @returns {{detail: StepDetail, startedKick: boolean, startedBlock: boolean, becameTired: boolean} | undefined} */
-function advance(runner, fraction, grade, k, remaining, step, draft, war, nearby, record) {
+// 속도 보정이 바뀌는 경계는 기존의 30·50·80% 그대로다. 막판에는 후반 몫부터 더한다.
+function phaseAt(fraction) {
+  return fraction < 0.3 ? 0 : fraction < 0.5 ? 1 : fraction < 0.8 ? 2 : 3;
+}
+
+function motionAt(runner, phase, grade, draft, war) {
   const plan = runner.plan;
   let consumption = runner.efficiency * (draft ? 1 - DRAFT_SAVING : 1) * (war ? 1.06 : 1);
   let hillSpeed = 1;
@@ -135,14 +137,23 @@ function advance(runner, fraction, grade, k, remaining, step, draft, war, nearby
     hillSpeed += 1.5 * -grade;
   }
 
+  let phaseSpeed = 1;
+  if (phase === 0) phaseSpeed += runner.rule.early * (runner.early - 50) / 100;
+  if (phase >= 2) phaseSpeed += runner.rule.late * (runner.late - 50) / 100;
+  if (phase === 3) phaseSpeed += runner.rule.final * (runner.final - 50) / 100;
+  if ((runner.strategy === 'front' && phase === 0) ||
+      (runner.strategy === 'even' && phase >= 2) ||
+      (runner.strategy === 'closer' && phase === 3)) phaseSpeed += plan.phaseBonus;
+  return { consumption, hillSpeed, phaseSpeed };
+}
+
+// 혼자 달릴 때와 대결 때 같은 식으로 한 걸음씩 체력과 시간을 갱신한다.
+function move(runner, fraction, k, remaining, step, motion, kicking, blocked) {
+  const { consumption, hillSpeed, phaseSpeed } = motion;
+  const plan = runner.plan;
   const need = k * consumption * remaining;
-  const startedKick = fraction >= plan.kickAt && !runner.kicking;
-  const startedBlock = startedKick && runner.blockDraw < Math.min(0.40, 0.08 * nearby);
-  if (startedKick) runner.kicking = true;
-  if (startedBlock) runner.blockedUntil = fraction + (1 - plan.kickAt) * 0.5;
-  const blocked = fraction < runner.blockedUntil;
   let pace;
-  if (runner.kicking) {
+  if (kicking) {
     const feasible = (Math.max(0, runner.tank) / need) ** (1 / 3);
     const multiplier = plan.kickMultiplier * (blocked ? 0.5 : 1);
     pace = Math.min(1 + runner.kickMax * multiplier, Math.max(feasible, 0.86));
@@ -154,22 +165,30 @@ function advance(runner, fraction, grade, k, remaining, step, draft, war, nearby
       pace = Math.max(pace, Math.min(plan.adaptiveCap, (runner.tank / need) ** (1 / 3)));
     }
   }
-  const becameTired = runner.tank <= 0 && !runner.tired;
   if (runner.tank <= 0) {
     pace = 0.86;
     runner.tired = true;
   }
 
-  let phaseSpeed = 1;
-  if (fraction < 0.3) phaseSpeed += runner.rule.early * (runner.early - 50) / 100;
-  if (fraction >= 0.5) phaseSpeed += runner.rule.late * (runner.late - 50) / 100;
-  if (fraction >= 0.8) phaseSpeed += runner.rule.final * (runner.final - 50) / 100;
-  if ((runner.strategy === 'front' && fraction < 0.3) ||
-      (runner.strategy === 'even' && fraction >= 0.5) ||
-      (runner.strategy === 'closer' && fraction >= 0.8)) phaseSpeed += plan.phaseBonus;
   const speed = runner.cruise * pace * hillSpeed * phaseSpeed;
   if (runner.tank > 0) runner.tank -= k * consumption * pace ** 3 * step;
   runner.elapsed += step / speed;
+  return pace;
+}
+
+/** @param {Runner} runner @param {number} fraction @param {number} grade @param {number} k
+ * @param {number} remaining @param {number} step @param {boolean} draft @param {boolean} war @param {number} nearby @param {boolean} record
+ * @returns {{detail: StepDetail, startedKick: boolean, startedBlock: boolean, becameTired: boolean} | undefined} */
+function advance(runner, fraction, grade, k, remaining, step, draft, war, nearby, record) {
+  const plan = runner.plan;
+  const motion = motionAt(runner, phaseAt(fraction), grade, draft, war);
+  const startedKick = fraction >= plan.kickAt && !runner.kicking;
+  const startedBlock = startedKick && runner.blockDraw < Math.min(0.40, 0.08 * nearby);
+  if (startedKick) runner.kicking = true;
+  if (startedBlock) runner.blockedUntil = fraction + (1 - plan.kickAt) * 0.5;
+  const blocked = fraction < runner.blockedUntil;
+  const becameTired = runner.tank <= 0 && !runner.tired;
+  const pace = move(runner, fraction, k, remaining, step, motion, runner.kicking, blocked);
   if (!record) return;
   return { detail: { grade, draft, war, blocked, kick: runner.kicking && pace > 1, tired: runner.tired,
     legRelative: runner.legRelative }, startedKick, startedBlock, becameTired };
@@ -321,12 +340,28 @@ export function expectedTime(stats, gearTotal, course, rules = DEFAULT_RULES) {
   if (sum(gear) > 2 + 1e-12) throw new RangeError('Gear bonus exceeds cap');
   const known = resolveCourse(course);
   const rule = rulesOf({ rules })[known.kind];
-  const runner = makeRunner(base.map((value, i) => value + gear[i]), 'even', { noise: 0, blockDraw: 1 }, 50, planFor(rule, 'even'), rule);
+  return soloTime(base.map((value, i) => value + gear[i]), known, rule);
+}
+
+// 장비가 없는 성장 계산에서는 검증한 다섯 값을 세 코스가 함께 쓴다.
+export function soloTime(values, known, rule = RULES[DEFAULT_RULES][known.kind]) {
+  const runner = makeRunner(values, 'even', { noise: 0, blockDraw: 1 }, 50, planFor(rule, 'even'), rule);
   const step = known.distanceM / STEPS;
   const k = 0.92 * 85 / known.distanceM;
+  let motion;
+  let lastPhase;
+  let lastGrade;
   for (let j = 0; j < STEPS; j++) {
     const fraction = j / STEPS;
-    advance(runner, fraction, gradeAt(known, fraction), k, known.distanceM - j * step, step, false, false, 0, false);
+    const grade = gradeAt(known, fraction);
+    const phase = phaseAt(fraction);
+    // 혼자 달리면 견제·바람막이·진로 방해가 없다. 경사와 구간이 같은 동안 보정값도 같다.
+    if (phase !== lastPhase || grade !== lastGrade) {
+      motion = motionAt(runner, phase, grade, false, false);
+      lastGrade = grade;
+      lastPhase = phase;
+    }
+    move(runner, fraction, k, known.distanceM - j * step, step, motion, fraction >= runner.plan.kickAt, false);
   }
   return runner.elapsed;
 }

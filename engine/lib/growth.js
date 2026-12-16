@@ -2,10 +2,10 @@ import { clamp, GROWTH_SCALE, LOOK_REST, STAT_KEYS, statObject, sum, zeros } fro
 import { GIFT } from './gift.js';
 import { dateLabel, localDay, localMidnight, monday, offsetMs, timestamp } from './dates.js';
 import { baseOf, bend, DECAY, displayStats, formOf, newBody, rawBase, rawXp, roundTenth, stageAt, stageFloor, stageOf, START_TOTAL, unbend } from './body.js';
-import { clearFoldCache, dailyCredits, runCurve, XP_NORM } from './growth-curve.js';
+import { clearFoldCache, growthCredits, runCurve, XP_NORM } from './growth-curve.js';
 import { growthReasons } from './growth-feedback.js';
-import { cellOf, leagueOf, nextOpponentCell, power } from './ladder.js';
-import { readRun, sessionsThrough } from './runs.js';
+import { cellOf, leagueOf, nextOpponentCell, growthPower } from './ladder.js';
+import { clearRunCache, growthRun, growthSessions } from './runs.js';
 
 /** @typedef {import('./runs.js').Run} Run */
 /** @typedef {import('./runs.js').Session} Session */
@@ -78,13 +78,18 @@ function weeklyCredits(days) {
 
 // ───── 몸 계산의 중간 상태 쌓아 두기(2026-12-13, briefs/개발-오래쓴사람-속도.md) ─────
 // calculate는 첫 날부터 마지막 날까지 하루씩 몸을 굴린다. 월요일마다 "그날을 굴리기 앞의 상태"를 남겨 두고,
-// 다음 계산에서 그 월요일 앞의 날 결과가 모두 같으면(dailyCredits가 쌓아 둔 같은 날 값) 그 월요일부터만 굴린다.
+// 다음 계산에서 그 월요일 앞의 날 결과가 모두 같으면(growthCredits가 쌓아 둔 같은 날 값) 그 월요일부터만 굴린다.
 // 월요일에서 끊는 까닭: 한 주의 인정 비율(week.ratio)은 그 주의 모든 날에 달려 있어서, 주 중간에서 끊으면 같은 주의 뒷날 기록이 앞날 값을 바꾼다.
 // 주말 보너스(date < asOf)는 끊는 월요일이 asOf보다 늦지 않을 때만 다시 쓴다. 굴리는 식은 그대로라 결과는 처음부터 센 것과 같다.
 const BODY_CACHE_SIZE = 8;
 const bodyCache = [];
 /** 쌓아 둔 날 값과 몸 계산 상태를 모두 비운다(시험에서 처음부터 센 값과 견줄 때) */
-export function clearGrowthCache() { bodyCache.length = 0; clearFoldCache(); }
+export function clearGrowthCache() {
+  bodyCache.length = 0;
+  clearFoldCache();
+  clearRunCache();
+  calendarMemo = new WeakMap();
+}
 
 /** days(Map)의 날짜가 늘 커지는 순서인가(아니면 쌓아 둔 값을 쓰지 않는다) */
 function increasingDays(days) {
@@ -97,10 +102,7 @@ function increasingDays(days) {
 }
 
 /** 다시 쓸 수 있는 가장 늦은 월요일의 상태(없으면 null) */
-function bodyResume(days, startKey, firstDay, asOf, lastDay) {
-  if (asOf === null || !increasingDays(days)) return null;
-  const dates = Array.from(days.keys());
-  const entries = Array.from(days.values());
+function bodyResume(dates, entries, startKey, firstDay, asOf, lastDay) {
   let best = null;
   for (const entry of bodyCache) {
     if (entry.startKey !== startKey || entry.firstDay !== firstDay) continue;
@@ -122,13 +124,14 @@ function bodyResume(days, startKey, firstDay, asOf, lastDay) {
  * @param {string} [targetId] @param {number} [summaryDay] @param {number[]} [start] 시작 몫
  */
 function calculate(sessions, asOf, lastDay, targetId, summaryDay, start = zeros(), since = -Infinity) {
-  const { days, target, battery } = dailyCredits(sessions, targetId, summaryDay, since);
+  const { days, target, battery } = growthCredits(sessions, targetId, summaryDay, since);
   const weeks = weeklyCredits(days);
   const body = newBody();
   body.start = statObject(start);
-  const statsAt = (liveXp, form) => statObject(liveXp.map((value, i) => Math.min(100, 10 + start[i] + baseOf(value) + formOf(form[i]))));
+  // 능력치 순서와 식을 유지한 채 객체로 바꿨다가 다시 배열로 읽는 과정을 덜어 낸다.
+  const statsAt = (liveXp, form) => liveXp.map((value, i) => Math.min(100, 10 + start[i] + baseOf(value) + formOf(form[i])));
   // 달리기 힘과 칸: 처음에는 시작 몫만 든 몸
-  let strength = power(statsAt(zeros(), zeros()));
+  let strength = growthPower(statsAt(zeros(), zeros()));
   let peak = strength;
   let cell = cellOf(strength);
   body.power = strength;
@@ -161,7 +164,10 @@ function calculate(sessions, asOf, lastDay, targetId, summaryDay, start = zeros(
     formAtRest: formAtRest.slice(), recoveryLimit: recoveryLimit.slice(), lastRun, returnUntil, idle, look, masteryBefore,
     comeback, stamped, strength, peak, cell });
   let from = firstDay;
-  const resume = cacheable ? bodyResume(days, startKey, firstDay, asOf, lastDay) : null;
+  // 계산 중 날짜표는 변하지 않는다. 재개 지점을 찾은 배열을 그대로 보관한다.
+  const dates = cacheable ? Array.from(days.keys()) : null;
+  const entries = cacheable ? Array.from(days.values()) : null;
+  const resume = cacheable ? bodyResume(dates, entries, startKey, firstDay, asOf, lastDay) : null;
   if (resume) {
     const s = resume.state;
     xp.splice(0, 5, ...s.xp); live.splice(0, 5, ...s.live); training.splice(0, 5, ...s.training); weekXp.splice(0, 5, ...s.weekXp);
@@ -234,12 +240,12 @@ function calculate(sessions, asOf, lastDay, targetId, summaryDay, start = zeros(
     }
     masteryBefore = masteryNow;
 
-    strength = power(statsAt(live, training));
+    strength = growthPower(statsAt(live, training));
     peak = Math.max(peak, strength);
     cell = nextOpponentCell(cell, strength);
   }
   if (cacheable) {
-    bodyCache.unshift({ startKey, firstDay, dates: Array.from(days.keys()), entries: Array.from(days.values()), checkpoints });
+    bodyCache.unshift({ startKey, firstDay, dates, entries, checkpoints });
     if (bodyCache.length > BODY_CACHE_SIZE) bodyCache.pop();
   }
   body.mastery = statObject(xp.map(baseOf));
@@ -270,13 +276,13 @@ function calculationDays(now, fallback, offset) {
 export function rebuildBody(runs, options = {}) {
   if (!Array.isArray(runs) || !options || typeof options !== 'object') throw new RangeError('Invalid growth input');
   const offset = offsetMs(options.utcOffsetMinutes);
-  const records = Array.from(runs, (run) => readRun(run, { offset }));
+  const records = Array.from(runs, (run) => growthRun(run, offset));
   const start = startOf(options);
   if (options.now !== undefined) {
     const { asOf, lastDay, cutoff } = calculationDays(options.now, undefined, offset);
-    return calculate(sessionsThrough(records, cutoff), asOf, lastDay, undefined, undefined, start, joinedOf(options)).body;
+    return calculate(growthSessions(records, cutoff), asOf, lastDay, undefined, undefined, start, joinedOf(options)).body;
   }
-  const sessions = sessionsThrough(records, Infinity);
+  const sessions = growthSessions(records, Infinity);
   const { asOf, lastDay } = calculationDays(undefined, sessions.at(-1)?.end, offset);
   return calculate(sessions, asOf, lastDay, undefined, undefined, start, joinedOf(options)).body;
 }
@@ -286,22 +292,28 @@ function recordedSessions(runs, options) {
   if (!Array.isArray(runs) || options?.now === undefined) throw new RangeError('Expected runs and now');
   const offset = offsetMs(options.utcOffsetMinutes);
   const { asOf, cutoff } = calculationDays(options.now, undefined, offset);
-  return { asOf, offset, since: joinedOf(options), sessions: sessionsThrough(Array.from(runs, (run) => readRun(run, { offset })), cutoff) };
+  return { asOf, offset, since: joinedOf(options), sessions: growthSessions(Array.from(runs, (run) => growthRun(run, offset)), cutoff) };
 }
 
 /** @param {Run[]} runs @param {Options} options */
 export function growthBattery(runs, options) {
   const { asOf, offset, sessions, since } = recordedSessions(runs, options);
-  const { battery } = dailyCredits(sessions, undefined, asOf, since);
+  const { battery } = growthCredits(sessions, undefined, asOf, since);
   return { ...battery, resetsAt: localMidnight(asOf + 1, offset) };
 }
 
-/** @param {Run[]} runs @param {Options} options */
-export function weeklyStreak(runs, options) {
-  const { asOf, sessions, since } = recordedSessions(runs, options);
-  const { days } = dailyCredits(sessions, undefined, undefined, since);
-  const start = monday(asOf);
-  const weeks = new Set(Array.from(days.keys(), monday));
+// 가장 최근 날짜표 한 벌의 주별 집계와 도장 날짜만 기억한다. 주는 기존 Map 순서, 도장은 날짜 순서다.
+let calendarMemo = new WeakMap();
+function calendarOf(days) {
+  const saved = calendarMemo.get(days);
+  if (saved) return saved;
+  const weeks = new Set();
+  const stamps = [];
+  for (const [date, day] of days) {
+    weeks.add(monday(date));
+    if (day.stamp) stamps.push(date);
+  }
+  stamps.sort((a, b) => a - b);
   let previous = -Infinity;
   let streak = 0;
   let best = 0;
@@ -310,6 +322,17 @@ export function weeklyStreak(runs, options) {
     best = Math.max(best, streak);
     previous = week;
   }
+  const calendar = { weeks, previous, streak, best, stamps, gifts: null };
+  calendarMemo = new WeakMap([[days, calendar]]);
+  return calendar;
+}
+
+/** @param {Run[]} runs @param {Options} options */
+export function weeklyStreak(runs, options) {
+  const { asOf, sessions, since } = recordedSessions(runs, options);
+  const { days } = growthCredits(sessions, undefined, undefined, since);
+  const start = monday(asOf);
+  const { weeks, previous, streak, best } = calendarOf(days);
   return { current: previous >= start - 7 ? streak : 0, best, totalWeeks: weeks.size,
     thisWeekRan: weeks.has(start), weekStart: dateLabel(start) };
 }
@@ -325,9 +348,13 @@ export const OFFICIAL_WINDOW_DAYS = 7;
  */
 export function officialEntry(runs, options) {
   const { asOf, sessions, since } = recordedSessions(runs, options);
-  const { days } = dailyCredits(sessions, undefined, undefined, since);
+  const { days } = growthCredits(sessions, undefined, undefined, since);
   let last = -Infinity;
-  for (const [day, value] of days) if (value.stamp && day <= asOf && day > last) last = day;
+  // 기록별 시간대 때문에 오늘보다 뒤인 도장도 있을 수 있다.
+  const { stamps } = calendarOf(days);
+  for (let i = stamps.length - 1; i >= 0; i--) {
+    if (stamps[i] <= asOf) { last = stamps[i]; break; }
+  }
   if (last === -Infinity) return { open: false, lastRunDay: null, openUntil: null };
   const until = last + OFFICIAL_WINDOW_DAYS - 1;
   return { open: asOf <= until, lastRunDay: dateLabel(last), openUntil: dateLabel(until) };
@@ -340,30 +367,33 @@ export function officialEntry(runs, options) {
  */
 export function giftDays(runs, options) {
   const { sessions, since } = recordedSessions(runs, options);
-  const { days } = dailyCredits(sessions, undefined, undefined, since);
+  const { days } = growthCredits(sessions, undefined, undefined, since);
+  const calendar = calendarOf(days);
+  // 호출자가 선물 배열을 바꿔도 다음 결과에는 영향이 없게 사본을 준다.
+  if (calendar.gifts) return calendar.gifts.slice();
   const perWeek = new Map();
   const out = [];
-  for (const day of Array.from(days.keys()).sort((a, b) => a - b)) {
-    if (!days.get(day).stamp) continue;
+  for (const day of calendar.stamps) {
     const week = monday(day);
     const got = perWeek.get(week) ?? 0;
     if (got >= GIFT.dailyPerWeek) continue;
     perWeek.set(week, got + 1);
     out.push(dateLabel(day));
   }
-  return out;
+  calendar.gifts = out;
+  return out.slice();
 }
 
 /** @param {Run} run @param {Run[]} recentRuns @param {Options} options */
 function runInput(run, recentRuns, options) {
   if (!Array.isArray(recentRuns) || !options || typeof options !== 'object') throw new RangeError('Invalid growth input');
   const offset = offsetMs(options.utcOffsetMinutes);
-  const current = readRun(run, { offset });
+  const current = growthRun(run, offset);
   const { asOf, lastDay, cutoff: endCutoff } = calculationDays(options.now, current.end, offset);
   // Without a supplied clock, retain the existing Korean-date window for stored records.
   const hasNow = options.now !== undefined;
   const cutoff = hasNow ? endCutoff : Infinity;
-  const records = Array.from(recentRuns, (record) => readRun(record, { offset })).filter((record) => hasNow || record.day <= lastDay);
+  const records = Array.from(recentRuns, (record) => growthRun(record, offset)).filter((record) => hasNow || record.day <= lastDay);
   const eligible = !current.manual && current.seconds > 0 && current.end <= cutoff;
   const duplicate = eligible && records.some((record) =>
     record.id === current.id && !record.manual && record.seconds > 0 && record.end <= cutoff);
@@ -386,8 +416,8 @@ function feedback(target, battery) {
 export function checkRun(partialRun, recentRuns = [], options = {}) {
   const { current, cutoff, records, eligible, duplicate } = runInput(partialRun, recentRuns, options);
   const add = eligible && !duplicate;
-  const sessions = sessionsThrough(add ? [...records, current] : records, cutoff);
-  const { target, battery } = dailyCredits(sessions, add ? current.id : undefined, current.day, joinedOf(options));
+  const sessions = growthSessions(add ? [...records, current] : records, cutoff);
+  const { target, battery } = growthCredits(sessions, add ? current.id : undefined, current.day, joinedOf(options));
   return feedback(target, battery);
 }
 
@@ -398,9 +428,9 @@ export function applyRun(body, run, recentRuns = [], options = {}) {
   const start = startOf(options);
   const since = joinedOf(options);
   const past = current.start < since;   // 가입 전 기록: 몸을 바꾸지 않고 기준에만 쓰인다
-  const before = calculate(sessionsThrough(records, cutoff), asOf, lastDay, undefined, current.day, start, since);
+  const before = calculate(growthSessions(records, cutoff), asOf, lastDay, undefined, current.day, start, since);
   const after = duplicate || !eligible ? before
-    : calculate(sessionsThrough([...records, current], cutoff), asOf, lastDay, current.id, undefined, start, since);
+    : calculate(growthSessions([...records, current], cutoff), asOf, lastDay, current.id, undefined, start, since);
   const target = after.target;
   const overlap = !target && eligible && !duplicate && !past;
   const f = after.weeks.get(target?.weekStart)?.ratio ?? 1;

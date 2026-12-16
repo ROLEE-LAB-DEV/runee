@@ -3,8 +3,9 @@ import { localDay, offsetMs, timestamp } from './dates.js';
 import { RUN_CADENCE_MIN_SHARE } from './constants.js';
 
 /** @typedef {{lat: number, lon: number, t?: number}} Point */
-/** @typedef {{id: string, startedAt: string, utcOffsetMinutes?: number, durationSec: number, distanceM: number, climbM?: number, elevGainM?: number, source?: string, recordingMethod?: 'active' | 'auto' | 'manual' | 'unknown', activity?: 'walk' | 'run' | 'treadmill' | 'other', runCadenceShare?: number, zones?: number[] | Record<string, number> | null, route?: Point[] | null}} Run */
-/** @typedef {{id: string, start: number, end: number, day: number, seconds: number, distance: number, climb: number, zones: number[] | null, route: Point[] | null, edges: {seconds: number, distance: number}[] | null, manual: boolean, activity: 'walk' | 'run' | undefined, notRun: 'walk' | 'other' | 'cadence' | undefined}} RunPart */
+/** @typedef {{v: 1, td: (number | '-0')[] | null}} GrowthRoute */
+/** @typedef {{id: string, startedAt: string, utcOffsetMinutes?: number, durationSec: number, distanceM: number, climbM?: number, elevGainM?: number, source?: string, recordingMethod?: 'active' | 'auto' | 'manual' | 'unknown', activity?: 'walk' | 'run' | 'treadmill' | 'other', runCadenceShare?: number, zones?: number[] | Record<string, number> | null, route?: Point[] | null, growthRoute?: GrowthRoute | null}} Run */
+/** @typedef {{id: string, start: number, end: number, day: number, seconds: number, distance: number, climb: number, zones: number[] | null, route: Point[] | null, growthRoute?: GrowthRoute, edges: {seconds: number, distance: number}[] | null, manual: boolean, activity: 'walk' | 'run' | undefined, notRun: 'walk' | 'other' | 'cadence' | undefined}} RunPart */
 /** @typedef {{start: number, end: number, day: number, parts: RunPart[]}} Session */
 
 const LAST_KOREA_MS = Date.parse('9999-12-31T23:59:59.999+09:00');
@@ -17,6 +18,19 @@ const LAST_KOREA_MS = Date.parse('9999-12-31T23:59:59.999+09:00');
  */
 export function readRun(run, zone) {
   const offset = zone !== null && typeof zone === 'object' ? zone.offset : undefined;
+  return parseRun(run, offset);
+}
+
+function copyZones(provided) {
+  if (Array.isArray(provided)) return [...provided];
+  return zeros().map((_, i) => {
+    const key = 'z' + (i + 1);
+    return Object.hasOwn(provided, key) ? provided[key] : 0;
+  });
+}
+
+// 기억할 수 있는 기록은 열쇠를 만들 때 읽은 심박 사본을 그대로 쓴다. 보정 전 값은 바꾸지 않는다.
+function parseRun(run, offset, snapshot) {
   if (typeof run?.id !== 'string' || !run.id || !Number.isFinite(run.durationSec)) {
     throw new RangeError('Invalid run');
   }
@@ -29,25 +43,22 @@ export function readRun(run, zone) {
   }
   if ((seconds > 0 && end <= start) || end > LAST_KOREA_MS) throw new RangeError('Invalid run end');
   let zones = null;
-  if (run.zones != null) {
-    if (typeof run.zones !== 'object') throw new RangeError('Invalid run zones');
-    const provided = run.zones;
-    zones = Array.isArray(provided) ? [...provided] : zeros().map((_, i) => {
-      const key = 'z' + (i + 1);
-      return Object.hasOwn(provided, key) ? provided[key] : 0;
-    });
-    if (zones.length !== 5 || !zones.every(nonnegative) || !Number.isFinite(sum(zones) * 5)) {
-      throw new RangeError('Invalid run zones');
-    }
+  const provided = snapshot ? snapshot.values : run.zones;
+  if (provided != null) {
+    if (typeof provided !== 'object') throw new RangeError('Invalid run zones');
+    zones = snapshot ? provided : copyZones(provided);
+    if (zones.length !== 5 || !zones.every(nonnegative)) throw new RangeError('Invalid run zones');
     const total = sum(zones);
+    if (!Number.isFinite(total * 5)) throw new RangeError('Invalid run zones');
     if (total === 0) zones = null;
     else if (total > seconds / 60) {
       const scale = (seconds / 60) / total;
       zones = zones.map((minutes) => minutes * scale);
     }
   }
-  const route = Array.isArray(run.route) ? run.route : null;
-  const edges = edgesOf(route, seconds);
+  const input = routeInput(run);
+  const route = Array.isArray(input) ? input : null;
+  const edges = edgesOf(input, seconds);
   // 달리기 판정 세 겹: ① 종류(달리기·러닝머신만 달리기) ② 기록 방식(손 입력은 뺀다) ③ 달리는 발걸음의 몫.
   // 값이 없는 겹은 건너뛴다(예전 기록과 결과가 같다). 발걸음은 '달리기'로 표시된 기록도 걸음으로 돌린다.
   const share = run.runCadenceShare;
@@ -55,29 +66,294 @@ export function readRun(run, zone) {
   const notRun = run.activity === 'walk' ? 'walk' : run.activity === 'other' ? 'other'
     : Number.isFinite(share) && share < RUN_CADENCE_MIN_SHARE ? 'cadence' : undefined;
   const activity = notRun ? 'walk' : run.activity === 'run' || run.activity === 'treadmill' ? 'run' : undefined;
-  return { id: run.id, start, end, day: localDay(start, run.utcOffsetMinutes === undefined ? offset : offsetMs(run.utcOffsetMinutes)), seconds, edges, activity,
-    distance: edges ? sum(edges.map((edge) => edge.distance)) : run.distanceM,
+  const part = { id: run.id, start, end, day: localDay(start, run.utcOffsetMinutes === undefined ? offset : offsetMs(run.utcOffsetMinutes)), seconds, edges, activity,
+    distance: edges ? edges.reduce((total, edge) => total + edge.distance, 0) : run.distanceM,
     climb: climb ?? 0, zones, route, notRun, manual: run.source === 'manual' || run.recordingMethod === 'manual' };
+  if (input && !route) part.growthRoute = input;
+  return part;
 }
 
-// 얼린(바뀔 수 없는) 경로는 구간을 한 번만 센다(2026-12-13, 앱은 저장한 경로를 얼려서 넘긴다). 결과는 같은 식으로 센 값이고 함께 얼린다.
-const edgeMemo = new WeakMap();
-const frozenPoints = (route) => Object.isFrozen(route) && route.every((p) => p !== null && typeof p === 'object' && Object.isFrozen(p));
-/** @param {Point[] | null} route @param {number} seconds */
-function edgesOf(route, seconds) {
-  const compute = () => (timedRoute(route, seconds) ? routeEdges(route, seconds) : null);
-  if (!route) return compute();
-  let bySeconds = edgeMemo.get(route);
+// 미니맵용으로 줄인 길도 route에 넣으면 그 길이 우선한다. 요약을 쓸 때는 route를 비워야 한다.
+function routeInput(run) {
+  if (run.route != null) return Array.isArray(run.route) ? run.route : null;
+  const summary = run.growthRoute;
+  if (summary == null) return null;
+  if (summary.v !== 1 || Array.isArray(summary)) throw new RangeError('알 수 없는 길 요약 판');
+  return summary;
+}
+
+/**
+ * 시각과 그 점까지의 구간 거리(m)를 번갈아 둔다. 첫 거리는 0, 끝의 정지 시간은 읽을 때 계산한다.
+ * 시각을 차이로 저장해 다시 더하면 끝자리가 달라질 수 있다. JSON에서 부호가 사라지는 -0만 따로 적는다.
+ * @param {Run} run @returns {GrowthRoute}
+ */
+export function growthRoute(run) {
+  const input = routeInput(run);
+  // 기록 시간은 나중에 고칠 수 있다. 마지막 점이 그 안에 드는지는 읽는 쪽에서만 본다.
+  if (!Array.isArray(input)) {
+    const source = input ? input.td : null;
+    const td = Array.isArray(source) ? source.slice() : source;
+    if (!summaryEdges(td, Infinity)) return { v: 1, td: null };
+    for (let i = 0; i < td.length; i += 2) {
+      if (Object.is(td[i], -0)) td[i] = '-0';
+      if (Object.is(td[i + 1], -0)) td[i + 1] = 0;
+    }
+    return { v: 1, td };
+  }
+  if (!timedRoute(input, Infinity)) return { v: 1, td: null };
+  const td = [];
+  for (let i = 0; i < input.length; i++) {
+    const t = input[i].t;
+    td.push(Object.is(t, -0) ? '-0' : t, i ? segmentDistance(input[i - 1], input[i]) : 0);
+  }
+  return { v: 1, td };
+}
+
+function summaryEdges(td, duration) {
+  if (td === null) return null;
+  if (!Array.isArray(td) || td.length < 4 || td.length % 2 || td[1] !== 0) {
+    throw new RangeError('잘못된 길 요약');
+  }
+  const edges = [];
+  let previous = 0;
+  for (let i = 0; i < td.length; i += 2) {
+    const time = td[i];
+    const t = time === '-0' ? -0 : time;
+    const distance = td[i + 1];
+    if (!nonnegative(t) || t > duration || t < previous) return null;
+    const seconds = i === 0 ? t : t - previous;
+    if (!nonnegative(distance) || distance > 10 * seconds) throw new RangeError('잘못된 길 요약 거리');
+    edges.push({ seconds, distance });
+    previous = t;
+  }
+  if (previous <= edges[0].seconds) return null;
+  edges.push({ seconds: duration - previous, distance: 0 });
+  return edges;
+}
+
+// 길과 요약은 한 번 검사한 뒤 같은 객체에 같은 번호를 준다. 얼려도 접근자나 상속값은 바뀔 수 있다.
+const inputIds = new WeakMap();
+let nextInputId = 1;
+let edgeMemo = new WeakMap();
+
+function ownData(object, key) {
+  const descriptor = Object.getOwnPropertyDescriptor(object, key);
+  return descriptor !== undefined && Object.hasOwn(descriptor, 'value');
+}
+
+function frozenPoints(route) {
+  for (let i = 0; i < route.length; i++) {
+    const slot = Object.getOwnPropertyDescriptor(route, i);
+    if (!slot || !Object.hasOwn(slot, 'value')) return false;
+    const point = slot.value;
+    if (!point || typeof point !== 'object' || !Object.isFrozen(point) ||
+        !ownData(point, 'lat') || !ownData(point, 'lon') || !ownData(point, 't')) return false;
+  }
+  return true;
+}
+
+function frozenSummary(summary) {
+  if (!plainRecord(summary) || !ownData(summary, 'v') || !ownData(summary, 'td')) return false;
+  const td = summary.td;
+  if (td === null) return true;
+  if (!Array.isArray(td) || !Object.isFrozen(td)) return false;
+  for (let i = 0; i < td.length; i++) if (!ownData(td, i)) return false;
+  return true;
+}
+
+function inputId(input) {
+  const known = inputIds.get(input);
+  if (known !== undefined) return known;
+  if (!input || typeof input !== 'object' || !Object.isFrozen(input)) return 0;
+  const safe = Array.isArray(input) ? frozenPoints(input) : frozenSummary(input);
+  const id = safe ? nextInputId++ : 0;
+  inputIds.set(input, id);
+  return id;
+}
+
+/** @param {Point[] | GrowthRoute | null} input @param {number} seconds */
+function edgesOf(input, seconds) {
+  if (!input) return null;
+  const compute = () => Array.isArray(input)
+    ? (timedRoute(input, seconds) ? routeEdges(input, seconds) : null)
+    : summaryEdges(input.td, seconds);
+  if (!inputId(input)) return compute();
+  let bySeconds = edgeMemo.get(input);
   if (!bySeconds) {
-    if (!frozenPoints(route)) return compute();
     bySeconds = new Map();
-    edgeMemo.set(route, bySeconds);
+    edgeMemo.set(input, bySeconds);
   }
-  if (!bySeconds.has(seconds)) {
-    const edges = compute();
-    bySeconds.set(seconds, edges && Object.freeze(edges.map((edge) => Object.freeze(edge))));
+  // 같은 길에서 최근에 읽은 두 시간만 남긴다. 구간이 없다는 결과도 한 칸이다.
+  let edges = bySeconds.get(seconds);
+  if (edges === undefined) {
+    edges = compute();
+    if (edges) {
+      for (const edge of edges) Object.freeze(edge);
+      Object.freeze(edges);
+    }
+    if (bySeconds.size === 2) bySeconds.delete(bySeconds.keys().next().value);
+  } else {
+    if (bySeconds.size === 1) return edges;
+    bySeconds.delete(seconds);
   }
-  return bySeconds.get(seconds);
+  bySeconds.set(seconds, edges);
+  return edges;
+}
+
+const RUN_LIMIT = 4096;
+let runMemo = new WeakMap();
+// 기록 본문이 달라져도 길은 공유한다. 쓰지 않는 길과 그 구간은 함께 수거할 수 있게 둔다.
+const NO_PATH = {};
+let partsByPath = new WeakMap();
+let memoSize = 0;
+let lastSessions = new WeakMap();
+
+function clearParts() {
+  runMemo = new WeakMap();
+  partsByPath = new WeakMap();
+  memoSize = 0;
+}
+
+export function clearRunCache() {
+  clearParts();
+  lastSessions = new WeakMap();
+  edgeMemo = new WeakMap();
+}
+
+function plainRecord(run) {
+  if (!run || typeof run !== 'object') return false;
+  const prototype = Object.getPrototypeOf(run);
+  if (prototype !== Object.prototype && prototype !== null) return false;
+  for (const key of Reflect.ownKeys(run)) if (!ownData(run, key)) return false;
+  return true;
+}
+
+const MISSING = Symbol('없음');
+const NO_ZONES = { kind: MISSING, values: null };
+const NULL_ZONES = { kind: null, values: null };
+const UNDEFINED_ZONES = { kind: undefined, values: null };
+
+// 배열은 다섯 칸 모두 자체 데이터여야 한다. 객체는 빠진 칸과 직접 적은 0을 구별한다.
+function zoneSnapshot(run) {
+  if (!Object.hasOwn(run, 'zones')) return 'zones' in run ? null : NO_ZONES;
+  const zones = run.zones;
+  if (zones === undefined) return UNDEFINED_ZONES;
+  if (zones === null) return NULL_ZONES;
+  if (Array.isArray(zones)) {
+    if (zones.length !== 5 || Object.getPrototypeOf(zones) !== Array.prototype ||
+        Object.hasOwn(zones, Symbol.iterator) || zones[Symbol.iterator] !== Array.prototype.values) return null;
+    const values = [];
+    for (let i = 0; i < 5; i++) {
+      const descriptor = Object.getOwnPropertyDescriptor(zones, i);
+      if (!descriptor || !Object.hasOwn(descriptor, 'value')) return null;
+      values.push(descriptor.value);
+    }
+    return { kind: 'array', values };
+  }
+  if (!plainRecord(zones)) return null;
+  let mask = 0;
+  const values = zeros();
+  for (let i = 0; i < 5; i++) {
+    const key = 'z' + (i + 1);
+    if (Object.hasOwn(zones, key)) {
+      mask |= 1 << i;
+      values[i] = zones[key];
+    }
+  }
+  return { kind: mask, values };
+}
+
+function sameValues(a, b) {
+  for (let i = 0; i < a.length; i++) if (!Object.is(a[i], b[i])) return false;
+  return true;
+}
+
+function sameZones(a, b) {
+  return a === b || (a.kind === b.kind && sameValues(a.values, b.values));
+}
+
+// id로 후보만 좁힌다. 문자열로 합치지 않고 원래 타입과 값(-0·NaN 포함)을 그대로 대조한다.
+// 속성을 검사할 때 얻은 값으로 바로 열쇠를 채운다. 기록마다 필드 순서가 달라도 같은 자리에 놓인다.
+const FIELDS = ['startedAt', 'durationSec', 'distanceM', 'climbM', 'elevGainM', 'source',
+  'recordingMethod', 'activity', 'runCadenceShare', 'utcOffsetMinutes', 'route', 'growthRoute'];
+const fieldIndex = new Map(FIELDS.map((field, i) => [field, i + 1]));
+const emptyKey = Array(FIELDS.length + 1).fill(MISSING);
+function runKey(run, offset) {
+  if (!run || typeof run !== 'object' || (offset != null && typeof offset !== 'number')) return null;
+  const prototype = Object.getPrototypeOf(run);
+  if (prototype !== Object.prototype && prototype !== null) return null;
+  if (!Object.hasOwn(run, 'id') || (prototype && FIELDS.some((field) => field in prototype))) return null;
+  for (const symbol of Object.getOwnPropertySymbols(run)) if (!ownData(run, symbol)) return null;
+  const key = emptyKey.slice();
+  key[0] = offset;
+  for (const field of Object.getOwnPropertyNames(run)) {
+    const desc = Object.getOwnPropertyDescriptor(run, field);
+    if (!desc || !Object.hasOwn(desc, 'value')) return null;
+    const index = fieldIndex.get(field);
+    if (index === undefined) continue;
+    const value = desc.value;
+    if (value != null && (field === 'route' || field === 'growthRoute')) {
+      if (Array.isArray(value) !== (field === 'route')) return null;
+      const id = inputId(value);
+      if (!id) return null;
+      key[index] = id;
+    } else {
+      if (value !== null && (typeof value === 'object' || typeof value === 'function')) return null;
+      key[index] = value;
+    }
+  }
+  return key;
+}
+
+function rememberPart(path, entry) {
+  if (memoSize >= RUN_LIMIT) clearParts();
+  let partsById = partsByPath.get(path);
+  if (!partsById) {
+    partsById = new Map();
+    partsByPath.set(path, partsById);
+  }
+  const id = entry.part.id;
+  const candidates = partsById.get(id);
+  if (candidates) candidates.push(entry);
+  else partsById.set(id, [entry]);
+  memoSize++;
+}
+
+/** @param {Run} run @param {number} offset */
+export function growthRun(run, offset) {
+  const cached = runMemo.get(run);
+  // 얼린 기록의 필드는 그대로여도 심박은 고칠 수 있다. 접근자는 원래 읽는 경로에서만 부른다.
+  const key = cached && Object.is(cached.key[0], offset) ? cached.key : runKey(run, offset);
+  if (!key) return parseRun(run, offset);
+  const zones = zoneSnapshot(run);
+  if (!zones) return parseRun(run, offset);
+  if (cached && cached.key === key && sameZones(cached.zones, zones)) return cached.part;
+
+  const path = run.route ?? run.growthRoute ?? NO_PATH;
+  const candidates = partsByPath.get(path)?.get(run.id);
+  let entry = candidates?.find((item) => sameValues(item.key, key) && sameZones(item.zones, zones));
+  if (!entry) {
+    const part = parseRun(run, offset, zones);
+    if (part.zones) Object.freeze(part.zones);
+    entry = { key, zones, part: Object.freeze(part) };
+    rememberPart(path, entry);
+  }
+  if (Object.isFrozen(run)) runMemo.set(run, entry);
+  return entry.part;
+}
+
+// 바로 앞 한 벌만 보관한다. 배열 자체가 바뀔 수 있으므로 같은 순서의 같은 기록과 마감 시각을 모두 확인한다.
+// 세션 배열은 성장 계산 안에서 읽기만 하며 공개 함수의 반환값에는 넣지 않는다.
+export function growthSessions(records, cutoff) {
+  const first = records[0];
+  const previous = lastSessions.get(first);
+  if (previous && previous.cutoff === cutoff && previous.records.length === records.length &&
+      records.every((part, i) => part === previous.records[i])) return previous.sessions;
+  const sessions = sessionsThrough(records, cutoff);
+  if (first && records.length <= RUN_LIMIT && records.every(Object.isFrozen)) {
+    lastSessions = new WeakMap([[first, { records: records.slice(), cutoff, sessions }]]);
+  }
+  return sessions;
 }
 
 /** @param {RunPart} a @param {RunPart} b */
@@ -85,22 +361,33 @@ function compare(a, b) {
   return a.start - b.start || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
-/** @param {RunPart} run */
-function detailKey(run) {
-  return JSON.stringify([run.distance, run.climb, run.zones, run.route?.map((p) => [p?.lat, p?.lon, p?.t]),
+/** @param {RunPart} run @param {boolean} byEdges */
+function detailKey(run, byEdges) {
+  const path = byEdges ? run.edges : run.route?.map((p) => [p?.lat, p?.lon, p?.t]);
+  return JSON.stringify([run.distance, run.climb, run.zones, path,
     run.activity === 'walk' ? 0 : run.activity === 'run' ? 1 : 2]);
 }
 
 /** @param {RunPart[]} records @param {number} cutoff @returns {Session[]} */
 export function sessionsThrough(records, cutoff) {
   const byId = new Map();
+  let ties;
   for (const run of records) {
     if (run.manual || run.seconds === 0 || run.end > cutoff) continue;
     const previous = byId.get(run.id);
-    if (!previous || run.seconds > previous.seconds || (run.seconds === previous.seconds &&
-        (run.start < previous.start || (run.start === previous.start && detailKey(run) < detailKey(previous))))) {
+    if (!previous || run.seconds > previous.seconds || (run.seconds === previous.seconds && run.start < previous.start)) {
       byId.set(run.id, run);
+      ties?.delete(run.id);
+    } else if (run.seconds === previous.seconds && run.start === previous.start) {
+      ties ??= new Map();
+      if (!ties.has(run.id)) ties.set(run.id, [previous]);
+      ties.get(run.id).push(run);
     }
+  }
+  // 요약에는 좌표가 없다. 동률인 후보 중 하나라도 요약이면 모두 구간으로, 길만 있으면 예전 좌표 순서로 고른다.
+  if (ties) for (const [id, group] of ties) {
+    const byEdges = group.some((part) => part.growthRoute);
+    byId.set(id, group.reduce((a, b) => detailKey(b, byEdges) < detailKey(a, byEdges) ? b : a));
   }
   // Longest first. A binary search finds the only two accepted neighbors that can overlap.
   const kept = [];
@@ -139,11 +426,16 @@ function distanceBetween(a, b) {
 
 /** @param {Point[] | null | undefined} route @param {number} duration */
 function timedRoute(route, duration) {
-  return Array.isArray(route) && route.length > 1 &&
-    route.every((p, i) => Number.isFinite(p?.lat) && Math.abs(p.lat) <= 90 &&
-      Number.isFinite(p.lon) && Math.abs(p.lon) <= 180 && nonnegative(p.t) &&
-      p.t <= duration && (!i || p.t >= route[i - 1].t)) &&
-    route.at(-1).t > route[0].t;
+  if (route.length < 2) return false;
+  let previous = 0;
+  for (let i = 0; i < route.length; i++) {
+    const p = route[i];
+    if (!Number.isFinite(p?.lat) || Math.abs(p.lat) > 90 ||
+        !Number.isFinite(p.lon) || Math.abs(p.lon) > 180 ||
+        !nonnegative(p.t) || p.t > duration || p.t < previous) return false;
+    previous = p.t;
+  }
+  return previous > route[0].t;
 }
 
 /** @param {number} speed @param {number} baseline */
@@ -156,14 +448,18 @@ function intensity(speed, baseline) {
   return 4;
 }
 
+function segmentDistance(a, b) {
+  const distance = distanceBetween(a, b);
+  return distance > 10 * (b.t - a.t) ? 0 : distance;
+}
+
 function routeEdges(route, duration) {
   const edges = [{ seconds: route[0].t, distance: 0 }];
   for (let i = 1; i < route.length; i++) {
     const seconds = route[i].t - route[i - 1].t;
-    const distance = distanceBetween(route[i - 1], route[i]);
-    edges.push({ seconds, distance: distance > 10 * seconds ? 0 : distance });
+    edges.push({ seconds, distance: segmentDistance(route[i - 1], route[i]) });
   }
-  edges.push({ seconds: duration - route.at(-1).t, distance: 0 });
+  edges.push({ seconds: duration - route[route.length - 1].t, distance: 0 });
   return edges;
 }
 
@@ -268,7 +564,13 @@ export function minuteProfile(session, baseline, allowHard, paceKnown = true) {
     if (distance.running) runningSeconds += distance.end - previousEnd;
     previousEnd = distance.end;
   }
-  function* minutes() {
+  // 심박 몫을 먼저 나누고 각 몫 안에서 고강도 한도를 적용한다. 심박이 없으면 unordered 키도 넣지 않는다.
+  function emit(visit, measured, loadZone, part, running, advancesPhase, paceFast, fraction) {
+    visit(measured !== null
+      ? { zone: measured, loadZone, fraction: part, running, advancesPhase, paceFast: paceFast * (part / fraction), unordered: true }
+      : { zone: loadZone, loadZone, fraction: part, running, advancesPhase, paceFast: paceFast * (part / fraction) });
+  }
+  function forEachMinute(visit) {
     if (!runningSeconds) return;
     let split = 0;
     let boundary = 0;
@@ -289,7 +591,8 @@ export function minuteProfile(session, baseline, allowHard, paceKnown = true) {
       const targets = zones && [...zones, Math.max(0, blockMinutes - sum(zones))];
       const seen = targets?.map(() => 0);
       blockStart = end;
-      for (const [i, { center, fraction }] of slots.entries()) {
+      for (let i = 0; i < slots.length; i++) {
+        const { center, fraction } = slots[i];
         while (split + 1 < distances.length && distances[split].end < center) split++;
         const { speed, running, advancesPhase } = distances[split];
         // 내 기준 속도를 아직 모를 때(10분 이상 기록이 셋 모이기 전)는 시작값(2.5m/s)보다 느려도 보통 강도로 본다.
@@ -298,18 +601,10 @@ export function minuteProfile(session, baseline, allowHard, paceKnown = true) {
         const paceFast = paceZone === 4 ? Math.min(fastNoticeLeft, fraction) : 0;
         if (paceZone >= 3) fastNoticeLeft = Math.max(0, fastNoticeLeft - fraction);
         // 총량(인정 부하·땀방울)을 정하는 강도. 누구나 내주는 기록(시간·거리)에서만 나온다: 심박을 내준 사람과 아닌 사람이 같다(A4 결정 7).
-        function* paced(time) {
-          if (paceZone >= 3) {
-            const hard = Math.min(hardLeft, time);
-            hardLeft -= hard;
-            if (hard) yield [paceZone, hard];
-            if (hard < time) yield [2, time - hard];
-          } else yield [paceZone, time];
-        }
-        function* portions() {
-          let left = fraction;
-          while (targets && left > 1e-9) {
-            let bucket = -1;
+        let left = fraction;
+        while (left) {
+          let bucket = -1;
+          if (targets && left > 1e-9) {
             let largest = -Infinity;
             for (let z = 0; z < targets.length; z++) {
               if (targets[z] - seen[z] <= 1e-9) continue;
@@ -319,26 +614,27 @@ export function minuteProfile(session, baseline, allowHard, paceKnown = true) {
                 bucket = z;
               }
             }
-            if (bucket < 0) break;
-            const take = Math.min(left, targets[bucket] - seen[bucket]);
-            seen[bucket] += take;
-            left -= take;
-            yield [bucket === 5 ? null : bucket, take];
           }
-          if (left) yield [null, left];
-        }
-        for (const [measured, time] of portions()) {
-          // zone = 다섯 능력치로 나누는 데 쓰는 강도(심박이 있으면 심박), loadZone = 총량을 정하는 강도(늘 속도).
-          for (const [loadZone, part] of paced(time)) {
-            yield measured !== null
-              ? { zone: measured, loadZone, fraction: part, running, advancesPhase, paceFast: paceFast * (part / fraction), unordered: true }
-              : { zone: loadZone, loadZone, fraction: part, running, advancesPhase, paceFast: paceFast * (part / fraction) };
+          // 심박 구간이 없거나 아주 작게 남은 시간도 마지막에 그대로 내보낸다.
+          let time = left;
+          if (bucket < 0) left = 0;
+          else {
+            time = Math.min(left, targets[bucket] - seen[bucket]);
+            seen[bucket] += time;
+            left -= time;
           }
+          const measured = bucket < 0 || bucket === 5 ? null : bucket;
+          if (paceZone >= 3) {
+            const hard = Math.min(hardLeft, time);
+            hardLeft -= hard;
+            if (hard) emit(visit, measured, paceZone, hard, running, advancesPhase, paceFast, fraction);
+            if (hard < time) emit(visit, measured, 2, time - hard, running, advancesPhase, paceFast, fraction);
+          } else emit(visit, measured, paceZone, time, running, advancesPhase, paceFast, fraction);
         }
       }
     }
   }
-  return { seconds, climbMinutes, minutes: minutes(), runningMinutes: runningSeconds / 60, metres: sum(valid.map(({ part }) => part.distance)),
+  return { seconds, climbMinutes, forEachMinute, runningMinutes: runningSeconds / 60, metres: sum(valid.map(({ part }) => part.distance)),
     climb: sum(valid.map(({ part }) => part.climb)),
     paceSamples: valid.filter(({ part, runningSeconds }) => part.seconds >= 600 && runningSeconds > 0)
       .map(({ part, speed }) => ({ start: part.start, speed })),

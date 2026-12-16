@@ -3,7 +3,7 @@
 // 칸 = 힘 10~50은 2점 폭, 50 위는 1.5점 폭. 네 칸이 한 리그, 리그 8개 위는 "정상".
 import { COURSES, GEAR_CAP, GEAR_ORDER, STAT_KEYS, clamp, statObject, statValues, zeros } from './constants.js';
 import { gearBonus } from './gear.js';
-import { expectedTime, resolveCourse } from './race.js';
+import { expectedTime, resolveCourse, soloTime } from './race.js';
 import { seededRandom, validateSeed } from './rng.js';
 import { FIT_TUNING, rankedStrategies } from './strategy.js';
 
@@ -56,6 +56,16 @@ export function courseLevels(stats) {
 export function power(stats) {
   const levels = courseLevels(stats);
   return levels.reduce((total, level) => total + level, 0) / levels.length;
+}
+
+// 성장 계산에서 이미 순서가 정해진 다섯 값이다. 장비 0을 더하고 기존 reduce와 같은 코스 순으로 더한다.
+export function growthPower(values) {
+  if (!values.every((value) => Number.isFinite(value) && value >= 0 && value <= 100)) throw new RangeError('Invalid stats');
+  const bare = values.map((value) => value + 0);
+  const times = table();
+  let total = 0;
+  for (let i = 0; i < COURSES.length; i++) total += levelFor(times[i], soloTime(bare, COURSES[i]));
+  return total / COURSES.length;
 }
 
 /** @param {number} cell */

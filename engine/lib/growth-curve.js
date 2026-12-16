@@ -78,19 +78,24 @@ function dayBattery(todayMinutes, usualMinutes, dayCapHit) {
   return { ...batteryAt(todayMinutes, usualMinutes), usualMinutes, todayMinutes, dayCapHit };
 }
 
-function creditMinute(day, xp, shares, hill) {
-  const offered = shares.map((share, stat) => xp * share + (stat === 4 ? hill : 0));
-  const kept = offered.map((amount, stat) => Math.min(amount, Math.max(0, STAT_CAP - day.xp[stat])));
-  const total = sum(kept);
+// 한 세션 안에서 배열을 덮어쓴다. 합계는 sum처럼 0에서 능력치 순서로 더한다.
+function creditMinute(day, xp, shares, hill, kept, statFraction) {
+  let total = 0;
+  for (let stat = 0; stat < shares.length; stat++) {
+    const amount = xp * shares[stat] + (stat === 4 ? hill : 0);
+    if (statFraction) statFraction[stat] = amount;
+    kept[stat] = Math.min(amount, Math.max(0, STAT_CAP - day.xp[stat]));
+    total += kept[stat];
+  }
   const available = Math.max(0, DAY_CAP - day.totalXp);
   const scale = total > available ? available / total : 1;
   for (let stat = 0; stat < kept.length; stat++) {
     kept[stat] *= scale;
     day.xp[stat] += kept[stat];
+    if (statFraction) statFraction[stat] = statFraction[stat] ? kept[stat] / statFraction[stat] : 0;
   }
   day.totalXp += Math.min(available, total);
-  return { retained: Math.min(1, Math.min(total, available) / (xp + hill)),
-    statFraction: kept.map((amount, stat) => offered[stat] ? amount / offered[stat] : 0) };
+  return Math.min(1, Math.min(total, available) / (xp + hill));
 }
 
 function capMark(day) {
@@ -113,7 +118,7 @@ function targetRun(session, targetId) {
   }
 }
 
-function creditTarget(target, position, minute, weight, beforeSoft, phase, hill, retention) {
+function creditTarget(target, position, minute, weight, beforeSoft, phase, hill, retained, statFraction) {
   const { zone, loadZone, fraction, unordered } = minute;
   const start = Math.max(position, target.start);
   const end = Math.min(position + fraction, target.end);
@@ -123,13 +128,13 @@ function creditTarget(target, position, minute, weight, beforeSoft, phase, hill,
   const rate = loadZone + 1;
   const xp = weight * rate * portion * K;
   target.raw += rate * overlap;
-  target.load += weight * rate * portion * retention.retained;
-  target.time += weight * portion * retention.retained;
-  target.dayCut += (1 - retention.retained) * (xp + hill * portion);
+  target.load += weight * rate * portion * retained;
+  target.time += weight * portion * retained;
+  target.dayCut += (1 - retained) * (xp + hill * portion);
   target.unordered ||= Boolean(unordered);
   target.beforeSoft += beforeSoft * rate * portion;
   target.afterSoft += weight * rate * portion;
-  const [cardio, tempo, enduranceShare, sprintShare, legs] = retention.statFraction;
+  const [cardio, tempo, enduranceShare, sprintShare, legs] = statFraction;
   target.contributions[4] += hill * portion * legs;
   if (phase === 0) target.contributions[0] += xp * .20 * PHASE[phase][0] * cardio;
   if (phase === 1) target.contributions[1] += xp * .20 * PHASE[phase][1] * tempo;
@@ -165,7 +170,10 @@ function creditSession(session, day, usual, baseline, allowHard, hardYesterday, 
   let runPosition = 0;
   let estimatedZ5 = 0;
   let running = false;
-  for (const minute of profile.minutes) {
+  // 상세 비율은 목표 기록에만 쓰며 다음 조각을 받기 전에 모두 반영한다.
+  const kept = zeros();
+  const statFraction = creditable ? zeros() : null;
+  profile.forEachMinute((minute) => {
     const { zone, loadZone, fraction } = minute;
     const decay = dayFactor(day.elapsed + position, usual);
     if (minute.running) {
@@ -191,18 +199,18 @@ function creditSession(session, day, usual, baseline, allowHard, hardYesterday, 
       const load = weight * rate;
       const hill = Math.min(K * climbRate * decay * fraction, Math.max(0, 20 - day.hill));
       day.hill += hill;
-      const retention = creditMinute(day, K * load, SHARES[zone][phase], hill);
+      const retained = creditMinute(day, K * load, SHARES[zone][phase], hill, kept, statFraction);
       const sweatTime = clamp(1.5 * usual - day.elapsed - position, 0, fraction);
       day.raw += rate * fraction;
-      day.load += load * retention.retained;
-      day.sweatLoad += load * retention.retained * sweatTime / fraction;
-      day.time += weight * retention.retained;
-      if (loadZone < 2) day.easy += weight * retention.retained;
-      if (creditable) creditTarget(target, position, minute, weight, beforeSoft, phase, hill, retention);
+      day.load += load * retained;
+      day.sweatLoad += load * retained * sweatTime / fraction;
+      day.time += weight * retained;
+      if (loadZone < 2) day.easy += weight * retained;
+      if (creditable) creditTarget(target, position, minute, weight, beforeSoft, phase, hill, retained, statFraction);
     }
     position += fraction;
     if (minute.advancesPhase) runPosition += fraction;
-  }
+  });
 
   day.elapsed += profile.seconds / 60;
   if (running) day.distance += profile.metres;
@@ -225,26 +233,47 @@ function creditSession(session, day, usual, baseline, allowHard, hardYesterday, 
 const FOLD_CACHE_SIZE = 8;
 const foldCache = [];
 /** 쌓아 둔 날 값을 비운다(시험에서 처음부터 센 값과 견줄 때) */
-export function clearFoldCache() { foldCache.length = 0; }
-const routeIds = new WeakMap();   // 얼린(바뀔 수 없는) 경로 배열 → 번호. 같은 배열이면 내용을 다시 읽지 않는다
+export function clearFoldCache() {
+  foldCache.length = 0;
+  lastFold = new WeakMap();
+  signatures = new WeakMap();
+  signatureCount = 0;
+}
+let lastFold = new WeakMap();
+let signatures = new WeakMap();
+let signatureCount = 0;
+const routeIds = new WeakMap();   // 길과 요약에서 만든 얼린 구간 배열 → 번호. 같은 배열이면 내용을 다시 읽지 않는다
 let nextRouteId = 1;
 
 const num = (n) => (Object.is(n, -0) ? '-0' : String(n));
-function routeSig(route) {
-  if (!Array.isArray(route)) return 'x';
-  const known = routeIds.get(route);
-  if (known) return '#' + known;
-  if (Object.isFrozen(route) && route.every((p) => p !== null && typeof p === 'object' && Object.isFrozen(p))) {
-    const id = nextRouteId++;
-    routeIds.set(route, id);
-    return '#' + id;
+function routeSig(edges) {
+  // 얼린 입력의 구간은 같은 배열을 다시 받는다. 바뀔 수 있는 입력은 합이 같아도 구간마다 비교한다.
+  if (!Object.isFrozen(edges)) return JSON.stringify(edges.map(({ seconds, distance }) => [seconds, distance]));
+  let id = routeIds.get(edges);
+  if (!id) {
+    id = nextRouteId++;
+    routeIds.set(edges, id);
   }
-  return JSON.stringify(route.map((p) => [p?.lat, p?.lon, p?.t]));
+  return '#' + id;
 }
 /** @param {import('./runs.js').RunPart} part */
-const partSig = (part) => [JSON.stringify(part.id), num(part.start), num(part.end), part.day, num(part.seconds), num(part.distance),
+const makePartSig = (part) => [JSON.stringify(part.id), num(part.start), num(part.end), part.day, num(part.seconds), num(part.distance),
   num(part.climb), part.zones ? part.zones.map(num).join(',') : 'n', part.activity ?? 'u', part.notRun ?? 'u', part.manual ? 1 : 0,
-  part.edges ? routeSig(part.route) : 'n'].join('\u0001');
+  part.edges ? routeSig(part.edges) : 'n'].join('\u0001');
+// 성장 쪽에서 얼려 둔 기록은 구간·심박까지 변하지 않으므로 같은 문자열을 다시 쓴다.
+function partSig(part) {
+  if (!Object.isFrozen(part) || !Object.isFrozen(part.zones) || !Object.isFrozen(part.edges)) return makePartSig(part);
+  const saved = signatures.get(part);
+  if (saved !== undefined) return saved;
+  const sig = makePartSig(part);
+  if (signatureCount >= 2048) {
+    signatures = new WeakMap();
+    signatureCount = 0;
+  }
+  signatures.set(part, sig);
+  signatureCount++;
+  return sig;
+}
 /** @param {import('./runs.js').Session} session */
 const sessionSig = (session) => `${num(session.start)}:${num(session.end)}:${session.day}:${session.parts.map(partSig).join('\u0002')}`;
 
@@ -252,12 +281,12 @@ const newFold = () => ({ speeds: [], distances: [], runningDays: [], habitDays: 
 const copyFold = (s) => ({ speeds: s.speeds.slice(), distances: s.distances.slice(), runningDays: s.runningDays.slice(),
   habitDays: s.habitDays.slice(), hardDay: s.hardDay, ranBefore: s.ranBefore });
 
-/** 앞 k개 날의 결과로 days·rawWeeks·pastRaw를 다시 만든다(처음부터 센 것과 같은 순서·같은 덧셈) */
-function booksFrom(outs, k) {
+/** first부터 k 직전까지의 날로 days·rawWeeks·pastRaw를 다시 만든다(처음부터 센 것과 같은 순서·같은 덧셈) */
+function booksFrom(outs, k, first = 0) {
   const days = new Map();
   const rawWeeks = new Map();
   const pastRaw = new Map();
-  for (let i = 0; i < k; i++) {
+  for (let i = first; i < k; i++) {
     const out = outs[i];
     const weekStart = monday(out.date);
     rawWeeks.set(weekStart, (rawWeeks.get(weekStart) ?? 0) + out.dayRaw + out.pastRaw);
@@ -306,7 +335,9 @@ function foldDays(sessions, since) {
     snaps.push(copyFold(state));
     outs.push(creditDate(sessions, groups[g].from, groups[g].to, state, books, sessions[0].day, since, undefined).out);
   }
-  const fold = { since, sigs: groups.map((group) => group.sig), outs, snaps, final: copyFold(state), days: books.days };
+  // 시간대가 섞여 날짜가 되돌아간 경우에는 목표 기록과 배터리 모두 원래 순서로 끝까지 살핀다.
+  const increasing = groups.every((group, i) => !i || group.date > groups[i - 1].date);
+  const fold = { since, increasing, sigs: groups.map((group) => group.sig), outs, snaps, final: copyFold(state), days: books.days };
   foldCache.unshift(fold);
   if (foldCache.length > FOLD_CACHE_SIZE) foldCache.pop();
   return { fold, groups };
@@ -317,26 +348,52 @@ function foldDays(sessions, since) {
  * @param {number} [since] 가입한 시각(밀리초). 그 앞에 시작한 달리기는 기준(평소 속도·시간·거리, 알림)에만 쓰고 성장·땀방울·도장에는 넣지 않는다.
  */
 export function dailyCredits(sessions, targetId, summaryDay, since = -Infinity) {
-  const { fold, groups } = foldDays(sessions, since);
+  const result = creditsFrom(foldDays(sessions, since), sessions, targetId, summaryDay, since);
+  return { ...result, days: new Map(result.days) };
+}
+
+// growthSessions가 대조한 세션 배열과 날짜표는 성장 계산 안에서만 읽고 공개 함수 밖으로 내보내지 않는다.
+// dailyCredits는 날짜표를 복사하며, 날짜별 값과 그 안의 xp 배열은 이미 얼려 두었다.
+export function growthCredits(sessions, targetId, summaryDay, since) {
+  let saved = lastFold.get(sessions);
+  if (!saved || !Object.is(saved.fold.since, since)) {
+    saved = foldDays(sessions, since);
+    lastFold = new WeakMap([[sessions, saved]]);
+  }
+  return creditsFrom(saved, sessions, targetId, summaryDay, since);
+}
+
+function creditsFrom({ fold, groups }, sessions, targetId, summaryDay, since) {
   let target;
   if (targetId !== undefined) {
     // 목표 기록이 든 날만 쌓아 둔 그 앞 상태에서 다시 센다(그 밖의 날 결과는 목표와 상관없다)
     for (let g = groups.length - 1; g >= 0 && target === undefined; g--) {
       const { from, to } = groups[g];
       if (!sessions.slice(from, to).some((session) => session.parts.some((part) => part.id === targetId))) continue;
-      target = creditDate(sessions, from, to, copyFold(fold.snaps[g]), booksFrom(fold.outs, g), sessions[0].day, since, targetId).target;
+      // 목표 날만 다시 셀 때 알림은 앞 6일과 직전 4주만 읽는다. 필요한 월요일부터 원래 순서로 더한다.
+      let first = 0;
+      if (fold.increasing) {
+        const earliest = monday(groups[g].date) - 28;
+        first = g;
+        while (first > 0 && groups[first - 1].date >= earliest) first--;
+      }
+      const books = booksFrom(fold.outs, g, first);
+      target = creditDate(sessions, from, to, copyFold(fold.snaps[g]), books, sessions[0].day, since, targetId).target;
     }
   }
   let battery;
   if (summaryDay !== undefined) {
     const freshBattery = (runningDays) => dayBattery(0, Math.min(60, usualTime(runningDays, summaryDay).noticeUsual), false);
-    groups.forEach((group, g) => {
-      if (group.date > summaryDay && !battery) battery = freshBattery(fold.snaps[g].runningDays);
-      if (group.date === summaryDay) battery = dayBattery(fold.outs[g].elapsed, fold.outs[g].usual, fold.outs[g].capHit);
-    });
+    // 날짜가 증가하고 마지막 날 이후를 물으면 그 앞에는 일치하거나 더 늦은 날이 없다.
+    const last = groups.length - 1;
+    const first = fold.increasing && last >= 0 && groups[last].date <= summaryDay ? last : 0;
+    for (let g = first; g < groups.length; g++) {
+      if (groups[g].date > summaryDay && !battery) battery = freshBattery(fold.snaps[g].runningDays);
+      if (groups[g].date === summaryDay) battery = dayBattery(fold.outs[g].elapsed, fold.outs[g].usual, fold.outs[g].capHit);
+    }
     if (!battery) battery = freshBattery(fold.final.runningDays);
   }
-  return { days: new Map(fold.days), target, battery };
+  return { days: fold.days, target, battery };
 }
 
 /**
@@ -356,13 +413,10 @@ function creditDate(sessions, from, to, state, books, firstDay, since, targetId)
     let minutesJoined = 0;
     const weekStart = monday(date);
     while (distances.length && distances[0].date < date - 30) distances.shift();
-    let longest = 0;
     const growthBasis = usualTime(runningDays, date);
     const { usualKnown, noticeUsual } = growthBasis;
     const usual = Math.min(60, noticeUsual);
-    const { alertKnown, alertUsual, habitLong } = alertBaseline(habitDays, date, growthBasis);
     let minutesToday = 0;
-    for (const entry of distances) longest = Math.max(longest, entry.distance);
 
     for (let index = from; index < to;) {
       const session = sessions[index++];
@@ -383,6 +437,10 @@ function creditDate(sessions, from, to, state, books, firstDay, since, targetId)
       if (!past) minutesJoined += profile.runningMinutes;
       if (!credit || past) continue;
 
+      // 알림에만 쓰는 값이다. 두 목록 모두 오늘 기록을 넣기 전이라 목표 기록을 찾은 뒤 세어도 같다.
+      const { alertKnown, alertUsual, habitLong } = alertBaseline(habitDays, date, growthBasis);
+      let longest = 0;
+      for (const entry of distances) longest = Math.max(longest, entry.distance);
       const mark = capMark(day);
       const curve = runCurve({ usualMinutes: usual, todayMinutes: elapsedBeforeSession + credit.end,
         dayCapHit: Boolean(mark) }, elapsedBeforeSession + credit.start, credit.perMinute);
