@@ -5,7 +5,7 @@
 // store 'badges' = { earned: { <id>: { at } }, revealed: [<숨은 배지 id>] } — 한 번 받으면 보드에 남는다(다시 셈해 내려가도 지우지 않는다).
 import { kstMonday, kstWeekday, recordClock, recordDay } from './kst.js';
 import { firstGoalWeek } from './goals.js';
-import { growthCategory, isAppliedRun } from './run-eligibility.js';
+import { growthCategory, isAppliedRun, isCadenceWalk } from './run-eligibility.js';
 import { ITEMS } from './catalog.js';
 import { petsPhase2 } from './features.js';
 import { normalize as normalizePets, petAt } from './pet.js';
@@ -52,8 +52,8 @@ export function newYearDays(runs) {
 export const petStampDays = (runs, pets) => { const p = normalizePets(pets); return stampDates((runs || []).filter(r => petAt(p, r.startedAt))).length; };   // 어느 펫이든 데리고 달린 도장 날(7차)
 /** 인증 그림·영상을 서로 다른 날 저장한 횟수 */
 export function shareDays(certs, runs, settings) {
-  const shortIds = new Set((runs || []).filter(run => growthCategory(run, settings) === 'short').map(run => run.id));
-  return new Set((certs || []).filter(c => !shortIds.has(c.runId))
+  const excluded = new Set((runs || []).filter(run => isCadenceWalk(run) || growthCategory(run, settings) === 'short').map(run => run.id));
+  return new Set((certs || []).filter(c => !excluded.has(c.runId))
     .map(c => recordDay({ startedAt: c.at, utcOffsetMinutes: c.utcOffsetMinutes })).filter(Boolean)).size;
 }
 
@@ -70,7 +70,7 @@ export const BADGES = [
     measure: runs => ({ now: longestWeekStreak(runs), goal: 4, unit: '주' }) },
   { id: 'badge-km-50', name: '누적 50km', group: '거리', kind: 'plain', phase: 1, how: '실제로 달린 거리 누적 50km', reward: '칭호 "50km 러너"',
     measure: runs => ({ now: Math.floor(totalKm(runs)), goal: 50, unit: 'km' }) },
-  { id: 'hidden-seven-days', name: '일곱 요일', hidden: true, group: '숨은 배지', kind: 'plain', phase: 1, how: '월~일 모든 요일에 한 번씩 달리기(기간 상관없음)', reward: '한정 스킨 "일곱 요일 손목 밴드"',
+  { id: 'hidden-seven-days', name: '일곱 요일', hidden: true, group: '숨은 배지', kind: 'plain', phase: 1, how: '월~일 모든 요일에 한 번씩 달리기(기간 상관없음)',
     hint: ['일주일을 한 바퀴', '월요일부터 일요일까지, 요일마다 한 번씩이에요.'],
     measure: runs => ({ now: weekdaysCovered(runs), goal: 7, unit: '요일' }) },
   { id: 'hidden-first-goal', name: '약속한 한 주', hidden: true, group: '숨은 배지', kind: 'plain', phase: 1, how: '주간 목표를 처음 달성했어요', reward: '칭호 "약속 지킨 러너"',
@@ -158,7 +158,7 @@ export function grantRewards(store, now = new Date()) {
 /** 아직 "공개 장면"을 보지 않은 숨은 배지 */
 export function pendingReveals(store) {
   const state = store.get('badges') || { earned: {}, revealed: [] };
-  return allBadges().filter(b => b.hidden && state.earned[b.id] && !(state.revealed || []).includes(b.id));
+  return activeBadges(store).filter(b => b.hidden && state.earned[b.id] && !(state.revealed || []).includes(b.id));
 }
 export function markRevealed(store, ids) {
   const state = store.get('badges') || { earned: {}, revealed: [] };
@@ -173,7 +173,7 @@ export function revealPending(ctx) {
   const { h } = ctx.ui;
   ctx.ui.sheet({
     title: list.length > 1 ? `숨은 배지 ${list.length}개를 찾았어요` : '숨은 배지를 찾았어요',
-    body: list.map(b0 => { const b = activeBadges(ctx.store).find(x => x.id === b0.id) ?? b0; return h('div', { class: 'rn-stack' }, h('strong', {}, b.name), h('p', { class: 'rn-sub' }, b.how), b.reward ? h('p', { class: 'rn-sub' }, '보상 · ' + b.reward) : null); }),
+    body: list.map(b => h('div', { class: 'rn-stack' }, h('strong', {}, b.name), h('p', { class: 'rn-sub' }, b.how), b.reward ? h('p', { class: 'rn-sub' }, '보상 · ' + b.reward) : null)),
     actions: [{ label: '배지 보드 보기', cls: 'primary', onclick: () => { markRevealed(ctx.store, list.map(b => b.id)); ctx.navigate('growth'); } }, { label: '닫기', onclick: () => { markRevealed(ctx.store, list.map(b => b.id)); } }],
   });
   return true;

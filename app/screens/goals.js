@@ -6,7 +6,7 @@ import { ALL_REWARDS } from '../copy/rewards.js';
 // 이번 주 달성은 주가 끝난 뒤 정산(core/goals.js settle)에서 센다(2026-12-11)
 const GOAL_SETTLE = { counted: '이번 주 달성은 주가 끝난 뒤에 더해져요.', thisWeek: '이번 주 달성으로 주가 끝나면 받아요.' };
 
-const EXAMPLE = { days: '하루 10분 넘게 달리면 1회', minutes: '그 주에 달린 시간을 모두 더해요' };
+const EXAMPLE = { days: '하루 10분 이상 달리면 1회', minutes: '그 주에 달린 시간을 모두 더해요' };
 
 export function mount(container, ctx) {
   const { catalog, engine, goals, goalsLib, labels, store, toast, ui } = ctx;
@@ -43,7 +43,7 @@ export function mount(container, ctx) {
       h('p', { class: 'rn-body' }, `다음 주 월요일부터 ${josa(nextLabel, '으로/로')} 바뀌어요`),
       h('p', { class: 'rn-sub' }, '이번 주는 지금 목표로 세요.'),
       button('바꾸기 취소', () => {
-        goals.setTarget(target);
+        ctx.saveGoalTarget(target);
         toast('목표 변경을 취소했어요.');
       }, 'ghost')) : null;
     if (target && !changingTarget) {
@@ -96,7 +96,7 @@ export function mount(container, ctx) {
       const firstPick = !target;
       changingTarget = false;
       picked = null;
-      goals.setTarget(choice);
+      ctx.saveGoalTarget(choice);
       toast(firstPick ? `이번 주부터 ${josa(choice.label, '으로/로')} 세요.` : sameChoice(choice, target) ? '목표 변경을 취소했어요.' : changeNow ? `이번 주부터 ${josa(choice.label, '으로/로')} 세요.` : `다음 주 월요일부터 ${josa(choice.label, '으로/로')} 바뀌어요.`);
       page.querySelector('button')?.focus();
     }, 'primary');

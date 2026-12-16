@@ -14,6 +14,8 @@ export const MAX_REJECT_RUN = 4;
 export const GAP_MS = 30_000;
 export const EST_SPEED = [0.8, 6.5];
 export const HOLD_M = 3;
+export const STOP_SPEED_MS = 0.5;
+export const MIN_STOP_SEC = 10;
 
 const activeSec = (ts, start, pauses) => {
   let paused = 0;
@@ -82,16 +84,19 @@ export function processTrack(raw, { pauses = [], startTs: fixedStart = null, kee
     kept.push(point);
     last = point;
   }
-  return { points: smooth(kept), rejected, estimatedM };
+  // 자동 멈춤에는 정확도·순간 이동·손 정지를 처리한 뒤 이웃과 섞기 전의 위치를 쓴다.
+  return { points: smooth(kept), rejected, estimatedM, ...(keepPauseBreak && { pausePoints: kept }) };
 }
 
 /** 같은 구간(끊기거나 추정으로 이어지지 않은 곳) 안에서 이웃 점과 섞고, 3m 안 움직임은 제자리로 둔다 */
 function smooth(kept) {
   const out = kept.map(({ lat, lon, t, ele, segBreak, est, pauseBreak, pauseAt }) => ({ lat, lon, t, ...(ele !== undefined && { ele }), ...(segBreak && { segBreak: true }), ...(est && { est: true }), ...(pauseBreak && { pauseBreak: true, pauseAt }) }));
   const edge = i => out[i].segBreak || out[i].est;   // i번째 점이 앞과 이어지지 않으면 true
+  // 제자리에 연속으로 찍힌 점을 앞뒤 이동 쪽으로 당기면 멈춤을 뺄 때 달린 거리까지 빠진다.
+  const stationary = (a, b) => b.t - a.t >= MIN_STOP_SEC && haversineM(a, b) <= STOP_SPEED_MS * (b.t - a.t);
   const mixed = out.map(p => ({ ...p }));
   for (let i = 1; i < out.length - 1; i++) {
-    if (edge(i) || edge(i + 1)) continue;
+    if (edge(i) || edge(i + 1) || stationary(out[i - 1], out[i]) || stationary(out[i], out[i + 1])) continue;
     mixed[i].lat = 0.25 * out[i - 1].lat + 0.5 * out[i].lat + 0.25 * out[i + 1].lat;
     mixed[i].lon = 0.25 * out[i - 1].lon + 0.5 * out[i].lon + 0.25 * out[i + 1].lon;
   }

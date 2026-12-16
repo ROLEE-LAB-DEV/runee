@@ -367,6 +367,11 @@
 .rg-runner.is-me .rg-runner-tag { background: var(--c-primary); color: var(--ink-900); }
 .rg-watch-actions { display: grid; grid-template-columns: minmax(108px, auto) 1fr; gap: var(--sp-2); }
 .rg-speed button { min-height: var(--tap-min); }
+@media (max-height: 640px) {
+  .rg-watch { padding-block-start: var(--sp-1); gap: var(--sp-1); }
+  .rg-watch-number { font-size: var(--fs-24); }
+  .rg-watch-actions > .rn-btn { padding-inline: var(--sp-2); }
+}
 .rg-watch .rg-card { padding-block: var(--sp-2); }
 .rg-live-list { display: grid; list-style: none; padding: 0; }
 .rg-live-list li { display: flex; align-items: baseline; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2); border-radius: var(--r-xs); }

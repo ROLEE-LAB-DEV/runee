@@ -18,6 +18,8 @@ const startMs = run => Date.parse(run?.startedAt);
 const durationMs = run => (Number(run?.elapsedSec ?? run?.durationSec) || 0) * 1000;
 const hasRoute = run => run?.hadRoute === true || (Array.isArray(run?.route) && run.route.length >= 2);
 const methodRank = run => METHOD_RANK[run?.recordingMethod ?? 'unknown'] ?? 1;
+const hasDistance = run => Number(run?.distanceM) > 0;
+const isManualRun = run => run?.source === 'manual' || run?.recordingMethod === 'manual';
 
 /** 두 기록이 겹친 시간 ÷ 짧은 쪽 시간 (0~1) */
 export function overlapShare(a, b) {
@@ -28,6 +30,19 @@ export function overlapShare(a, b) {
 }
 
 const isHealth = run => run?.source === 'health';
+
+// 조각과 전체를 혼동하거나 별개의 정상 기록을 지우지 않도록, 원래 거리와 긴 쪽 시간 모두 90% 이상 일치해야 한다.
+function sameWhole(a, b) {
+  const da = a.rawDistanceM ?? a.distanceM, db = b.rawDistanceM ?? b.distanceM;
+  const ta = durationMs(a), tb = durationMs(b);
+  return da > 0 && db > 0 && Math.min(da, db) >= 0.9 * Math.max(da, db) &&
+    overlapShare(a, b) * Math.min(ta, tb) >= 0.9 * Math.max(ta, tb);
+}
+
+const vehicleOnly = run => run.distanceM === 0 && run.fastSec > 0 && run.durationSec === 0 && run.rawDistanceM > 0;
+const vehicleCopy = (watch, vehicles) => isHealth(watch) && !hasRoute(watch) && hasDistance(watch) &&
+  vehicles.some(run => sameWhole(run, watch));
+
 /** 두 기록의 거리가 비슷한가(짧은 쪽 ÷ 긴 쪽). 거리를 모르면 비슷하다고 본다 */
 const similarDistance = (a, b) => {
   const da = Number(a?.distanceM), db = Number(b?.distanceM);
@@ -53,9 +68,34 @@ export const isSameRun = (a, b) => {
 };
 
 /** 남길 기록이 앞에 오게 하는 비교 */
-export function compareKeep(a, b) {
-  return (hasRoute(b) - hasRoute(a)) || (methodRank(b) - methodRank(a)) || (durationMs(b) - durationMs(a)) ||
+export function compareKeep(a, b, vehicles = [a, b].filter(vehicleOnly)) {
+  // 차량 원본과 일치하는 경로 없는 워치만 뒤로 보낸다. 거리가 다른 정상 워치는 0m 기록보다 우선한다.
+  return (vehicleCopy(a, vehicles) - vehicleCopy(b, vehicles)) ||
+    (hasDistance(b) - hasDistance(a)) || (hasRoute(b) - hasRoute(a)) || (methodRank(b) - methodRank(a)) || (durationMs(b) - durationMs(a)) ||
     (Number(Boolean(b.applied)) - Number(Boolean(a.applied))) || String(a.id).localeCompare(String(b.id));
+}
+
+// 워치 한 건이 따로 달린 여러 구간을 연결해 버리지 않도록, 한 건씩 합치기 전에 합계로 비교한다.
+function splitRecordings(list, pairs) {
+  const candidates = new Map();
+  for (const [a, b] of pairs) {
+    const [long, part] = durationMs(list[a]) > durationMs(list[b]) ? [a, b] : [b, a];
+    const whole = list[long], run = list[part];
+    if (!isHealth(whole) || isSampleRun(run) || isManualRun(run) || !hasDistance(run) ||
+        durationMs(run) >= durationMs(whole) || overlapShare(whole, run) < OVERLAP_SHARE) continue;
+    if (!candidates.has(long)) candidates.set(long, []);
+    candidates.get(long).push(part);
+  }
+  const splits = new Map();
+  for (const [long, parts] of candidates) {
+    if (parts.length < 2) continue;
+    parts.sort((a, b) => startMs(list[a]) - startMs(list[b]));
+    if (parts.some((i, k) => k && startMs(list[i]) < startMs(list[parts[k - 1]]) + durationMs(list[parts[k - 1]]))) continue;
+    const covered = parts.reduce((sum, i) => sum + durationMs(list[i]) * overlapShare(list[long], list[i]), 0);
+    const distanceM = parts.reduce((sum, i) => sum + Number(list[i].distanceM), 0);
+    if (covered >= durationMs(list[long]) * OVERLAP_SHARE && similarDistance(list[long], { distanceM })) splits.set(long, parts);
+  }
+  return splits;
 }
 
 /**
@@ -67,24 +107,60 @@ export function consolidate(runs) {
   const parent = list.map((_, i) => i);
   const find = i => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
   const order = list.map((_, i) => i).filter(i => Number.isFinite(startMs(list[i])) && durationMs(list[i]) > 0).sort((x, y) => startMs(list[x]) - startMs(list[y]));
+  const pairs = [];
   for (let p = 0; p < order.length; p++) {
     for (let q = p + 1; q < order.length; q++) {
       if (startMs(list[order[q]]) >= startMs(list[order[p]]) + durationMs(list[order[p]])) break; // 이후는 모두 안 겹친다
-      if (isSameRun(list[order[p]], list[order[q]])) parent[find(order[q])] = find(order[p]);
+      pairs.push([order[p], order[q]]);
     }
+  }
+  // 같은 운동을 통째로 기록한 워치끼리 먼저 묶는다. 1초 짧은 사본도 폰 조각에 섞이면 안 된다.
+  for (const [a, b] of pairs) {
+    const x = find(a), y = find(b);
+    const left = list[x], right = list[y];
+    if (x === y || !isHealth(left) || !isHealth(right) || isManualRun(left) || isManualRun(right) ||
+        !hasDistance(left) || !hasDistance(right) || !sameWhole(left, right)) continue;
+    // 이미 반영한 전체 기록이 있으면 그 기록을 기준으로 조각을 처리한다.
+    const keep = Number(Boolean(right.applied)) - Number(Boolean(left.applied)) || compareKeep(left, right);
+    if (keep <= 0) parent[y] = x;
+    else parent[x] = y;
+  }
+  const representative = list.map((_, i) => find(i));
+  const uniquePairs = pairs.filter(([a, b]) => representative[a] === a && representative[b] === b);
+  const splits = splitRecordings(list, uniquePairs);
+  const priority = new Map();
+  for (const [long, parts] of splits) {
+    // 워치 전체에 이미 보상을 줬으면 그 한 건을 유지한다. 아니면 폰 구간별 반영 상태를 그대로 두고
+    // 워치 id만 첫 구간에 연결해, 다시 가져와도 누적·보상에 들어오지 않게 한다.
+    if (list[long].applied && !isManualRun(list[long]) && hasDistance(list[long])) {
+      priority.set(long, -1);
+      for (const part of parts) parent[find(part)] = find(long);
+    } else {
+      priority.set(long, 1);
+      parent[find(long)] = find(parts[0]);
+    }
+  }
+  for (const [a, b] of uniquePairs) {
+    if (!splits.has(a) && !splits.has(b) && isSameRun(list[a], list[b])) parent[find(b)] = find(a);
   }
   const groups = new Map();
   list.forEach((_, i) => { const root = find(i); (groups.get(root) ?? groups.set(root, []).get(root)).push(i); });
   const drop = new Set(), merged = [], replace = new Map();
   for (const members of groups.values()) {
     if (members.length < 2) continue;
-    const sorted = [...members].sort((x, y) => compareKeep(list[x], list[y]));
+    // 세 건 이상도 같은 기준으로 정렬하도록 묶음 전체에서 차량 원본을 찾는다.
+    const vehicles = members.map(i => list[i]).filter(vehicleOnly);
+    const rank = i => priority.get(representative[i]) ?? 0;
+    const sorted = [...members].sort((x, y) => rank(x) - rank(y) || compareKeep(list[x], list[y], vehicles));
     const keeper = { ...list[sorted[0]] };
     const from = [...(keeper.mergedFrom ?? [])];
     for (const i of sorted.slice(1)) {
       const run = list[i];
       from.push(...(run.mergedFrom ?? []), { id: run.id, source: run.source ?? null, sourceName: run.sourceName ?? null, recordingMethod: run.recordingMethod ?? null });
-      merged.push({ id: run.id, into: keeper.id });
+      // 손 입력은 성장에 들어가지 않으므로, 뒤늦게 들어온 실제 기록이 손 입력의 "반영됨"을 이어받으면 보상을 잃는다(2026-12-17 버그 사냥)
+      const manualOnly = isManualRun(run) && !isManualRun(keeper);
+      merged.push({ id: run.id, into: keeper.id, ...(manualOnly ? { manual: true } : {}) });
+      if (manualOnly) { drop.add(i); continue; }
       if (run.applied && !keeper.applied) { keeper.applied = true; delete keeper.pending; }
       // 성장에 반영한 시각(행사 판정, core/events.js): 둘 다 있으면 이른 쪽을 남긴다(2026-12-08 A16 2-4)
       if (run.appliedAt && (!keeper.appliedAt || Date.parse(run.appliedAt) < Date.parse(keeper.appliedAt))) keeper.appliedAt = run.appliedAt;
@@ -119,10 +195,13 @@ export function consolidateInto(s) {
   const out = consolidate(s.get('runs') ?? []);
   if (!out.changed) return { merged: [] };
   const into = new Map(out.merged.map(({ id, into }) => [id, into]));
+  const manual = new Set(out.merged.filter(entry => entry.manual).map(entry => entry.id));
   const remap = key => {
     const list = s.get(key);
     if (!Array.isArray(list) || !list.some(item => into.has(item?.runId))) return;
-    s.set(key, list.map(item => (into.has(item?.runId) ? { ...item, runId: into.get(item.runId) } : item)));
+    // 성장 기록(history)에서 손 입력 몫은 옮기지 않고 지운다: 남은 실제 기록이 처음 반영되는 것으로 보이게
+    s.set(key, list.filter(item => !(key === 'history' && manual.has(item?.runId)))
+      .map(item => (into.has(item?.runId) ? { ...item, runId: into.get(item.runId) } : item)));
   };
   s.set('runs', out.runs);
   s.set('mergedRuns', [...(s.get('mergedRuns') ?? []), ...out.merged].slice(-500));

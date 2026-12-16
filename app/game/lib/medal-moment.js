@@ -7,10 +7,18 @@ export function medalSource(character, medal, small = false) {
   return art ? character?.badgeSrc?.(art, { small }) : null;
 }
 
-export function openMedalMoment(ctx, list, look = ctx.shownCharacter(ctx.store.get('character'))) {
-  const medal = ctx.medals.lib.biggest(list);
+export function openMedalMoment(ctx, list, look = ctx.shownCharacter(ctx.store.get('character')), raceId) {
+  const current = list.filter(entry => !raceId || entry.raceId === raceId);
+  const main = current.length ? current : list;
+  const medal = ctx.medals.lib.biggest(main);
   if (!medal) return null;
-  const others = list.filter(entry => entry.id !== medal.id);
+  const headline = current.length ? copy.medalWon(josa(medal.name, '을/를')) : copy.previousMedals([medal.name]);
+  const others = main.filter(entry => entry.id !== medal.id).map(entry => entry.name);
+  const earlier = list.filter(entry => !main.includes(entry)).map(entry => entry.name);
+  const extra = [
+    others.length ? copy.otherMedalsWon(others) : null,
+    earlier.length ? copy.previousMedals(earlier) : null,
+  ].filter(Boolean).join(' · ');
   const wearing = ctx.store.get('character')?.equipped ?? {};
   const equipped = new Set(Object.values(wearing));
   const gear = ctx.ownedItems().filter(item => equipped.has(item.id));
@@ -25,9 +33,9 @@ export function openMedalMoment(ctx, list, look = ctx.shownCharacter(ctx.store.g
   const stat = [ctx.medals.lib.bonusText(medal, ctx.labels.STATS),
     capped ? copy.medalCapped : wearing.charm === medal.id ? copy.medalEquipped : null].filter(Boolean).join(' · ');
   const body = el('div', { className: 'rg-medal-ceremony rn-stack' }, stage,
-    el('h3', { className: 'rn-h3' }, copy.medalWon(josa(medal.name, '을/를'))),
+    el('h3', { className: 'rn-h3' }, headline),
     el('p', { className: 'rn-cap' }, stat),
-    others.length ? el('p', { className: 'rn-sub' }, copy.otherMedalsWon(others.map(entry => entry.name))) : null,
+    extra ? el('p', { className: 'rn-sub' }, extra) : null,
     el('p', { className: 'rn-sub' }, copy.changeMedal));
   ctx.ui.sound?.('medal', ctx.store.get('settings'));
   return ctx.ui.sheet({ title: '', body, actions: [{ label: copy.confirm, cls: 'primary' }] });

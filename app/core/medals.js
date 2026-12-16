@@ -22,7 +22,7 @@ export function results(log) {
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
 
-/** 지금까지 딴 메달 목록: 카탈로그 아이템 + earnedAt(딴 날) */
+/** 지금까지 딴 메달 목록: 카탈로그 아이템 + earnedAt(딴 날) + raceId(딴 경기 번호) */
 export function earned(s, engine) {
   if (!engine?.medalsFrom) return [];
   const list = results(s.get('contestLog', []) || []);
@@ -30,7 +30,7 @@ export function earned(s, engine) {
   try { medals = engine.medalsFrom(list.map(({ rank, course }) => ({ rank, course }))); } catch { return []; }
   return medals.map(m => {
     const base = MEDAL_ITEMS.find(i => i.id === m.id);
-    return base ? { ...base, earnedAt: list[m.at]?.at ?? null, order: m.at } : null;
+    return base ? { ...base, earnedAt: list[m.at]?.at ?? null, raceId: list[m.at]?.raceId ?? null, order: m.at } : null;
   }).filter(Boolean).sort((a, b) => a.order - b.order);
 }
 

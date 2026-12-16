@@ -28,10 +28,9 @@ export const LONG_GOALS = {
 export const GIFT_SUMMARY = {
   from: 7,
   sweat: n => `땀방울이 ${n.toLocaleString('ko-KR')} 늘었어요.`,
-  gear: (n, parts) => `장비 ${n}개가 들어 있었어요.${parts ? ` ${parts}예요.` : ''}`,
+  gear: (n, parts) => `장비 ${n}개를 가방에 넣었어요.${parts ? ` ${parts}예요.` : ''}`,
   looks: (names, more) => `새 겉모습도 받았어요. ${more ? `${names.join(', ')} 말고도 ${more}개가 더 있어요.` : josa(names.join(', '), '이에요/예요') + '.'}`,
   /** 이미 같거나 더 좋은 것이 있어 땀방울로 받은 장비·겉모습 개수(2026-12-14): 211개를 열고 "장비 9개"만 보여 나머지가 어디 갔는지 몰랐다 */
   converted: n => `이미 있는 것과 겹친 ${n}개는 땀방울로 받았어요.`,
-  sameGear: '같은 장비는 꾸미기 가방에서 한 줄로 묶여요.',
   each: n => `하나씩 보기 (${n}개)`,
 };

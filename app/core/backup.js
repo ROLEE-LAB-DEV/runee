@@ -1,4 +1,4 @@
-import { STORE_VERSION, migrateDraft, versionOf } from './migrate.js';
+import { STORE_VERSION, migrateDraft, migrateRunner, versionOf } from './migrate.js';
 import { rebuildStoredBody } from './growth-profile.js';
 
 export const APP_VERSION = 'v0';
@@ -46,6 +46,7 @@ function isDeletedRunEntry(run) {
 
 export function makeBackup(store, { includeRoute = false, now = new Date() } = {}) {
   const data = Object.fromEntries(store.keys().map(key => [key, store.get(key)]));
+  delete data.dev;
   if (!includeRoute && Array.isArray(data.runs)) {
     data.runs = data.runs.map(run => ({ ...run, route: null }));
   }
@@ -78,8 +79,15 @@ export function readBackup(json) {
 }
 
 /** 백업에 없는 현재 키는 지우고, 옮기기와 몸 계산까지 한 번에 저장한다. */
-export function restoreBackup(store, engine, backup, { now = new Date() } = {}) {
-  const { data, storeVersion } = validate(backup);
+export function restoreBackup(store, engine, backup, { now = new Date(), migrateJacketGift } = {}) {
+  const { data: saved, storeVersion } = validate(backup);
+  // 개발용 스위치와 기기별 권한 기록은 옮기지 않는다. 옛 백업 원본도 그대로 둔다.
+  const { dev, ...data } = saved;
+  if (data.settings) {
+    const { batteryAsked, ...settings } = data.settings;
+    if (Object.hasOwn(settings, 'permissionsAsked')) settings.permissionsAsked = {};
+    data.settings = settings;
+  }
   const needsMigration = storeVersion < STORE_VERSION;
   if ((needsMigration || data.app.onboarded) && (!engine?.rebuildBody || !engine?.stageOf)) {
     throw new BackupError('아직 불러오는 중이에요. 잠시 뒤 다시 시도해 주세요.');
@@ -93,6 +101,8 @@ export function restoreBackup(store, engine, backup, { now = new Date() } = {}) 
     }
     for (const [key, value] of Object.entries(data)) draft.set(key, value);
     if (highWater) draft.set('inbox', { ...(isObject(data.inbox) ? data.inbox : {}), highWater });
+    migrateRunner(draft);
+    migrateJacketGift?.(draft, now);
     if (needsMigration) migrateDraft(draft, engine, now);
     else rebuildStoredBody(draft, engine, now);
   });

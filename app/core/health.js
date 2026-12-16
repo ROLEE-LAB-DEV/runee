@@ -76,7 +76,7 @@ export const health = {
     const runs = [];
     for (const w of wanted) {
       let distanceM = Number.isFinite(w.totalDistance) && w.totalDistance > 0 ? w.totalDistance : null;
-      if (distanceM == null) distanceM = await sumSamples(Health, 'distance', w.startDate, w.endDate);
+      if (distanceM == null) distanceM = await sumSamples(Health, 'distance', w.startDate, w.endDate, w.sourceId);
       let avgHeartRate;
       if (env?.readHeartRate !== false) avgHeartRate = await averageSamples(Health, 'heartRate', w.startDate, w.endDate);
       runs.push({
@@ -127,10 +127,19 @@ export function routeOf(w) {
 
 export const RUN_TYPES = new Set(['running', 'runningTreadmill', 'trackAndField']);
 
-async function sumSamples(Health, dataType, startDate, endDate) {
+const SUM_LIMIT = 20000;   // 1초마다 거리를 남기는 워치는 30분에 1,800개다. 1,000개로 끊으면 뒤쪽 거리가 사라졌다(2026-12-17 버그 사냥 2-5)
+async function sumSamples(Health, dataType, startDate, endDate, sourceId = null) {
   try {
-    const { samples = [] } = await Health.readSamples({ dataType, startDate, endDate, limit: 1000 });
-    const total = samples.reduce((a, s) => a + (Number.isFinite(s.value) ? s.value : 0), 0);
+    const { samples = [] } = await Health.readSamples({ dataType, startDate, endDate, limit: SUM_LIMIT });
+    if (samples.length >= SUM_LIMIT) return null;   // 다 못 읽었으면 틀린 합보다 모름이 낫다
+    // 같은 시간을 여러 앱이 함께 적으면 앱마다 따로 더한다: 운동을 적은 앱의 값, 없으면 가장 큰 한 앱의 값(두 앱 값을 더하면 5km가 10km가 됐다, 2-4)
+    const bySource = new Map();
+    for (const s of samples) {
+      if (!Number.isFinite(s?.value)) continue;
+      const key = s.sourceId ?? s.sourceName ?? '';
+      bySource.set(key, (bySource.get(key) ?? 0) + s.value);
+    }
+    const total = sourceId && bySource.has(sourceId) ? bySource.get(sourceId) : Math.max(0, ...bySource.values());
     return total > 0 ? total : null;
   } catch { return null; }
 }

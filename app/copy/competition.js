@@ -1,3 +1,6 @@
+// 0.1초 단위로 말하되, 실제 차이가 있으면 0이 아니라 0.1초로(결과표와 "같은 기록"이 어긋났다, 2026-12-17 버그 사냥 4-4)
+const tenths = seconds => { const abs = Math.abs(Number(seconds) || 0); const r = Math.round(abs * 10) / 10; return r === 0 && abs > 1e-6 ? 0.1 : r; };
+
 export const competition = {
   // 처음 대결하는 사람의 리그 줄(2026-12-14): 본 적 없는 아래 리그에서 올라왔다고 하지 않고 시작 칸만
   firstLeague: league => `${league}에서 시작해요`,
@@ -12,7 +15,10 @@ export const competition = {
   // 대결 땀방울(2026-12-12 경제 정리 1차): 그 주 첫 공식 대결 세 판에 5씩, 최근 7일 안에 달린 날이 있을 때만
   weekSweatLeft: n => `이번 주에 땀방울을 받는 공식 대결이 ${n}판 남았어요.`,
   weekSweatDone: '이번 주 대결 땀방울은 다 받았어요. 메달과 기록은 그대로 쌓여요.',
-  weekSweatRest: '이번 주에 한 번 달리면 대결 땀방울도 다시 모여요.',
+  waitingRun: '반영할 기록이 있어요.',
+  goHome: '홈으로',
+  // 실제 기준은 "최근 7일 안에 하루 10분 이상 달린 날"이다. "이번 주에 한 번"은 1.5km 9분처럼 안 되는 경우를 됨처럼 읽혔다(2026-12-17 반박 검사 ⑯)
+  weekSweatRest: '10분 이상 달리면 대결 땀방울도 다시 모여요.',
   weekSweatCount: (n, of) => `이번 주 ${['첫', '두 번째', '세 번째', '네 번째', '다섯 번째'][n - 1] ?? n + '번째'} 판이에요. 땀방울은 한 주에 ${['한', '두', '세', '네', '다섯'][of - 1] ?? of} 판까지 받아요.`,
   weekSweatDoneAfter: '이번 주 대결 땀방울은 다 받았어요. 다음 주 월요일부터 다시 모여요.',
   recordSaved: '순위와 기록은 지난 대결에 남았어요.',
@@ -20,20 +26,20 @@ export const competition = {
   officialRecord: '공식 기록',
   /** 라이벌과의 차이(2026-12-12 2~4주차): "· 54.9초 뒤"는 누가 뒤인지 헷갈려서 문장으로. gap = 나 − 라이벌(양수면 내가 늦음) */
   rivalSentence: (name, seconds, expected = false) => {
-    const gap = Math.round(Math.abs(seconds) * 10) / 10;
+    const gap = tenths(seconds);
     if (gap === 0) return `라이벌 ${name}, 같은 ${expected ? '예상 기록' : '기록'}이에요`;
     return expected ? `라이벌 ${name}보다 예상 기록이 ${gap}초 ${seconds > 0 ? '느려요' : '빨라요'}`
       : `라이벌 ${name}보다 ${gap}초 ${seconds > 0 ? '늦었어요' : '빨랐어요'}`;
   },
   gap: (seconds) => {
-    const gap = Math.round(Math.abs(seconds) * 10) / 10;
+    const gap = tenths(seconds);
     return gap === 0 ? '같은 기록' : `${gap}초 ${seconds > 0 ? '뒤' : '앞'}`;
   },
   rival: (name, gap) => competition.rivalSentence(name, gap, true),
   /** 출전 화면 라이벌 줄(2026-12-17 원칙 17 결정): 예상 대신 이 코스에서 지난번 결과만. gap = 나 − 라이벌, 없으면 이름만 */
   rivalLast: (name, gap) => {
     if (!Number.isFinite(gap)) return `라이벌 ${name}`;
-    const abs = Math.round(Math.abs(gap) * 10) / 10;
+    const abs = tenths(gap);
     return abs === 0 ? `라이벌 ${name}, 지난번엔 같이 들어왔어요` : `라이벌 ${name}, 지난번엔 ${abs}초 ${gap > 0 ? '뒤졌어요' : '앞섰어요'}`;
   },
   rivalTrend: (gaps) => `라이벌과 지난 경기 · ${gaps.map(competition.gap).join(' → ')}`,
@@ -59,6 +65,7 @@ export const competition = {
   personalFinish: '내 기록',
   rivalTag: '라이벌',
   medal: '메달',
+  previousMedals: names => '지난 공식 대결 · ' + names.join(', '),
   medalWon: name => `${name} 땄어요`,
   otherMedalsWon: names => `${names.join(', ')}도 땄어요`,
   medalEquipped: '장착했어요',

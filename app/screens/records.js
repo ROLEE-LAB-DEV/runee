@@ -9,6 +9,8 @@ import { orderedShareRuns } from '../run/lib/share-rules.js';
 import { fastRemovalText, recordDuration, track as TRACK } from '../copy/track.js';
 import { runDisplayDistanceM } from '../run/lib/auto-pause.js';
 import { displayRunTiming } from '../core/fast-baseline.js';
+import { dayOf } from '../game/lib/data.js';
+import { formatTime } from '../game/lib/ui.js';
 import { gainsLine } from '../core/growth-batch.js';
 const PAGE_SIZE = 10;
 const SECTIONS = [
@@ -84,10 +86,6 @@ export function mount(container, ctx) {
       drawPanel();
     },
   }, label));
-
-  function dateText(value) {
-    return value && Number.isFinite(Date.parse(value)) ? labels.dateKo(value) : '날짜 알 수 없음';
-  }
 
   function runMetrics(run, settings, timing) {
     const distance = runDisplayDistanceM(run, timing);
@@ -348,16 +346,19 @@ export function mount(container, ctx) {
     if (!battles.length) return emptyState('swords', '지금 나갈 수 있는 대결을 둘러봐요', '대결 보기', 'contests');
 
     const battleRow = battle => {
-        const contest = ctx.catalog.contestById(battle.contestId);
+        const course = battle.course?.name || ctx.catalog.contestById(battle.contestId)?.name || '캐릭터 대결';
+        const time = Array.isArray(battle.places) ? battle.places.find(p => p?.id === (battle.meId || 'me'))?.timeSec : null;
+        const title = Number.isFinite(time) && time > 0 ? course + ' · ' + formatTime(time, true) : course;
         const rank = battle.of ? `${battle.place}위 / ${battle.of}명` : `${battle.place}위`;
         return h('li', { class: 'rn-item records-battle-row' },
           h('div', { class: 'rn-item__body records-row-text' },
-            h('strong', { class: 'rn-item__title' }, contest?.name ?? '캐릭터 대결'),
-            h('p', { class: 'rn-item__sub' }, dateText(battle.at)),
-            h('p', { class: 'rn-sub' }, battle.reward || '보상 없음')),
-          badge(rank, 'accent'));
+            h('strong', { class: 'rn-item__title' }, title),
+            h('div', { class: 'rn-between' },
+              h('p', { class: 'rn-item__sub' }, recordDateText({ startedAt: dayOf(battle.at), utcOffsetMinutes: 0 })),
+              badge(rank, 'accent')),
+            h('p', { class: 'rn-sub' }, battle.reward || '보상 없음')));
     };
-    const groups = byMonth(battles.slice(0, limit), battle => monthOf(kstDay(battle.at)));
+    const groups = byMonth(battles.slice(0, limit), battle => monthOf(dayOf(battle.at)));
     return h('div', { class: 'rn-card rn-card--tight rn-stack records-list-card' },
       h('ul', { class: 'rn-list' }, groups.flatMap(({ key, items }) => [monthRow(key, null), ...items.map(battleRow)])),
       moreButton(battles.length, '.rn-list > li.rn-item'));
@@ -369,10 +370,11 @@ export function mount(container, ctx) {
     panel.replaceChildren(list);
   }
 
-  function updateRuns() {
+  function updateRuns(first = false) {
     const runs = read('runs').filter(isVisibleRun);
     drawSummary(runs);
-    if (selected !== 'battles') drawPanel(runs);
+    // 처음 그릴 때는 지난 대결 탭도 그린다: 그 탭을 고른 채 다른 화면에 갔다 오면 목록이 비었다(2026-12-17 버그 사냥)
+    if (first || selected !== 'battles') drawPanel(runs);
   }
 
   container.replaceChildren(h('div', { class: 'rn-page records-page' },
@@ -382,10 +384,10 @@ export function mount(container, ctx) {
     panel,
     ui.note('달린 길은 이 기기에만 저장돼요. 공유할 때는 출발·도착 근처가 자동으로 가려져요.')));
 
-  updateRuns();
+  updateRuns(true);
   const unsubscribe = [
-    store.subscribe('runs', updateRuns),
-    store.subscribe('settings', updateRuns),
+    store.subscribe('runs', () => updateRuns()),
+    store.subscribe('settings', () => updateRuns()),
     store.subscribe('certs', () => { if (selected === 'certs') drawPanel(); }),
     store.subscribe('battles', () => { if (selected === 'battles') drawPanel(); }),
   ];

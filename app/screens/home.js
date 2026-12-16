@@ -18,8 +18,9 @@ import { longGoals } from '../core/long-goals.js';
 import { LONG_GOALS } from '../copy/long-goals.js';
 import { hasDayStamp, weekOf } from '../core/record-summary.js';
 import { kstDay, kstMonday, recordDateText, recordDay } from '../core/kst.js';
-import { isAppliedRun, isRecordedRun, isSampleRun, isWaitingRun } from '../core/run-eligibility.js';
+import { growthCategory, isAppliedRun, isRecordedRun, isSampleRun, isWaitingRun } from '../core/run-eligibility.js';
 import { PET_REPICK } from '../copy/run-8.js';
+import { currentSlot, dayOf } from '../game/lib/data.js';
 import { competition as COMPETITION } from '../copy/competition.js';
 import { HOME_SWEAT } from '../copy/rewards.js';
 import { ECONOMY } from '../copy/economy.js';
@@ -34,12 +35,8 @@ function hasCertification(certs, runId) {
   return certs.some(cert => cert?.runId === runId);
 }
 
-function calendarDay(date) {
-  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY_MS;
-}
-
 function reopenedToday(now) {
-  const date = new Date(calendarDay(now) * DAY_MS).toISOString().slice(0, 10);
+  const date = kstDay(now);
   try {
     const saved = JSON.parse(sessionStorage.getItem(VISIT_KEY));
     if (saved?.date === date) return true;
@@ -79,12 +76,13 @@ export function mount(container, ctx) {
   let closeSheet;
   let sheetObserver;
   let noticeTimer;
+  let midnightTimer;
   let bagTidyShown = false;
   let vibrationTimers = [];
   let mounted = true;
   let queued = false;
   const openedAt = new Date();
-  let speechDay = calendarDay(openedAt);
+  let shownDay = kstDay(openedAt);
   let reopened = reopenedToday(openedAt);
   let monologue;
   const app = store.get('app');
@@ -208,17 +206,22 @@ export function mount(container, ctx) {
     };
     const summary = growthSummary(result, { stats: labels.STATS, settings: store.get('settings'), useRunExclusion: false });
     summary.capMessage = sum.capLine || '';
-    summary.notices = [];   // 묶음 반영의 알림은 홈 알림 칸이 맡는다(예전 한 장 요약과 같음)
+    // 첫 2주에도 묶음 결과 아래에 한 줄은 남긴다. 별도 알림 창은 열지 않는다.
+    summary.notices = sum.notice ? [{ ...sum.notice, level: 1 }] : [];
     summary.batteryLine = '';
     summary.reasons = [];
     const lines = [
       copy.title(sum),   // "N개 확인 · 성장 대상 M개 · 제외 K개"
-      sum.from ? copy.period(dateText(sum.from), dateText(sum.to), sum.days) : null,
+      sum.fromDay ? copy.period(dateText(sum.fromDay + 'T12:00:00'), dateText(sum.toDay + 'T12:00:00'), sum.days) : null,
       // 기본기·폼 합계 줄은 뺐다(2026-12-16 원칙 17): 아래 능력치 표와 "가장 많이 오른 것"이 같은 숫자를 이미 보여 준다
       sum.manual ? copy.manual(sum.manual) : null,
       sum.merged ? copy.merged(sum.merged) : null,
     ];
-    const latest = [...done].sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt)).at(-1);
+    // 인증은 성장에 들어간 실제 기록으로 만든다(손 입력이 가장 늦어도 그것을 공유하지 않게)
+    // 걷기로 판정돼 성장에서 뺀 기록도 고르지 않는다: 반영 뒤 저장값으로 다시 본다(2026-12-17 반박 검사 ⑩)
+    const savedById = new Map((store.get('runs') ?? []).map(run => [run.id, run]));
+    const real = done.map(run => savedById.get(run.id) ?? run).filter(run => growthCategory(run) === 'applied');
+    const latest = [...(real.length ? real : done)].sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt)).at(-1);
     // 리그 승급 큰 줄(예전 한 장 요약처럼, 2026-12-12 후속)
     const promotion = sum.leagueUp ? ctx.promotion?.pending?.() : null;
     const highlight = promotion ? GROWTH.leagueUp(labels.leagueLabel(promotion.from), labels.leagueLabel(promotion.to)) : null;
@@ -238,12 +241,7 @@ export function mount(container, ctx) {
     // 첫 2주에는 결과 아래 한 줄로 이미 알린 평소보다 많이·주간 한도 알림을 홈 상자로 다시 띄우지 않는다(2026-12-11)
     const early = inEarlyWeeks(store.get('profile')?.joinedAt, now);
     const notice = selectNotices(lastNotice?.items).find(item => !item.quietRepeat && (!early || !isSpikeNotice(item)));   // 같은 주 둘째부터의 알림은 홈에서 다시 크게 꺼내지 않는다(2026-12-12)
-    if (notice?.level === 2 && labels.isToday(lastNotice.at)) {
-      const midnight = new Date(now);
-      midnight.setHours(24, 0, 0, 0);
-      noticeTimer = setTimeout(scheduleDraw, midnight - now);
-      return loadNotice(h, notice);
-    }
+    if (notice?.level === 2 && kstDay(lastNotice.at) === kstDay(now)) return loadNotice(h, notice);
     const activeNotice = recentLevelThree(app, now);
     if (!activeNotice || (early && isSpikeNotice(activeNotice.item)) || Date.parse(app.noticeDismissed) >= activeNotice.at) return null;
     const { item, expires } = activeNotice;
@@ -279,7 +277,7 @@ export function mount(container, ctx) {
       h('div', { class: 'rn-between' },
         ui.titleWithInfo(h('strong', {}, HOME_GROWTH.room(percent)), HOME_GROWTH.roomTitle, HOME_GROWTH.roomInfo),
         batteryCells(step)),
-      dayCapHit ? h('p', { class: 'rn-sub' }, CAP_COPY)
+      dayCapHit && percent === 0 ? h('p', { class: 'rn-sub' }, CAP_COPY)
         : weekCapHit ? h('p', { class: 'rn-sub', 'data-week-cap': 'true' }, LIMITS.week)   // 하루 여유가 100%여도 이번 주는 한도(2026-12-12 2~4주차)
           : hint ? h('p', { class: 'rn-sub' }, hint) : null);
   }
@@ -334,7 +332,8 @@ export function mount(container, ctx) {
         ? h('p', { class: 'rn-row rn-cap home-week-legend' }, icon('star'), '캐릭터를 만든 날') : null,
       h('p', { class: 'rn-sub rn-num' }, `이번 주 달린 날 ${count}일 · 합계 ${labels.km(total)}`),
       streak >= 2 ? h('p', { class: 'rn-cap' }, `${streak}주째 이어 달리는 중`) : null,
-      goalRow(runs, showGoalLink));
+      // 목표 숫자는 목표 화면과 같은 기준(반영 전 기록도 센다, health-import.js)으로. 그래프와 도장만 반영한 기록으로(2026-12-17 반박 검사 ⑪)
+      goalRow(store.get('runs') ?? [], showGoalLink));
   }
 
   // 도장 그림이 안 불러와지면 예전 도형(체크·별 아이콘)으로 돌아간다
@@ -425,12 +424,15 @@ export function mount(container, ctx) {
     const body = store.get('body') ?? ctx.engine.newBody?.();
     const runs = store.get('runs') ?? [];
     const day = kstDay(now);
+    clearTimeout(midnightTimer);
+    midnightTimer = setTimeout(scheduleDraw, Date.parse(day + 'T00:00:00+09:00') + DAY_MS - now.getTime());
     const todayRuns = runs.filter(run => isRecordedRun(run, store.get('settings')) && !isSampleRun(run) && kstDay(run.startedAt) === day);
     const battery = ctx.growthBattery?.();
-    // 이번 주 성장이 주간 한도에 닿았는지: 마지막으로 반영한 기록이 이번 주이고 주간 한도에 닿았으면(core/app.js lastRun.weekCap)
+    // 옛 저장의 weekCap만으로는 성장이 줄었는지 멈췄는지 알 수 없다.
     const lastRun = store.get('app')?.lastRun;
-    const weekCapHit = Boolean(lastRun?.weekCap && lastRun.runAt && kstMonday(kstDay(lastRun.runAt)) === kstMonday(day));
-    const week = weekOf(now, runs, store.get('settings'));
+    const weekCapHit = Boolean(lastRun?.weekCap && lastRun.weekStopped && lastRun.runAt && kstMonday(kstDay(lastRun.runAt)) === kstMonday(day));
+    const applied = runs.filter(isAppliedRun);
+    const week = weekOf(now, applied, store.get('settings'));
     const pendingCount = ctx.pendingRuns().length;
     const newRun = runs.filter(run => isWaitingRun(run, store.get('settings')) && !run.pending)
       .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))[0];
@@ -450,22 +452,24 @@ export function mount(container, ctx) {
     // 가장 높은 모습(9단계)이면 다 찬 막대 아래에 "다음 목표" 한 줄(2026-12-12 3달째 이후, core/long-goals.js)
     const topGoal = next == null && !restingLook ? longGoals(store, ctx.engine, { pet: activePet(store), max: 1 }).goals[0] : null;
     const nextLabel = next == null ? (topGoal ? LONG_GOALS.homeLine(topGoal) : HOME_GROWTH.topLook) : restingLook ? LOOK.resting
-      : beforeFirst && toNext < 0.05 ? HOME_GROWTH.firstLook : HOME_GROWTH.nextLook(toNext);
+      : beforeFirst && toNext < 0.05 ? HOME_GROWTH.firstLook
+        : shown === 1 && toNext < 0.05 ? LOOK.firstLater : HOME_GROWTH.nextLook(toNext);   // 10분 못 채운 첫 기록 뒤 "0.0점" 대신
     const stats = ctx.engine.displayStats(body);
     const parts = ctx.engine.statParts?.(body) ?? null;
     const toRegainTotal = parts ? labels.STAT_KEYS.reduce((sum, key) => sum + parts[key].toRegain, 0) : 0;
     const restDays = restDaysOf(now, runs, store.get('settings'));
     const league = leagueCard(body, restDays, toRegainTotal);
-    const todayBattles = (store.get('battles') ?? [])
-      .filter(battle => battle.contestId === 'daily' && labels.isToday(battle.at))
+    const battles = store.get('battles') ?? [];
+    const meId = character?.id || 'me';
+    const { day: battleDay, official: battleAvailable } = currentSlot(now, meId, battles);
+    const todayBattles = battles
+      .filter(battle => battle.contestId === 'daily' && (!battle.meId || battle.meId === meId) && dayOf(battle.at) === battleDay)
       .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-    const battleAvailable = todayBattles.length < 3;
     const openBattle = () => navigate('battle', DAILY_BATTLE);
     const nextStage = next != null && toNext <= 1 ? labels.STAGES.find(item => item.n === stage + 1) : null;
     const recommended = nextStep(newRun, battleAvailable, nextStage, week.filter(hasDayStamp).length, todayRuns);
-    const today = calendarDay(now);
-    if (today !== speechDay) {
-      speechDay = today;
+    if (day !== shownDay) {
+      shownDay = day;
       reopened = reopenedToday(now);
       monologue = undefined;
     }
@@ -491,7 +495,7 @@ export function mount(container, ctx) {
 
     const ratingLine = ratingText();   // 게임 접속 화면의 등급 표시(값이 비어 있으면 숨김)
     container.replaceChildren(h('div', { class: 'rn-page home-page' },
-      ui.header(character?.name ? `${character.name} 님, 안녕하세요` : '안녕하세요', labels.dateKo(now.toISOString()),
+      ui.header(character?.name ? `${character.name} 님, 안녕하세요` : '안녕하세요', recordDateText({ startedAt: now }),
         h('div', { class: 'rn-row home-header-actions' }, coin, giftBtn, settings)),
       ratingLine ? h('p', { class: 'rn-cap home-rating' }, ratingLine) : null,
       recommended.element,
@@ -519,7 +523,7 @@ export function mount(container, ctx) {
       }), 'block') : null,
       ctx.pets.card({ compact: true, home: true }),   // 친구가 기다려요(건너뛴 만남이 있을 때만)
       beforeFirst ? null : league,
-      weekCard(week, runs, store.get('app')?.onboardedAt, recommended.destination !== 'goals'),
+      weekCard(week, applied, store.get('app')?.onboardedAt, recommended.destination !== 'goals'),
       noticeCard(now),
       bagTidyCard(),
       pendingCount > 0 ? h('section', { class: 'rn-card rn-between home-pending' },
@@ -567,7 +571,14 @@ export function mount(container, ctx) {
     });
   }
 
+  // 백그라운드에서 타이머가 멈춰 있었으면 돌아올 때 한국 날짜를 다시 본다.
+  function checkDay() {
+    if (!globalThis.document?.hidden && shownDay !== kstDay(new Date())) scheduleDraw();
+  }
+
   draw();
+  globalThis.document?.addEventListener?.('visibilitychange', checkDay);
+  globalThis.window?.addEventListener?.('pageshow', checkDay);
   if (!ctx.badges.revealPending(ctx)) tester.revealGot(ctx, TESTER);   // 숨은 배지 장면과 겹치지 않게, 없을 때만 테스터 기념 안내 한 번
   const unsubscribe = ['character', 'body', 'runs', 'wallet', 'battles', 'settings', 'app', 'goals', 'appearance', 'gifts', 'certs', 'inbox']   // 선물함의 점도 바로 바뀐다. 선물을 열면 홈의 받을 선물 숫자가 바로 줄어든다
     .map(key => store.subscribe(key, scheduleDraw));
@@ -576,6 +587,9 @@ export function mount(container, ctx) {
       mounted = false;
       if (bagTidyShown && !store.get('app')?.bagTidySeen) store.set('app', { ...store.get('app'), bagTidySeen: new Date().toISOString() });
       clearTimeout(noticeTimer);
+      clearTimeout(midnightTimer);
+      globalThis.document?.removeEventListener?.('visibilitychange', checkDay);
+      globalThis.window?.removeEventListener?.('pageshow', checkDay);
       vibrationTimers.forEach(clearTimeout);
       unsubscribe.forEach(stop => stop());
       sheetObserver?.disconnect();

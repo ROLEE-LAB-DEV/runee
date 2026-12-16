@@ -1,9 +1,9 @@
 import { leagueLabel } from '../core/labels.js';
-import { battleField, battleSweatState, courseFor, DAILY_LIMIT, dayOf, officialCount, playerData, reconcileBattleRewards,
-  recordBattle, resultComparison, rewardHistory, rivalTrend, seedOf, takePromotion } from './lib/data.js';
+import { battleField, battleSweatState, courseFor, currentSlot, DAILY_LIMIT, playerData, reconcileBattleRewards,
+  recentTips, recordBattle, resultComparison, rewardHistory, rivalTrend, seedOf, takePromotion } from './lib/data.js';
 import { competition as copy } from '../copy/competition.js';
 import { GROWTH } from '../copy/ko.js';
-import { badge, button, card, el, formatTime, hint, icon, localNotice, points, portrait, profile, runnerName, title, titleWithMatchInfo } from './lib/ui.js';
+import { badge, button, card, el, formatTime, hint, icon, localNotice, points, portrait, profile, restSweatLine, runnerName, title, titleWithMatchInfo } from './lib/ui.js';
 import { prepareRunners, watch } from './lib/watch.js';
 import { resultScreen } from './lib/result.js';
 import { runnerTypeName } from './lib/runner-type.js';
@@ -96,12 +96,6 @@ export function mount(container, ctx) {
     return { unmount() { setImmersive(false); root.remove(); } };
   }
 
-  function currentSlot(at, meId, history) {
-    const day = dayOf(at);
-    const count = officialCount(history, day, meId);
-    return { day, count, official: count < DAILY_LIMIT };
-  }
-
   function prepare() {
     const { me, look, bonus, cell, peakCell, stage: realStage } = playerData(ctx);
     const at = new Date().toISOString();
@@ -122,16 +116,17 @@ export function mount(container, ctx) {
   }
 
   // 출전 화면의 대결 땀방울 한 줄. 규칙(주 첫 세 판에 5씩)은 대회 탭 카드에만 두고, 여기는 그 규칙과 다를 때만 말한다(2026-12-16 원칙 17).
-  // 쉰 주에는 벌처럼 보이지 않게 "달리면 다시 모여요"만 말한다(원칙 9-1)
+  // 쉰 주에는 홈에서 반영할 기록이 있는지부터 확인한다.
   function sweatLine(state) {
     if (!state) return null;
-    if (!state.ranRecently) return copy.weekSweatRest;
+    if (state.weekPaid >= state.perWeek) return copy.weekSweatDone;   // 다 받은 주에는 "달리면 다시 모여요"보다 이것이 맞다(2026-12-17 버그 사냥 4-6)
+    if (!state.ranRecently) return restSweatLine(ctx);
     if (state.left <= 0) return copy.weekSweatDone;
     return state.left === state.perWeek ? null : copy.weekSweatLeft(state.left);
   }
 
   function modeLabel() {
-    return draft.official ? '오늘 공식 대결 ' + (DAILY_LIMIT - draft.count) + '/' + DAILY_LIMIT + ' 남음'
+    return draft.official ? '오늘 공식 대결 ' + draft.remaining + '/' + DAILY_LIMIT + ' 남음'
       : '연습 · 보상 없음';
   }
 
@@ -214,6 +209,7 @@ export function mount(container, ctx) {
     } catch (error) {
       console.warn('[runee] 승급 확인 오류', error);
     }
+    const sweatNote = official && sweatLine(draft.sweat);
     const firstEntry = !(store.get('battles') ?? []).length && !(store.get('contestLog') ?? []).length;
     const content = el('div', { className: 'rg-screen rg-entry', 'data-theme': 'night' },
       el('header', { className: 'rg-entry-cover' },
@@ -226,7 +222,7 @@ export function mount(container, ctx) {
         : promotion ? el('p', { className: 'rn-card rn-card--tinted rn-card--tight rg-promotion', role: 'status' },
           promotion.leagueUp ? '새 리그로 승급했어요. ' : '승급했어요. ',
           promotion.from ? leagueLabel(promotion.from) + ' → ' + leagueLabel(promotion.to) : leagueLabel(promotion.league)) : null,
-      official && sweatLine(draft.sweat) ? el('p', { className: 'rn-cap rg-week-sweat' }, sweatLine(draft.sweat)) : null,
+      sweatNote ? el('p', { className: 'rn-cap rg-week-sweat' }, sweatNote) : null,
       el('section', { className: 'rn-card rg-hero' },
         el('div', { className: 'rg-hero-top' }, el('div', {}, el('p', { className: 'rn-eyebrow' }, '내 캐릭터'),
           title(me.name), el('p', { className: 'rn-sub' }, runnerTypeName(ctx, me.stats)),
@@ -291,6 +287,11 @@ export function mount(container, ctx) {
           const me = result.places.find(({ id }) => id === draft.me.id);
           try {
             draft.tip = engine.nextTip?.({ result, meId: draft.me.id, stats: draft.me.stats, course, strategy: selected }) ?? null;
+            // 이미 막판 스퍼트로 달렸는데 또 막판 스퍼트를 권하지 않는다(엔진 조언은 쓴 작전을 보지 않는 갈래가 있다, 2026-12-17 버그 사냥 4-8)
+            if (draft.tip?.key === 'late' && selected === 'closer') draft.tip = null;
+            // 같은 조언이 두 판 이어 나왔으면 이번 판은 쉰다(24판 내내 같은 말이 나왔다, 2026-12-17 반박 검사 ⑱)
+            const lastTips = recentTips(history, draft.me.id, 2);
+            if (draft.tip && lastTips.length === 2 && lastTips.every(key => key === draft.tip.key)) draft.tip = null;
           } catch (error) {
             console.warn('[runee] 다음 작전 오류', error);
             draft.tip = null;
@@ -309,13 +310,13 @@ export function mount(container, ctx) {
             history: rewardHistory(history, draft.me.id, engine.COURSES),
             weekPaid: sweat.weekPaid, ranRecently: sweat.ranRecently,
           });
-          const newTitle = recordBattle({ store, engine, draft, result, rewards, history, at, contestId,
+          const saved = recordBattle({ store, engine, draft, result, rewards, history, at, contestId,
             strategy: selected, todayCount: slot.count });
-          // 메달 칸을 맞추고 새로 딴 메달을 꺼낸다(결과 화면에서 한 번 보여 준다)
-          try { newMedals = ctx.medals?.syncAll?.().newMedals ?? []; } catch (error) { console.warn('[runee] 메달 정산 오류', error); newMedals = []; }
+          // 출발 때 장착은 맞추되, 못 본 메달은 공식 결과를 열 때만 확인한다.
+          try { if (rewards.official) ctx.medals?.syncAll?.(); } catch (error) { console.warn('[runee] 메달 정산 오류', error); }
           if (disposed) return;
           const viewing = watch(ctx, draft, result, () => {
-            if (!disposed && phase === 'watch') results(result, rewards, newTitle, at, comparison);
+            if (!disposed && phase === 'watch') results(result, rewards, saved, at, comparison);
           }, () => entry());
           show('watch', viewing.content, viewing.dispose);
         };
@@ -336,7 +337,6 @@ export function mount(container, ctx) {
       button('출전 화면으로', () => entry(), 'rn-btn--block'), localNotice()), undefined, focus);
   }
 
-  let newMedals = [];
   // 새 친구(펫) 만남은 결과를 닫은 뒤에 띄운다(결과 화면을 가리지 않게, 2026-11-24)
   let pendingMeet = null;
   function openPendingMeet() {
@@ -345,7 +345,12 @@ export function mount(container, ctx) {
     pendingMeet = null;
     try { ctx.pets.openMeet(entryToMeet); } catch (error) { console.warn('[runee] 펫 만남 오류', error); }
   }
-  function results(result, rewards, newTitle, at, comparison) {
+  function results(result, rewards, { newTitle, raceId }, at, comparison) {
+    let unseen = [];
+    if (rewards.official) {
+      try { unseen = ctx.medals?.sync?.().newMedals ?? []; } catch (error) { console.warn('[runee] 메달 확인 오류', error); }
+    }
+    const newMedals = unseen.filter(medal => medal.raceId === raceId);
     const screen = resultScreen(ctx, draft, result, rewards, newTitle, (id) => plans[id]?.name ?? id,
       () => { entry(); openPendingMeet(); }, [
       button('다시 하기', () => { selected = null; entry(); openPendingMeet(); }, primary),
@@ -357,11 +362,9 @@ export function mount(container, ctx) {
       button('대회 목록으로', () => { ctx.navigate('contests'); openPendingMeet(); }, 'rn-btn--block'),
     ], at, comparison, newMedals);
     show('result', screen.content, screen.dispose);
-    if (newMedals.length) {
-      const got = newMedals;
-      newMedals = [];
-      ctx.medals.markSeen(got.map(medal => medal.id));
-      ctx.openMedalMoment?.(got, draft.look);
+    if (unseen.length && ctx.openMedalMoment) {
+      ctx.openMedalMoment(unseen, draft.look, raceId);
+      ctx.medals.markSeen(unseen.map(medal => medal.id));
     }
     // 공식 경기 횟수 같은 대결 조건으로 새 친구를 만날 차례가 되면 결과 화면에서 만나게 한다(7차)
     try {

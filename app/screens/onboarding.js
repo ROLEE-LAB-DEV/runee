@@ -470,11 +470,17 @@ export function mount(container, ctx) {
       autocomplete: 'off', 'aria-describedby': 'rn-onboarding-name-hint rn-onboarding-name-error',
       oninput: event => {
         runnerName = event.target.value;
+        saveDraft();
         input.removeAttribute('aria-invalid');
         error.textContent = '';
       },
     });
     const picker = birthPicker(birthDate);
+    // 고른 생년월일도 바로 임시 저장한다: 뒤로 갔다 오거나 앱을 닫았다 열어도 이름과 함께 남게(2026-12-17 버그 사냥 1-13)
+    picker.selects.forEach(select => select.addEventListener('change', () => {
+      const value = picker.value();
+      if (value) { birthDate = value; saveDraft(); }
+    }));
     return h('form', {
       id: 'rn-onboarding-name-form', class: 'rn-onboarding__name', novalidate: true,
       onsubmit: event => {
@@ -527,7 +533,7 @@ export function mount(container, ctx) {
       // 처리방침은 글자 링크(밑줄)로 보이게 하고, 앱 안 창에서 연다(2026-12-07 점검 문제 2·5)
       LEGAL.privacyUrl ? h('button', { type: 'button', class: 'rn-textlink', onclick: () => { openLegalDoc(REL.privacy, LEGAL.privacyUrl, ctx.toast); } }, REL.privacy) : null,
       ...(native.isNative()
-        ? [h('div', { class: 'rn-stack' }, ...healthImportBody(ctx))]
+        ? [h('div', { class: 'rn-stack' }, ...healthImportBody(ctx, { apply: false }))]   // 읽는 사이 설정을 마쳐도 몰래 반영하지 않는다: 첫 반영은 홈에서 첫 성장 장면과 함께(2026-12-17 버그 사냥 1-8)
         : [note('웹에서는 헬스 커넥트를 쓸 수 없어요. 견본 기록·파일·위치 기록은 쓸 수 있어요.')]),
       h('p', { class: 'rn-sub' }, '성장은 오늘부터 달린 기록으로 쌓여요. 지난 기록은 평소 달리기(속도·시간·거리)를 아는 데만 써요.'),
       baselineLine(),

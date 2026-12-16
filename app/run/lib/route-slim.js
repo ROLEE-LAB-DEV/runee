@@ -29,7 +29,7 @@ export function slimRoute(route, { toleranceM = SLIM_TOLERANCE_M, preserveTimes 
   const keep = new Uint8Array(pts.length);
   keep[0] = keep[pts.length - 1] = 1;
   pts.forEach((p, i) => { if (p.segBreak || p.est) { keep[i] = 1; if (i) keep[i - 1] = 1; } });
-  // 멈춤의 양쪽 점을 남겨 km 경계 시간을 보간할 때 멈춤을 구간 전체에 퍼뜨리지 않는다.
+  // 직선에서도 km 경계와 멈춤 양옆의 점은 남겨 구간별 페이스와 멈춘 시각을 보존한다.
   let edge = 0;
   for (const time of preserveTimes) {
     while (edge < route.length - 1 && route[edge].t < time) edge++;

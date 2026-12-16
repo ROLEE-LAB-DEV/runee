@@ -1,13 +1,12 @@
 // 위치점의 활동 초로 멈춘 구간을 찾는다. 손 일시 정지는 이 시계에서 이미 빠져 있다.
 import { haversineM, prepareRoute } from './geo.js';
-import { GAP_MS } from './track.js';
+import { GAP_MS, MIN_STOP_SEC, STOP_SPEED_MS } from './track.js';
 import { FAST_RULE, scanFastSegments } from './fast-segments.js';
 
 export const AUTO_PAUSE_RULE = 'ap2';
 export const STOP_WINDOW_SEC = 10;
-export const STOP_SPEED_MS = 0.5;
+export { MIN_STOP_SEC, STOP_SPEED_MS };
 export const RESUME_SPEED_MS = 0.9;
-export const MIN_STOP_SEC = 10;
 export const NO_FIX_SEC = 15;
 export const LONG_STOP_PROMPT_SEC = 15 * 60;
 const MOVEMENT_WINDOW_SEC = 60;
@@ -186,7 +185,9 @@ export function scanStops(points, {
     const quiet = atTime(samples[left], samples[left + 1], windowAt);
     const speed = haversineM(quiet, p) / windowSec;
     if (from === null && speed <= stopSpeed && recentSpeed < resumeSpeed) {
-      from = stopEdge(samples, left, i, windowAt, quiet, shortWindow, stopSpeed, radius);
+      // 위치 간격이 창보다 길면 창 시작은 두 점 사이의 추정 시각이다. 직전 점부터 제자리였으면 그때부터 뺀다.
+      from = gap > windowSec && haversineM(prev, p) <= stopSpeed * gap
+        ? prev.t : stopEdge(samples, left, i, windowAt, quiet, shortWindow, stopSpeed, radius);
     } else if (from !== null && speed >= resumeSpeed) {
       const to = resumeEdge(samples, left, i, quiet, radius);
       close(from, to);

@@ -46,10 +46,11 @@ import { openGifts as openGiftSheetUi, giftCard } from '../screens/gift-sheet.js
 import * as growthProfile from './growth-profile.js';
 import { growthRun } from './run-growth-replay.js';
 import { weekCopy as copyWeekStamps, weekStamps } from './record-summary.js';
-import { engineRuns, growthCategory, isAppliedRun, isDeletedRun, isSampleRun, isVisibleRun, isWaitingRun } from './run-eligibility.js';
+import { engineRuns, growthCategory, isAppliedRun, isDeletedRun, isSampleRun, isWaitingRun } from './run-eligibility.js';
+import { kstDay } from './kst.js';
 import { engineOptions, growthInputs, cleanBody, isBodyV2, rebuildStoredBody, runHistoryForGrowth, stageWithFloor, builtStageWithFloor, lookNext, bodyInputKey } from './growth-profile.js';
 import { markPastRuns, startedBeforeJoin } from './past-runs.js';
-import { migrate as migrateStore } from './migrate.js';
+import { migrate as migrateStore, migrateRunner } from './migrate.js';
 import { restoreBackup } from './backup.js';
 import { installErrorLog, logError } from './error-log.js';
 import { consolidateStore } from './run-merge.js';
@@ -97,28 +98,17 @@ let ctx = null;
 let restoringBackup = false;
 
 // ───── 첫 실행: 저장소가 비었으면 빈 상태로 시작 ─────
-const OLD_IDS = {'shoes-basic': 'shoes-1', 'shoes-dawn-2': 'shoes-2', 'shoes-dusk-3': 'shoes-3', 'shoes-water-4': 'shoes-4', 'top-basic': 'top-1', 'top-sky-2': 'top-2', 'top-mint-3': 'top-3', 'acc-band': 'acc-headband', 'acc-glasses': 'acc-sunglasses', 'medal-5km': 'medal-5k', 'medal-10km': 'medal-10k', 'charm-cherry': 'acc-belt', 'medal-steady-1': 'badge-steady-1', 'medal-steady-2': 'badge-steady-2', 'medal-100days': 'badge-steady-3', 'tattoo-wave': 'badge-volume-1', 'tattoo-wing': 'badge-volume-2', 'tattoo-mountain': 'badge-volume-3'};
-/** 예전 아이템 id로 저장된 자료를 새 id(캐릭터 방 그림 이름과 같음)로 옮긴다 */
-function migrateIds() {
-  const fix = id => OLD_IDS[id] || id;
-  const inv = store.get('inventory');
-  if (Array.isArray(inv) && inv.some(i => OLD_IDS[i.id])) store.set('inventory', inv.map(i => ({ ...i, id: fix(i.id) })));
-  const ch = store.get('character');
-  if (ch?.equipped && Object.values(ch.equipped).some(v => OLD_IDS[v])) { for (const k of Object.keys(ch.equipped)) ch.equipped[k] = ch.equipped[k] ? fix(ch.equipped[k]) : ch.equipped[k]; store.set('character', ch); }
-}
-
 /** 높은 깃 러닝 재킷은 첫날 무료 선물이다(2026-11-24). 이미 쓰던 이용자도 다음 실행 때 한 번 받는다. 이미 있으면 아무것도 안 한다. */
-function migrateJacketGift() {
-  const inv = store.get('inventory');
-  if (!Array.isArray(inv) || !store.has('character') || inv.some(i => i?.id === 'outfit-jacket')) return;
-  store.set('inventory', [...inv, { id: 'outfit-jacket', got: new Date().toISOString(), paid: false }]);
+function migrateJacketGift(target = store, now = new Date()) {
+  const inv = target.get('inventory');
+  if (!Array.isArray(inv) || !target.get('character') || inv.some(i => i?.id === 'outfit-jacket')) return;
+  target.set('inventory', [...inv, { id: 'outfit-jacket', got: now.toISOString(), paid: false }]);
 }
 
 function ensureInitialState() {
   try { features.applyUrlFlags(store); features.applyFriendsFlag(store); features.applyLadderFlag(store); faceLib.applyUrlFlag(store); } catch (e) { console.warn('[features]', e); }   // ?phase=2 로 2차 펫 스위치(개발 확인용)
-  migrateIds();
+  try { store.transaction(migrateRunner); } catch (e) { console.warn('[migrate]', e); }
   try { migrateJacketGift(); } catch (e) { console.warn('[migrate]', e); }
-  try { appearance.migrate(store); petLib.persist(store); } catch (e) { console.warn('[migrate]', e); }
   if (store.has('app')) return;
   for (const [k, v] of Object.entries(EMPTY_STATE)) store.set(k, v);
 }
@@ -176,7 +166,8 @@ function buildCtx(route, params) {
     /** 잡은 오류를 기기 안 오류 모음에 남긴다(설정 > 문제 보내기) */
     reportError: (error, where) => logError(error, 'caught', { where }),
     wallet: walletLib.make(store), goals: goalsLib.make(store, walletLib.make(store), { onLadderGear: s => tidyGiftGear(s) }), goalsLib,
-    growthBattery, weeklyStreak, milestones,
+    saveGoalTarget: choice => saveGoalTarget(store, shared.engine, choice),
+    growthBattery: () => growthBatteryFor(store, shared.status.engine === 'real' ? shared.engine : null), weeklyStreak, milestones,
     /** B3: 배지·숨은 배지, 내 대회 기록장, 겉모습 두 겹·내 모습 고정, 펫, 처음 설정 설문 값 */
     badges, contestLog, appearance, pet: petLib, onboardingLib,
     /** 6차: 메달(공식 경기에서 딴 것, 메달 칸)과 배지 수집 보상. syncAll()은 메달 칸 맞추기 + 수집 단계 주기 */
@@ -220,7 +211,7 @@ function buildCtx(route, params) {
       tierOf: petTierOf,
     },
     /** 6차: 메달 획득 연출(list = 새로 딴 메달), 메달 그림 */
-    openMedalMoment: (list, look) => openMedalMoment(ctx, list, look), medalImg: (item, opts) => medalImg(ctx, item, opts),
+    openMedalMoment: (list, look, raceId) => openMedalMoment(ctx, list, look, raceId), medalImg: (item, opts) => medalImg(ctx, item, opts),
     /** 결과·홈에 끼우는 선물 카드(건네받을 선물이 없고 weekFull도 아니면 null) */
     giftCard: opts => giftCard(ctx, opts),
     /** 아직 보여 주지 않은 승급(core/ladder-seen.js): pending() → { from, to, league, leagueUp, steps } | null, acknowledge()는 축하를 보여 준 뒤 */
@@ -235,7 +226,7 @@ function buildCtx(route, params) {
     restoreBackup: backup => {
       restoringBackup = true;
       try {
-        restoreBackup(store, shared.status.engine === 'real' ? shared.engine : null, backup);
+        restoreBackup(store, shared.status.engine === 'real' ? shared.engine : null, backup, { migrateJacketGift });
       } finally {
         restoringBackup = false;
       }
@@ -301,9 +292,14 @@ function applyRunDraft(store, engine, runId, now = new Date()) {
   const body = isBodyV2(saved) ? saved : null; // 옛 모양의 몸은 비교 기준으로 쓰지 않는다
   const recent = engineRuns(runHistoryForGrowth(store, runs), store.get('settings')).filter(r => r.id !== runId); // 이번 기록은 빼고 넘긴다(이번 몫의 변화를 알려고)
   let result = null;
+  let laterAppliedRun = false;
   if (engine) {
     try {
-      const input = growthInputs(recent, engineOptions(profile), run);
+      // 더 늦게 달린 기록이 이미 반영돼 있으면 이 기록 날짜가 아니라 지금을 기준으로 계산한다.
+      // 기록 날짜로 계산하면 그 뒤 기록이 빠져 모습이 한 단계 내려갔다가 다시 열면 돌아왔다(2026-12-17 버그 사냥 1-2)
+      const runStart = Date.parse(run.startedAt);
+      const laterApplied = laterAppliedRun = recent.some(r => r.applied && Date.parse(r.startedAt) > runStart);
+      const input = growthInputs(recent, engineOptions(profile, laterApplied ? now : undefined), run);
       result = engine.applyRun(body, growthRun(run), input.runs, input.options);
     }
     catch (e) { console.warn('[engine] 계산 실패, 반영을 미뤄요', e); result = null; }
@@ -324,7 +320,19 @@ function applyRunDraft(store, engine, runId, now = new Date()) {
   // 그날 낀 장비(신발·의류·액세서리)를 기록에 적어 둔다(2026-12-12 경제 정리 1차, 나중의 "함께 달린 신발" 바탕. 화면은 아직 없다)
   const equipped = ch?.equipped ?? {};
   const gearWorn = Object.fromEntries(['shoes', 'top', 'accessory'].map(slot => [slot, equipped[slot] ?? null]));
-  store.set('runs', runs.map(r => { if (r.id !== runId) return r; const { pending, ...rest } = r; return { ...rest, applied: true, appliedAt: rest.appliedAt ?? appliedAt, gearWorn: rest.gearWorn ?? gearWorn }; }));
+  const walk = result.reasons?.some(reason => reason.code === 'cadence-walk');
+  // dayCap에는 능력치 하나의 한도도 섞인다. 하루 전체 한도는 엔진 알림으로 구분한다.
+  const dayCap = result.notices?.some(n => n.code === 'day-cap' || n.key === 'day-cap') ?? false;
+  // week는 반영 비율이 줄기만 해도 켜진다. 표시값이 모두 0이어도 반올림 전 인정량이 남을 수 있다.
+  const gains = Object.values(result.gains ?? {});
+  const weekStopped = Boolean(result.capped?.week && result.recognized?.load === 0 && !dayCap && gains.length &&
+    gains.every(n => n === 0) && result.rewards?.sweat === 0);
+  store.set('runs', runs.map(r => {
+    if (r.id !== runId) return r;
+    const { pending, growthExclusion, dayCap: previousCap, ...rest } = r;
+    return { ...rest, applied: true, appliedAt: rest.appliedAt ?? appliedAt, gearWorn: rest.gearWorn ?? gearWorn,
+      ...(walk && { growthExclusion: 'cadence-walk' }), ...(dayCap && { dayCap: true }) };
+  }));
   const hist = store.get('history', []);
   const wallet = walletLib.make(store);
   const runIds = [runId, ...(run.mergedFrom ?? []).map(record => record.id)];
@@ -343,6 +351,9 @@ function applyRunDraft(store, engine, runId, now = new Date()) {
   store.set('history', history);
   // 엔진 문장은 이유 코드로 앱 문장(app/copy/engine-text.js)을 골라 바꿔 둔다(D1 본기지 결정 5)
   let notices = withNoticeText(result.notices);
+  // 이미 반영한 기록이 있으면 "첫 기록" 알림은 다시 나오지 않는다: 늦게 들어온 옛 기록(1-2), 첫날 잠깐 쉬고 이어 달린 두 번째 기록(3-12).
+  // 엔진은 날짜와 15분 이어 달리기로만 본다
+  if (laterAppliedRun || recent.some(r => isAppliedRun(r))) notices = notices.filter(n => n.code !== 'first-record');
   if (result.recognized?.load > 0 && recent.some(r => r.past === true) && !recent.some(r => isAppliedRun(r) || (isDeletedRun(r) && growthCategory(r) === 'applied'))
       && !notices.some(n => n.code === 'first-record')) {
     notices = [...withNoticeText([{ level: 1, code: 'first-record' }]), ...notices.filter(n => n.code !== 'welcome-back')];
@@ -355,8 +366,9 @@ function applyRunDraft(store, engine, runId, now = new Date()) {
     notices = week.notices;
     store.set('app', { ...a, ...(week.spikeBigWeek && { spikeBigWeek: week.spikeBigWeek }), lastNotice: { at: new Date().toISOString(), runId, items: notices } });
   }
-  // weekCap·runAt(2026-12-12 2~4주차): 이번 주 성장이 주간 한도에 닿았는지 홈의 성장 여유 칸이 안다
-  { const a = store.get('app', {}) || {}; store.set('app', { ...a, lastRun: { at: new Date().toISOString(), runId, runAt: run.startedAt, weekCap: Boolean(result.capped?.week), curve: result.curve || null, reasons } }); }
+  const lastRun = { at: new Date().toISOString(), runId, runAt: run.startedAt,
+    weekCap: Boolean(result.capped?.week), weekStopped, curve: result.curve || null, reasons };
+  store.set('app', { ...store.get('app'), lastRun });
   const newItems = milestones.grant(store, { stage: built });
   badges.sync(store);
   // 행사 판정: 반영이 끝난 뒤(같은 저장 묶음). 채운 행사는 선물함으로(A16 2-3).
@@ -373,7 +385,8 @@ function applyRunDraft(store, engine, runId, now = new Date()) {
   let gifts = [], giftWeekFull = false;
   try { gifts = grantGifts(store, engine, { now }); giftWeekFull = !gifts.some(g => g.kind === 'daily') && weekFullFor(store, engine, run, now); }
   catch (e) { console.warn('[gifts] 선물을 정하지 못했어요', e); gifts = []; }
-  return { eventsDone, gifts, giftWeekFull, collection, petQueue, bondUp, newItems, notices, curve: result.curve || null, gains: result.gains || {}, reasons, capped: result.capped || {}, stageUp, look: lookInfo(engine, body, result.body), ladder: result.ladder ?? null, sweat: gained, sweatFull: sweat > gained };
+  const capped = { ...result.capped, week: weekStopped, dayCap };
+  return { eventsDone, gifts, giftWeekFull, collection, petQueue, bondUp, newItems, notices, curve: result.curve || null, gains: result.gains || {}, reasons, capped, stageUp, look: lookInfo(engine, body, result.body), ladder: result.ladder ?? null, sweat: gained, sweatFull: sweat > gained };
 }
 
 /** 다음 모습까지(결과 화면·첫 달리기 비교 연출). 계산이 안 되면 null */
@@ -410,7 +423,6 @@ function retryPending() {
   return n;
 }
 
-/** 오늘 성장 배터리(엔진). 엔진이 없으면 null → 화면은 아무것도 보이지 않는다 */
 /** 오늘의 혼잣말 한 줄. 같은 날 이미 보인 줄은 다시 쓰지 않는다(sessionStorage). */
 function pickLine() {
   const now = new Date(), key = 'rn.lines.' + now.toDateString();
@@ -426,20 +438,24 @@ function weekCopy() {
   return copyWeekStamps(weekStamps(store.get('runs', []) || [], new Date(), store.get('settings')));
 }
 
-function growthBattery() {
+/** 성장 반영과 똑같이 반영한 기록과 가입 전 기준 자료만 쓴다. */
+export function growthBatteryFor(store, engine, now = new Date()) {
   try {
-    if (shared.status.engine !== 'real' || !shared.engine.growthBattery) return null;
-    const settings = store.get('settings');
-    const runs = runHistoryForGrowth(store).filter(run => growthCategory(run, settings) !== 'short');
-    const input = growthInputs(runs, engineOptions(store.get('profile'), new Date()));
-    return shared.engine.growthBattery(input.runs, input.options);
+    if (!engine?.growthBattery) return null;
+    const runs = engineRuns(runHistoryForGrowth(store), store.get('settings'));
+    const input = growthInputs(runs, engineOptions(store.get('profile'), now));
+    const battery = engine.growthBattery(input.runs, input.options);
+    if (!battery?.dayCapHit) return battery;
+    // 엔진의 여유 비율은 성장 속도라서 하루 전체가 찬 뒤에도 10% 이상이다.
+    const today = kstDay(now);
+    const full = battery.percent === 0 || runs.some(r => r.applied && r.dayCap && kstDay(r.startedAt) === today);
+    return full ? { ...battery, percent: 0, step: 0, fullMinutesLeft: 0 } : { ...battery, dayCapHit: false };
   }
   catch (e) { return null; }
 }
 /** 주 단위 이어 달리기: { current, best, totalWeeks, thisWeekRan } (엔진 우선, 없으면 간이 계산) */
 function weeklyStreak() {
-  const settings = store.get('settings');
-  const runs = (store.get('runs', []) || []).filter(run => isVisibleRun(run) && !isSampleRun(run) && growthCategory(run, settings) !== 'short');
+  const runs = (store.get('runs', []) || []).filter(run => isAppliedRun(run) && !isSampleRun(run));
   try {
     if (shared.status.engine === 'real' && shared.engine.weeklyStreak) {
       const input = growthInputs(runs, engineOptions(store.get('profile'), new Date()));
@@ -539,6 +555,15 @@ function drawTabs(route, onboarded) {
 
 /** 설정 "글자 크게": 화면 글자를 한 단추로 키운다 */
 function applyLargeText() { document.body.dataset.large = store.get('settings')?.largeText ? '1' : ''; }
+
+/** 목표를 고르기 전에 달린 기록도 즉시 확인한다. 달성 횟수와 장비 고르기는 기존 정산 때만 준다. */
+export function saveGoalTarget(store, engine, choice, now = new Date()) {
+  store.transaction(draft => {
+    goalsLib.make(draft).setTarget(choice, now);
+    badges.sync(draft, now);
+    grantGifts(draft, engine, { now, currentWeekOnly: true });
+  });
+}
 
 export function settleOnStart(store, now = new Date(), engine = null) {
   let stage = 0; try { stage = engine ? builtStageWithFloor(engine, store.get('body'), store.get('character')) : 0; } catch { /* 단계를 몰라도 */ }

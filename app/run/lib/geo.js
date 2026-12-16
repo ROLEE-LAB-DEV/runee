@@ -504,10 +504,18 @@ export function buildRun({ source, title, place, startedAt, points, durationSec,
 export function routeForStorage(run) {
   if (!(run.route?.length > SLIM_FROM_POINTS)) return run.route;
   const preserveTimes = [...(run.autoPauses ?? []), ...(run.fastSegments ?? [])].flatMap(({ from, to }) => [from, to]);
-  if (run.route[0].movingM === 0 && run.route.at(-1).movingM > 0 && run.distanceM > 0) {
-    const scale = run.distanceM / run.route.at(-1).movingM;
-    for (let km = 1000, i = 1; i < run.route.length; i++) {
-      const distance = run.route[i].movingM * scale;
+  // 멈춤·빠른 이동이 없는 경로에는 movingM이 없다. 이때도 끊김과 추정 구간을 반영해 km 경계를 찾는다.
+  let distances;
+  if (run.route[0].movingM === 0 && run.route.at(-1).movingM > 0) {
+    distances = run.route.map(point => point.movingM);
+  } else if (Number.isFinite(run.route[0].t)) {
+    const prepared = prepareRoute(run.route);
+    if (prepared.totalM >= 1000 && prepared.pts.length === run.route.length) distances = prepared.pts.map(point => point.d);
+  }
+  if (distances) {
+    const scale = run.distanceM > 0 ? run.distanceM / distances.at(-1) : 1;
+    for (let km = 1000, i = 1; i < distances.length; i++) {
+      const distance = distances[i] * scale;
       if (distance < km) continue;
       preserveTimes.push(run.route[i - 1].t, run.route[i].t);
       km = (Math.floor(distance / 1000) + 1) * 1000;

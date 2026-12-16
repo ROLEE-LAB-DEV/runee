@@ -3,7 +3,7 @@
 // 메달·요약은 저장하지 않고 늘 기록장에서 다시 센다(하루 공식 3판 안의 판 = rewardEligible만).
 // 화면에는 전체 순위를 두지 않는다: 순위 옆에는 늘 "8명 중"처럼 판의 크기를 함께 적는다(B3 7장, 새 순위 화면은 만들지 않는다).
 
-const dayKeyOf = iso => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+import { dayOf } from '../game/lib/data.js';
 
 /** battles 기록 하나 → 기록장 한 줄 */
 export function toLogEntry(b) {
@@ -11,7 +11,7 @@ export function toLogEntry(b) {
   const timeSec = Array.isArray(b.places) ? b.places.find(p => p.id === (b.meId || 'me'))?.timeSec : null;
   return {
     raceId: b.id, rewardIds: b.rewardId ? [b.rewardId] : [], kind: 'battle', contestId: b.contestId, seasonId: null,
-    courseId: b.course?.id ?? null, endedAt: b.at, dayKey: dayKeyOf(b.at), daySeq: b.officialCountAfter ?? null,
+    courseId: b.course?.id ?? null, endedAt: b.at, dayKey: dayOf(b.at), daySeq: b.officialCountAfter ?? null,
     rewardEligible: b.official !== false, status: 'device', opponents: 'practice', division: null,
     rank: b.place, field: b.of, medals: [], titles: b.rewards?.title ? [b.rewards.title] : [],
     result: { noGearRank: noGear ?? null,

@@ -1,3 +1,5 @@
+import { isWaitingRun } from '../../core/run-eligibility.js';
+import { competition as copy } from '../../copy/competition.js';
 import { TESTER_EDITION } from '../../core/tester-edition.js';
 export function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -13,6 +15,15 @@ export function el(tag, attrs = {}, ...children) {
 export const button = (label, click, variant = '', extra = {}) => el('button', {
   type: 'button', className: 'rn-btn ' + variant, click, ...extra,
 }, label);
+
+// 홈의 '성장에 반영하기'가 열리는 기록만 안내한다. 자동 재시도 중인 기록은 제외한다.
+export function restSweatLine(ctx) {
+  const settings = ctx.store.get('settings');
+  const waiting = (ctx.store.get('runs') ?? []).some(run => isWaitingRun(run, settings) && !run.pending);
+  if (!waiting) return copy.weekSweatRest;
+  return el('span', { className: 'rn-between' }, copy.waitingRun,
+    button(copy.goHome, () => ctx.navigate('home'), 'rn-btn--sm rn-btn--soft'));
+}
 
 export const icon = (name) => el('span', { className: 'rn-icon rn-i-' + name, 'aria-hidden': 'true' });
 export const hint = (text) => el('p', { className: 'rn-cap' }, text);
@@ -109,7 +120,8 @@ export function titleWithMatchInfo(ctx, node, official) {
   const ui = ctx?.ui;
   if (!ui?.info) return node;
   const matching = official
-    ? '오늘 리그는 지금 능력치로 정해요. 같은 리그 러너 7명과 달려요.'
+    // "같은 리그 7명"은 승급 직후(아래 칸 러너가 섞임)와 어긋난다(2026-12-17 반박 검사 ⑰)
+    ? '오늘 리그는 지금 능력치로 정해요. 비슷한 실력의 러너 7명과 달려요.'
     : '예상 기록이 비슷한 연습 상대 7명과 달려요.';
   return el('div', { className: 'rg-title-info' }, node,
     ui.info('대결 상대', [matching, '장비 효과는 최대 +2점이에요.']));

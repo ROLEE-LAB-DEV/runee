@@ -182,7 +182,7 @@ export function showGrowthMoment({ ctx, result, summary, runId, runIds, distance
     from: result.stageUp.from, to: result.stageUp.to, first: !!result.stageUp.first,
     next: result.look?.next ? { stage: result.look.next, runs: result.look.runs } : null, signal,
   }) : null;
-  // 10분이 안 된 첫 달리기(아직 1단계): "10분 넘게 달린 날, 처음으로 모습이 바뀌어요" 한 줄(2026-12-09)
+  // 10분이 안 된 첫 달리기(아직 1단계): "10분 이상 달린 날, 처음으로 모습이 바뀌어요" 한 줄(2026-12-09)
   const laterLine = !baselineOnly && !stage ? firstLookLine(ctx) : null;
   const newLookLine = baselineOnly ? null : bodyNotice(ctx);   // 새 모습 그림(몸 꾸러미)을 아직 못 받았을 때만(2026-12-10)
   // 2026-12-06: 색칠·소품 전의 원본(또는 다른 사람의 대신 그림)이 먼저 보였다가 완성 그림으로 바뀌어 "캐릭터가 변한다"고 보였다.

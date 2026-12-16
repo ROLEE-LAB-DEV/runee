@@ -82,7 +82,9 @@ export function mergeRuns(store, items, { now = new Date(), droppedRouteIds = ne
     if (recordingMethod(item) === 'manual') manual++;
     const id = makeRunId('health', identity.key);
     const old = byId.get(id);
-    const filterFast = !old && !ids.has(id) && !gone.has(id);
+    // 반영 전 기록에 처음 경로가 붙을 때도 새 기록과 같은 원본 점과 개인 기준으로 계산한다.
+    const backfill = old && !old.applied && !old.route?.length && item.routePoints?.length >= 3 && !routeUpdates.has(id);
+    const filterFast = backfill || (!old && !ids.has(id) && !gone.has(id));
     const run = toRun(item, { filterFast, fastLimit: filterFast ? fastSpeedLimit(store, identity.startedAt, fresh) : undefined });
     if (wasDeleted(run)) { skipped++; continue; }
     if (old) {
@@ -92,7 +94,14 @@ export function mergeRuns(store, items, { now = new Date(), droppedRouteIds = ne
       }
       // 전에 길 없이 가져온 기록에 이번에 읽은 길을 채운다.
       if (!old.route?.length && run.route?.length && !routeUpdates.has(run.id)) {
-        routeUpdates.set(run.id, routeForStorage(run));
+        const update = { route: routeForStorage(run) };
+        if (backfill) {
+          // id, 반영 대기, 합친 출처 등 기존 기록의 상태는 유지한다.
+          for (const key of ['distanceM', 'durationSec', 'elapsedSec', 'rawDistanceM', 'fastRule', 'fastSegments', 'fastDistanceM', 'fastSec']) {
+            if (key in run) update[key] = run[key];
+          }
+        }
+        routeUpdates.set(run.id, update);
       }
     }
     if (ids.has(run.id) || gone.has(run.id)) { skipped++; continue; }
@@ -106,11 +115,14 @@ export function mergeRuns(store, items, { now = new Date(), droppedRouteIds = ne
   if (!fresh.length && !updated && !routeUpdates.size) {
     return { added: 0, skipped, total: items.length, updated, manual, merged: 0, past: 0, ids: [], routesDropped: droppedRouteIds.size };
   }
-  const newRoutes = [...fresh.filter(run => run.route?.length).map(run => run.route), ...routeUpdates.values()];
+  const newRoutes = [...fresh, ...routeUpdates.values()].map(run => run.route).filter(route => route?.length);
   const save = withRoutes => transact(store, draft => {
     const runs = existing.map(({ id }) => {
       const run = byId.get(id);
-      return routeUpdates.has(id) ? { ...run, route: routeUpdates.get(id) } : run;
+      const update = routeUpdates.get(id);
+      if (!update) return run;
+      // 공간이 없어 길을 빼고 저장할 때는 기존 요약도 그대로 둔다.
+      return withRoutes ? { ...run, ...update } : { ...run, route: update.route };
     });
     draft.set('runs', [...runs, ...fresh]);
     const { merged } = consolidateInto(draft);
@@ -172,12 +184,16 @@ export async function importHealthRuns(ctx, { weeks, env, apply = true, now = Da
     // 쉬다 돌아온 사람: 가까운 8주에 기준으로 삼을 기록이 없으면 지난 1년까지 넓혀 가장 최근 것을 쓴다
     let widened = false;
     if (weeks === undefined && baseline && !baseline.known && range < 52) {
-      items = await health.health.readRuns(env, { weeks: 52, now });
-      const more = mergeRuns(ctx.store, items, mergeOptions);
-      result = { ...more, added: result.added + more.added, past: result.past + more.past, merged: result.merged + more.merged,
-        manual: Math.max(result.manual, more.manual), ids: [...result.ids, ...more.ids] };
-      baseline = baselineOf(ctx.store, ctx.engine, new Date(now));
-      widened = true;
+      // 넓혀 읽기만 실패하면 이미 넣은 최근 기록은 그대로 알린다("읽지 못했어요"라고 하면 다시 눌러도 새 기록이 없다고 나왔다, 2026-12-17 버그 사냥 2-8)
+      let wide = null;
+      try { wide = await health.health.readRuns(env, { weeks: 52, now }); } catch { wide = null; }
+      if (wide) {
+        const more = mergeRuns(ctx.store, wide, mergeOptions);
+        result = { ...more, added: result.added + more.added, past: result.past + more.past, merged: result.merged + more.merged,
+          manual: Math.max(result.manual, more.manual), ids: [...result.ids, ...more.ids] };
+        baseline = baselineOf(ctx.store, ctx.engine, new Date(now));
+        widened = true;
+      }
     }
     // 처음 설정을 마친 뒤라면 오래된 기록부터 차례로 성장에 반영한다(처음 설정 중이면 홈의 "새 기록"에서 반영한다)
     let applied = 0;

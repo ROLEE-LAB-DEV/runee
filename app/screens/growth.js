@@ -8,6 +8,9 @@ import { josa } from '../copy/josa.js';
 import { look as LOOK } from '../copy/look.js';
 import { BADGE_BOARD, GROWTH_MORE, HOME_GROWTH, LOOK as BODY_LOOK } from '../copy/ko.js';
 import { kstDay } from '../core/kst.js';
+import { dateKo } from '../core/labels.js';
+// 대결·메달 날짜는 한국 날짜로(지난 대결 목록과 같게, 2026-12-17 반박 검사 ⑲). 낮 12시로 읽어 기기 시간대가 날짜를 바꾸지 않게 한다.
+const kstDateKo = at => { const day = kstDay(at); return day ? dateKo(day + 'T12:00:00') : ''; };
 import { isAppliedRun } from '../core/run-eligibility.js';
 import { ALL_REWARDS } from '../copy/rewards.js';
 import { reasonText } from '../copy/engine-text.js';
@@ -129,7 +132,8 @@ export function mount(container, ctx) {
             h('p', { class: 'rn-sub' }, `${BODY_LOOK.nextPreview} · ${STAGES[shown]?.name ?? ''}`),
             cells,
             h('p', { class: 'rn-cap rn-num' }, resting ? BODY_LOOK.resting
-              : toNext < 0.05 && !(store.get('runs') ?? []).some(run => run.applied) ? HOME_GROWTH.firstLook : BODY_LOOK.nextPoints(toNext)),   // 첫 달리기 전 "0.0점 남았어요" 대신(2026-12-11)
+              : toNext < 0.05 && !(store.get('runs') ?? []).some(run => run.applied) ? HOME_GROWTH.firstLook
+                : toNext < 0.05 && shown === 1 ? BODY_LOOK.firstLater : BODY_LOOK.nextPoints(toNext)),   // 첫 달리기 전 "0.0점 남았어요" 대신(2026-12-11)
             getBox)),
       resting && next == null ? h('p', { class: 'rn-cap', 'data-rest-look': 'true' }, BODY_LOOK.resting) : null,
       notice);
@@ -484,7 +488,7 @@ export function mount(container, ctx) {
       return h('li', { class: 'rn-item rn-growth__medal-row' + (got ? '' : ' is-locked') },
         ctx.medalImg(item),
         h('span', { class: 'rn-item__body' }, h('span', { class: 'rn-item__title' }, item.name),
-          h('span', { class: 'rn-item__sub' }, got ? `${labels.dateKo(got.earnedAt)} · ${item.how}` : `${item.how}${progress}`),
+          h('span', { class: 'rn-item__sub' }, got ? `${kstDateKo(got.earnedAt)} · ${item.how}` : `${item.how}${progress}`),
           h('span', { class: 'rn-cap rn-num' }, ctx.medals.lib.bonusText(item, STATS) + (wearing === item.id ? ' · ' + LOOK.pinOn : ''))));
     });
     const recent = [...log].sort((a, b) => Date.parse(b.endedAt) - Date.parse(a.endedAt)).slice(0, 8);
@@ -500,7 +504,7 @@ export function mount(container, ctx) {
       recent.length ? h('div', { class: 'rn-stack' }, h('h3', { class: 'rn-body' }, '최근 경기'),
         h('ul', { class: 'rn-list' }, recent.map(e => h('li', { class: 'rn-item' },
           h('span', { class: 'rn-item__body' }, h('span', { class: 'rn-item__title' }, ctx.catalog.contestById(e.contestId)?.name ?? e.contestId),
-            h('span', { class: 'rn-item__sub' }, `${labels.dateKo(e.endedAt)}${e.rewardEligible ? '' : ' · 연습'}`),
+            h('span', { class: 'rn-item__sub' }, `${kstDateKo(e.endedAt)}${e.rewardEligible ? '' : ' · 연습'}`),
             e.result?.rival?.name ? h('span', { class: 'rn-item__sub' }, copy.rivalResult(e.result.rival)) : null,
             e.result?.timeSec != null ? h('span', { class: 'rn-item__sub rn-num' }, formatTime(e.result.timeSec, true)) : null),
           h('span', { class: 'rn-item__end rn-num' }, ctx.contestLog.rankText(e)))))) : null,

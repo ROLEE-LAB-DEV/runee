@@ -100,9 +100,11 @@ export function growthFeedback(result, preview, settings, joinedAt) {
   const items = Array.isArray(result.notices) && result.notices.length ? result.notices : preview?.notices;
   const all = selectNotices(items);
   // 조용한 한 줄로 낮춘 알림은 "작은 알림 숨기기" 설정과 상관없이 남긴다(알림 자체는 없애지 않음)
-  const notices = softenRepeatNotices(softenEarlyNotices(levelOneEnabled(settings) ? all : all.filter(({ level }) => level !== 1), joinedAt));
+  let notices = softenRepeatNotices(softenEarlyNotices(levelOneEnabled(settings) ? all : all.filter(({ level }) => level !== 1), joinedAt));
   const cap = all.find(({ code, key }) => CAP_CODES.includes(code) || CAP_CODES.includes(key));
   const dayCap = notices.find(({ code, key }) => code === 'day-cap' || key === 'day-cap');
+  // 하루 한도에 닿았으면 "이제부터는 조금씩 올라요"는 뺀다: "오늘 성장은 여기까지예요"와 반대로 읽힌다(2026-12-17 반박 검사 ⑬)
+  if (dayCap) notices = notices.filter(({ code, key }) => ![code, key].some(name => name === 'growth-enough' || name === 'daily_time_soft'));
   const battery = preview?.curve?.battery;
   let batteryLine = '';
   if (Number.isFinite(battery?.before) && Number.isFinite(battery?.after)) {

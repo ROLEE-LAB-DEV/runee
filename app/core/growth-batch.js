@@ -1,6 +1,9 @@
 // 지난 기록을 여러 개 한꺼번에 성장에 반영할 때 쓰는 "한 장 요약"의 계산(화면 없음, node에서도 불러짐).
 // 기록 하나만 반영할 때는 쓰지 않는다(홈의 기존 창 그대로).
 import { LIMITS, SAVED } from '../copy/ko.js';
+import { recordDay } from './kst.js';
+import { isCadenceWalk } from './run-eligibility.js';
+import { selectNotices } from '../run/lib/notices.js';
 
 const DAY_MS = 86400000;
 const round1 = n => Math.round(n * 10) / 10;
@@ -21,7 +24,9 @@ export function summarizeBatch(results, runs, { parts = null, checked = null, st
   for (const result of results) {
     for (const key of statKeys) gains[key] += Math.max(0, result.gains?.[key] ?? 0);
     sweat += result.sweat ?? 0;
-    if (result.capped?.day || result.capped?.week || result.capped?.distance || result.curve?.dayCapHit) capped++;
+    // day는 평소 시간을 넘겨 성장 속도가 줄어든 경우도 포함한다. 옛 결과에만 day를 대신 쓴다.
+    const dayCap = result.capped?.dayCap ?? result.curve?.dayCapHit ?? result.capped?.day;
+    if (dayCap || result.capped?.week) capped++;
     if (result.ladder?.leagueUp) leagueUp = true;
     if (result.stageUp) stageUp = { from: stageUp?.from ?? result.stageUp.from, to: result.stageUp.to, ...((stageUp ? stageUp.back : true) && result.stageUp.back ? { back: true } : {}) };   // back: 모두 쉼에서 돌아온 오름일 때만
     newItems.push(...(result.newItems ?? []));
@@ -29,25 +34,33 @@ export function summarizeBatch(results, runs, { parts = null, checked = null, st
   }
   for (const key of statKeys) gains[key] = round1(gains[key]);
   const times = runs.map(run => Date.parse(run?.startedAt)).filter(Number.isFinite).sort((a, b) => a - b);
+  // 며칠 동안인지는 시간 차이가 아니라 기록이 남긴 달력 날짜로 센다(같은 날 아침·밤은 하루, 자정 넘긴 두 기록은 이틀)
+  const dayKeys = runs.map(recordDay).filter(Boolean).sort();
   let form = null;
   if (parts?.before && parts?.after) {
     const sum = (p, field) => statKeys.reduce((acc, key) => acc + (p[key]?.[field] ?? 0), 0);
     form = { base: round1(sum(parts.after, 'base') - sum(parts.before, 'base')), form: round1(sum(parts.after, 'form') - sum(parts.before, 'form')) };
   }
   // "N개 확인 · 성장 대상 M개 · 제외 K개": checked는 확인한 전체 기록 수(모르면 반영한 기록 수)
-  const target = results.length;
+  const target = results.length - runs.filter((run, i) => isManual(run) || isCadenceWalk(run) ||
+    results[i]?.reasons?.some(reason => reason.code === 'cadence-walk')).length;
+  // 알림 단계가 높은 순으로 한 줄만 남긴다. 첫 기록 인사나 한도 안내를 되풀이하지 않는다.
+  const notice = selectNotices(results.flatMap(result => result.notices ?? []))
+    .find(item => item.level >= 2 || item.code === 'check-record' || item.code === 'stat-cap');
   const total = Math.max(target, Number.isFinite(checked) ? checked : runs.length);
   return {
     count: results.length,
     checked: total, target, excluded: total - target,
     from: times.length ? new Date(times[0]).toISOString() : null,
     to: times.length ? new Date(times.at(-1)).toISOString() : null,
-    days: times.length ? Math.round((times.at(-1) - times[0]) / DAY_MS) + 1 : 0,
+    // 화면의 "~부터 ~까지"도 같은 달력 날짜로 쓴다(기기 시간대로 읽으면 "14일부터 14일까지 2일"이 됐다, 2026-12-17 반박 검사)
+    fromDay: dayKeys[0] ?? null, toDay: dayKeys.at(-1) ?? null,
+    days: dayKeys.length ? Math.round((Date.parse(dayKeys.at(-1)) - Date.parse(dayKeys[0])) / DAY_MS) + 1 : 0,
     gains, total: round1(statKeys.reduce((acc, key) => acc + gains[key], 0)),
     form, stageUp, leagueUp,
     manual: runs.filter(isManual).length,
     merged: runs.filter(run => run?.mergedFrom?.length).length,
-    capped, sweat, newItems, collection,
+    capped, sweat, newItems, collection, notice: notice ?? null,
     capLine: capped ? `하루·주간 한도에 닿은 날이 있어요. ${SAVED}` : null,
   };
 }

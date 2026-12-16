@@ -26,8 +26,8 @@ export function clock(sec) {
 }
 export function pace(sec, meters) {
   if (!meters) return '-';
-  const p = sec / (meters / 1000);
-  return `${Math.floor(p / 60)}'${String(Math.round(p % 60)).padStart(2, '0')}"`;
+  const p = Math.round(sec / (meters / 1000)); // 초를 먼저 반올림해야 5'60"이 아니라 6'00"이 된다
+  return `${Math.floor(p / 60)}'${String(p % 60).padStart(2, '0')}"`;
 }
 export function dateKo(iso) {
   const d = new Date(iso);
@@ -63,7 +63,7 @@ export const REST_COPY = REST; // 문장은 copy/ko.js
 
 /** 달린 시간이 보상에 들어간 것을 한 줄로: 엔진 결과(gains)·지갑(sweat)의 실제 값. 문장은 copy/ko.js GROWTH.timeReward. */
 export function timeRewardLine({ durationSec, sweat, gains } = {}) {
-  const minutes = Math.round((Number(durationSec) || 0) / 60);
+  const minutes = Math.floor((Number(durationSec) || 0) / 60);   // 9분 59초를 "10분"으로 올려 말하면 10분 기준(첫 모습)과 어긋난다
   const growth = Object.values(gains ?? {}).reduce((sum, value) => sum + (Number.isFinite(value) && value > 0 ? value : 0), 0);
   return GROWTH.timeReward(minutes, Math.max(0, Number(sweat) || 0), growth.toFixed(1));
 }

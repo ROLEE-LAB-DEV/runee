@@ -59,7 +59,7 @@ await withBrowser(repo, 412, 915, abort.signal, async (page, _browser, url) => {
   });
   const run = (t, minutes = 33, extra = {}) => ({ id: 'r' + t, startedAt: iso(t), durationSec: minutes * 60, distanceM: minutes * 160, source: 'health', ...extra });
 
-  // ⓪ 10분이 안 된 첫 달리기(엔진 3.1): 1단계 그대로 + "10분 넘게 달린 날, 처음으로 모습이 바뀌어요" 한 줄
+  // ⓪ 10분이 안 된 첫 달리기(엔진 3.1): 1단계 그대로 + "10분 이상 달린 날, 처음으로 모습이 바뀌어요" 한 줄
   await seed(base({ runs: [run(now - DAY, 3)] }));
   await go('#/home');
   await route('home');

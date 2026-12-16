@@ -55,6 +55,7 @@ function storeOf(seed = {}) {
   const listeners = new Map();
   return {
     get: key => structuredClone(values.get(key)),
+    transaction(change) { return change(this); },
     set(key, value) {
       values.set(key, structuredClone(value));
       for (const listener of listeners.get(key) ?? []) listener();

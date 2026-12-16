@@ -11,7 +11,7 @@ import * as gifts from './gifts.js';
 import { recordDay } from './kst.js';
 import * as walletLib from './wallet.js';
 import { ITEMS, GIFT_LOOKS, giftGearTemplate } from './catalog.js';
-import { weekStats, met, lateOpen, LATE_DAYS } from './goals.js';
+import { weekStats, met, lateOpen, LATE_DAYS, targetForWeek } from './goals.js';
 import { VARIANT, QUALITY } from './gift-copy.js';
 import { carryShoeKm } from './shoe-km.js';
 
@@ -109,10 +109,7 @@ export function goalWeeks(goals, runs, { fromKey, now = new Date() }) {
   for (let wk = goals.startedWeek > mondayKey(fromKey) ? goals.startedWeek : mondayKey(fromKey); wk <= today; wk = addDays(wk, 7)) {
     // 끝나고 LATE_DAYS가 지난 주는 늦게 들어온 기록으로 새로 주지 않는다(주간 목표 달성 횟수와 같은 기간, 2026-12-14)
     if (!lateOpen(wk, now)) continue;
-    // 못 채우고 정산한 주는 그때의 목표로 본다(그 뒤에 바꾼 목표로 다시 재지 않게)
-    const missed = goals.missed?.find(entry => entry.week === wk);
-    const target = missed ?? (goals.nextTarget && wk >= goals.nextTarget.from ? goals.nextTarget : goals.target);
-    if (met(target, weekStats(runs, wk))) out.push(wk);
+    if (met(targetForWeek(goals, wk), weekStats(runs, wk))) out.push(wk);
   }
   return out;
 }
@@ -159,10 +156,11 @@ function deliver(s, gift, item, index, userId, now) {
     const wornEntry = same.find(e => character?.equipped?.[e.slot] === e.id);
     const worn = !!wornEntry;
     if (worn) { carryShoeKm(s, wornEntry.id, id); s.set('character', { ...character, equipped: { ...character.equipped, [item.slot]: id } }); }
-    s.set('giftGearConverted', [...converted, ...same.map(e => e.id)].slice(-500));
+    const ids = same.map(e => e.id);
+    s.set('giftGearConverted', [...converted, ...ids].slice(-500));
     const amount = GEAR_DUPLICATE_SWEAT * same.length;
     const added = walletLib.make(s).earnGift(amount);
-    return { ...shown, itemId: id, first, replaced: { name: same[0].name, quality: same[0].quality, count: same.length }, swapped: worn, amount, added };
+    return { ...shown, itemId: id, first, replaced: { name: same[0].name, quality: same[0].quality, count: ids.length, ids }, swapped: worn, amount, added };
   }
   if (item.type === 'look') {
     const ownedIds = new Set(inventory.map(e => e.id));
@@ -206,7 +204,7 @@ function dailyGiftKeys(keys, ledger, start, cap) {
  * @param s store 또는 transaction의 draft
  * @param engine 진짜 계산 모듈(giftDays·rollGift·newGiftPity). 없으면 아무것도 하지 않는다
  */
-export function grantGifts(s, engine, { now = new Date() } = {}) {
+export function grantGifts(s, engine, { now = new Date(), currentWeekOnly = false } = {}) {
   if (!engine?.rollGift || !engine.giftDays || !engine.newGiftPity) return [];
   const profile = s.get('profile');
   if (!profile?.joinedAt || !s.get('app')?.onboarded) return [];
@@ -216,9 +214,10 @@ export function grantGifts(s, engine, { now = new Date() } = {}) {
   const userId = ensureUserId(s);
   const runs = (s.get('runs', []) || []).filter(r => r && r.applied);
   const ledger = gifts.read(s);
-  const daily = dailyGiftKeys(engine.giftDays(runs, { now: iso(now) }).filter(key => dailyGiftOpen(key, now)), ledger, start, engine.GIFT?.dailyPerWeek ?? 3)
+  const daily = currentWeekOnly ? [] : dailyGiftKeys(engine.giftDays(runs, { now: iso(now) }).filter(key => dailyGiftOpen(key, now)), ledger, start, engine.GIFT?.dailyPerWeek ?? 3)
     .map(key => ({ kind: 'daily', key, order: key }));
-  const weekly = goalWeeks(s.get('goals'), runs, { fromKey: gifts.dayKey(start), now })
+  const fromKey = currentWeekOnly && gifts.dayKey(now) > gifts.dayKey(start) ? gifts.dayKey(now) : gifts.dayKey(start);
+  const weekly = goalWeeks(s.get('goals'), runs, { fromKey, now })
     .filter(key => !gifts.has(ledger, 'weekly', key)).map(key => ({ kind: 'weekly', key, order: addDays(key, 6) + '~' }));
   const todo = [...daily, ...weekly].sort((a, b) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0));
   const added = [];

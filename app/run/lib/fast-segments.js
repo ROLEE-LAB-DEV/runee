@@ -1,4 +1,5 @@
 import { haversineM } from './geo.js';
+import { STOP_SPEED_MS } from './track.js';
 
 export const FAST_RULE = 'fs1';
 export const FAST_SPEED_MS = 6.5; // 약 23 km/h(2:34/km). 빠른 아마추어 10km 페이스 5.6 m/s에도 여유를 둔다.
@@ -17,7 +18,7 @@ const STATION_DRIFT_M = 42; // 자동 멈춤과 같은 범위 안에 머무른 �
 export const SPARSE_LONG_SEC = 180; // 3분 넘게 이어진 이동만 본다. 터널·고가 밑 끊김(30초~1분)은 닿지 않는다.
 export const SPARSE_LONG_SPEED_MS = 4.2; // 약 15km/h(3:58/km). 생활 러너 6~14km/h(3.9 m/s)보다 확실히 빠르고, 막히는 시내 택시·버스(15~22km/h)는 넘는다.
 const SPARSE_PERSONAL_FACTOR = 0.8; // 개인 상한(평소 × 1.5)의 0.8 = 평소 × 1.2. 평소가 빠른 러너는 그만큼 올린다.
-const SPARSE_JOIN_SEC = FAST_WINDOW_SEC; // 성긴 점 사이에 잠깐 촘촘히 잡힌 30초 미만은 같은 띄엄띄엄 구간으로 본다.
+const RUNNING_SPEED_MS = 3.9; // 약 시속 14km. 이 속도로 돌아온 구간은 짧은 차량 감속과 구별한다.
 
 function positionAt(a, b, t) {
   const fraction = (t - a.t) / (b.t - a.t);
@@ -31,55 +32,78 @@ export function sparseLongLimit(limit = FAST_SPEED_MS) {
   return Math.min(limit, Math.max(SPARSE_LONG_SPEED_MS, limit * SPARSE_PERSONAL_FACTOR));
 }
 
-// 띄엄띄엄 구간 안에서 [최소 시간, 상한] 창을 밀며 두 끝점의 순 이동이 상한을 넘는 곳을 찾는다.
-function sparseWindows(chain, minSec, limit, marks) {
-  for (let i = 0, j = 0; i < chain.length - 1; i++) {
-    j = Math.max(j, i + 1);
-    while (j < chain.length && chain[j].t - chain[i].t < minSec) j++;
-    if (j >= chain.length) break;
-    // 끝점 하나가 튀어도 부풀지 않게, 양 끝을 이웃 점으로 옮겨 본 값 가운데 가장 느린 것을 쓴다.
-    const net = (x, y) => haversineM(chain[x], chain[y]) / (chain[y].t - chain[x].t);
-    let speed = net(i, j);
-    if (j + 1 < chain.length) speed = Math.min(speed, net(i, j + 1));
-    if (i > 0) speed = Math.min(speed, net(i - 1, j));
-    if (speed <= limit) continue;
-    // 창의 앞뒤 끝에서 느린 선분(차를 타기 전·내린 뒤 달리기)은 덜어 낸다. 창 안쪽의 신호 대기는 그대로 둔다.
-    let a = i, b = j;
-    while (a < b && net(a, a + 1) < limit * FAST_EXIT_RATIO) a++;
-    while (b > a && net(b - 1, b) < limit * FAST_EXIT_RATIO) b--;
-    for (let k = a; k < b; k++) marks[k] = true;
-  }
-}
-
-// 찾은 차 구간 앞뒤로 정차(1분 이내)를 사이에 두고 붙은 조금 느린 이동(상한의 0.8)도 같은 탈것으로 본다.
-function extendMarks(chain, marks, longLimit) {
-  const loose = new Array(marks.length).fill(false);
-  sparseWindows(chain, FAST_MIN_SEC + 1, longLimit * FAST_EXIT_RATIO, loose);
-  for (let changed = true; changed;) {
-    changed = false;
-    for (let a = 0; a < loose.length;) {
-      if (!loose[a] || marks[a]) { a++; continue; }
-      let b = a;
-      while (b < loose.length && loose[b] && !marks[b]) b++;
-      // [a, b) 앞뒤로 1분 안쪽에 이미 찾은 구간이 있으면 사이까지 잇는다.
-      let left = a - 1;
-      while (left >= 0 && !marks[left] && chain[a].t - chain[left + 1].t <= MAX_STATION_STOP_SEC) left--;
-      let right = b;
-      while (right < marks.length && !marks[right] && chain[right].t - chain[b].t <= MAX_STATION_STOP_SEC) right++;
-      const from = left >= 0 && marks[left] ? left + 1 : right < marks.length && marks[right] ? a : -1;
-      const to = right < marks.length && marks[right] ? right : left >= 0 && marks[left] ? b : -1;
-      if (from >= 0 && to >= 0) {
-        for (let k = from; k < to; k++) marks[k] = true;
-        changed = true;
+// 양 끝이 기준 속도를 넘는 창만 본다. 짧은 감속으로 끝이 잘리면 다음 빠른 끝점까지 넓혀 다시 잰다.
+// 보통 달리기로 돌아오거나 감속이 30초를 넘으면 앞뒤 질주 시간을 합산하지 않는다.
+function sparseWindows(chain, speeds, minSec, limit, marks) {
+  const net = (a, b) => haversineM(chain[a], chain[b]) / (chain[b].t - chain[a].t);
+  const briefDip = i => speeds[i] > RUNNING_SPEED_MS && speeds[i] <= limit &&
+    chain[i + 1].t - chain[i].t <= FAST_WINDOW_SEC;
+  let start = -1, next = 0, lastFast = 0, lastDip = -1, lastSparse = -1;
+  for (let end = 1; end < chain.length; end++) {
+    if (chain[end].t - chain[end - 1].t > MAX_FIX_GAP_SEC) lastSparse = end - 1;
+    if (speeds[end - 1] <= limit) {
+      const seconds = chain[end].t - chain[lastFast].t;
+      if (seconds > FAST_WINDOW_SEC || (seconds >= MAX_FIX_GAP_SEC && net(lastFast, end) <= RUNNING_SPEED_MS)) {
+        start = -1;
+        next = end;
+        lastDip = -1;
+      } else {
+        lastDip = end - 1;
       }
-      a = b;
+      continue;
+    }
+    lastFast = end;
+    // 최소 시간을 채운 가장 최근의 빠른 출발점. 느린 끝을 건너뛰어도 이 출발점은 남는다.
+    while (chain[end].t - chain[next].t >= minSec) {
+      if (speeds[next] > limit) start = next;
+      next++;
+    }
+    if (start < 0 || start > lastSparse) continue;
+    // 정차를 평균에 넣지 않는다. 나머지 이웃 점으로는 한 점만 튄 경우를 거른다.
+    if (net(start, end) <= limit ||
+        (speeds[start - 1] > STOP_SPEED_MS && net(start - 1, end) <= limit) ||
+        (speeds[end] > STOP_SPEED_MS && net(start, end + 1) <= limit)) continue;
+    marks.fill(true, start, end);
+    // 창 안에서도 감속을 반복한 경우에만 양 끝의 짧은 감속을 포함한다.
+    if (minSec === SPARSE_LONG_SEC && lastDip >= start) {
+      if (briefDip(start - 1) && (start === 1 || speeds[start - 2] > limit)) marks[start - 1] = true;
+      if (briefDip(end) && (end + 1 === speeds.length || speeds[end + 1] > limit)) marks[end] = true;
     }
   }
 }
 
-function scanSparseSegments(points, limit) {
+// 틈의 시작과 끝뿐 아니라 중간 점도 제자리 부근에 있어야 한다.
+function stationaryGap(chain, a, b) {
+  const seconds = chain[b].t - chain[a].t;
+  if (seconds > MAX_STATION_STOP_SEC || haversineM(chain[a], chain[b]) > seconds * STOP_SPEED_MS) return false;
+  for (let i = a + 1; i < b; i++) {
+    if (haversineM(chain[a], chain[i]) > STATION_DRIFT_M) return false;
+  }
+  return true;
+}
+
+// 1분 넘게 긴 창 상한(약 15km/h)을 넘은 이동끼리 실제 정차를 사이에 두고 잇는다.
+// 정차로 연결된 묶음 안에 독립적으로 확인한 차량 구간이 적어도 하나 있어야 한다.
+function extendMarks(chain, speeds, marks, longLimit) {
+  const loose = new Array(marks.length).fill(false);
+  sparseWindows(chain, speeds, FAST_MIN_SEC + 1, longLimit, loose);
+  let start = 0, end = 0, confirmed = false;
+  for (let i = 0; i < marks.length; i++) {
+    if (!loose[i] && !marks[i]) continue;
+    if (!end || (i > end && !stationaryGap(chain, end, i))) {
+      if (confirmed) marks.fill(true, start, end);
+      start = i;
+      confirmed = false;
+    }
+    confirmed ||= marks[i];
+    end = i + 1;
+  }
+  if (confirmed) marks.fill(true, start, end);
+}
+
+function scanSparseSegments(points, limit, denseSegments) {
   const segments = [];
-  let distanceM = 0;
+  let distanceM = 0, denseIndex = 0;
   const longLimit = sparseLongLimit(limit);
   const linked = k => Number.isFinite(points[k].t) && Number.isFinite(points[k - 1].t) && points[k].t > points[k - 1].t &&
     !points[k].segBreak && !points[k].pauseBreak &&
@@ -87,25 +111,31 @@ function scanSparseSegments(points, limit) {
   let k = 1;
   while (k < points.length) {
     if (!linked(k) || points[k].t - points[k - 1].t <= MAX_FIX_GAP_SEC) { k++; continue; }
-    // 성긴 선분에서 시작해, 30초 미만의 촘촘한 토막은 건너 이어 붙인다.
+    // 3분 창 안에서 간격이 바뀌어도 원래 시각·위치로 함께 본다. 한 번 끊긴 터널은 늘리지 않는다.
     const start = k - 1;
-    let end = k, dense = 0;
+    let end = k, lastSparse = k;
     for (let n = k + 1; n < points.length && linked(n); n++) {
       const gap = points[n].t - points[n - 1].t;
-      if (gap > MAX_FIX_GAP_SEC) { end = n; dense = 0; continue; }
-      dense += gap;
-      if (dense >= SPARSE_JOIN_SEC) break;
+      if (gap > MAX_FIX_GAP_SEC) lastSparse = n;
+      const denseSec = points[n].t - points[lastSparse].t;
+      if (denseSec >= SPARSE_LONG_SEC) break;
+      if (lastSparse > k) end = n;
     }
     const chain = points.slice(start, end + 1);
+    const speeds = chain.slice(1).map((p, i) => haversineM(chain[i], p) / (p.t - chain[i].t));
     const marks = new Array(chain.length - 1).fill(false);
-    sparseWindows(chain, FAST_MIN_SEC + 1, limit, marks);
-    sparseWindows(chain, SPARSE_LONG_SEC, longLimit, marks);
-    if (marks.includes(true)) extendMarks(chain, marks, longLimit);
+    sparseWindows(chain, speeds, FAST_MIN_SEC + 1, limit, marks);
+    sparseWindows(chain, speeds, SPARSE_LONG_SEC, longLimit, marks);
+    if (marks.includes(true)) extendMarks(chain, speeds, marks, longLimit);
     for (let a = 0; a < marks.length;) {
       if (!marks[a]) { a++; continue; }
       let b = a, metres = 0;
       for (; b < marks.length && marks[b]; b++) {
-        metres += Math.min(haversineM(chain[b], chain[b + 1]), MAX_SPEED_FOR_DISTANCE * (chain[b + 1].t - chain[b].t));
+        // 촘촘한 점으로 이미 뺀 거리는 한 번만 센다.
+        while (denseIndex < denseSegments.length && denseSegments[denseIndex].to <= chain[b].t) denseIndex++;
+        if (denseSegments[denseIndex]?.from <= chain[b].t) continue;
+        const seconds = chain[b + 1].t - chain[b].t;
+        metres += Math.min(speeds[b], MAX_SPEED_FOR_DISTANCE) * seconds;
       }
       if (chain[b].t - chain[a].t > FAST_MIN_SEC) {
         segments.push({ from: chain[a].t, to: chain[b].t });
@@ -196,10 +226,17 @@ export function scanFastSegments(points, limit = FAST_SPEED_MS, { sparse = true 
     first = last + 1;
   }
   if (sparse) {
-    const extra = scanSparseSegments(points, limit);
+    const extra = scanSparseSegments(points, limit, segments);
     if (extra.segments.length) {
       segments.push(...extra.segments);
       segments.sort((x, y) => x.from - y.from);
+      let count = 0;
+      for (const segment of segments) {
+        const previous = segments[count - 1];
+        if (previous && previous.to >= segment.from) previous.to = Math.max(previous.to, segment.to);
+        else segments[count++] = segment;
+      }
+      segments.length = count;
       distanceM += extra.distanceM;
     }
   }

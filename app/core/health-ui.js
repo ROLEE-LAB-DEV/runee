@@ -21,7 +21,9 @@ export function baselineText(baseline) {
 export function resultText(result, onboarded) {
   const fresh = result.added - (result.past ?? 0);   // 가입한 뒤에 달린 새 기록
   const parts = [];
-  if (onboarded && fresh > 0) parts.push(result.applied ? HEALTH_COPY.added(fresh) : HEALTH_COPY.addedPending(fresh));
+  // 아주 짧은 기록처럼 반영할 게 없으면 "홈에서 반영"을 말하지 않는다(홈에 단추가 없다. 2026-12-17 버그 사냥)
+  const waiting = Array.isArray(result.ids) ? result.ids.length : fresh;
+  if (onboarded && fresh > 0) parts.push(result.applied || !waiting ? HEALTH_COPY.added(fresh) : HEALTH_COPY.addedPending(Math.max(fresh, waiting), waiting));
   else if (onboarded && !result.past && !result.routesDropped) parts.push(native.healthReadsHidden() ? HEALTH_COPY.noneIos : HEALTH_COPY.none);
   if (!onboarded || result.past) parts.push(baselineText(result.baseline), HEALTH_COPY.baselineRule);
   if (result.manual) parts.push(HEALTH_COPY.manualNote(result.manual));

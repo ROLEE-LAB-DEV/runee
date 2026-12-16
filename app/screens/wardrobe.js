@@ -377,6 +377,7 @@ export function mount(container, ctx0) {
     }
   }
 
+  const isGift = item => item.source === 'gift' || item.from;
   function openDetail(item, fromSlot) {
     const selected = equipped(item.slot) === item.id;
     const current = equippedBonuses(ctx.ownedItems(), store.get('character'));
@@ -399,7 +400,7 @@ export function mount(container, ctx0) {
         estimate ? h('p', { class: 'rn-sub' }, estimate) : null,
         cutNote(engine.gearBonus(gear)),
         h('dl', { class: 'rn-stack' },
-          h('div', { class: 'rn-between' }, h('dt', {}, '받은 곳'), h('dd', {}, item.ladder ? LADDER_TEXT.pickSub(item.ladder, item.quality) : moneyFree(item.how) || '정보 없음')),
+          h('div', { class: 'rn-between' }, h('dt', {}, '받은 곳'), h('dd', {}, item.ladder ? LADDER_TEXT.pickSub(item.ladder, item.quality) : isGift(item) ? bagWhere(item) : moneyFree(item.how) || '정보 없음')),
           h('div', { class: 'rn-between' }, h('dt', {}, '받은 날'), h('dd', {}, got)),
           km > 0 ? h('div', { class: 'rn-between', 'data-shoe-km': String(km) }, h('dt', {}, SHOE_KM.label),
             h('dd', { class: 'rn-num' }, SHOE_KM.value(km) + (shoeMark(km) ? ' · ' + SHOE_KM.markShort(shoeMark(km)) : ''))) : null),
@@ -835,7 +836,7 @@ export function mount(container, ctx0) {
     renderPanel();
   }
   // 7·9단계에 처음 올라 받은 것(레이스 킷·레이스 패치)은 "단계 기념"(2026-12-14). 나머지 기록으로 받은 것은 "기록 기념"
-  const bagWhere = item => LOOK.bag.where[item.source === 'gift' || item.from ? 'gift' : item.unlock?.stage && LOOK.bag.where.stage ? 'stage' : item.source === 'weekly-goal' ? 'weekly' : (LOOK.bag.where[item.source] ? item.source : 'other')];
+  const bagWhere = item => LOOK.bag.where[isGift(item) ? 'gift' : item.unlock?.stage && LOOK.bag.where.stage ? 'stage' : item.source === 'weekly-goal' ? 'weekly' : (LOOK.bag.where[item.source] ? item.source : 'other')];
   const isWearableItem = item => item.slot === 'outfit' || item.lookSlot || item.patch || ['shoes', 'top', 'accessory', 'medal', 'tattoo', 'charm'].includes(item.slot);
   const bagOpen = new Set();   // 펼친 묶음(화면을 다시 그려도 유지)
   let bagSince = null;         // 이번에 가방을 연 시점의 "마지막으로 본 때". 이보다 뒤에 받은 것만 NEW

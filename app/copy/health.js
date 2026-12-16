@@ -16,7 +16,8 @@ export const healthCopy = storeName => ({
   get denied() { return `달린 기록을 읽지 못했어요. 앱에 있는 기록은 그대로예요. ${storeName()}에서 허용한 뒤 다시 눌러 주세요.`; },
   get failed() { return `${storeName()}에서 기록을 읽지 못했어요. 앱에 있는 기록은 그대로예요. 잠시 뒤 다시 눌러 주세요.`; },
   added: n => `달린 기록 ${n}개를 가져왔어요.`,
-  addedPending: n => `달린 기록 ${n}개를 가져왔어요. 홈에서 성장에 반영할 수 있어요.`,
+  // 가져온 수와 반영할 수가 다르면 둘 다 말한다(6km + 100m를 "1개를 가져왔어요"라고 했다, 2026-12-17 반박 검사)
+  addedPending: (n, waiting = n) => waiting < n ? `달린 기록 ${n}개를 가져왔어요. ${waiting}개는 홈에서 성장에 반영할 수 있어요.` : `달린 기록 ${n}개를 가져왔어요. 홈에서 성장에 반영할 수 있어요.`,
   manualNote: n => `직접 입력한 기록 ${n}개는 뺐어요.`,
   mergedNote: n => `겹치는 기록 ${n}개는 하나로 합쳤어요.`,
   routesDropped: n => `기록은 저장됐어요. 공간이 모자라 달린 길 ${n}개는 빠졌어요. 공간을 비운 뒤 다시 가져오면 길이 채워져요.`,

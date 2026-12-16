@@ -3,7 +3,7 @@ import { memorialName } from '../../copy/engine-text.js';
 import { competition as copy } from '../../copy/competition.js';
 import { podiumPlaces, resultShare } from './share.js';
 import { badge, card, closeButton, distance, el, formatGap, formatTime, hint, icon,
-  localNotice, portrait, profile, runnerName, title, titleWithMatchInfo } from './ui.js';
+  localNotice, portrait, profile, restSweatLine, runnerName, title, titleWithMatchInfo } from './ui.js';
 
 export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabel, onClose, actions, at, comparison, newMedals) {
   const { places, decisive, course } = result;
@@ -72,7 +72,7 @@ export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabe
   ].filter(Boolean) : [];
   const sweatNote = !rewards.official ? null
     : rewards.sweatNote === 'paid' ? (weekCount >= perWeek ? copy.weekSweatDoneAfter : copy.weekSweatCount(weekCount, perWeek))
-      : rewards.sweatNote === 'rest' ? copy.weekSweatRest
+      : rewards.sweatNote === 'rest' ? (weekCount >= perWeek ? copy.weekSweatDoneAfter : restSweatLine(ctx))   // 이번 주 몫을 다 받았으면 "달리면 다시 모여요"라고 하지 않는다(4-6)
         : rewards.sweatNote === 'week-done' ? copy.weekSweatDoneAfter : null;
   const rewardTiles = rewards.official
     ? el('div', { className: 'rn-stack' },

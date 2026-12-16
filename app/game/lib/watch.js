@@ -151,10 +151,10 @@ export function watch(ctx, draft, result, onFinish, onClose) {
         el('div', {}, el('p', { className: 'rn-cap' }, '내 남은 거리'), remaining),
         el('span', { className: 'rn-cap' }, `${course.name} · 참가 ${entrants.length}명`)),
       progress, scene),
-    card(el('div', { className: 'rn-between' }, title('실시간 순위'), tank), ranking),
     el('div', { className: 'rg-watch-actions' },
       el('div', { className: 'rn-seg rg-speed', role: 'group', 'aria-label': '재생 속도' }, speedButtons),
       button('결과 바로 보기', onFinish, 'rn-btn--glass')),
+    card(el('div', { className: 'rn-between' }, title('실시간 순위'), tank), ranking),
     closeAnnouncement);
 
   // 출발선 이름표의 메달 표지(6차): 내가 메달을 끼었으면 내 이름표에, 이 코스의 주인이면 이름표가 금빛. 칸의 러너 가운데 일부(러너 번호로 정해짐)도 표지를 단다. 표지만 달고 능력치는 바꾸지 않는다.
@@ -373,8 +373,10 @@ export function watch(ctx, draft, result, onFinish, onClose) {
   // 출발 순위(2026-12-06): 모두 같은 자리에 서 있는 첫 장면의 순서는 참가 순서라 "나 1위"로 시작했다가 바로 바뀌었다.
   //   주자 사이가 처음 벌어진 장면의 순위를 출발 때부터 쓴다.
   const spreadOf = ({ distM }) => Math.max(...distM) - Math.min(...distM);
-  const startOrder = (replay.frames.find((frame) => spreadOf(frame) >= 0.5) ?? replay.frames.at(-1)).order;
-  const orderOf = (frame) => spreadOf(frame) < 0.5 ? startOrder : frame.order;
+  const firstSpread = replay.frames.findIndex((frame) => spreadOf(frame) >= 0.5);
+  const startOrder = (replay.frames[firstSpread] ?? replay.frames.at(-1)).order;
+  // 출발 순위는 출발 장면에만 쓴다: 모두 결승선에 닿은 마지막 장면도 거리 차가 0이라 출발 순위로 돌아가 순위가 뒤집혀 보였다(2026-12-17 버그 사냥 4-1)
+  const orderOf = (frame) => (firstSpread < 0 || replay.frames.indexOf(frame) < firstSpread ? startOrder : frame.order);
 
   function draw(now) {
     request = null;

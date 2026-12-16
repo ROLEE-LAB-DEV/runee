@@ -140,10 +140,10 @@ test('쉬면 보이는 단계만 내려가고(쌓은 단계·바닥은 그대로
   assert.equal(next.stage, 7);
 });
 
-test('10분이 안 된 첫 달리기: 결과 창에 "10분 넘게 달린 날, 처음으로 모습이 바뀌어요" 한 줄, 2단계 이상이면 없음(2026-12-09)', async () => {
+test('10분이 안 된 첫 달리기: 결과 창에 "10분 이상 달린 날, 처음으로 모습이 바뀌어요" 한 줄, 2단계 이상이면 없음(2026-12-09)', async () => {
   const { needsFirstLookLine } = await import('../../run/lib/look-compare.js');
   const { LOOK } = await import('../../copy/ko.js');
-  assert.equal(LOOK.firstLater, '10분 넘게 달린 날, 처음으로 모습이 바뀌어요');
+  assert.equal(LOOK.firstLater, '10분 이상 달린 날, 처음으로 모습이 바뀌어요');
   const profile = { joinedAt: iso(-1), growth: { start: { cardio: 1, tempo: 1, endurance: 1, sprint: 1, legs: 1 } } };
   const mk = minutes => memoryStore({
     app: { onboarded: true, storeVersion: STORE_VERSION }, profile,

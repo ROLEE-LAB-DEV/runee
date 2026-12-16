@@ -48,9 +48,8 @@ export function setLock(store, stage) {
 
 /** 예전 "몸 변화 표현 끄기"(settings.bodyChangeVisible === false)를 1단계 고정으로 옮긴다. 한 번만. */
 export function migrate(store) {
-  if (store.has('appearance')) return;
-  const off = store.get('settings')?.bodyChangeVisible === false;
-  write(store, { lockStage: off ? 1 : null, skin: { shoes: null, accessory: null } });
+  if (store.get('appearance') || store.get('settings')?.bodyChangeVisible !== false) return;
+  write(store, { lockStage: 1, skin: { shoes: null, accessory: null } });
 }
 
 /** 칸의 겉모습(없으면 null). 신발·액세서리는 가진 skin-* 아이템만 인정 */

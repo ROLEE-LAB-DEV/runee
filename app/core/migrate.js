@@ -6,6 +6,8 @@
 //      정리한 것이 있으면 app.bagTidy = { count, sweat }를 남겨 다음에 홈을 열 때 한 번 알려 준다(app.bagTidySeen).
 // 옮기기는 진짜 계산 모듈(engine/)이 있을 때만 한다. 임시 계산만 있으면 옛 자료를 그대로 두고 다음에 연다.
 import { withGrowthStart, rebuildFromRuns, runHistoryForGrowth, stageWithFloor } from './growth-profile.js';
+import * as appearance from './appearance.js';
+import * as pet from './pet.js';
 import * as gifts from './gifts.js';
 import { markPastRuns } from './past-runs.js';
 import { lookFromOld, stageFromOld } from './stage9.js';
@@ -14,6 +16,24 @@ import { tidyGiftGear } from './gift-grant.js';
 export const STORE_VERSION = 4;
 
 export const versionOf = store => Number(store.get('app')?.storeVersion) || 1;
+
+const OLD_IDS = {'shoes-basic': 'shoes-1', 'shoes-dawn-2': 'shoes-2', 'shoes-dusk-3': 'shoes-3', 'shoes-water-4': 'shoes-4', 'top-basic': 'top-1', 'top-sky-2': 'top-2', 'top-mint-3': 'top-3', 'acc-band': 'acc-headband', 'acc-glasses': 'acc-sunglasses', 'medal-5km': 'medal-5k', 'medal-10km': 'medal-10k', 'charm-cherry': 'acc-belt', 'medal-steady-1': 'badge-steady-1', 'medal-steady-2': 'badge-steady-2', 'medal-100days': 'badge-steady-3', 'tattoo-wave': 'badge-volume-1', 'tattoo-wing': 'badge-volume-2', 'tattoo-mountain': 'badge-volume-3'};
+
+/** 앱 시작과 백업 복원에서 같은 순서로 옛 장비 번호·모습 고정·펫을 옮긴다. */
+export function migrateRunner(store) {
+  const fix = id => Object.hasOwn(OLD_IDS, id) ? OLD_IDS[id] : id;
+  const inv = store.get('inventory');
+  if (Array.isArray(inv) && inv.some(i => fix(i.id) !== i.id)) {
+    store.set('inventory', inv.map(i => ({ ...i, id: fix(i.id) })));
+  }
+  const ch = store.get('character');
+  if (ch?.equipped && Object.values(ch.equipped).some(id => fix(id) !== id)) {
+    const equipped = Object.fromEntries(Object.entries(ch.equipped).map(([slot, id]) => [slot, fix(id)]));
+    store.set('character', { ...ch, equipped });
+  }
+  appearance.migrate(store);
+  pet.persist(store);
+}
 
 /** 기존 이용자의 가입일: 처음 지급 → 설문을 마친 때 → 지금 순서로 찾는다. */
 export function guessJoinedAt(profile, now = new Date()) {

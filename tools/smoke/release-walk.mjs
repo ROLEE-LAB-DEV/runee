@@ -269,7 +269,7 @@ await withBrowser(repo, 412, 915, new AbortController().signal, async (page, bro
     note(`\n### 대회\n${await textOf(false)}`);
     await click('대결 보기', '#screen');
     await wait(`Boolean(document.querySelector('.rg-entry'))`, '출전 화면', 30000);
-    await wait(`!document.querySelector('.rg-entry')?.innerText.includes('미리 달려 보는 중')`, '경기 전 예상', 30000);
+    await wait(`Boolean(document.querySelector('.rg-entry .rg-course-option'))`, '코스 단추', 30000);   // 경기 전 예상은 2026-12-16에 뺐다
     await delay(800);
     const entry = await page.eval(`document.querySelector('.rg-entry').innerText.replace(/\\n{2,}/g, '\\n')`);
     note(`\n### 대결 출전\n${entry}`);
@@ -290,8 +290,10 @@ await withBrowser(repo, 412, 915, new AbortController().signal, async (page, bro
     await wordCheck('대결 결과');
     await page.eval(`document.querySelector('[aria-label="승부 구간과 다음 작전"]')?.scrollIntoView({ block: 'center' })`);
     await shot('대결-결과');
-    if (!await page.eval(`Boolean(document.querySelector('[aria-label="승부 구간과 다음 작전"]'))`)) problem('대결 결과: "승부 구간과 다음 작전" 칸 없음');
-    note(`상태: ${await state()} · 대결 ${await page.eval(`JSON.stringify((window.runee.store.get('battles') ?? []).map(b => ({ official: b.official, place: b.place, sweat: b.sweat ?? null })))`)}`);
+    // 이 칸은 2위 아래일 때만 있다(1위면 만들지 않는다)
+    const lastPlace = await page.eval(`(window.runee.store.get('battles') ?? []).at(-1)?.place ?? 0`);
+    if (lastPlace > 1 && !await page.eval(`Boolean(document.querySelector('[aria-label="승부 구간과 다음 작전"]'))`)) problem('대결 결과: "승부 구간과 다음 작전" 칸 없음');
+    note(`상태: ${await state()} · 대결 ${await page.eval(`JSON.stringify((window.runee.store.get('battles') ?? []).map(b => ({ official: b.official, place: b.place, sweat: b.rewards?.sweat ?? b.sweat ?? null })))`)}`);
   });
 
   // ───── 5부: 늦게 들어온 기록 ─────

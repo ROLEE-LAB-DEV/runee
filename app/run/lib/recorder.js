@@ -5,6 +5,7 @@ import { fastSpeedLimit } from '../../core/fast-baseline.js';
 import { checkRunQuietly, selectNotices } from './notices.js';
 import { track as trackCopy } from '../../copy/track.js';
 import { LIVE_RUN } from '../../copy/live-run.js';
+import { LOCATION } from '../../copy/permission-text.js';
 import { kmVibrationEnabled } from './live-metrics.js';
 import { joinStops, LONG_STOP_PROMPT_SEC, movingSeconds, NO_FIX_SEC, scanStops, STOP_WINDOW_SEC, stopsThrough, trustedStops } from './auto-pause.js';
 
@@ -193,7 +194,7 @@ export function createRecorder({
   function recompute() {
     autoPause = autoPauseEnabled();
     const out = processTrack(raw, { pauses, startTs: startMs, keepPauseBreak: autoPause });
-    if (autoPause) stopScan = scanStops(out.points);
+    if (autoPause) stopScan = scanStops(out.pausePoints);
     fastScan = scanFastSegments(fastTrackPoints(raw, startMs, pauses), fastLimit);
     state.points = out.points;
     state.estimatedM = out.estimatedM;
@@ -251,7 +252,8 @@ export function createRecorder({
       if (hasPoints()) {
         state.error = LIVE_RUN.saveError;
       } else if (error.code === 1) {
-        state.error = '위치 권한이 꺼져 있어요. 브라우저 설정에서 위치를 허용해 주세요.';
+        // 폰 앱에는 브라우저 설정이 없다(2026-12-17 버그 사냥)
+        state.error = globalThis.Capacitor?.isNativePlatform?.() ? `위치 권한이 꺼져 있어요. ${LOCATION.howApp}` : '위치 권한이 꺼져 있어요. 브라우저 설정에서 위치를 허용해 주세요.';
       } else if (error.reason === 'unresolved') {
         state.error = '지난 달리기 기록이 남아 있어요. 이 화면을 다시 열어 저장하거나 버린 뒤 시작해 주세요.';
       } else {

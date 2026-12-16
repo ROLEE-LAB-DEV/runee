@@ -147,7 +147,7 @@ export function mount(container, ctx) {
     }
     return row;
   }
-  const ASKED_PERM_HOW = ASKABLE.route.how;
+  const ASKED_PERM_HOW = native.isNative() ? ASKABLE.route.howApp : ASKABLE.route.how;   // 폰 앱에는 주소창 자물쇠가 없다
   function showPermissions() {
     optionalPermissions.replaceChildren(
       ...Object.keys(ASKABLE).map(key => permissionRow(ASKABLE[key].title, EXPLAIN[key], permissionStatus(key))),
@@ -362,15 +362,16 @@ export function mount(container, ctx) {
   function renameSheet() {
     const character = store.get('character');
     const pet = ctx.pet.active(store);
-    const name = h('input', { type: 'text', class: 'rn-input', maxlength: 10, value: character?.name ?? '', 'aria-label': '캐릭터 이름' });
+    const name = h('input', { type: 'text', class: 'rn-input', value: character?.name ?? '', 'aria-label': '캐릭터 이름' });
     const petName = pet ? h('input', { type: 'text', class: 'rn-input', maxlength: 8, value: pet.name ?? '', 'aria-label': '펫 이름' }) : null;
     closeSheet?.();
     closeSheet = ui.sheet({
       title: '이름 바꾸기',
       body: [h('label', { class: 'rn-stack' }, h('span', {}, '캐릭터 이름(1~10자)'), name), petName ? h('label', { class: 'rn-stack' }, h('span', {}, '펫 이름(1~8자)'), petName) : null].filter(Boolean),
       actions: [{ label: '저장', cls: 'primary', onclick: () => {
-        const n = name.value.trim();
-        if (!n || n.length > 10) { toast('캐릭터 이름은 1~10자로 적어 주세요.'); return false; }
+        const n = name.value.trim().normalize();
+        // 처음 설정과 같이 글자(코드 포인트)로 센다: 이모지 하나가 두 칸으로 세지지 않게(2026-12-17 버그 사냥 1-12)
+        if (!n || [...n].length > 10) { toast('캐릭터 이름은 1~10자로 적어 주세요.'); return false; }
         if (petName) { const bad = ctx.pet.validName(petName.value); if (bad) { toast(bad); return false; } }
         if (character) store.set('character', { ...store.get('character'), name: n });
         if (petName) ctx.pet.rename(store, petName.value);

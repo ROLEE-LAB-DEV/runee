@@ -1,4 +1,7 @@
 import * as features from '../core/features.js';
+import * as inbox from '../core/inbox.js';
+import { make as makeWallet } from '../core/wallet.js';
+import { EVENTS } from '../copy/inbox.js';
 import { isWearable, previewLook } from './look-preview.js';
 import { look as LOOK } from '../copy/look.js';
 import { PAID_SHOP_OPEN } from '../core/release.js';
@@ -41,6 +44,10 @@ export function mount(container, ctx) {
   const page = h('div', { class: 'rn-page rn-shop' });
   container.replaceChildren(page);
   const inventory = () => store.get('inventory') ?? [];
+  const pendingIds = s => new Set(inbox.pending(s).filter(inbox.allowed).flatMap(entry => entry.items));
+  let pending = pendingIds(store);
+  const inInbox = (product, ids = pending) => product.ids.some(id => ids.has(id));
+  const openInbox = () => ctx.navigate('inbox');
   const formatAmount = amount => amount.toLocaleString('ko-KR');
   let closeSheet;
 
@@ -52,6 +59,7 @@ export function mount(container, ctx) {
   }
 
   function buyState(product) {
+    if (inInbox(product)) return { label: EVENTS.toInbox, disabled: false };
     const missing = product.price - wallet.total();
     return missing > 0
       ? { label: LOOK.shopSweatMissing(missing), disabled: true }
@@ -69,13 +77,27 @@ export function mount(container, ctx) {
   function previewActions(product, owned) {
     const close = { label: LOOK.close };
     if (!product || product.later || owned) return [close];
+    if (inInbox(product)) return [{ label: EVENTS.toInbox, cls: 'primary', onclick: openInbox }, close];
     return [{
       ...buyState(product), cls: 'primary',
       onclick: () => { setTimeout(() => buyWithSweat(product), 0); },
     }, close];
   }
 
+  function purchase(product) {
+    // 확인 창이 열린 뒤에 온 선물도 확인하고, 차감과 지급을 함께 확정한다.
+    return store.transaction(draft => {
+      const items = draft.get('inventory') ?? [];
+      if (items.some(item => product.ids.includes(item?.id))) return 'owned';
+      if (inInbox(product, pendingIds(draft))) return 'inbox';
+      if (!makeWallet(draft).spend(product.price)) return 'short';
+      draft.set('inventory', [...items, { id: product.id, got: new Date().toISOString(), paid: false }]);
+      return 'bought';
+    });
+  }
+
   function buyWithSweat(product) {
+    if (inInbox(product)) return openInbox();
     if (product.later || inventory().some(item => item?.id === product.id) || product.price > wallet.total()) return;
 
     closeSheet?.();
@@ -85,21 +107,24 @@ export function mount(container, ctx) {
       actions: [
         {
           label: '사기', cls: 'primary', onclick: () => {
-            const currentItems = inventory();
-            if (currentItems.some(item => item?.id === product.id)) {
+            let result;
+            try { result = purchase(product); }
+            catch (error) {
+              if (error?.name === 'QuotaExceededError') return; // store의 저장 공간 안내만 보인다
+              throw error;
+            }
+            if (result === 'inbox') return openInbox();
+            if (result === 'owned') {
               toast('이미 가지고 있어요');
               return;
             }
 
-            if (!wallet.spend(product.price)) {
+            if (result === 'short') {
               const missing = formatAmount(product.price - wallet.total());
               toast(`땀방울이 ${missing} 부족해요`);
               return;
             }
 
-            store.set('inventory', [...currentItems, {
-              id: product.id, got: new Date().toISOString(), paid: false,
-            }]);
             noteSweatBuy(store, product.id);   // 비공개 시험 숫자: 땀방울로 처음 산 것과 날
             toast(`구매했어요 · ${product.name}`);
           },
@@ -188,6 +213,7 @@ export function mount(container, ctx) {
   }
 
   function priceLine(product) {
+    if (inInbox(product)) return null;
     const parts = [];
     if (PAID_SHOP_OPEN && product.moneyPrice !== undefined) parts.push(h('span', { class: 'rn-num' }, labels.won(product.moneyPrice)));
     if (!product.later && product.sweatPrice !== undefined) parts.push(coin(product.sweatPrice));
@@ -290,7 +316,7 @@ export function mount(container, ctx) {
   function updateFold(key, products, ownedIds) {
     const fold = folds[key];
     const owned = product => product.ids.some(id => ownedIds.has(id));
-    const buyable = products.filter(product => !product.later && !owned(product) && product.price <= wallet.total()).length;
+    const buyable = products.filter(product => !product.later && !owned(product) && !inInbox(product) && product.price <= wallet.total()).length;
     const fresh = products.filter(product => !owned(product) && product.ids.some(id => !seenBefore.has(id))).length;
     fold.hint.textContent = SHOP_FOLD.hint({ fresh, buyable, owned: products.filter(owned).length, total: products.length });
     fold.el.hidden = !products.length;
@@ -390,6 +416,7 @@ export function mount(container, ctx) {
     updateProducts();
   });
   const unsubscribeInventory = store.subscribe('inventory', updateProducts);
+  const unsubscribeInbox = store.subscribe('inbox', () => { pending = pendingIds(store); updateProducts(); });
   const unsubscribeCharacter = store.subscribe('character', refreshOutfits);
 
   return {
@@ -397,6 +424,7 @@ export function mount(container, ctx) {
       closeSheet?.();
       unsubscribeWallet();
       unsubscribeInventory();
+      unsubscribeInbox();
       unsubscribeCharacter();
     },
   };

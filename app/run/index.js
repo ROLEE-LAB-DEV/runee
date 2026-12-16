@@ -2747,7 +2747,11 @@ export function mount(container, ctx) {
     // 예전에 저장된 견본 기록 중 끝나는 시각이 미래인 것은 방금 끝난 것으로 바로잡는다(실제 기록은 그대로).
     const runs = latestRuns(ctx.store);
     // 첫 화면(2026-12-12): 가입 뒤 기록이 없으면 가입 전 기록(평소 수준 알아보기용)을 크게 열지 않는다. 그 기록은 "내 기록"에서 본다.
-    const run = runs.find(record => record.id === ctx.params?.runId) ?? runs.find(record => !isPastRun(record));
+    // 합쳐서 치운 기록 번호로 열면 합쳐진 곳을 연다: 가장 최근 기록으로 넘어가 다른 날 인증이 만들어졌다(2026-12-17 버그 사냥 2-6)
+    const into = new Map((ctx.store.get('mergedRuns') ?? []).map(entry => [entry?.id, entry?.into]));
+    let wantedId = ctx.params?.runId;
+    for (let hop = 0; wantedId && into.has(wantedId) && !runs.some(record => record.id === wantedId) && hop < 10; hop++) wantedId = into.get(wantedId);
+    const run = runs.find(record => record.id === wantedId) ?? runs.find(record => !isPastRun(record));
     function show(sampleRoute) {
       if (signal.aborted) return;
       const prepared = sampleRoute ?? prepareRoute(run?.route);

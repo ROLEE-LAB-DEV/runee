@@ -8,13 +8,16 @@
 import { RELEASE } from './release-flag.js';
 
 export function petsPhase2(store) {
+  if (RELEASE) return false;
   try { return store?.get?.('dev')?.petsPhase2 === true; } catch { return false; }
 }
 export function setPetsPhase2(store, on) {
+  if (RELEASE) return;
   store.set('dev', { ...(store.get('dev') || {}), petsPhase2: !!on });
 }
 /** 주소의 ?phase=2 / ?phase=1 을 읽어 저장한다. 검색 부분(index.html?phase=2)과 # 뒤 부분(#/home?phase=2) 모두 본다. 바꿨으면 true */
 export function applyUrlFlags(store, search = globalThis.location?.search ?? '', hash = globalThis.location?.hash ?? '') {
+  if (RELEASE) return false;
   const params = new URLSearchParams(String(search).replace(/^\?/, ''));
   const q = String(hash).split('?')[1];
   if (q) for (const [k, v] of new URLSearchParams(q)) if (!params.has(k)) params.set(k, v);
@@ -27,6 +30,7 @@ export function applyUrlFlags(store, search = globalThis.location?.search ?? '',
 }
 /** 설정의 개발용 칸을 보일지: 켜져 있거나 주소에 ?dev=1 */
 export function showDevPanel(store, search = globalThis.location?.search ?? '', hash = globalThis.location?.hash ?? '') {
+  if (RELEASE) return false;
   return petsPhase2(store) || /[?&]dev=1\b/.test(String(search) + String(hash));
 }
 
@@ -38,6 +42,7 @@ export function friendsCode(store, release = RELEASE) {
   try { return store?.get?.('dev')?.friendsCode === true; } catch { return false; }
 }
 export function setFriendsCode(store, on) {
+  if (RELEASE) return;
   store.set('dev', { ...(store.get('dev') || {}), friendsCode: !!on });
 }
 export function applyFriendsFlag(store, search = globalThis.location?.search ?? '', hash = globalThis.location?.hash ?? '', release = RELEASE) {
@@ -59,9 +64,11 @@ export function applyFriendsFlag(store, search = globalThis.location?.search ?? 
 export const GOAL_LADDER_ON = true;
 export function goalLadder(store) {
   if (GOAL_LADDER_ON) return true;
+  if (RELEASE) return false;
   try { return store?.get?.('dev')?.goalLadder === true; } catch { return false; }
 }
 export function applyLadderFlag(store, search = globalThis.location?.search ?? '', hash = globalThis.location?.hash ?? '') {
+  if (RELEASE) return false;
   const params = new URLSearchParams(String(search).replace(/^\?/, ''));
   const q = String(hash).split('?')[1];
   if (q) for (const [k, v] of new URLSearchParams(q)) if (!params.has(k)) params.set(k, v);

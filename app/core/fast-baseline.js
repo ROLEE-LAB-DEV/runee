@@ -33,7 +33,9 @@ export function fastSpeedLimit(store, startedAt, additional = []) {
     samples.push(...minuteProfile(session, basis.speed, basis.enough, basis.paceKnown).paceSamples);
   }
   const basis = paceBasis(samples, start);
-  return basis.enough ? Math.min(FAST_SPEED_MS, Math.max(FAST_MIN_SPEED_MS, basis.speed * FAST_BASELINE_FACTOR)) : FAST_SPEED_MS;
+  // 평소가 빨라 상한에 닿은 러너를 "평소를 모르는 사람"(정확히 FAST_SPEED_MS)과 가르려고 아주 조금 낮춘다:
+  // 띄엄띄엄 구간 상한(sparseLongLimit)이 이 둘을 같은 값으로 보면 빠른 러너의 기록이 통째로 빠졌다(2026-12-17 버그 사냥 2-10)
+  return basis.enough ? Math.min(FAST_SPEED_MS - 0.001, Math.max(FAST_MIN_SPEED_MS, basis.speed * FAST_BASELINE_FACTOR)) : FAST_SPEED_MS;
 }
 
 export function displayRunTiming(run, store) {

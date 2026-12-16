@@ -164,7 +164,8 @@ export function toast(text) {
 const sheetClosers = new WeakMap();
 
 function topDialog() {
-  const dialogs = [...document.querySelectorAll('#device dialog[open]')];
+  // 성장 결과 창(growth-moment)은 body에 붙으므로 #device 밖의 열린 창도 본다: 안 그러면 펫·선물 창이 결과 창 뒤에 깔린다(2026-12-17 버그 사냥 1-7)
+  const dialogs = [...document.querySelectorAll('dialog[open]')];
   const modals = dialogs.filter(dialog => dialog.matches(':modal'));
   return modals.find(dialog => dialog.contains(document.activeElement)) ?? modals.at(-1) ?? dialogs.at(-1);
 }
@@ -184,7 +185,7 @@ export function closeLayer(el) {
 }
 
 export function closeSheets() {
-  [...document.querySelectorAll('#device .rn-sheet[role="dialog"]')].reverse().forEach(closeLayer);
+  [...document.querySelectorAll('#device .rn-sheet[role="dialog"], dialog[open] .rn-sheet[role="dialog"]')].reverse().forEach(closeLayer);
 }
 
 /** 아래에서 올라오는 창(design .rn-sheet). 닫는 함수를 돌려준다. Esc로도 닫히고, 닫으면 눌렀던 단추로 돌아간다. */

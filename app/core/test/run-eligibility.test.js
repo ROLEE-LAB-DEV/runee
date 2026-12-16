@@ -183,7 +183,7 @@ test('이미 반영한 짧은 기록은 엔진 재구성과 반영 기록 집계
   assert.equal(growthCategory(applied), 'applied');
   assert.deepEqual(engineRuns([applied]), [applied]);
   assert.equal(totalKm([applied]), 0.35);
-  assert.deepEqual(weekStats([applied], '2026-11-30'), { days: 0, minutes: 2 });
+  assert.deepEqual(weekStats([applied], '2026-11-30'), { days: 0, minutes: 1 });   // 110초: 분은 내림(2026-12-17 버그 사냥 3-4)
   const body = rebuildFromRuns(engine, [applied], profile, now);
   assert.notDeepEqual(body, rebuildFromRuns(engine, [], profile, now));
   assert.deepEqual(rebuildFromRuns(engine, [applied, run(12, 72)], profile, now), body);

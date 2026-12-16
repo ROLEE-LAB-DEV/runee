@@ -70,6 +70,14 @@ export function officialCount(records, day, meId) {
   return Math.max(officialRows, savedCount);
 }
 
+/** 홈·출전·출발에서 같은 한국 날짜와 공식 판 수를 쓴다. */
+export function currentSlot(at, meId, history) {
+  const day = dayOf(at);
+  const count = officialCount(history, day, meId);
+  const remaining = Math.max(0, DAILY_LIMIT - count);
+  return { day, count, remaining, official: remaining > 0 };
+}
+
 export function seedOf(...parts) {
   // FNV-1a: the same Korean date, slot and player ID always give the same seed.
   let hash = 2166136261;
@@ -342,5 +350,5 @@ export function recordBattle({ store, engine, draft, result, rewards, history, a
   // 주간 대결 땀방울 횟수와 1월 시험 숫자는 지갑 입금 뒤에 남긴다(입금이 끊겨도 경기 목록으로 다시 셀 수 있다)
   if (rewards.official && rewards.sweat > 0) store.set('battleWeek', { week: weekOf(dayOf(at)), paid: rewards.weekPaid ?? 1 });
   if (rewards.official) noteOfficialBattle(store, weekOf(dayOf(at)));
-  return newTitle;
+  return { newTitle, raceId: record.id };
 }

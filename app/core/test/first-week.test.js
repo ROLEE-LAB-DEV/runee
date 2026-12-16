@@ -78,7 +78,7 @@ test('지난 날 기록의 거리 비유에는 "오늘"을 붙이지 않는다',
 });
 
 test('첫 달리기 전 성장 화면도 "0.0점 남았어요" 대신 첫 기록 안내, 첫날에 어색한 혼잣말 없음', () => {
-  assert.match(read('screens/growth.js'), /HOME_GROWTH\.firstLook : BODY_LOOK\.nextPoints\(toNext\)/);
+  assert.match(read('screens/growth.js'), /HOME_GROWTH\.firstLook\s+: toNext < 0\.05 && shown === 1 \? BODY_LOOK\.firstLater : BODY_LOOK\.nextPoints\(toNext\)/);
   assert.equal(HOME_GROWTH.firstLook, '첫 기록이 들어오면 다음 모습으로 바뀌어요');
   assert.ok(!LINES.some(line => /길이 잘 들었어요/.test(line.s)));
 });

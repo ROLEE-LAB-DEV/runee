@@ -8,7 +8,7 @@ import * as TEXT from '../copy/permission-text.js';
 // 기록 값: 'granted' 허용 / 'denied' 허용 안 함 / 'informed' 안내만 봄(브라우저에 따로 묻는 창이 없는 것) / 없음 = 아직 안 물음.
 // 거부해도 그 기능 말고는 모두 계속 쓸 수 있다. 쓰는 곳이 아직 없는 권한(알림·심박)은 묻지 않는다.
 export const PERMISSIONS = {
-  route: { title: TEXT.LOCATION.title, ask: TEXT.LOCATION.ask, notice: TEXT.LOCATION.notice, how: TEXT.LOCATION.how },
+  route: { title: TEXT.LOCATION.title, ask: TEXT.LOCATION.ask, notice: TEXT.LOCATION.notice, how: TEXT.LOCATION.how, howApp: TEXT.LOCATION.howApp },
   photo: { title: TEXT.PHOTO.title, ask: TEXT.PHOTO.ask, notice: TEXT.PHOTO.notice, how: TEXT.PHOTO.how },
 };
 
@@ -58,7 +58,7 @@ export async function browserState(key) {
 
 /**
  * 기능을 쓰기 직전에 부른다. true = 계속 진행해도 됨(허용했거나 이미 물었음), false = 이번엔 멈춤(나중에를 골랐거나 허용 안 함).
- * 이미 물은 적이 있으면 다시 묻지 않는다(거부했어도 기능 쪽이 오류 문구로 알려 준다).
+ * 헬스 커넥트는 이전에 물었어도 지금 읽을 수 없으면 가져오기를 누른 때 다시 묻는다.
  */
 export async function ensure(ctx, key, { signal } = {}) {
   if (signal?.aborted) return false;
@@ -71,8 +71,14 @@ export async function ensure(ctx, key, { signal } = {}) {
     const age = ageGate(ctx.store.get('profile'));
     if (age === 'under') { ctx.toast?.(AGE.underHealth); return false; }
     if (age === 'ask' && !before) { ctx.toast?.(AGE.askHealth); return false; }
-  }
-  if (before) return true;
+    if (before) {
+      // 아이폰은 읽기 허용 여부를 알려 주지 않는다.
+      if (native.healthReadsHidden()) return true;
+      const status = await health.health.status();
+      if (signal?.aborted) return false;
+      if (status.required) return true;
+    }
+  } else if (before) return true;
   if (!(await askNotice(ctx, key, signal)) || signal?.aborted) return false;
   if (key === 'health') {
     const got = await health.health.request(undefined, { heartRate: false, history: true });

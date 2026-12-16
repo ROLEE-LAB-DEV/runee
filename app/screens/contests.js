@@ -297,7 +297,7 @@ export function mount(container, ctx) {
     ];
 
     page.append(
-      posterImg(contest),
+      ...[posterImg(contest)].filter(Boolean),   // 포스터 없는 대회에 "null" 글자가 붙었다(4-12)
       h('div', { class: 'rn-stack' },
         h('div', {}, statusBadge(contest.status)),
         h('h1', { class: 'rn-h1' }, contest.name),

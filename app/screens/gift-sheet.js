@@ -111,30 +111,33 @@ function wearGift(ctx, item) {
 }
 
 /** 쌓인 선물 합친 한 장: 땀방울 합계, 장비 개수(품질별), 새 겉모습 이름(여섯까지) */
-export function giftTotals(entries) {
+export function giftTotals(entries, inventory) {
+  // 이번 묶음 밖에서 받은 장비가 교체되기도 한다. 옛 원장에는 교체한 id가 없어 실제 가방으로 확인한다.
+  const owned = inventory && new Set(inventory.map(item => item.id));
+  const replaced = new Set(entries.flatMap(entry => (entry.items ?? []).flatMap(item => item.replaced?.ids ?? [])));
   let sweat = 0;
   const gear = { select: 0, fine: 0, plain: 0 };
   const looks = [];
   let converted = 0;   // 겹쳐서 땀방울로 받은 장비·겉모습 개수
   for (const entry of entries) for (const item of entry.items ?? []) {
-    if (item.converted && (item.type === 'gear' || item.type === 'look')) converted += 1;
-    if (item.type === 'gear' && item.converted) sweat += item.added ?? 0;
-    else if (item.type === 'gear') { gear[item.quality] = (gear[item.quality] ?? 0) + 1; sweat += item.added ?? 0; }
-    else if (item.type === 'look' && item.converted) sweat += item.added ?? 0;
-    else if (item.type === 'look') looks.push(item.name);
-    else sweat += item.added ?? 0;
+    sweat += item.added ?? 0;
+    if (item.type !== 'gear' && item.type !== 'look') continue;
+    if (item.converted) { converted++; continue; }
+    if (item.type === 'look') { looks.push(item.name); continue; }
+    converted += item.replaced?.count ?? 0;
+    if (replaced.has(item.itemId) || (owned && item.itemId && !owned.has(item.itemId))) continue;
+    gear[item.quality] = (gear[item.quality] ?? 0) + 1;
   }
   return { sweat, gear, gearCount: Object.values(gear).reduce((a, b) => a + b, 0), looks, converted };
 }
-function summaryOf(entries) {
-  const t = giftTotals(entries);
+function summaryOf(entries, inventory) {
+  const t = giftTotals(entries, inventory);
   const parts = ['select', 'fine', 'plain'].filter(q => t.gear[q]).map(q => `${QUALITY[q]} ${t.gear[q]}개`).join(', ');
   return h('div', { class: 'gift-open', 'data-gift-summary': 'true' },
     t.sweat ? h('p', { class: 'gift-item__name rn-num' }, GIFT_SUMMARY.sweat(t.sweat)) : null,
     t.gearCount ? h('p', { class: 'rn-body rn-num' }, GIFT_SUMMARY.gear(t.gearCount, parts)) : null,
     t.looks.length ? h('p', { class: 'rn-body' }, GIFT_SUMMARY.looks(t.looks.slice(0, 6), Math.max(0, t.looks.length - 6))) : null,
-    t.converted && GIFT_SUMMARY.converted ? h('p', { class: 'rn-body', 'data-gift-converted': String(t.converted) }, GIFT_SUMMARY.converted(t.converted)) : null,
-    t.gearCount > 1 ? h('p', { class: 'rn-sub' }, GIFT_SUMMARY.sameGear) : null);
+    t.converted && GIFT_SUMMARY.converted ? h('p', { class: 'rn-body', 'data-gift-converted': String(t.converted) }, GIFT_SUMMARY.converted(t.converted)) : null);
 }
 
 /** 모두 열기(2026-12-12): 리본 없이 한 번에 열어 받은 것을 목록으로 보인다. 푼 것은 모두 "본 것"으로 남긴다. 확률 보기는 선물마다 그대로 */
@@ -161,7 +164,7 @@ function openAll(ctx, entries) {
   if (many) {
     const each = h('details', { class: 'gift-sheet__each' }, h('summary', { class: 'rn-item__title' }, GIFT_SUMMARY.each(entries.length)));
     each.addEventListener('toggle', () => { if (each.open && !each.dataset.drawn) { each.dataset.drawn = '1'; each.append(...rows()); } });
-    list = [summaryOf(entries), each];
+    list = [summaryOf(entries, ctx.store.get('inventory')), each];
   }
   const body = h('div', { class: 'gift-sheet rn-stack', 'data-open-all': 'true' },
     h('p', { class: 'gift-sheet__count rn-sub' }, TEXT.allTitle(entries.length)),
@@ -216,7 +219,10 @@ export function openGifts(ctx, list, options = {}) {
       ...entry.items.map(item => itemView(ctx, item)),
       h('p', { class: 'rn-sub' }, TEXT.saved));
     // 받은 것을 바로 입거나 가방에서 보기(2026-11-24). 입는 길은 장비·겉모습 모두 꾸미기 가방과 같다.
-    const gotItems = entry.items.filter(item => (item.type === 'gear' || item.type === 'look') && !item.converted);
+    // 나중 선물의 더 좋은 장비로 이미 바뀐(가방에 없는) 것은 입기 단추를 두지 않는다(2026-12-17 버그 사냥 3-9)
+    const owned = new Set((ctx.ownedItems?.() ?? []).map(entry => entry.id));
+    const gotItems = entry.items.filter(item => (item.type === 'gear' || item.type === 'look') && !item.converted
+      && (!ctx.ownedItems || owned.has(item.itemId ?? item.id)));
     const wearBtn = gotItems.length ? button(LOOK.wearNow, () => { wearGift(ctx, gotItems[0]); wearBtn.disabled = true; wearBtn.textContent = LOOK.wearing; }, 'soft') : null;
     const bagBtn = button(LOOK.seeInBag, () => ctx.navigate?.('wardrobe', { section: 'bag' }), 'soft');
     const nextBtn = i < entries.length - 1 ? button(TEXT.next, () => { i += 1; draw(false); }, 'primary block') : null;
