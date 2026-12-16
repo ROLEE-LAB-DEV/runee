@@ -8,10 +8,9 @@ import { badge, card, closeButton, distance, el, formatGap, formatTime, hint, ic
 export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabel, onClose, actions, at, comparison, newMedals) {
   const { places, decisive, course } = result;
   const me = places.find(({ id }) => id === draft.me.id);
-  // 출발할 때 경기 전 예상과 같은 판단으로 정해 둔 "다음 작전"(game/index.js). 없으면 예전처럼 여기서 정한다
+  // 출발할 때 정해 둔 "다음 작전"(game/index.js). 없으면 여기서 정한다
   const tip = 'tip' in draft ? draft.tip
     : ctx.engine.nextTip?.({ result, meId: me.id, stats: draft.me.stats, course, strategy: me.strategy });
-  const forecast = draft.forecastUsed;
   const looks = runnerLooks(ctx.character, draft);
   const cleanups = [];
   const nameOf = ({ id, name }) => id === me.id ? name : runnerName(name);
@@ -91,9 +90,7 @@ export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabe
       el('strong', { className: 'rn-num rg-result-rank' }, String(me.rank), el('small', {}, copy.ofPlayers(places.length))),
       el('p', { className: 'rn-row rg-result-time' }, icon('flag'),
         el('strong', { className: 'rn-num' }, formatTime(me.timeSec, true)), el('span', { className: 'rn-cap' }, gap)),
-      forecast ? hint(copy.forecastResult(me.rank, forecast)) : null,
-      !forecast && draft.standing ? el('p', { className: 'rn-cap' }, copy.leagueCompare) : null,
-      !forecast ? hint(copy.aheadCount(draft.standing)) : null,
+      // 경기 전 예상과 견주는 줄은 두지 않는다(2026-12-16 원칙 17). 저장된 옛 기록의 예상 값도 읽지 않는다
       rival ? hint(copy.rivalResult({ name: runnerName(rival.name), gapSec: me.timeSec - rival.timeSec })) : null,
       comparison ? hint(comparison) : null),
     stage,

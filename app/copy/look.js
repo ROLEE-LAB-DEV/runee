@@ -21,7 +21,7 @@ export const look = {
     applyLast: '내 마지막 기록에 적용', applied: '적용했어요', noLastRun: '아직 적용할 기록이 없어요',
   },
   bag: {
-    tab: '내 가방', hint: '받은 것이 최근 받은 순으로 모여요. 눌러서 바로 입어 봐요.',
+    tab: '내 가방', hint: '눌러서 바로 입어 봐요.',
     emptyTitle: '아직 받은 것이 없어요', emptyBody: '달리면 완주 선물과 기념이 여기에 들어와요.',
     noEffect: '능력치 없음', fresh: 'NEW', worn: '입는 중',
     groupWorn: '끼는 중', groupBest: '가장 좋은 것', groupHint: n => `같은 장비 ${n}개 · 눌러서 하나씩 고르기`,
@@ -42,7 +42,7 @@ export const look = {
   toShop: '상점에서 보기',
   shopSweatHint: '성장에 반영한 기록, 대결 보상, 주간 목표 달성, 완주 선물로 땀방울을 모아요.',
   shopSweatMissing: n => `땀방울 ${n.toLocaleString('ko-KR')}개 더 필요`,
-  shopGoalHint: '위 메뉴의 목표에서 주간 목표와 받을 장비를 볼 수 있어요.',
+  shopGoalHint: '받을 장비는 목표에서 볼 수 있어요.',
   bibTitle: '가슴 번호표',
   patchOn: '달고 있어요',
   patchNone: '능력치 없음',

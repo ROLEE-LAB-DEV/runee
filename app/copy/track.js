@@ -30,7 +30,7 @@ export const track = {
   tracking: '위치를 기록하고 있어요.',
   autoPaused: '잠깐 멈췄어요 · 다시 달리면 이어져요',
   autoPauseSetting: '멈추면 시간도 멈추기',
-  autoPauseHint: '신호등이나 물 마시며 서 있던 시간은 달린 시간에서 빼요. 워치·헬스 커넥트에서 가져온 기록의 멈춘 시간은 다시 계산하지 않아요.',
+  autoPauseHint: '서 있던 시간은 달린 시간에서 빼요. 워치에서 가져온 기록은 그대로 둬요.',
   stoppedTime: (elapsed, stopped) => `전체 ${elapsed} · 멈춘 시간 ${josa(stopped, '은/는')} 뺐어요`,
   recalculatedTime: '이 기록의 성장은 전체 시간으로 계산돼요.',
   movingTime: time => `시간 ${time}`,

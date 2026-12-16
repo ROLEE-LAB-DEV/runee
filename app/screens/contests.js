@@ -9,7 +9,8 @@ import { TESTER_EDITION } from '../core/tester-edition.js';
 const PUBLIC = !TESTER_EDITION;
 const TABS = [['battle', '캐릭터 대결'], ['record', '기록 대회']];
 const BATTLE_NOTE = '캐릭터 대결 보상은 게임 안에서만 써요.';
-const BATTLE_INFO = ['보상은 땀방울·칭호·메달·스킨처럼 게임 안에서만 써요.', '대결은 능력치와 장비로 겨뤄요.'];
+// 대결이 무엇으로 겨루는지는 오늘의 대결 카드에 한 번만 둔다(2026-12-16 원칙 17). 땀방울 조건은 여기 ⓘ에만
+const BATTLE_INFO = ['보상은 땀방울·칭호·메달·스킨처럼 게임 안에서만 써요.', '대결 땀방울은 최근 7일 안에 달린 날이 있을 때 받아요.'];
 const RECORD_NOTE = '기록 대회에는 실제로 달린 기록만 써요.';
 
 // 밤샘 그림(2026-11-24): 대회마다 포스터(ui/poster-<id>.jpg)와 메달(badges/medal-<id>.webp)이 있다. 없는 대회는 그림 없이 그대로.

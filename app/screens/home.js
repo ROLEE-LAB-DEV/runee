@@ -214,7 +214,7 @@ export function mount(container, ctx) {
     const lines = [
       copy.title(sum),   // "N개 확인 · 성장 대상 M개 · 제외 K개"
       sum.from ? copy.period(dateText(sum.from), dateText(sum.to), sum.days) : null,
-      sum.form ? copy.formLine(sum.form) : null,
+      // 기본기·폼 합계 줄은 뺐다(2026-12-16 원칙 17): 아래 능력치 표와 "가장 많이 오른 것"이 같은 숫자를 이미 보여 준다
       sum.manual ? copy.manual(sum.manual) : null,
       sum.merged ? copy.merged(sum.merged) : null,
     ];
@@ -273,14 +273,15 @@ export function mount(container, ctx) {
 
   function batteryCard(battery, appliedToday, weekCapHit = false) {
     const { percent, step, dayCapHit } = battery;
-    const hint = appliedToday && Math.round(percent) === 100 ? HOME_GROWTH.roomAfterRun : HOME_GROWTH.roomHint;
+    // 평소의 "반영하면 여유가 줄어요"는 ⓘ로 옮기고, 오늘 달린 뒤에만 방금 일어난 일을 한 줄로 말한다(2026-12-16 원칙 17)
+    const hint = appliedToday && Math.round(percent) === 100 ? HOME_GROWTH.roomAfterRun : null;
     return h('section', { class: 'rn-card rn-stack home-battery' },
       h('div', { class: 'rn-between' },
         ui.titleWithInfo(h('strong', {}, HOME_GROWTH.room(percent)), HOME_GROWTH.roomTitle, HOME_GROWTH.roomInfo),
         batteryCells(step)),
       dayCapHit ? h('p', { class: 'rn-sub' }, CAP_COPY)
         : weekCapHit ? h('p', { class: 'rn-sub', 'data-week-cap': 'true' }, LIMITS.week)   // 하루 여유가 100%여도 이번 주는 한도(2026-12-12 2~4주차)
-          : h('p', { class: 'rn-sub' }, hint));
+          : hint ? h('p', { class: 'rn-sub' }, hint) : null);
   }
 
   function goalRow(runs, showLink) {
@@ -541,7 +542,6 @@ export function mount(container, ctx) {
         recommended.destination !== 'growth' ? button(HOME_GROWTH.viewGrowth, () => navigate('growth'), 'block') : null),
       beforeFirst ? null : h('section', { class: 'rn-card rn-stack' },
         h('div', { class: 'rn-row' }, icon('swords'), ui.titleWithInfo(h('h2', { class: 'rn-h2' }, '오늘의 대결'), '비슷한 실력끼리 붙어요', ui.INFO.match)),
-        h('p', { class: 'rn-sub' }, '능력치와 장비로 겨뤄요'),
         todayBattles.length ? h('p', { class: 'rn-body' }, `오늘의 결과 · ${todayBattles[0].place}위`) : null,
         recommended.destination === 'battle' ? null
           : !battleAvailable ? button('연습 대결 보기', openBattle, 'block')

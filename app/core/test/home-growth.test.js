@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { mount } from '../../screens/home.js';
-import { BADGE_BOARD } from '../../copy/ko.js';
+import { BADGE_BOARD, HOME_GROWTH } from '../../copy/ko.js';
 import * as labels from '../labels.js';
 import { evaluate } from '../badges.js';
 import { statBar } from '../ui.js';
@@ -34,7 +34,9 @@ function home(runs, { certs = [], aim, percent = 100, dayCapHit = false, toNext 
     pendingRuns: () => [], growthBattery: () => ({ percent, step: 4, dayCapHit }),
   });
   const recommendation = container.page.kids.find(node => node.attrs?.['aria-label'] === '추천').kids[1];
-  const battery = container.page.kids.find(node => node.attrs?.class?.includes('home-battery'))?.kids.at(-1).kids[0];   // 첫 기록 전에는 없다(2026-12-11)
+  const batteryCard = container.page.kids.find(node => node.attrs?.class?.includes('home-battery'));   // 첫 기록 전에는 없다(2026-12-11)
+  // 성장 여유 칸의 안내 줄. 평소에는 없고(2026-12-16 원칙 17, ⓘ로 옮김) 오늘 달린 뒤·한도일 때만 한 줄
+  const battery = batteryCard ? (batteryCard.kids.find(node => node?.tag === 'p')?.kids[0] ?? null) : undefined;
   const battleCard = container.page.kids.find(node => node.kids?.[0]?.kids?.[0]?.kids?.includes('오늘의 대결'));
   const texts = [];
   const walk = node => { if (typeof node === 'string') texts.push(node); else node?.kids?.forEach(walk); };
@@ -76,9 +78,10 @@ test('홈 성장 여유 안내는 오늘 기록의 반영 여부와 남은 여�
   t.mock.timers.enable({ apis: ['Date'], now });
   assert.equal(home([today]).battery, '오늘 달린 만큼 성장했어요. 여유는 아직 넉넉해요.');
   for (const run of [yesterday, pending, sample]) {
-    assert.equal(home([run]).battery, '오늘 달린 기록을 반영하면 여유가 줄어요.');
+    assert.equal(home([run]).battery, null);   // 평소 설명은 화면에 늘 두지 않는다
   }
-  assert.equal(home([today], { percent: 72 }).battery, '오늘 달린 기록을 반영하면 여유가 줄어요.');
+  assert.equal(home([today], { percent: 72 }).battery, null);
+  assert.equal(HOME_GROWTH.roomInfo[0], HOME_GROWTH.roomHint);   // 설명은 ⓘ 첫 줄로 옮겼다
   assert.match(home([today], { percent: 0, dayCapHit: true }).battery, /^오늘 성장은 여기까지예요/);
 });
 

@@ -358,8 +358,7 @@ export function mount(container, ctx) {
 
   page.append(
     h('div', { class: 'rn-stack' },
-      h('div', { class: 'rn-between' }, h('h1', { class: 'rn-h2' }, '상점'), balance),
-      h('p', { class: 'rn-sub' }, LOOK.shopSweatHint)),
+      h('div', { class: 'rn-between' }, h('h1', { class: 'rn-h2' }, '상점'), balance)),   // 땀방울 모으는 길은 ⓘ(INFO.shop)로 옮겼다(2026-12-16 원칙 17)
     h('div', { class: 'rn-card rn-card--tinted rn-card--tight rn-row' },
       h('p', { style: { flex: '1', minWidth: '0' } }, '능력치는 달리기로만 올라요. 상점에서는 꾸미기 아이템만 팔아요.'),
       info('상점 안내', INFO.shop)),

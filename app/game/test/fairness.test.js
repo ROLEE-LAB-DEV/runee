@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as engine from '../../../engine/index.js';
-import { battleField, forecastFor, recentTips, recordBattle, settlingFor } from '../lib/data.js';
+import { readFileSync } from 'node:fs';
+import { battleField, recentTips, recordBattle, settlingFor } from '../lib/data.js';
+import * as data from '../lib/data.js';
 import { competition } from '../../copy/competition.js';
 
 // 2026-12-12 대결 공정감(briefs/개발-대결공정감-평소기준.md): 승급 직후 상대, 경기 전 예상, 다음 작전 기록.
@@ -46,40 +48,44 @@ test('공식 대결 준비: 승급 직후면 섞은 상대, 리그 대결 운의
   assert.equal(practice.settling, false);
 });
 
-test('경기 전 예상과 다음 작전이 기록에 남고, 지난 기록 화면은 "보통 a~b위"로 읽는다', () => {
+test('다음 작전은 기록에 남고, 경기 전 예상 순위는 적지 않는다(2026-12-16 원칙 17)', () => {
   const cell = 6;
   const me = { id: 'me', name: '나', stats: flat(engine.cellLow(cell) + 1), gear: [], strategy: 'even', isMe: true };
   const store = memoryStore();
   const field = battleField(engine, { me, cell, course, seed: 21, official: true, store });
   const draft = { me, cell, seed: 21, ...field };
-  const plan = forecastFor(engine, draft, course, 'even');
-  assert.ok(plan.low >= 1 && plan.high <= 8 && plan.low <= plan.high);
   const result = engine.battle({ entrants: draft.entrants, course, seed: 21, luck: draft.luck });
   const rewards = engine.battleReward({ result, meId: 'me', todayCount: 0, history: [] });
-  draft.forecastUsed = plan;
   draft.tip = { key: 'late', text: '…' };
   recordBattle({ store, engine, draft, result, rewards, history: [], at: '2027-02-11T10:00:00.000Z', contestId: 'daily', strategy: 'even', todayCount: 0 });
   const [saved] = store.get('battles');
-  assert.deepEqual(saved.standing.forecast, { low: plan.low, high: plan.high, strategy: 'even' });
+  assert.equal('forecast' in saved.standing, false);
+  assert.deepEqual(saved.standing, { cell, ahead: draft.standing.ahead, of: draft.standing.of });
   assert.equal(saved.tipKey, 'late');
   assert.deepEqual(recentTips(store.get('battles'), 'me'), ['late']);
-  assert.equal(competition.aheadCount(saved.standing), '경기 전에는 보통 ' + competition.rankRange(plan) + '쯤으로 봤어요.');
-  assert.equal(competition.aheadCount({ ahead: 3, of: 10 }), '내 리그 10명 기준 · 3명보다 빠른 예상 기록');   // 옛 기록
 });
 
-test('예상 문구: 범위·결과 비교·승급 직후 안내', () => {
-  assert.equal(competition.rankRange({ low: 3, high: 5 }), '3~5위');
-  assert.equal(competition.rankRange({ low: 8, high: 8 }), '8위');
-  assert.equal(competition.forecast({ low: 3, high: 5, runs: 32, rivals: 7 }), '이번 상대 7명과 미리 32번 달려 보니 보통 3~5위쯤 했어요.');
-  assert.equal(competition.planRange({ low: 3, high: 5 }), '이 작전이면 보통 3~5위쯤 해요.');
-  assert.equal(competition.forecastResult(2, { low: 3, high: 5 }), '미리 달려 볼 때는 보통 3~5위쯤이었는데, 그보다 잘 달렸어요!');
-  assert.equal(competition.forecastResult(4, { low: 3, high: 5 }), '미리 달려 본 대로 3~5위 안에 들었어요.');
-  assert.equal(competition.forecastResult(7, { low: 3, high: 5 }), '미리 달려 볼 때는 보통 3~5위쯤이었는데, 이번엔 7위로 들어왔어요.');
-  const spoken = [competition.forecastPending, competition.settling, competition.settlingLineup, competition.planRange({ low: 1, high: 2 }),
-    competition.forecast({ low: 1, high: 2, runs: 32, rivals: 7 }), competition.forecastResult(1, { low: 2, high: 3 }), competition.aheadCount({ forecast: { low: 2, high: 3 } })];
-  for (const text of spoken) {
+test('경기 전 예상 순위·추천 작전은 출전·작전·결과 화면 어디에도 없다(2026-12-16 원칙 17)', () => {
+  for (const key of ['forecast', 'forecastPending', 'planRange', 'forecastResult', 'rankRange', 'aheadCount', 'standing', 'leagueCompare']) {
+    assert.equal(key in competition, false, key);
+  }
+  assert.equal('forecastFor' in data, false);
+  const game = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
+  const result = readFileSync(new URL('../lib/result.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(game, /forecastPlan\(|planAdvice|badge\('추천'\)|forecastUsed/);   // 미리 달려 보는 계산도 부르지 않는다
+  assert.doesNotMatch(result, /forecast/);   // 옛 기록에 forecast가 있어도 읽지 않는다
+  for (const text of [competition.settling]) {
     assert.doesNotMatch(text, /측정|부상|위험|근력|상점|결제/);
-    assert.doesNotMatch(text, /[·→():]|칸/);   // 사람이 하는 말로(2026-12-12 본기지): 가운뎃점·화살표·괄호·쌍점·설계 낱말 없이
+    assert.doesNotMatch(text, /[·→():]|칸/);   // 사람이 하는 말로(2026-12-12 본기지)
     assert.match(text, /요[.!]$/);
   }
+});
+
+test('"능력치와 장비로 겨뤄요"와 땀방울 규칙은 대회 탭 카드에만 한 번 둔다(2026-12-16 원칙 17)', () => {
+  const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const contests = read('../../screens/contests.js');
+  assert.equal(contests.split('능력치와 장비로 겨뤄요').length - 1, 1);
+  assert.doesNotMatch(read('../../screens/home.js'), /능력치와 장비로 겨뤄요/);
+  assert.doesNotMatch(read('../index.js'), /장착한 장비'\)|weekSweatFresh/);
+  assert.equal('weekSweatFresh' in competition, false);
 });

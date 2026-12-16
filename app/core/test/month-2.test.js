@@ -13,11 +13,9 @@ const KEYS = ['cardio', 'tempo', 'endurance', 'speed', 'strength'];
 const engine = { statParts: body => Object.fromEntries(KEYS.map(key => [key, { toRegain: (body?.toRegain ?? 0) / 5 }])) };
 const run = (id, day) => ({ id, startedAt: `${day}T11:00:00.000Z`, endedAt: `${day}T11:30:00.000Z`, durationSec: 1800, distanceM: 5000, source: 'health', applied: true });
 
-test('대결: 앞선 사람이 0명이면 "0명보다 빨라요" 대신 "아직 뒤쪽"', () => {
-  assert.equal(competition.aheadCount({ ahead: 0, of: 10 }), '내 리그 10명 기준 · 예상 기록은 아직 뒤쪽');
-  assert.doesNotMatch(competition.standing({ ahead: 0, of: 10 }), /0명보다/);
-  assert.match(competition.standing({ ahead: 0, of: 10 }), /아직 뒤쪽/);
-  assert.equal(competition.aheadCount({ ahead: 3, of: 10 }), '내 리그 10명 기준 · 3명보다 빠른 예상 기록');
+test('대결: "리그 N명 중 몇 명보다 빨라요" 같은 경기 전 순위 문구는 없다(2026-12-16 원칙 17, 0명 문구 문제도 함께 사라짐)', () => {
+  assert.equal(competition.aheadCount, undefined);
+  assert.equal(competition.standing, undefined);
 });
 
 test('쉰 날수: 이번 기록을 빼고 마지막 달리기 뒤 날수를 센다', () => {

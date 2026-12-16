@@ -88,7 +88,7 @@ test('대결: 라이벌과의 차이는 누가 앞섰는지 문장으로 말한�
   assert.equal(competition.rivalResult({ name: '은빛별', gapSec: 0 }), '라이벌 은빛별, 같은 기록이에요');
   assert.equal(competition.rival('은빛별', 1.4), '라이벌 은빛별보다 예상 기록이 1.4초 느려요');
   assert.equal(competition.rival('은빛별', -3), '라이벌 은빛별보다 예상 기록이 3초 빨라요');
-  assert.equal(competition.leagueCompare, '경기 전 예상');
+  assert.equal(competition.leagueCompare, undefined);   // 경기 전 예상과 견주는 줄은 지웠다(2026-12-16)
 });
 
 test('홈의 완주 선물 카드는 선물함(운영자 선물)과 다른 이름으로 부른다', () => {

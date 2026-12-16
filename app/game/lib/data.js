@@ -150,11 +150,6 @@ export function settlingFor(records, meId, cell, limit = 3) {
   return official.slice(lastLower + 1).filter(record => record.standing.cell === cell).length < limit;
 }
 
-/** 경기 전 예상: 작전 하나(engine.forecastPlan). 출전 화면은 세 작전을 나눠 센다 */
-export function forecastFor(engine, draft, course, strategy) {
-  return engine.forecastPlan({ entrants: draft.entrants, course, seed: draft.seed, luck: draft.luck }, strategy);
-}
-
 /** 지난 결과들의 "다음 작전" 종류(오래된 것부터). 같은 말이 세 번 이어지지 않게 nextTip에 넘긴다 */
 export function recentTips(records, meId, limit = 2) {
   return (Array.isArray(records) ? records : []).filter(record => record && (!record.meId || record.meId === meId) && 'tipKey' in record)
@@ -318,8 +313,8 @@ export function recordBattle({ store, engine, draft, result, rewards, history, a
   const record = {
     id: 'battle-' + at + '-' + draft.seed + '-' + history.length,
     at, contestId, course, seed: draft.seed, official: rewards.official, strategy, meId,
-    standing: draft.standing ? { cell: draft.cell, ahead: draft.standing.ahead, of: draft.standing.of,
-      ...(draft.forecastUsed ? { forecast: { low: draft.forecastUsed.low, high: draft.forecastUsed.high, strategy } } : {}) } : null,
+    // 경기 전 예상 순위(forecast)는 2026-12-16부터 적지 않는다. 옛 기록에 남은 값은 화면이 읽지 않는다
+    standing: draft.standing ? { cell: draft.cell, ahead: draft.standing.ahead, of: draft.standing.of } : null,
     ...(draft.settling ? { settling: true } : {}),
     ...(draft.luck !== undefined ? { luck: draft.luck } : {}),
     ...(draft.tip !== undefined ? { tipKey: draft.tip?.key ?? null } : {}),

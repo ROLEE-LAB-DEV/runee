@@ -77,9 +77,9 @@ test('아래 탭: 가운데 달리기 단추가 탭 줄 안에 들어오고(위�
   assert.ok(Number(read('design/tokens.css').match(/--tabbar-h: (\d+)px/)[1]) >= 64);
 });
 
-test('대결 결과: "이번 경기 N위 / M명"과 "리그 기준 비교"를 나누고, 입상 없는 순위에는 메달을 그리지 않는다. 배지는 "배지 효과"', () => {
+test('대결 결과: "이번 경기 N위 / M명"만 두고 경기 전 예상과 견주지 않으며(2026-12-16), 입상 없는 순위에는 메달을 그리지 않는다. 배지는 "배지 효과"', () => {
   const result = read('game/lib/result.js');
-  assert.ok(result.includes('copy.thisMatch') && result.includes('copy.ofPlayers(') && result.includes('copy.leagueCompare'));
+  assert.ok(result.includes('copy.thisMatch') && result.includes('copy.ofPlayers(') && !result.includes('copy.leagueCompare'));
   assert.ok(result.includes('me.rank <= 3 && wornMedal'));
   assert.equal(look.badgeEffect.startsWith('배지 효과'), true);
   assert.ok(read('screens/wardrobe.js').includes('item.badge ? LOOK.badgeEffect'));

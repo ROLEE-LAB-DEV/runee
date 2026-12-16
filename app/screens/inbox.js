@@ -167,7 +167,6 @@ export function mount(container, ctx) {
     page.replaceChildren(...[
       h('div', {}, back),
       header(T.title, T.sub),
-      h('p', { class: 'rn-cap' }, T.lead),
       h('section', { class: 'rn-stack', 'aria-label': T.pendingHead },
         h('h2', { class: 'rn-h2' }, T.pendingHead),
         pending.length || showFace ? h('ul', { class: 'rn-inbox__list' }, showFace ? faceRow() : null, pending.map(pendingRow))

@@ -223,7 +223,7 @@ export function mount(container, ctx) {
     return h('section', { class: 'rn-card rn-stack', 'aria-label': '내 리그' },
       h('div', { class: 'rn-between' }, titleWithInfo(heading('내 리그'), '내 리그와 오늘의 상대', INFO.league), h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '8px' } }, ui.leagueEmblem(mine, 36), badge(labels.leagueLabel(mine), 'accent'))),
       h('p', { class: 'rn-sub rn-num' }, mine.summit ? '가장 높은 리그에 올랐어요' : mine.toNextSeconds > 0 ? `강변 5km 캐릭터 기록을 약 ${Math.max(1, Math.round(mine.toNextSeconds))}초 줄이면 승급해요` : '다음 승급이 가까워요'),
-      h('p', { class: 'rn-sub' }, `오늘은 ${labels.leagueLabel(today)} 러너들과 달려요`),   // 2026-12-13: 옛 "오늘의 상대 · … 러너들"
+      sameCell ? null : h('p', { class: 'rn-sub' }, `오늘은 ${labels.leagueLabel(today)} 러너들과 달려요`),   // 내 리그와 같으면 되풀이라 뺀다(2026-12-16 원칙 17, 홈과 같게)
       restNote ? h('p', { class: 'rn-sub', 'data-rest': 'true' }, restNote) : null);
   }
 
@@ -501,7 +501,6 @@ export function mount(container, ctx) {
         h('ul', { class: 'rn-list' }, recent.map(e => h('li', { class: 'rn-item' },
           h('span', { class: 'rn-item__body' }, h('span', { class: 'rn-item__title' }, ctx.catalog.contestById(e.contestId)?.name ?? e.contestId),
             h('span', { class: 'rn-item__sub' }, `${labels.dateKo(e.endedAt)}${e.rewardEligible ? '' : ' · 연습'}`),
-            e.result?.standing ? h('span', { class: 'rn-item__sub' }, copy.aheadCount(e.result.standing)) : null,
             e.result?.rival?.name ? h('span', { class: 'rn-item__sub' }, copy.rivalResult(e.result.rival)) : null,
             e.result?.timeSec != null ? h('span', { class: 'rn-item__sub rn-num' }, formatTime(e.result.timeSec, true)) : null),
           h('span', { class: 'rn-item__end rn-num' }, ctx.contestLog.rankText(e)))))) : null,

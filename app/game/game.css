@@ -143,6 +143,7 @@
   list-style: none;
   scroll-snap-type: inline proximity;
 }
+.rg-opponent-panel .rg-opponent-cards { margin-block-end: var(--sp-2); }
 .rg-opponent-card {
   display: grid;
   gap: var(--sp-2);
@@ -180,13 +181,6 @@
 }
 .rg-entry-cover .rn-badge { background: var(--ink-900); color: #fff; }
 .rg-entry-cover h2 { font-size: var(--fs-24); }
-.rg-entry .rg-rule {
-  padding: var(--sp-2);
-  font-size: var(--fs-12);
-  line-height: var(--lh-snug);
-  color: var(--c-text-2);
-}
-.rg-rule strong { color: var(--c-primary-ink); }
 .rg-courses { position: relative; min-width: 0; margin-inline: -2px; padding: 2px; scroll-snap-type: inline proximity; }
 .rg-courses .rg-course-option {
   flex: 0 0 152px;

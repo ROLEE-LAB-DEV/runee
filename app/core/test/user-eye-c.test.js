@@ -10,6 +10,7 @@ import * as catalog from '../catalog.js';
 import * as labels from '../labels.js';
 import * as goalsLib from '../goals.js';
 import { make as makeWallet } from '../wallet.js';
+import { INFO } from '../../copy/ko.js';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -89,8 +90,10 @@ test('상점은 땀방울을 받는 곳을 안내하고, 꾸미기와 러닝복 
   });
   t.after(() => screen.unmount());
 
-  const explanation = contents(container).find(text => text.includes('땀방울을 모아요'));
-  for (const source of ['성장에 반영', '대결 보상', '주간 목표 달성', '완주 선물']) assert.ok(explanation.includes(source));
+  // 땀방울 모으는 길은 화면에 늘 두지 않고 상점 ⓘ에 둔다(2026-12-16 원칙 17)
+  assert.ok(!contents(container).some(text => text.includes('땀방울을 모아요')));
+  const explanation = INFO.shop.find(text => text.includes('땀방울은'));
+  for (const source of ['달린 기록', '대결', '주간 목표', '완주 선물']) assert.ok(explanation.includes(source));
   const buyFor = name => [...descendants(container)].find(el => el.tag === 'button' && el.attrs['aria-label'] === name + ' ' + el.kids[0]);
   const outfit = catalog.SHOP.sweat.find(product => product.id === 'outfit-dawn');
   const decor = catalog.SHOP.sweat.find(product => product.id.startsWith('frame-') && !product.hidden && !product.later);
@@ -159,10 +162,9 @@ test('주간 목표 화면은 실제 주 수와 그 평균에 맞춘 추천을 �
   }
 });
 
-test('대결 예상 기록은 경기 인원과 구분해 리그 인원이라고 표시한다', () => {
+test('대결 결과는 그 경기 인원으로 순위를 말하고, 리그 인원 기준 예상 문구는 두지 않는다(2026-12-16)', () => {
   assert.equal(competition.ofPlayers(8), '위 / 8명');
-  assert.equal(competition.aheadCount({ ahead: 6, of: 10 }), '내 리그 10명 기준 · 6명보다 빠른 예상 기록');
-  assert.match(competition.standing({ ahead: 6, of: 10 }), /같은 리그 10명/);
+  assert.equal(competition.aheadCount, undefined);
 });
 
 test('내 모습과 화면 스타일의 짧은 글은 한 줄이고, 자동 모습 체크는 글과 공간을 나눈다', () => {
