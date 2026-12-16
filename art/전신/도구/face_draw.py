@@ -273,7 +273,9 @@ def compose(d, kits=('base', 'jacket', 'race')):
                 body_im = ref[0] if not sfx else np.asarray(Image.open(APP + bn + '.webp').convert('RGBA'))
                 bm = ref[1] if not sfx else np.asarray(Image.open(APP + bn + '-mask.webp').convert('RGB'))
                 cl = np.asarray(Image.open(APP + bn + '-cloth.webp').convert('RGB'))[..., 0].astype(np.float32) / 255 if os.path.exists(APP + bn + '-cloth.webp') else None
-                comp, hmask, info = FC.place(heads[head_for(body, L, pose)], body_im, bm, mode, ref=ref, scale='body', cloth=cl, ref_cloth=rc, scale_mul=mul[(L, pose)])
+                same = ref[0].shape[:2] == body_im.shape[:2]      # (12-16 지인 시험) 옷 그림 틀 크기가 기본 그림과 다른 인물이 있다(slim-buzz 일부): 그때는 기본 그림 기준 없이 그 옷 그림만으로 얼굴 자리를 읽는다
+                if not same: stats.setdefault('_ref_skipped', []).append(bn)
+                comp, hmask, info = FC.place(heads[head_for(body, L, pose)], body_im, bm, mode, ref=ref if same else None, scale='body', cloth=cl, ref_cloth=rc if same else None, scale_mul=mul[(L, pose)])
                 comp, hmask, lost = frame_back(comp, hmask, info, body_im.shape[1])
                 info['hair_lost_px'] = lost; info['scale_mul'] = round(mul[(L, pose)], 3)
                 im = Image.fromarray(comp, 'RGBA')
