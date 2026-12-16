@@ -1,7 +1,7 @@
 import * as tester from '../core/tester.js';
 import { TESTER } from '../copy/tester.js';
 import { stageBg } from '../core/stage-bg.js';
-import { growthInputs } from '../core/growth-profile.js';
+import { growthInputs, runHistoryForGrowth } from '../core/growth-profile.js';
 import { equippedBonuses } from './wardrobe.js';
 import { moneyFree } from '../core/release.js';
 import { josa } from '../copy/josa.js';
@@ -152,7 +152,7 @@ export function mount(container, ctx) {
   function longGoalsCard() {
     const pet = activePet(store);
     const { goals, hiddenLeft, badgesDone } = longGoals(store, engine, { pet });
-    const mine = myRecords(store.get('runs') ?? []);
+    const mine = myRecords(runHistoryForGrowth(store));
     if (!goals.length && !mine.days) return null;
     // 한 줄: 왼쪽에 목표 이름과 막대(보상이 있으면 그 아래 한 줄), 오른쪽에 "N 남았어요"
     const rows = goals.map(goal => h('li', { class: 'rn-item growth-goal', 'data-long-goal': goal.kind },

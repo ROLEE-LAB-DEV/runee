@@ -108,7 +108,8 @@ test('commentary replays exactly and keeps the places and times from engine 1.7 
 });
 
 test('next tip uses the recommendation, uphill overlap and late loss in that order', () => {
-  const me = entry('me', { isMe: true, stats: stats(20) });
+  // 막판 스퍼트를 아직 고르지 않은 경우에만 'late' 작전을 권한다.
+  const me = entry('me', { isMe: true, stats: { ...stats(20), endurance: 26 } });
   const result = battle({ ...duel, entrants: [me, entry('rival', { stats: stats(90) })] });
   const { suggested } = describeStrategy(me.stats, result.course);
   const get = (course, segment, fromM, toM, strategy = suggested) => nextTip({

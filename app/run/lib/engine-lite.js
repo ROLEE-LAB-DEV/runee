@@ -1,14 +1,14 @@
 import { displayStats as bodyStats } from '../../core/engine-lite.js';
+import { kstDay } from '../../core/kst.js';
+import { countedDayFor } from '../../core/run-days.js';
 import { stageAtAverage } from '../../core/stage9.js';
 ﻿// 임시 계산, 게임 방 engine으로 교체
 const STATS = ['cardio', 'tempo', 'endurance', 'sprint', 'legs'];
 const DAY_LIMIT_SEC = 3600;
+const manual = run => run.source === 'manual' || run.recordingMethod === 'manual';
+const day = run => kstDay(run.startedAt);
 const round = (value) => Math.round(value * 10) / 10;
 const duration = (run) => Number.isFinite(run.durationSec) ? Math.max(0, run.durationSec) : 0;
-function day(run) {
-  const timestamp = Date.parse(run.startedAt);
-  return Number.isFinite(timestamp) ? new Date(timestamp + 9 * 3600000).toISOString().slice(0, 10) : null;
-}
 
 function intensity(run) {
   const pace = run.distanceM > 0 ? duration(run) * 1000 / run.distanceM : Infinity;
@@ -30,9 +30,14 @@ export function applyRun(body = { condition: 50 }, run, recentRuns = []) {
   const duplicate = Boolean(run.applied || recentRuns.some((record) => record.applied && record.id === run.id));
   const counted = new Set();
   let used = 0;
-  const startDay = day(run);
+  // 이번 기록만 반영한 것으로 가정한다. 손 입력과 한도를 비교할 때는 원래 한국 날짜를 쓴다.
+  const current = { ...run, applied: true };
+  const dayOf = manual(run) ? day : countedDayFor([...recentRuns.filter(r => r.id !== run.id), current], undefined, day);
+  const startDay = dayOf(current);
+  const originalDay = day(run);
   for (const record of recentRuns) {
-    if (!record.applied || record.id === run.id || !startDay || day(record) !== startDay || counted.has(record.id)) continue;
+    if (!record.applied || record.deleted || record.id === run.id || !startDay || counted.has(record.id)) continue;
+    if (manual(record) ? day(record) !== originalDay : dayOf(record) !== startDay) continue;
     counted.add(record.id);
     used += duration(record);
   }

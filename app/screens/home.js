@@ -16,6 +16,7 @@ import { recentLevelThree, selectNotices, inEarlyWeeks, isSpikeNotice } from '..
 import { active as activePet, legacyRepickChoices, repickLegacy, resting } from '../core/pet.js';
 import { longGoals } from '../core/long-goals.js';
 import { LONG_GOALS } from '../copy/long-goals.js';
+import { runHistoryForGrowth } from '../core/run-growth-replay.js';
 import { hasDayStamp, weekOf } from '../core/record-summary.js';
 import { kstDay, kstMonday, recordDateText, recordDay } from '../core/kst.js';
 import { growthCategory, isAppliedRun, isRecordedRun, isSampleRun, isWaitingRun } from '../core/run-eligibility.js';
@@ -432,7 +433,7 @@ export function mount(container, ctx) {
     const lastRun = store.get('app')?.lastRun;
     const weekCapHit = Boolean(lastRun?.weekCap && lastRun.weekStopped && lastRun.runAt && kstMonday(kstDay(lastRun.runAt)) === kstMonday(day));
     const applied = runs.filter(isAppliedRun);
-    const week = weekOf(now, applied, store.get('settings'));
+    const week = weekOf(now, applied, store.get('settings'), runHistoryForGrowth(store, runs));
     const pendingCount = ctx.pendingRuns().length;
     const newRun = runs.filter(run => isWaitingRun(run, store.get('settings')) && !run.pending)
       .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))[0];

@@ -134,7 +134,8 @@ export function nextTip({ result, meId, stats, course, strategy, advice, recent 
       .some((progress) => progress >= start && progress < end && gradeAt(known, progress) > 0);
     if (uphill) return { key: 'hill', text: '오르막이 많은 코스에선 각력이 빛나요.' };
   }
-  if (decisive?.segment === 'final' || lostPlaceAtEnd(result.replay?.frames, meId, place.rank, known.distanceM)) {
+  if (strategy !== 'closer' && (decisive?.segment === 'final' ||
+      lostPlaceAtEnd(result.replay?.frames, meId, place.rank, known.distanceM))) {
     return { key: 'late', text: '막판 스퍼트 작전이면 끝에서 힘을 더 쓸 수 있어요.' };
   }
   return { key: 'course', text: '다른 코스도 골라 봐요.' };

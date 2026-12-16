@@ -1,10 +1,10 @@
 ﻿import { nonnegative, sum, zeros, clamp } from './constants.js';
-import { localDay, offsetMs, timestamp } from './dates.js';
+import { calculationDays, dateLabel, joinedOf, localDay, offsetMs, timestamp } from './dates.js';
 import { RUN_CADENCE_MIN_SHARE } from './constants.js';
 
-/** @typedef {{lat: number, lon: number, t?: number}} Point */
+/** @typedef {{lat: number, lon: number, t?: number, segBreak?: boolean, est?: boolean}} Point */
 /** @typedef {{v: 1, td: (number | '-0')[] | null}} GrowthRoute */
-/** @typedef {{id: string, startedAt: string, utcOffsetMinutes?: number, durationSec: number, distanceM: number, climbM?: number, elevGainM?: number, source?: string, recordingMethod?: 'active' | 'auto' | 'manual' | 'unknown', activity?: 'walk' | 'run' | 'treadmill' | 'other', runCadenceShare?: number, zones?: number[] | Record<string, number> | null, route?: Point[] | null, growthRoute?: GrowthRoute | null}} Run */
+/** @typedef {{id: string, startedAt: string, utcOffsetMinutes?: number, durationSec: number, distanceM: number, deleted?: boolean, climbM?: number, elevGainM?: number, source?: string, recordingMethod?: 'active' | 'auto' | 'manual' | 'unknown', activity?: 'walk' | 'run' | 'treadmill' | 'other', runCadenceShare?: number, zones?: number[] | Record<string, number> | null, route?: Point[] | null, growthRoute?: GrowthRoute | null}} Run */
 /** @typedef {{id: string, start: number, end: number, day: number, seconds: number, distance: number, climb: number, zones: number[] | null, route: Point[] | null, growthRoute?: GrowthRoute, edges: {seconds: number, distance: number}[] | null, manual: boolean, activity: 'walk' | 'run' | undefined, notRun: 'walk' | 'other' | 'cadence' | undefined}} RunPart */
 /** @typedef {{start: number, end: number, day: number, parts: RunPart[]}} Session */
 
@@ -102,10 +102,7 @@ export function growthRoute(run) {
   }
   if (!timedRoute(input, Infinity)) return { v: 1, td: null };
   const td = [];
-  for (let i = 0; i < input.length; i++) {
-    const t = input[i].t;
-    td.push(Object.is(t, -0) ? '-0' : t, i ? segmentDistance(input[i - 1], input[i]) : 0);
-  }
+  visitRoute(input, (t, seconds, distance) => td.push(Object.is(t, -0) ? '-0' : t, distance));
   return { v: 1, td };
 }
 
@@ -146,8 +143,11 @@ function frozenPoints(route) {
     const slot = Object.getOwnPropertyDescriptor(route, i);
     if (!slot || !Object.hasOwn(slot, 'value')) return false;
     const point = slot.value;
-    if (!point || typeof point !== 'object' || !Object.isFrozen(point) ||
-        !ownData(point, 'lat') || !ownData(point, 'lon') || !ownData(point, 't')) return false;
+    if (!point || typeof point !== 'object' || !Object.isFrozen(point)) return false;
+    const prototype = Object.getPrototypeOf(point);
+    if ((prototype !== Object.prototype && prototype !== null) ||
+        !ownData(point, 'lat') || !ownData(point, 'lon') || !ownData(point, 't') ||
+        ('segBreak' in point && !ownData(point, 'segBreak')) || ('est' in point && !ownData(point, 'est'))) return false;
   }
   return true;
 }
@@ -342,18 +342,85 @@ export function growthRun(run, offset) {
   return entry.part;
 }
 
-// 바로 앞 한 벌만 보관한다. 배열 자체가 바뀔 수 있으므로 같은 순서의 같은 기록과 마감 시각을 모두 확인한다.
+// 바로 앞 한 벌만 보관한다. 기록과 순서, 마감 시각, 가입 경계를 모두 확인한다.
 // 세션 배열은 성장 계산 안에서 읽기만 하며 공개 함수의 반환값에는 넣지 않는다.
-export function growthSessions(records, cutoff) {
+export function growthSessions(records, cutoff, since = -Infinity) {
   const first = records[0];
   const previous = lastSessions.get(first);
-  if (previous && previous.cutoff === cutoff && previous.records.length === records.length &&
+  if (previous && previous.cutoff === cutoff && previous.since === since && previous.records.length === records.length &&
       records.every((part, i) => part === previous.records[i])) return previous.sessions;
-  const sessions = sessionsThrough(records, cutoff);
+  const sessions = sessionsThrough(records, cutoff, since);
   if (first && records.length <= RUN_LIMIT && records.every(Object.isFrozen)) {
-    lastSessions = new WeakMap([[first, { records: records.slice(), cutoff, sessions }]]);
+    lastSessions = new WeakMap([[first, { records: records.slice(), cutoff, since, sessions }]]);
   }
   return sessions;
+}
+
+/**
+ * 묶음에 남은 원래 기록 → 세는 날. 같은 id로 탈락한 기록에는 날짜를 주지 않는다.
+ * 걷기도 묶음에는 들어가며, 성장·도장 여부는 별도로 가린다.
+ * @param {Run[]} runs @param {{now?: string, utcOffsetMinutes?: number, profile?: {joinedAt?: string}}} [options] @returns {Map<Run, string>}
+ */
+export function runDays(runs, options = {}) {
+  return sessionValues(runs, options, session => dateLabel(session.day));
+}
+
+// 앱은 각 달력의 기존 날짜 기준을 묶음 첫 기록에 적용한다.
+export function firstRunByPart(runs) {
+  return sessionValues(runs, {}, (session, originals) => originals.get(session.first ?? session.parts[0]));
+}
+
+function sessionValues(runs, options, valueOf) {
+  const offset = offsetMs(options.utcOffsetMinutes);
+  const { cutoff } = calculationDays(options.now, undefined, offset);
+  const originals = new Map();
+  const values = new Map();
+  for (const session of calendarSessions(runs, offset, cutoff, joinedOf(options), { originals })) {
+    const value = valueOf(session, originals);
+    for (const part of session.parts) values.set(originals.get(part), value);
+  }
+  return values;
+}
+
+// 날짜를 셀 때도 살아 있는 기록끼리 먼저 겹침을 가린다. 지운 기록은 빈 구간에서만
+// 앞 묶음의 날짜를 잇는다. 성장 계산과 공유하는 묶음의 시각·내용은 바꾸지 않는다.
+export function calendarSessions(runs, offset, cutoff, since, { originals, links = [] } = {}) {
+  const live = [], deleted = [];
+  for (const run of runs) {
+    const part = growthRun(run, offset);
+    if (run.deleted === true) deleted.push(part);
+    else live.push(part);
+    // 내용이 같은 삭제본과 원본은 파싱 결과를 공유할 수 있다.
+    if (originals && (!originals.has(part) || originals.get(part).deleted === true)) originals.set(part, run);
+  }
+  const sessions = growthSessions(live, cutoff, since);
+  if (!sessions.length || (!deleted.length && !links.length)) return sessions;
+
+  const ids = new Set(live.map(part => part.id));
+  // 이어 달린 주를 셀 때 걷기는 달리기와 겹치지 않는 경우에만 날짜를 잇는다.
+  const walks = [];
+  for (const run of links) {
+    if (ids.has(run.id)) continue;
+    // 날짜만 잇는 옛 기록이 잘못돼도 정상 달리기의 주 계산을 막지 않는다.
+    let part;
+    try { part = growthRun(run, offset); } catch (error) {
+      if (error instanceof RangeError) continue;
+      throw error;
+    }
+    if (run.deleted === true) deleted.push(part);
+    else walks.push(part);
+  }
+  for (const walk of walks) ids.add(walk.id);
+  const timeline = keepParts(walks, cutoff, sessions.slice());
+  keepParts(deleted.filter(part => !ids.has(part.id)), cutoff, timeline);
+  const counted = [];
+  let previous, first;
+  for (const item of timeline) {
+    if (!previous || !joins(previous, item, since)) first = item.parts?.[0] ?? item;
+    if (item.parts) counted.push(first === item.parts[0] ? item : { ...item, first, day: first.day });
+    previous = item;
+  }
+  return counted;
 }
 
 /** @param {RunPart} a @param {RunPart} b */
@@ -368,8 +435,8 @@ function detailKey(run, byEdges) {
     run.activity === 'walk' ? 0 : run.activity === 'run' ? 1 : 2]);
 }
 
-/** @param {RunPart[]} records @param {number} cutoff @returns {Session[]} */
-export function sessionsThrough(records, cutoff) {
+// 먼저 남겨 둔 구간이 있으면 그 사이에 들어갈 수 있는 기록만 보탠다.
+function keepParts(records, cutoff, kept = []) {
   const byId = new Map();
   let ties;
   for (const run of records) {
@@ -389,8 +456,7 @@ export function sessionsThrough(records, cutoff) {
     const byEdges = group.some((part) => part.growthRoute);
     byId.set(id, group.reduce((a, b) => detailKey(b, byEdges) < detailKey(a, byEdges) ? b : a));
   }
-  // Longest first. A binary search finds the only two accepted neighbors that can overlap.
-  const kept = [];
+  // 긴 기록부터 넣는다. 겹칠 수 있는 양옆 기록만 이진 탐색으로 찾는다.
   for (const run of [...byId.values()].sort((a, b) => b.seconds - a.seconds || compare(a, b))) {
     let low = 0;
     let high = kept.length;
@@ -403,10 +469,20 @@ export function sessionsThrough(records, cutoff) {
     kept.splice(low, 0, run);
   }
 
+  return kept;
+}
+
+// 가입 전 달리기는 기준으로만 쓴다. 가입 뒤 첫 기록은 자기 날에 새로 시작한다.
+function joins(previous, run, since) {
+  return run.start - previous.end <= 15 * 60_000 && !(previous.start < since && run.start >= since);
+}
+
+/** @param {RunPart[]} records @param {number} cutoff @param {number} [since] @returns {Session[]} */
+export function sessionsThrough(records, cutoff, since = -Infinity) {
   const sessions = [];
-  for (const run of kept) {
+  for (const run of keepParts(records, cutoff)) {
     const previous = sessions.at(-1);
-    if (previous && run.start - previous.end <= 15 * 60_000) {
+    if (previous && joins(previous, run, since)) {
       previous.end = run.end;
       previous.parts.push(run);
     } else {
@@ -448,17 +524,25 @@ function intensity(speed, baseline) {
   return 4;
 }
 
-function segmentDistance(a, b) {
-  const distance = distanceBetween(a, b);
-  return distance > 10 * (b.t - a.t) ? 0 : distance;
+// 앱의 반지름(6,371,008.8m)으로 정한 문턱만 환산한다. 기존 엔진 거리 자체는 바꾸지 않는다.
+const BREAK_M = 50000 * 6371000 / 6371008.8;
+
+// 저장된 점의 표시를 쓴다. 끊김(segBreak, 추정 구간 est 제외)과 50km 넘는 한 걸음은 앱 geo.js처럼 시간만 남긴다.
+function visitRoute(route, visit) {
+  let previous = route[0];
+  visit(previous.t, previous.t, 0);
+  for (let i = 1; i < route.length; i++) {
+    const p = route[i];
+    const step = p.segBreak && !p.est ? 0 : distanceBetween(previous, p);
+    const seconds = p.t - previous.t;
+    visit(p.t, seconds, step > 10 * seconds || (step > BREAK_M && !p.est) ? 0 : step);
+    previous = p;
+  }
 }
 
 function routeEdges(route, duration) {
-  const edges = [{ seconds: route[0].t, distance: 0 }];
-  for (let i = 1; i < route.length; i++) {
-    const seconds = route[i].t - route[i - 1].t;
-    edges.push({ seconds, distance: segmentDistance(route[i - 1], route[i]) });
-  }
+  const edges = [];
+  visitRoute(route, (t, seconds, distance) => edges.push({ seconds, distance }));
   edges.push({ seconds: duration - route[route.length - 1].t, distance: 0 });
   return edges;
 }

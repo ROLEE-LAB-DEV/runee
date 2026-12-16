@@ -3,6 +3,7 @@
 //   node tools/engine-check/golden.mjs                  지금 엔진 출력이 고정본과 한 자리도 다르지 않은지 본다
 //   --set 1y|3y|small (여러 번 가능, 기본 1y·3y) --engine <index.js 경로>(앞 판과 견줄 때)
 //   --summary 전체를 길 요약으로, --mixed 앞 절반만 길 요약으로 바꿔 같은 고정본과 견준다.
+//   --report <파일> 바뀐 줄마다 처음 다른 자리의 앞뒤를 JSON으로 남긴다.
 //   --appform 엔진을 부를 때마다 기록 본문만 새로 복사한다. 얼린 길은 공유한다.
 // 앱이 부르는 차례를 흉내 낸다: 기록을 하나씩 더하며 applyRun → 홈이 부르는 growthBattery·weeklyStreak·giftDays·officialEntry·checkRun,
 // 중간에 몸 다시 세기(rebuildBody), 늦게 들어온 옛 기록, 기록 지우기, 시계만 바꾸기, 가입 시각 없음, 얼리지 않은 길, 기억 비우고 다시.
@@ -171,12 +172,18 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const appform = args.includes('--appform');
   const mode = (appform ? '앱 꼴 ' : '') + (mixed ? '섞인 벌 ' : summary ? '요약판 ' : '');
   let write = false;
-  let enginePath;
+  let enginePath, report;
+  const results = [];
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--write') write = true;
     else if (args[i] === '--set') sets.push(args[++i]);
     else if (args[i] === '--engine') enginePath = args[++i];
+    else if (args[i] === '--report') {
+      report = args[++i];
+      if (!report || report.startsWith('--')) throw new Error('보고서 파일 경로가 필요합니다.');
+    }
   }
+  if (report && write) throw new Error('보고서는 비교할 때만 쓸 수 있습니다.');
   if (write && (summary || mixed || appform)) throw new Error('변형한 기록은 기존 고정본과 비교만 할 수 있습니다.');
   if (!sets.length) sets.push('1y', '3y');
   const { engine, clear } = await loadEngine(enginePath);
@@ -187,11 +194,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       const n = writeGolden(engine, clear, set);
       console.log(`${set}: 고정본 ${n}줄 저장 (${Math.round(performance.now() - t0)}ms)`);
     } else {
-      const { lines, diffs } = checkGolden(engine, clear, set, { summary, mixed, appform });
+      const { lines, diffs } = checkGolden(engine, clear, set, { summary, mixed, appform, limit: report ? Infinity : 5 });
+      if (report) results.push({ set, lines, diffs });
       bad += diffs.length;
       console.log(`${mode}${set}: ${lines}줄 견줌, 다른 줄 ${diffs.length}개 (${Math.round(performance.now() - t0)}ms)`);
       for (const d of diffs.slice(0, 5)) console.log(JSON.stringify(d, null, 1));
     }
   }
+  if (report) writeFileSync(report, JSON.stringify({ summary, mixed, appform, results }, null, 2) + '\n', { flag: 'wx' });
   process.exitCode = bad ? 1 : 0;
 }

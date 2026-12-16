@@ -8,8 +8,9 @@
 // 옛 한 마리 자료(kind·name·role·companionSince·togetherSweat)는 읽을 때 v2로 바꿔 보이고(normalize), 처음 쓸 때 저장한다.
 // 자라는 값은 달리기 땀방울뿐이다. 앱을 여는 것·쓰다듬기·인증·대결은 표정·말풍선만 바꾸고 값을 늘리지 않는다. 쉬어도 줄지 않고 떠나지 않는다.
 import { isRecordedRun } from './run-eligibility.js';
-import { growthRun } from './run-growth-replay.js';
-import { kstDay, kstMonday, recordDay } from './kst.js';
+import { growthRun, runHistoryForGrowth } from './run-growth-replay.js';
+import { kstDay, kstMonday } from './kst.js';
+import { countedDayFor } from './run-days.js';
 import { firstGoalWeek } from './goals.js';
 
 export const ROLES = {
@@ -171,13 +172,15 @@ export const needsMeeting = store => read(store).queue.length > 0;
  * deps: { stampDates, longestWeekStreak, shareDays(core/badges.js), earnedMedals(store, engine), badgeCount(store)(core/medals.js) }
  */
 export function progressOf(store, engine, deps, now = new Date()) {
-  const runs = store.get('runs', []) || [];
+  const runs = runHistoryForGrowth(store);
   const { stampDates, longestWeekStreak, shareDays, earnedMedals, badgeCount } = deps;
-  const counted = runs.filter(r => r && r.applied && isRecordedRun(r));
+  const applied = runs.filter(r => r?.applied);
+  const dayOf = countedDayFor(applied);
+  const counted = applied.filter(r => isRecordedRun(r));
   // 달린 거리 누적: 한 주(기록 당시 날짜, 월요일 시작)에 30km까지만 더한다(거리를 채우려고 무리하지 않게, A7 6장 결정 5)
   const perWeek = new Map();
   for (const run of counted) {
-    const day = recordDay(run); if (!day) continue;
+    const day = dayOf(run); if (!day) continue;
     const week = kstMonday(day);
     perWeek.set(week, (perWeek.get(week) || 0) + (run.distanceM || 0) / 1000);
   }
@@ -188,7 +191,7 @@ export function progressOf(store, engine, deps, now = new Date()) {
   const daysSinceJoin = joined ? Math.max(0, Math.floor((Date.parse(kstDay(now) + 'T00:00:00Z') - Date.parse(kstDay(joined) + 'T00:00:00Z')) / DAY)) : 0;
   return {
     stampDays: stampDates(runs).length,
-    goalsMet: store.get('goals')?.achieved || Number(Boolean(firstGoalWeek(store.get('goals'), counted))),
+    goalsMet: store.get('goals')?.achieved || Number(Boolean(firstGoalWeek(store.get('goals'), applied))),
     certDays: shareDays(store.get('certs', []) || [], runs, store.get('settings')),
     officialRaces: (store.get('contestLog', []) || []).filter(e => e && e.rewardEligible).length,
     streakWeeks: longestWeekStreak(runs),
@@ -210,7 +213,7 @@ export function sync(store, engine, deps, { isOpen = () => true, now = new Date(
   const ids = Object.keys(p.owned);
   const goals = store.get('goals');
   if (goals?.target && !goals.achieved && !goals.firstMetWeek) {
-    const week = firstGoalWeek(goals, (store.get('runs', []) || []).filter(run => run.applied));
+    const week = firstGoalWeek(goals, runHistoryForGrowth(store).filter(run => run.applied));
     if (week) store.set('goals', { ...goals, firstMetWeek: week });
   }
   const meets = engine.petMeets(progressOf(store, engine, deps, now), ids);

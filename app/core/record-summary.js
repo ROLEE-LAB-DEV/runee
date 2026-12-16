@@ -1,14 +1,16 @@
 import { kstDay, kstMonday, recordDay, shiftDay } from './kst.js';
 import { isRecordedRun, isSampleRun, isVisibleRun } from './run-eligibility.js';
+import { countedDayFor } from './run-days.js';
 import { runTiming } from '../run/lib/auto-pause.js';
 
-export function weekOf(now, runs, settings) {
+export function weekOf(now, runs, settings, history = runs) {
   const monday = kstMonday(kstDay(now));
   const days = Array.from({ length: 7 }, (_, i) => ({ date: shiftDay(monday, i), count: 0, meters: 0, seconds: 0 }));
+  const dayOf = countedDayFor(history.filter(run => !isSampleRun(run)), settings);
   const byDate = new Map(days.map(day => [day.date, day]));
   for (const run of runs) {
     if (!isRecordedRun(run, settings) || isSampleRun(run)) continue;
-    const day = byDate.get(recordDay(run));
+    const day = byDate.get(dayOf(run));
     if (day) {
       day.count++;
       day.meters += run.distanceM ?? 0;

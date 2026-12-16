@@ -1,5 +1,6 @@
 import { voice } from '../../copy/voice.js';
-import { kstMonday, recordClock, recordDay } from '../../core/kst.js';
+import { kstMonday, recordClock } from '../../core/kst.js';
+import { countedDayFor } from '../../core/run-days.js';
 import { isSampleRun } from '../../core/run-eligibility.js';
 
 export function formatShareDuration(seconds) {
@@ -72,13 +73,14 @@ export function exportReady({ spriteReady, mapPending, job, sharing }) {
  */
 export function weekNth(runs, run) {
   if (run?.past || isSampleRun(run)) return null;
-  const mine = recordDay(run);
+  const dayOf = countedDayFor((runs ?? []).filter(r => !isSampleRun(r)));
+  const mine = dayOf(run);
   if (!mine) return null;
   const week = kstMonday(mine);
   const days = new Set([mine]);
   for (const item of runs ?? []) {
-    if (item?.past || isSampleRun(item)) continue;
-    const day = recordDay(item);
+    if (item?.past || item?.deleted || isSampleRun(item)) continue;
+    const day = dayOf(item);
     if (day && day >= week && day <= mine) days.add(day);
   }
   return days.size;

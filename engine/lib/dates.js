@@ -42,3 +42,23 @@ export const localMidnight = (day, offset = KOREA_OFFSET_MS) => new Date(day * D
 export const koreaMidnight = (day) => localMidnight(day);
 /** @param {number} day */
 export const monday = (day) => day - ((day + 3) % 7 + 7) % 7;
+
+/**
+ * 가입한 시각(처음 설정을 마친 시각). 그 앞에 시작한 달리기는 성장에 넣지 않고 내 기준으로만 쓴다(2026-11-22 사용자 결정).
+ * 없으면 모든 기록이 성장에 들어간다(2.8과 같다). @param {{profile?: {joinedAt?: string}}} [options] @returns {number} 밀리초
+ */
+export function joinedOf(options) {
+  const joined = options?.profile?.joinedAt;
+  return joined === undefined || joined === null ? -Infinity : timestamp(joined);
+}
+
+/** @param {string | undefined} now @param {number} [fallback] @param {number} [offset] 밀리초 */
+export function calculationDays(now, fallback, offset) {
+  const time = now === undefined ? fallback : timestamp(now, true, offset);
+  if (time === undefined) return { asOf: null, lastDay: null, cutoff: Infinity };
+  const asOf = localDay(time, offset);
+  // 자정에는 새날의 쉼이나 훈련이 아직 반영되지 않았다.
+  const dateOnly = now?.length === 10;
+  const lastDay = dateOnly ? asOf : localDay(Math.ceil(time) - 1, offset);
+  return { asOf, lastDay, cutoff: dateOnly ? time + DAY_MS - 1 : time };
+}

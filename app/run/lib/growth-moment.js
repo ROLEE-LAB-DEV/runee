@@ -8,6 +8,7 @@ import { formatKm } from './geo.js';
 import { firstLookLine, lookCompare } from './look-compare.js';
 import { bodyNotice } from './body-notice.js';
 import { EVENTS } from '../../copy/inbox.js';
+import { runHistoryForGrowth } from '../../core/run-growth-replay.js';
 import { met as goalMet, weekStats, TARGET_CHOICES } from '../../core/goals.js';
 
 /** 이 달리기(들)로 이번 주 목표를 채웠으면 한 줄(2026-12-12). 이미 채운 주이거나 목표가 없으면 null */
@@ -18,7 +19,7 @@ export function goalMetLine(ctx, runIds = []) {
     if (!status?.target || !status.met || status.goals?.completedBeforeDelete?.includes(status.weekStart)) return null;
     const ids = new Set(runIds.filter(Boolean));
     if (!ids.size) return null;
-    const others = runs.filter(run => !ids.has(run?.id));
+    const others = runHistoryForGrowth(ctx.store, runs).filter(run => !ids.has(run?.id));
     if (goalMet(status.target, weekStats(others, status.weekStart, ctx.store.get('settings')))) return null;   // 이 달리기 전부터 채운 주
     const { type, n } = status.target;
     const label = TARGET_CHOICES.find(choice => choice.type === type && choice.n === n)?.label ?? `주 ${n}${type === 'days' ? '회' : '분'}`;

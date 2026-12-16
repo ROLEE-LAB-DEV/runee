@@ -17,3 +17,4 @@ import './fold-cache.test.js';
 import './matchup.test.js';
 import './growth-speed.test.js';
 import './route-summary.test.js';
+import './bugs-1217.test.js';

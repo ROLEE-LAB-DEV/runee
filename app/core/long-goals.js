@@ -2,6 +2,7 @@
 // 새 성장 수단을 만들지 않는다(원칙 2): 이미 있는 배지(보드)·배지 수집 단계·펫 친해지기를 끌어올리고,
 // 배지가 끝난 뒤에는 "달린 날·누적 거리 이정표"(보상 없는 기념 표시)를 이어 준다. 모든 값은 기록 전체로 다시 세어도 같다.
 import { evaluate, totalKm } from './badges.js';
+import { runHistoryForGrowth } from './run-growth-replay.js';
 import { stampDays } from './milestones.js';
 import { isAppliedRun } from './run-eligibility.js';
 import { LONG_GOALS as COPY } from '../copy/long-goals.js';
@@ -18,7 +19,7 @@ export const nextMark = (marks, now, step) => marks.find(mark => mark > now) ?? 
  * 숨은 배지는 이름을 드러내지 않고 hiddenLeft(개수)로만 돌려준다.
  */
 export function longGoals(store, engine = {}, { pet = null, max = 3 } = {}) {
-  const runs = store.get('runs', []) || [];
+  const runs = runHistoryForGrowth(store);
   const list = [];
   const board = evaluate(store);
   const earned = store.get('badges')?.earned || {};
@@ -60,7 +61,7 @@ export function myRecords(runs) {
     longest = Math.max(longest, m);
     if (m >= 5000 && s > 0) { const pace = s / (m / 1000); if (best == null || pace < best) best = pace; }
   }
-  return { longestKm: Math.round(longest / 100) / 10, best5kPace: best, days: stampDays(real), km: Math.floor(totalKm(real)) };
+  return { longestKm: Math.round(longest / 100) / 10, best5kPace: best, days: stampDays(runs), km: Math.floor(totalKm(real)) };
 }
 
 export const paceText = sec => { const r = Math.round(sec); return `${Math.floor(r / 60)}'${String(r % 60).padStart(2, '0')}"`; };

@@ -170,6 +170,7 @@ function creditSession(session, day, usual, baseline, allowHard, hardYesterday, 
   let runPosition = 0;
   let estimatedZ5 = 0;
   let running = false;
+  let firstRunningMinute;
   // 상세 비율은 목표 기록에만 쓰며 다음 조각을 받기 전에 모두 반영한다.
   const kept = zeros();
   const statFraction = creditable ? zeros() : null;
@@ -177,6 +178,7 @@ function creditSession(session, day, usual, baseline, allowHard, hardYesterday, 
     const { zone, loadZone, fraction } = minute;
     const decay = dayFactor(day.elapsed + position, usual);
     if (minute.running) {
+      if (!running) firstRunningMinute = position;
       running = true;
       estimatedZ5 += minute.paceFast;
       const rate = loadZone + 1;   // 총량은 속도로 본 강도로(심박과 무관)
@@ -220,7 +222,7 @@ function creditSession(session, day, usual, baseline, allowHard, hardYesterday, 
     target.contributions = target.contributions.map((value, stat) => value * XP_NORM[stat]);
     target.spike = creditable ? 0 : spike;
   }
-  return { profile, target, estimatedZ5 };
+  return { profile, target, estimatedZ5, firstRunningMinute };
 }
 
 // ───── 날마다 센 값 쌓아 두기(2026-12-13, briefs/개발-오래쓴사람-속도.md) ─────
@@ -429,10 +431,13 @@ function creditDate(sessions, from, to, state, books, firstDay, since, targetId)
       const baseline = Math.max(shortPace, longPace);
       const paceKnown = enough || longPace > shortPace;
       const past = session.start < since;
+      const noCreditYet = day.raw === 0 && pastDay.raw === 0;
       const elapsedBeforeSession = past ? pastDay.elapsed : day.elapsed;
-      const { profile, target: credit, estimatedZ5 } = creditSession(session, past ? pastDay : day, usual, baseline, allowHard, state.hardDay === date - 1, targetId, paceKnown);
+      const { profile, target: credit, estimatedZ5, firstRunningMinute } = creditSession(session, past ? pastDay : day, usual, baseline, allowHard, state.hardDay === date - 1, targetId, paceKnown);
       speeds.push(...profile.paceSamples);
-      const firstToday = minutesToday === 0;
+      // 걷기만 한 앞 기록은 건너뛰고, 첫 달리기 몫이 시작된 기록에만 알린다.
+      // 초를 합쳐 분으로 바꾼 값과 기록마다 분으로 바꿔 더한 값의 끝자리 차이를 허용한다.
+      const firstToday = noCreditYet && credit?.raw > 0 && firstRunningMinute + 1e-9 >= credit.start;
       minutesToday += profile.runningMinutes;
       if (!past) minutesJoined += profile.runningMinutes;
       if (!credit || past) continue;
@@ -453,7 +458,7 @@ function creditDate(sessions, from, to, state, books, firstDay, since, targetId)
       target = { ...credit, date, weekStart, distanceOver: longest > 0 && day.distance + pastDay.distance >= longest * 1.3,
         soft: credit.beforeSoft ? clamp(1 - credit.afterSoft / credit.beforeSoft, 0, 1) : 0,
         curve,
-        notices: credit.part.activity === 'walk' ? [] : growthNotices({ usual, noticeUsual, usualKnown, alertKnown, alertUsual, habitLong, firstRecord: !state.ranBefore && firstToday && credit.raw > 0, welcomeBack: state.ranBefore && !longest && firstToday && credit.raw > 0, today: day.elapsed + pastDay.elapsed, distance: day.distance + pastDay.distance, longest,
+        notices: credit.part.activity === 'walk' ? [] : growthNotices({ usual, noticeUsual, usualKnown, alertKnown, alertUsual, habitLong, firstRecord: !state.ranBefore && firstToday, welcomeBack: state.ranBefore && !longest && firstToday, today: day.elapsed + pastDay.elapsed, distance: day.distance + pastDay.distance, longest,
           estimatedZ5, recentRaw, weeklyBaseline, mark, baseline,
           spike: credit.spike, battery: curve.battery.after,
           speedLimit: profile.speedLimit }) };

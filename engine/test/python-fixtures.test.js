@@ -48,9 +48,12 @@ test('Python v05 growth fixtures', { skip: !existsSync(growthFixture) }, async (
       assert.equal(result.rewards.sweat, expected.sweat);
       if (expected.load !== undefined) approximate(result.recognized.load, expected.load, 'load');
       assert.deepEqual(checkRun(current, history, { now }), { notices: result.notices, curve: result.curve });
-      assert.equal(result.notices.length, expected.notices.length);
+      // v05는 자정을 넘겨 이은 둘째 기록에도 첫 알림을 넣었다. 나머지 알림은 원문 그대로 비교한다.
+      const notices = id === 'sunday_15_minutes' || id === 'midnight_split'
+        ? expected.notices.filter(n => n.code !== 'first-record') : expected.notices;
+      assert.equal(result.notices.length, notices.length);
       for (const [i, notice] of result.notices.entries()) {
-        const reference = expected.notices[i];
+        const reference = notices[i];
         const { battery, ...values } = notice.values;
         assert.equal(battery, result.curve.battery.after);
         // The Python fixture predates the 1.6 wording and battery field.

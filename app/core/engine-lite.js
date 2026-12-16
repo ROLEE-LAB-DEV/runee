@@ -1,6 +1,7 @@
 // 임시 계산 모듈. 게임 방의 engine/index.js가 생기면 그쪽이 우선이고, 없을 때만 이걸 쓴다.
 // 성장 계산은 단순판이지만, 저장된 몸의 화면 값은 엔진과 같은 항목을 더한다.
 import { STAT_KEYS, STAGE_THRESHOLDS } from './labels.js';
+export { runDays } from '../../engine/lib/runs.js';
 
 export function masteryAvg(body) {
   const m = body?.mastery || {};

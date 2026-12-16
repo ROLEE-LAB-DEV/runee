@@ -2,6 +2,8 @@ import { kstDay, kstMonday, recordDateText, recordDay, recordTimeText } from '..
 import { growthCategory, isSampleRun, isTooShortRun, isVisibleRun, isWaitingRun } from '../core/run-eligibility.js';
 import { confirmRunDeletion } from '../core/run-delete.js';
 import { RUN_DELETE } from '../copy/run-delete.js';
+import { runHistoryForGrowth } from '../core/run-growth-replay.js';
+import { countedDayFor } from '../core/run-days.js';
 import { runTotals, weekStamps } from '../core/record-summary.js';
 import { voice } from '../copy/voice.js';
 import { RECORD_SHARE } from '../copy/ko.js';
@@ -161,10 +163,12 @@ export function mount(container, ctx) {
     const monday = kstMonday(today);
     const month = today.slice(0, 7);
     const ordered = orderedShareRuns(runs, { includePast: true });
-    const weekRun = ordered.findLast(run => Date.parse(run.startedAt) <= +now && kstMonday(recordDay(run)) === monday);
+    const history = runHistoryForGrowth(store, ordered);
+    const dayOf = countedDayFor(history, store.get('settings'));
+    const weekRun = ordered.findLast(run => Date.parse(run.startedAt) <= +now && kstMonday(dayOf(run)) === monday);
     const monthRun = ordered.findLast(run => recordDay(run)?.slice(0, 7) === month);
     const monthShare = shareButton(monthRun, 'month', 'block');
-    const cells = weekStamps(runs, now, store.get('settings'));
+    const cells = weekStamps(history, now, store.get('settings'));
     const count = cells.filter(Boolean).length;
     weekPreview.replaceChildren(
       h('ul', { class: 'records-stamps', 'aria-label': '요일별 도장' }, cells.map((ran, index) =>

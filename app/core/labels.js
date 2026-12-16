@@ -6,6 +6,7 @@ export const STAT_BAR_MAX = 40;
 
 export { STATS, BODY_TYPES, STAGES, SLOTS, GRADES, ROUTES, LEAGUE_NAMES } from '../copy/terms.js';
 import { SUMMIT, LEAGUE_NAMES as LEAGUES } from '../copy/terms.js';
+import { countedDayFor } from './run-days.js';
 import { REST, GROWTH } from '../copy/ko.js';
 
 // 성장 5단계. 줄지 않는 "쌓은 기본기 평균"이 아래 값을 넘으면 오른다(계산용).
@@ -40,9 +41,10 @@ export function isToday(iso) {
 }
 
 /** 이어 달리기(주 단위): 그 주(월~일)에 한 번이라도 달리면 이어진다. 이번 주에 아직 안 달렸어도 지난주까지 이어졌으면 끊지 않는다. */
-export function weeksStreak(runs, now = new Date()) {
+export function weeksStreak(runs, now = new Date(), history = runs) {
   const monday = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.getTime(); };
-  const weeks = new Set((runs || []).filter(r => r.source !== 'manual').map(r => monday(r.startedAt)));
+  const weekOf = countedDayFor(history, undefined, r => monday(r.startedAt));
+  const weeks = new Set((runs || []).filter(r => !r.deleted && r.source !== 'manual').map(weekOf));
   const WEEK = 7 * 86400000;
   let w = monday(now);
   if (!weeks.has(w)) w -= WEEK; // 이번 주는 아직 끝나지 않았다

@@ -1,3 +1,4 @@
+import { runHistoryForGrowth } from '../core/run-growth-replay.js';
 import { josa } from '../copy/josa.js';
 import { LADDER_TEXT } from '../copy/economy.js';
 import { QUALITY } from '../copy/terms.js';
@@ -59,7 +60,7 @@ export function mount(container, ctx) {
         h('div', { class: 'rn-row' }, h('span', { class: 'rn-cap' }, '기록을 세는 법'), info('목표 기록을 세는 법', INFO[target.type === 'days' ? 'goalCount' : 'goalMinutes']))));
     }
 
-    const history = runs();
+    const history = runHistoryForGrowth(store, runs());
     const now = new Date();
     const profile = store.get('profile');
     const avg = recentAverage(history, now, undefined, profile?.joinedAt, store.get('settings'));

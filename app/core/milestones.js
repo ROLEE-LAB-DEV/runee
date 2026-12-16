@@ -4,19 +4,21 @@
 //  기념: 한 번에 5km·10km 이상 달린 기록이 있으면
 import { ITEMS } from './catalog.js';
 import { kstDay, kstMonday } from './kst.js';
+import { runHistoryForGrowth } from './run-growth-replay.js';
+import { countedDayFor, isStampTime } from './run-days.js';
 import { isAppliedRun } from './run-eligibility.js';
 import { firstGoalWeek } from './goals.js';
 
 export function stampDays(runs) {
+  const dayOf = countedDayFor(runs, undefined, r => kstDay(new Date(r.startedAt)));
   const perDay = new Map();
   for (const r of runs || []) {
     if (!isAppliedRun(r)) continue;
-    const t = new Date(r.startedAt);
-    const k = kstDay(t); if (!k) continue; // 한국 시간 날짜
-    perDay.set(k, { t, min: (perDay.get(k)?.min || 0) + (r.durationSec || 0) / 60 });
+    const k = dayOf(r); if (!k) continue;
+    perDay.set(k, (perDay.get(k) || 0) + (r.durationSec || 0));
   }
   const perWeek = new Map();
-  for (const [day, { min }] of perDay) if (min >= 10) perWeek.set(kstMonday(day), (perWeek.get(kstMonday(day)) || 0) + 1);
+  for (const [day, seconds] of perDay) if (isStampTime(seconds)) perWeek.set(kstMonday(day), (perWeek.get(kstMonday(day)) || 0) + 1);
   return [...perWeek.values()].reduce((a, n) => a + Math.min(4, n), 0);
 }
 export function longestRunM(runs) {
@@ -25,7 +27,7 @@ export function longestRunM(runs) {
 
 /** 새로 얻은 아이템 id 목록을 돌려주고 inventory에 넣는다 */
 export function grant(store, { stage = 0 } = {}) {
-  const runs = store.get('runs', []) || [];
+  const runs = runHistoryForGrowth(store);
   const wallet = store.get('wallet') || {};
   const inv = store.get('inventory', []) || [];
   const have = new Set(inv.map(i => i.id));
@@ -49,7 +51,7 @@ export function grant(store, { stage = 0 } = {}) {
 export function progress(store, item) {
   const u = item.unlock;
   if (!u) return null;
-  if (u.stampDays) return { now: stampDays(store.get('runs', []) || []), goal: u.stampDays, unit: '일' };
+  if (u.stampDays) return { now: stampDays(runHistoryForGrowth(store)), goal: u.stampDays, unit: '일' };
   if (u.longestM) return { now: Math.round(longestRunM(store.get('runs', []) || []) / 100) / 10, goal: Math.round(u.longestM / 100) / 10, unit: 'km' };
   if (u.runSweat) return { now: Math.round((store.get('wallet') || {}).runSweatEarned || 0), goal: u.runSweat, unit: '' };
   return null;

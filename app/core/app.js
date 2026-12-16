@@ -45,6 +45,7 @@ import * as ladderSeen from './ladder-seen.js';
 import { openGifts as openGiftSheetUi, giftCard } from '../screens/gift-sheet.js';
 import * as growthProfile from './growth-profile.js';
 import { growthRun } from './run-growth-replay.js';
+import { streakLinks } from './run-days.js';
 import { weekCopy as copyWeekStamps, weekStamps } from './record-summary.js';
 import { engineRuns, growthCategory, isAppliedRun, isDeletedRun, isSampleRun, isWaitingRun } from './run-eligibility.js';
 import { kstDay } from './kst.js';
@@ -167,7 +168,8 @@ function buildCtx(route, params) {
     reportError: (error, where) => logError(error, 'caught', { where }),
     wallet: walletLib.make(store), goals: goalsLib.make(store, walletLib.make(store), { onLadderGear: s => tidyGiftGear(s) }), goalsLib,
     saveGoalTarget: choice => saveGoalTarget(store, shared.engine, choice),
-    growthBattery: () => growthBatteryFor(store, shared.status.engine === 'real' ? shared.engine : null), weeklyStreak, milestones,
+    growthBattery: () => growthBatteryFor(store, shared.status.engine === 'real' ? shared.engine : null),
+    weeklyStreak: () => weeklyStreakFor(store, shared.status.engine === 'real' ? shared.engine : null), milestones,
     /** B3: 배지·숨은 배지, 내 대회 기록장, 겉모습 두 겹·내 모습 고정, 펫, 처음 설정 설문 값 */
     badges, contestLog, appearance, pet: petLib, onboardingLib,
     /** 6차: 메달(공식 경기에서 딴 것, 메달 칸)과 배지 수집 보상. syncAll()은 메달 칸 맞추기 + 수집 단계 주기 */
@@ -435,7 +437,7 @@ function pickLine() {
 
 /** 이번 주 7칸을 글자로: 달린 날은 🟧, 안 달린 날은 ⬜(빨강·엑스 없음). 날짜·장소·거리는 넣지 않는다. */
 function weekCopy() {
-  return copyWeekStamps(weekStamps(store.get('runs', []) || [], new Date(), store.get('settings')));
+  return copyWeekStamps(weekStamps(runHistoryForGrowth(store), new Date(), store.get('settings')));
 }
 
 /** 성장 반영과 똑같이 반영한 기록과 가입 전 기준 자료만 쓴다. */
@@ -454,15 +456,17 @@ export function growthBatteryFor(store, engine, now = new Date()) {
   catch (e) { return null; }
 }
 /** 주 단위 이어 달리기: { current, best, totalWeeks, thisWeekRan } (엔진 우선, 없으면 간이 계산) */
-function weeklyStreak() {
-  const runs = (store.get('runs', []) || []).filter(run => isAppliedRun(run) && !isSampleRun(run));
+export function weeklyStreakFor(store, engine, now = new Date()) {
+  const live = (store.get('runs', []) || []).filter(run => !isSampleRun(run));
+  const runs = live.filter(isAppliedRun);
+  const history = runHistoryForGrowth(store, live);
   try {
-    if (shared.status.engine === 'real' && shared.engine.weeklyStreak) {
-      const input = growthInputs(runs, engineOptions(store.get('profile'), new Date()));
-      return shared.engine.weeklyStreak(input.runs, input.options);
+    if (engine?.weeklyStreak) {
+      const input = growthInputs(runs, engineOptions(store.get('profile'), now));
+      return engine.weeklyStreak(input.runs, input.options, streakLinks(history));
     }
   } catch (e) { /* 아래 간이 계산 */ }
-  const cur = labels.weeksStreak(runs); return { current: cur, best: cur, totalWeeks: cur, thisWeekRan: false };
+  const cur = labels.weeksStreak(runs, now, history); return { current: cur, best: cur, totalWeeks: cur, thisWeekRan: false };
 }
 
 // ───── 화면 그리기 ─────

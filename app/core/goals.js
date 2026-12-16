@@ -6,7 +6,9 @@
 //                  missed:[{week, type, n}] 못 채우고 정산한 주와 그때의 목표(늦게 들어온 기록으로 다시 볼 주, LATE_DAYS 안),
 //                  lateNotice:[주 시작일...] 늦게 채웠는데 아직 알리지 않은 주 }
 import { isRecordedRun } from './run-eligibility.js';
-import { kstDay, kstMonday, recordDay } from './kst.js';
+import { kstDay, kstMonday } from './kst.js';
+import { runHistoryForGrowth } from './run-growth-replay.js';
+import { countedDayFor, isStampTime } from './run-days.js';
 import { goalLadder } from './features.js';
 import { GIFT } from '../../engine/lib/gift.js';
 import { VARIANT } from '../copy/terms.js';
@@ -64,23 +66,31 @@ export const LATE_DAYS = 28;
 export const lateOpen = (key, now = new Date()) => now.getTime() < midnight(key).getTime() + (7 + LATE_DAYS) * DAY;
 
 /** 그 주(월~일)의 실제 달린 날 수(하루 10분 이상, 직접 입력 제외)와 달린 분 합계 */
-export function weekStats(runs, weekStart, settings) {
+export function weekStats(runs, weekStart, settings, dayOf = countedDayFor(runs, settings)) {
   const perDay = new Map();
   for (const r of runs || []) {
     if (!isRecordedRun(r, settings)) continue;
-    const k = recordDay(r);
-    if (k && kstMonday(k) === weekStart) perDay.set(k, (perDay.get(k) || 0) + (r.durationSec || 0) / 60);
+    const k = dayOf(r);
+    if (!k || kstMonday(k) !== weekStart) continue;
+    const day = perDay.get(k) ?? { seconds: 0, minutes: 0 };
+    day.seconds += r.durationSec || 0;
+    day.minutes += (r.durationSec || 0) / 60;
+    perDay.set(k, day);
   }
-  return { days: [...perDay.values()].filter(m => m >= 10).length, minutes: Math.floor([...perDay.values()].reduce((a, b) => a + b, 0) + 1e-9) };   // 내림: 59분 30초가 60분 목표를 채우지 않게(2026-12-17 버그 사냥 3-4)
+  const totals = [...perDay.values()];
+  // 59분 30초가 60분 목표를 채우지 않게 기존 분 합계를 내린다.
+  return { days: totals.filter(d => isStampTime(d.seconds)).length,
+    minutes: Math.floor(totals.reduce((sum, d) => sum + d.minutes, 0) + 1e-9) };
 }
 /** 가입한 주부터 지난주까지 최대 4주의 주당 평균. 끝난 주가 없으면 null. */
 export function recentAverage(runs, now = new Date(), weeks = 4, joinedAt, settings) {
+  const dayOf = countedDayFor(runs, settings);
   const joinedDay = kstDay(joinedAt);
   let firstDay = joinedDay;
   if (!firstDay) {
     for (const run of runs || []) {
       if (!isRecordedRun(run, settings)) continue;
-      const day = recordDay(run);
+      const day = dayOf(run);
       if (day && (!firstDay || day < firstDay)) firstDay = day;
     }
   }
@@ -93,7 +103,7 @@ export function recentAverage(runs, now = new Date(), weeks = 4, joinedAt, setti
 
   let days = 0, minutes = 0;
   for (let i = 1; i <= count; i++) {
-    const st = weekStats(runs, ymd(new Date(thisMonday - i * 7 * DAY)), settings);
+    const st = weekStats(runs, ymd(new Date(thisMonday - i * 7 * DAY)), settings, dayOf);
     days += st.days;
     minutes += st.minutes;
   }
@@ -122,14 +132,17 @@ function rememberTarget(g, week) {
 /** 이미 채운 목표는 진행 숫자가 내려가도 정산 때 한 번 받을 수 있다. */
 export function preserveCompletedWeek(store, deleted, before, after) {
   const goals = store.get('goals');
-  const day = recordDay(deleted);
   const settings = store.get('settings');
-  if (!goals?.target || !goals.startedWeek || !day || !isRecordedRun(deleted, settings)) return;
+  // 삭제 직전에 저장한 요약과 원본이 중복되지 않게 한다.
+  const history = runHistoryForGrowth(store, before).filter(r => !r.deleted || r.id !== deleted.id);
+  const dayOf = countedDayFor(history, settings);
+  const day = dayOf(deleted);
+  if (!goals?.target || !goals.startedWeek || !day) return;
   const week = kstMonday(day);
   const completed = goals.completedBeforeDelete ?? [];
   if (week < goals.startedWeek || goals.settled?.includes(week) || completed.includes(week)) return;
   const target = targetForWeek(goals, week);
-  if (met(target, weekStats(before, week, settings)) && !met(target, weekStats(after, week, settings))) {
+  if (met(target, weekStats(before, week, settings, dayOf)) && !met(target, weekStats(runHistoryForGrowth(store, after), week, settings))) {
     store.set('goals', { ...goals, completedBeforeDelete: [...completed, week] });
   }
 }
@@ -137,14 +150,15 @@ export function preserveCompletedWeek(store, deleted, before, after) {
 export function firstGoalWeek(goals, runs, settings) {
   if (goals?.firstMetWeek) return goals.firstMetWeek;
   if (!goals?.target || !goals.startedWeek) return null;
+  const dayOf = countedDayFor(runs, settings);
   const weeks = new Set(goals.completedBeforeDelete ?? []);
   for (const run of runs || []) {
-    const day = recordDay(run);
+    const day = dayOf(run);
     if (day) weeks.add(kstMonday(day));
   }
   return [...weeks].sort().find(week => week >= goals.startedWeek && !(goals.settled || []).includes(week) &&
     (goals.completedBeforeDelete?.includes(week) ||
-      met(targetForWeek(goals, week), weekStats(runs, week, settings)))) ?? null;
+      met(targetForWeek(goals, week), weekStats(runs, week, settings, dayOf)))) ?? null;
 }
 
 export function make(store, wallet, { onLadderGear } = {}) {
@@ -213,7 +227,7 @@ export function make(store, wallet, { onLadderGear } = {}) {
     ladderOn: () => goalLadder(store),
     status(runs, now = new Date()) {
       const g = read(); if (g && (promote(g, now) | ensureLadder(g))) write(g);
-      const wk = weekKey(now); const st = weekStats(runs, wk, store.get('settings'));
+      const wk = weekKey(now); const st = weekStats(runHistoryForGrowth(store, runs), wk, store.get('settings'));
       const target = g && targetForWeek(g, wk);
       const done = Boolean(g?.completedBeforeDelete?.includes(wk)) || met(target, st);
       return { goals: g, weekStart: wk, ...st, target: target || null, nextTarget: g?.nextTarget || null, changeNow: !g?.target || g.startedWeek === wk, met: done };
@@ -227,6 +241,7 @@ export function make(store, wallet, { onLadderGear } = {}) {
     settle(runs, now = new Date()) {
       const g = read(); if (!g?.target) return 0;
       const settings = store.get('settings');
+      const dayOf = countedDayFor(runHistoryForGrowth(store, runs), settings);
       let gained = 0; const cutoff = now.getTime();
       const count = () => {
         g.achieved += 1; gained += 1; wallet?.earnBattle(GOAL_SWEAT);
@@ -237,14 +252,14 @@ export function make(store, wallet, { onLadderGear } = {}) {
         g.missed = (g.settled || []).filter(key => lateOpen(key, now) && !g.completedBeforeDelete?.includes(key))
           .flatMap(week => {
             const { type, n } = targetForWeek(g, week);
-            return met({ type, n }, weekStats(runs, week, settings)) ? [] : [{ week, type, n }];
+            return met({ type, n }, weekStats(runs, week, settings, dayOf)) ? [] : [{ week, type, n }];
           });
       }
       // 1) 전에 못 채운 주를 다시 본다(정산 차례보다 먼저: 달성 번호가 주 차례에 가깝게)
       const still = [];
       for (const miss of g.missed) {
         if (!miss?.week || !lateOpen(miss.week, now)) continue;   // 받아 주는 기간이 지나면 지운다
-        if (g.completedBeforeDelete?.includes(miss.week) || met(miss, weekStats(runs, miss.week, settings))) {
+        if (g.completedBeforeDelete?.includes(miss.week) || met(miss, weekStats(runs, miss.week, settings, dayOf))) {
           rememberTarget(g, miss.week);
           count();
           g.lateNotice = [...(g.lateNotice || []), miss.week].slice(-10);
@@ -258,7 +273,7 @@ export function make(store, wallet, { onLadderGear } = {}) {
         if (g.settled.includes(key)) continue;
         const { type, n } = targetForWeek(g, key);
         g.settled.push(key);
-        if (g.completedBeforeDelete?.includes(key) || met({ type, n }, weekStats(runs, key, settings))) count();
+        if (g.completedBeforeDelete?.includes(key) || met({ type, n }, weekStats(runs, key, settings, dayOf))) count();
         else if (lateOpen(key, now)) g.missed.push({ week: key, type, n });
       }
       promote(g, now);

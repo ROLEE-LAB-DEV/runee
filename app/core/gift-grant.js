@@ -8,7 +8,8 @@
 //     끼고 있던 것보다 좋은 것이 오면 갈아 끼고 앞의 것을 5로. 처음 받은 장비·주간 목표로 고른 장비는 건드리지 않는다(source가 'gift'인 것만).
 // 모두 부른 쪽의 store(또는 transaction의 draft)에 쓴다. ctx.applyRun은 성장 반영과 같은 transaction 안에서 부른다.
 import * as gifts from './gifts.js';
-import { recordDay } from './kst.js';
+import { runHistoryForGrowth } from './run-growth-replay.js';
+import { countedDayFor } from './run-days.js';
 import * as walletLib from './wallet.js';
 import { ITEMS, GIFT_LOOKS, giftGearTemplate } from './catalog.js';
 import { weekStats, met, lateOpen, LATE_DAYS, targetForWeek } from './goals.js';
@@ -106,10 +107,11 @@ export function goalWeeks(goals, runs, { fromKey, now = new Date() }) {
   if (!goals?.target || !goals.startedWeek) return [];
   const out = [];
   const today = gifts.dayKey(now);
+  const dayOf = countedDayFor(runs);
   for (let wk = goals.startedWeek > mondayKey(fromKey) ? goals.startedWeek : mondayKey(fromKey); wk <= today; wk = addDays(wk, 7)) {
     // 끝나고 LATE_DAYS가 지난 주는 늦게 들어온 기록으로 새로 주지 않는다(주간 목표 달성 횟수와 같은 기간, 2026-12-14)
     if (!lateOpen(wk, now)) continue;
-    if (met(targetForWeek(goals, wk), weekStats(runs, wk))) out.push(wk);
+    if (met(targetForWeek(goals, wk), weekStats(runs, wk, undefined, dayOf))) out.push(wk);
   }
   return out;
 }
@@ -199,6 +201,9 @@ function dailyGiftKeys(keys, ledger, start, cap) {
   });
 }
 
+// 일일·주간 선물과 주간 한도 모두 같은 기록을 쓴다. 삭제 요약은 날짜만 잇는다.
+const giftRuns = store => runHistoryForGrowth(store).filter(r => r?.applied && !r.past);
+
 /**
  * 받을 선물을 모두 굴려 원장에 잠그고 받은 것을 넣는다. 새로 잠근 원장 줄의 목록을 돌려준다(없으면 []).
  * @param s store 또는 transaction의 draft
@@ -212,7 +217,7 @@ export function grantGifts(s, engine, { now = new Date(), currentWeekOnly = fals
   const start = gifts.startAt(profile.joinedAt, since);
   if (!start) return [];
   const userId = ensureUserId(s);
-  const runs = (s.get('runs', []) || []).filter(r => r && r.applied);
+  const runs = giftRuns(s);
   const ledger = gifts.read(s);
   const daily = currentWeekOnly ? [] : dailyGiftKeys(engine.giftDays(runs, { now: iso(now) }).filter(key => dailyGiftOpen(key, now)), ledger, start, engine.GIFT?.dailyPerWeek ?? 3)
     .map(key => ({ kind: 'daily', key, order: key }));
@@ -235,9 +240,9 @@ export function grantGifts(s, engine, { now = new Date(), currentWeekOnly = fals
  */
 export function weekFullFor(s, engine, run, now = new Date()) {
   if (!engine?.giftDays || !run?.startedAt) return false;
-  const runs = (s.get('runs', []) || []).filter(r => r && r.applied);
+  const runs = giftRuns(s);
   const days = engine.giftDays(runs, { now: iso(now) });
-  const day = recordDay(run);
+  const day = countedDayFor(runs)(run);
   if (!day) return false;
   const monday = mondayKey(day);
   const cap = engine.GIFT?.dailyPerWeek ?? 3;

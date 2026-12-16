@@ -45,6 +45,7 @@ import * as events from '../core/events.js';
 import { TESTER as TESTER_COPY } from '../copy/tester.js';
 import { kstDay, recordDateText, recordDay } from '../core/kst.js';
 import { growthCategory, isPastRun, isSampleRun, isTooShortRun, isVisibleRun, isWaitingRun } from '../core/run-eligibility.js';
+import { runHistoryForGrowth } from '../core/run-growth-replay.js';
 import { confirmRunDeletion } from '../core/run-delete.js';
 import { RUN_DELETE } from '../copy/run-delete.js';
 import { noteExport } from '../core/trial-stats.js';
@@ -1195,7 +1196,7 @@ function applyLocalRun(ctx, runId) {
   const run = runs.find(entry => entry.id === runId);
   if (!isWaitingRun(run, ctx.store.get('settings'))) return null;
   const body = ctx.store.get('body') || undefined;
-  const result = lite.applyRun(body, run, runs);
+  const result = lite.applyRun(body, run, runHistoryForGrowth(ctx.store, runs));
   const character = ctx.store.get('character');
   const from = character?.stage ?? lite.stageOf(body ?? {});
   const to = lite.stageOf(result.body);
@@ -1569,7 +1570,7 @@ function shareScreen(run, ctx, signal, leaveImmersive, prepared, isSampleRoute) 
   const share = button([icon('share'), '공유하기'], () => useFile('share'), 'primary lg');
 
   const runs = ctx.store.get('runs');
-  const thisWeekNth = weekNth(runs, run);
+  const thisWeekNth = weekNth(runHistoryForGrowth(ctx.store, runs), run);
   const runNth = runOrdinal(runs, run.id, ctx.store.get('profile')?.joinedAt);
   const shoeMark = shoeMarkOn(runs, ctx.store.get('gearLine'), run.id);   // 함께 달린 신발 100·300·500km를 넘은 날(2026-12-13)
   const who = updateSavedLook(ctx.store, run) ?? runnerLook(ctx);
