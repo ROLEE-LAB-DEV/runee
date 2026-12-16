@@ -259,7 +259,7 @@ export function runTiming(run, settings, fastLimit) {
   }
   // 가져온 옛 기록의 빠른 구간은 조회할 때만 계산한다. 성장과 저장은 원래 값을 쓴다.
   if (run.fastRule !== FAST_RULE && fastLimit !== undefined && growthSec > 0 && ['health', 'gpx'].includes(run.source) && run.route?.length > 1) {
-    const { segments, distanceM } = scanFastSegments(run.route, fastLimit);
+    const { segments, distanceM } = scanFastSegments(run.route, fastLimit, { sparse: false }); // 옛 기록에는 띄엄띄엄 구간 규칙(12-16)을 소급하지 않는다.
     const span = run.route.at(-1).t;
     if (segments.length && span > 0) {
       const fastSec = (span - movingSeconds(span, segments)) * Math.min(1, growthSec / span);

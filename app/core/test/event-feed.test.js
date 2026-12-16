@@ -251,13 +251,13 @@ test('문구: 묻기 문장은 A16 3-2 그대로, 의학 표현·재촉·상점 
   for (const bad of ['측정', '부상', '근력', '구매', '결제', '할인', '놓치', '서두르']) assert.ok(!all.includes(bad), bad);
 });
 
-test('저장소 차림: events.json 원본은 검사 통과(행사 0, list 공지 1), _headers에 Date 노출·60초, 올리기 전 검사', async () => {
+test('저장소 차림: events.json 원본은 검사 통과(행사 0, 공지는 모두 받아들임·고맙다 공지는 list), _headers에 Date 노출·60초, 올리기 전 검사', async () => {
   const json = JSON.parse(src('../../../mobile/pages-src/v1/events.json'));
   const feed = ev.checkFeed(json);
   assert.ok(feed);
   assert.equal(feed.events.length, 0);
-  assert.equal(feed.notices.length, 1);
-  assert.equal(feed.notices[0].level, 'list');
+  assert.equal(feed.notices.length, json.notices.length);
+  assert.equal(feed.notices.find(n => n.id === 'thanks-closed-test-2026')?.level, 'list');
   assert.equal(feed.dropped.length, 0);
   const stage = src('../../../mobile/scripts/stage-pages.mjs');
   assert.match(stage, /'\/v1\/events\.json',\s*\n\s*'  Access-Control-Expose-Headers: Date',\s*\n\s*'  Cache-Control: public, max-age=60',/);
