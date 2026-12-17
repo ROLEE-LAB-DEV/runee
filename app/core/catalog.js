@@ -164,6 +164,14 @@ export const ITEMS = [
  * (2026-12-17 대표 결정 ㉲). 이미 받은 조각은 보관함에 그대로 남는다. 그림이 생기면 이 거르기만 지운다. */
 export const GIFT_LOOK_SLOTS_DRAWN = Object.freeze(['shoes']);
 export const GIFT_LOOKS = ITEMS.filter(i => i.source === 'gift' && GIFT_LOOK_SLOTS_DRAWN.includes(i.lookSlot));
+/** 캐릭터 그림이 색을 그려 주는 겉모습 칸(신발·양말은 색 칠하기, 머리 소품은 `look` 그림).
+ * 액세서리 칸은 아직 그림이 없다. 그림이 생기면 여기에 'accessory'를 더하면 상점에 다시 나온다(2026-12-17 후속). */
+export const LOOK_SLOTS_DRAWN = Object.freeze(['shoes', 'socks', 'head']);
+/** 입었을 때 캐릭터 그림에 보이는가. 겉모습 칸이 없는 상품(인증 틀·펫 꾸미기 등)은 늘 참 */
+export function lookDrawn(id) {
+  const item = ITEMS.find(i => i.id === id);
+  return !item?.lookSlot || LOOK_SLOTS_DRAWN.includes(item.lookSlot) || Boolean(item.look);
+}
 /** 완주 선물 장비의 그림·이름 바탕: 같은 칸·같은 등급에서 같은 능력치의 장비 → 같은 칸·등급 → 같은 칸의 입문 장비 */
 export function giftGearTemplate(slot, grade, stat) {
   const gear = ITEMS.filter(i => i.slot === slot && !i.badge && !i.keepsake && i.source !== 'gift');
@@ -247,6 +255,7 @@ export function acquireOf(item) {
   const products = [...SHOP.money, ...SHOP.sweat].filter(p => p.id === item.id);
   if (products.length || item.source === 'shop') {
     if (!products.length || products.every(p => p.hidden)) return { kind: 'closed' };
+    if (!lookDrawn(item.id)) return { kind: 'closed' };   // 입어도 그림에 안 보이는 겉모습(액세서리 색)은 그림이 생길 때까지 감춘다(2026-12-17 후속)
     if (products.every(p => p.later || p.hidden)) return { kind: 'soon' };
     return { kind: 'shop' };
   }

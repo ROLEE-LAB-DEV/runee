@@ -47,7 +47,7 @@ import * as growthProfile from './growth-profile.js';
 import { growthRun } from './run-growth-replay.js';
 import { streakLinks, withoutPastOverlaps } from './run-days.js';
 import { weekCopy as copyWeekStamps, weekStamps } from './record-summary.js';
-import { engineRuns, isAppliedRun, isSampleRun, isWaitingRun } from './run-eligibility.js';
+import { engineRuns, isAppliedRun, isSampleRun, isWaitingRun, mergedParts } from './run-eligibility.js';
 import { kstDay } from './kst.js';
 import { engineOptions, growthInputs, cleanBody, isBodyV2, rebuildStoredBody, runHistoryForGrowth, builtStageWithFloor, lookNext, bodyInputKey } from './growth-profile.js';
 import { markPastRuns, startedBeforeJoin } from './past-runs.js';
@@ -338,7 +338,7 @@ function applyRunDraft(store, engine, runId, now = new Date()) {
   }));
   const hist = store.get('history', []);
   const wallet = walletLib.make(store);
-  const runIds = [runId, ...(run.mergedFrom ?? []).map(record => record.id)];
+  const runIds = [runId, ...mergedParts(run).map(record => record.id)];
   const inHistory = hist.some(entry => runIds.includes(entry.runId));
   const alreadyRewarded = wallet.hasRunReward(runIds);
   if (inHistory && !alreadyRewarded) wallet.rememberRunRewards([runId]);
@@ -347,10 +347,11 @@ function applyRunDraft(store, engine, runId, now = new Date()) {
   const bondBefore = petBondOf(store, engine);
   petLib.addTogether(store, run, sweat, engine);
   const bondUp = bondChange(bondBefore, petBondOf(store, engine));
-  let notices = withNoticeText(firstRecordNotices(result.notices ?? [], hist, recent, run, result.recognized?.load));
+  let notices = withNoticeText(firstRecordNotices(result.notices ?? [], hist, recent, run, result.recognized?.load,
+    store.get('wallet')?.runRewardIds));
   const history = hist.filter(entry => !runIds.includes(entry.runId));
   // 단계 오름: 보이는 단계가 올랐으면. back = 쉬어서 내려갔던 모습이 돌아온 것(엔진 stageBack), first = 첫 2단계(첫 달리기 비교 연출)
-  const back = result.stageBack || before < ch?.stageFloor;
+  const back = result.stageBack || before < Math.max(ch?.stageFloor ?? 1, ch?.lookFloor?.stage ?? 1);
   const stageUp = after > before ? { from: before, to: after, ...(back ? { back: true } : {}), ...(before === 1 && after >= 2 && !back ? { first: true } : {}) } : null;
   history.push({ at: run.startedAt, runId, gains: result.gains || {}, stageUp, km: (run.distanceM || 0) / 1000 });
   store.set('history', history);
@@ -796,7 +797,8 @@ export function refreshBody(store, en, real, now = new Date()) {
     const refreshKey = () => {
       const body = bodyInputKey(store, en, now);
       const ch = store.get('character');
-      return ch?.stageFloor ? body + '#' + JSON.stringify([ch.stageFloor, ch.stage, ch.stageEngine, ch.lookFloor]) : body;
+      if (!ch?.stageFloor && !ch?.lookFloor) return body;
+      return body + '#' + JSON.stringify([ch.stageFloor, ch.stage, ch.stageEngine, ch.lookFloor, ch.floorAverage]);
     };
     let key = null;
     try { if (store.get('app')?.onboarded) { markPastRuns(store); key = refreshKey(); } } catch { key = null; }

@@ -27,6 +27,12 @@ export const isRecordedRun = (run, settings) => isVisibleRun(run) && run.past !=
   !(run.source === 'sample' && !run.applied) && run.source !== 'manual' && run.recordingMethod !== 'manual' &&
   run.activity !== 'walk' && run.activity !== 'other' && !isCadenceWalk(run) && !isUnappliedShortRun(run, settings);
 export const isAppliedRun = run => Boolean(run?.applied) && isRecordedRun(run);
+// 합치기 정보는 선택 사항이다. 깨진 값은 건너뛰고 확인할 수 있는 번호만 쓴다.
+export const validRunId = id => typeof id === 'string' && id.trim().length > 0;
+export const mergedParts = run => Array.isArray(run?.mergedFrom)
+  ? run.mergedFrom.filter(p => validRunId(p?.id)) : [];
+export const runAliases = run => Array.isArray(run?.aliases) ? run.aliases.filter(validRunId) : [];
+export const partIds = run => [run.id, ...mergedParts(run).map(p => p.id), ...runAliases(run)].filter(validRunId);
 // 반영한 기록이라도 걷기처럼 실제로 자라지 않은 경우가 있다.
 export const hasGrowthGain = row => Object.values(row?.gains ?? {}).reduce((sum, n) => sum + (Number(n) || 0), 0) > 0;
 /** 가입 전 기록인가 */

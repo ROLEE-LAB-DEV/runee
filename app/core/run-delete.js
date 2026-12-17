@@ -1,7 +1,7 @@
 import { RUN_DELETE } from '../copy/run-delete.js';
 import { fileRunKeys } from '../run/lib/geo.js';
 import { preserveCompletedWeek } from './goals.js';
-import { hasGrowthGain, isSampleRun, isVisibleRun } from './run-eligibility.js';
+import { hasGrowthGain, isSampleRun, isVisibleRun, mergedParts } from './run-eligibility.js';
 import { growthReplayOf } from './run-growth-replay.js';
 import { transact } from './run-merge.js';
 import { startedBeforeJoin } from './past-runs.js';
@@ -14,7 +14,7 @@ export function deleteRun(store, id, now = new Date()) {
     const run = runs.find(entry => entry?.id === id && isVisibleRun(entry));
     if (!run) return false;
     const merged = draft.get('mergedRuns') ?? [];
-    const ids = new Set([id, ...(run.mergedFrom ?? []).map(entry => entry.id)]);
+    const ids = new Set([id, ...mergedParts(run).map(entry => entry.id)]);
     // 여러 번 합친 예전 기록도 이전 원본 id로 다시 들어오지 않게 한다.
     for (const { id: original, into } of merged.toReversed()) if (ids.has(into)) ids.add(original);
     const sample = isSampleRun(run);
@@ -27,6 +27,7 @@ export function deleteRun(store, id, now = new Date()) {
       if (past && Number.isFinite(run.durationSec)) Object.assign(marker, growthReplayOf(run, true));
       if (keepGrowth) Object.assign(marker, growthReplayOf(run), {
         source: run.source,
+        ...(run.appliedAt && { appliedAt: run.appliedAt }),
         // 성장량은 지우되 첫 기록 알림에 필요한 인정 여부만 남긴다.
         ...(history.some(row => ids.has(row.runId) && hasGrowthGain(row)) && { credited: true }),
         hadRoute: run.route?.length >= 2,

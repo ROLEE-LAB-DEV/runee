@@ -4,7 +4,7 @@ import { engineOptions, growthInputs, runHistoryForGrowth } from '../../core/gro
 import { startedBeforeJoin } from '../../core/past-runs.js';
 import { kstDay, kstMonday } from '../../core/kst.js';
 import { growthRun } from '../../core/run-growth-replay.js';
-import { hasGrowthGain } from '../../core/run-eligibility.js';
+import { hasGrowthGain, isAppliedRun, partIds } from '../../core/run-eligibility.js';
 
 const BLOCKED_TEXT = /상점|결제|구매|충전|유료|할인|구독|판매|장바구니|측정|부상\s*위험|근력/;
 const CAP_CODES = ['day-cap', 'stat-cap', 'growth-enough'];
@@ -89,15 +89,22 @@ export function selectNotices(items, settings) {
 const isFirst = item => item?.code === 'first-record' || item?.key === 'first-record';
 
 // 이번 기록을 넣기 전 내역을 본다. 겹쳐서 엔진에서 빠진 기록과 구간 없는 옛 백업도 여기에 남는다.
-export function firstRecordNotices(items, history, recent, run, load) {
+export function firstRecordNotices(items, history, recent, run, load, rewardIds) {
   // 나중에 달린 기록도 실제로 자랐을 때만 센다. 옛 삭제 내역에는 첫 단계가 열린 표시만 남는다.
   const earned = Array.isArray(history) && history.some(row => hasGrowthGain(row) || row?.stageUp?.first);
   const deleted = recent.some(r => r.applied && r.deleted && r.credited === true);
   const others = items.filter(item => !isFirst(item));
   if (earned || deleted || load === 0) return others;
+  // 내역이 빠진 옛 기록만 지급 번호와 대조한다. 삭제 때에도 지갑에 번호를 적으므로 지운 것은 뺀다.
+  if (Array.isArray(rewardIds) && rewardIds.length) {
+    const paid = new Set(rewardIds);
+    const known = new Set(history?.map(row => row.runId));
+    if (recent.some(r => r.id !== run.id && isAppliedRun(r) && !known.has(r.id) &&
+      partIds(r).some(id => paid.has(id)))) return others;
+  }
   // 미리 보기에는 인정량이 없다. 실제 반영 때만 가입 전 기록 때문에 빠진 알림을 보충한다.
   if (items.some(isFirst)) return items;
-  if (load > 0 && recent.some(r => r.past) && !recent.some(r => r.applied && r.deleted)) {
+  if (load > 0 && recent.some(r => r.past)) {
     return [{ level: 1, code: 'first-record' }, ...others.filter(n => n.code !== 'welcome-back')];
   }
   return items;
@@ -110,7 +117,8 @@ export function checkRunQuietly(ctx, run, recentRuns, options) {
     const input = growthInputs(ctx.store ? runHistoryForGrowth(ctx.store, recentRuns) : recentRuns, { ...engineOptions(profile), ...options }, run);
     const preview = ctx.engine?.checkRun?.(growthRun(run), input.runs, input.options);
     if (!Array.isArray(preview?.notices) || !preview.notices.some(isFirst)) return preview;
-    return { ...preview, notices: firstRecordNotices(preview.notices, ctx.store?.get('history') ?? [], input.runs, run) };
+    return { ...preview, notices: firstRecordNotices(preview.notices, ctx.store?.get('history') ?? [], input.runs, run,
+      undefined, ctx.store?.get('wallet')?.runRewardIds) };
   } catch {
     return undefined;
   }

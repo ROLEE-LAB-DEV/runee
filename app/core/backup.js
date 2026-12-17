@@ -2,6 +2,7 @@ import { STORE_VERSION, migrateDraft, migrateRunner, versionOf } from './migrate
 import { growthReplayOf, hasFirstTotals, isReplayPace } from './run-growth-replay.js';
 import { rebuildStoredBody } from './growth-profile.js';
 import { fillWeeklyRunIds } from './gift-grant.js';
+import { mergedParts, runAliases } from './run-eligibility.js';
 
 export const APP_VERSION = 'v0';
 const FORMAT = 'runee-backup';
@@ -36,7 +37,6 @@ function isRun(run) {
 
 function isDeletedRunEntry(run) {
   if (run.deleted !== true || typeof run.id !== 'string' || !run.id || !isDate(run.deletedAt) || run.route != null) return false;
-  if (run.aliases !== undefined && (!Array.isArray(run.aliases) || !run.aliases.every(id => typeof id === 'string' && !!id))) return false;
   if (!run.applied && run.past !== true) return true;
   return isRun(run) && Number.isFinite(run.durationSec);
 }
@@ -72,7 +72,16 @@ function validate(backup) {
       OBJECT_KEYS.some(key => data[key] != null && !isObject(data[key])) || !isInbox(data.inbox)) throw invalid();
   if (data.gifts != null && !(storeVersion === 1 && isList(data.gifts)) &&
       (!isObject(data.gifts) || !isDate(data.gifts.since) || !isList(data.gifts.entries))) throw invalid();
-  return backup;
+  // 원본은 건드리지 않는다. 복원 뒤 삭제·다시 가져오기도 같은 번호를 보게 한다.
+  const clean = run => {
+    if (run.mergedFrom === undefined && run.aliases === undefined) return run;
+    const copy = { ...run };
+    if (run.mergedFrom !== undefined) copy.mergedFrom = mergedParts(run);
+    if (run.aliases !== undefined) copy.aliases = runAliases(run);
+    return copy;
+  };
+  return { ...backup, data: { ...data, runs: data.runs.map(clean),
+    ...(data.deletedRuns && { deletedRuns: data.deletedRuns.map(clean) }) } };
 }
 
 export function readBackup(json) {

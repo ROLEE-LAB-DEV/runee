@@ -143,134 +143,145 @@ export function stampDayList(engine, runs, profile, now = new Date()) {
   return { stamps, today: lastDay ?? kstDay(now) };
 }
 
-/**
- * 지금 바닥(1~9): 적은 날(day) 뒤에 쉼으로 내려간 칸 수만큼 뺀다. 바닥이 없으면 1.
- * 엔진처럼 마지막 도장 날부터 센 쉰 날 수가 49, 70, 91…일이 되는 날마다 한 단계(적은 날 뒤, 오늘까지만 센다).
- */
+const validDay = day => typeof day === 'string' && /^\d{4}-\d\d-\d\d$/.test(day) &&
+  Number.isFinite(dayNumber(day)) && new Date(dayNumber(day) * DAY_MS).toISOString().slice(0, 10) === day;
+const validFloor = floor => Number.isInteger(floor?.stage) && floor.stage > 1 && validDay(floor.day);
+
+// 도장 날짜만 주어졌을 때 쉼으로 빠진 단계만 센다. 실제 모습은 아래에서 성장량과 복귀도 함께 센다.
 export function lookFloorNow(lookFloor, stampDays, today) {
-  if (!lookFloor || !Number.isInteger(lookFloor.stage) || lookFloor.stage <= 1 || !lookFloor.day) return 1;
-  const from = dayNumber(lookFloor.day), end = dayNumber(today);
-  const days = [...new Set(stampDays || [])].map(dayNumber).filter(Number.isFinite).sort((a, b) => a - b);
-  let last = from;
-  for (const d of days) if (d <= from) last = d;
-  let drops = 0;
-  const count = (since, until) => {          // since 다음 날부터 until 전날까지 도장 없이 지난 날 가운데 단계가 내려가는 날
-    for (let d = since + LOOK_REST.graceDays + LOOK_REST.stepDays; d < until && d <= end; d += LOOK_REST.stepDays) if (d > from) drops++;
-  };
-  for (const d of days) { if (d <= from || d > end) continue; count(last, d); last = d; }
-  count(last, end + 1);
-  return Math.max(1, lookFloor.stage - drops);
+  if (!validFloor(lookFloor)) return 1;
+  const from = dayNumber(lookFloor.day);
+  const stamps = [...new Set(stampDays || [])].map(dayNumber).filter(d => Number.isFinite(d) && d <= dayNumber(today)).sort((a, b) => a - b);
+  return stageAt(floorAverage(lookFloor.stage, stamps, dayNumber(today), from));
 }
 
-// 옛 바닥은 이미 열린 모습이다. 계산이 따라잡아도 옛 백업을 위해 번호는 남겨 둔다.
-// 계산 단계가 낮으면 엔진은 1단계에서 더 내려가지 못한다. 이때만 같은 도장 달력으로
-// 옛 단계의 쉼과 복귀를 센다. 몸·능력치에는 값을 쓰지 않는다.
-function legacyLook(engine, body, floor, runs, profile, now) {
+// 업데이트 날까지의 쉼은 그때 모습에 이미 들어 있다. 마지막 도장부터 세되 그 날 뒤에 오는 하락만 뺀다.
+// 옛 바닥은 첫 반영일부터 센다. 도장이 사라진 옛 백업에서도 복귀 때 한꺼번에 올라가지 않게 한다.
+function floorAverage(floor, stamps, end, from, averageAt, rest = LOOK_REST) {
+  const { graceDays, stepDays, regain } = rest;
+  const top = stageThreshold(floor);
+  let last = from, look = top, dropped = null;
+  // 쉰 뒤의 진척은 다음 쉼 직전과 오늘에만 합산한다.
+  function recover(until) {
+    if (dropped === null || look >= top || until <= dropped) return;
+    look = Math.min(top, look + regain * Math.max(0, averageAt(until) - averageAt(dropped)));
+    dropped = look < top ? until : null;
+  }
+  for (const day of [...stamps, end + 1]) {
+    if (day <= from) { last = day; continue; }
+    let firstDrop = last + graceDays + stepDays;
+    if (firstDrop <= from) firstDrop += (1 + Math.floor((from - firstDrop) / stepDays)) * stepDays;
+    if (firstDrop < day) {
+      if (averageAt) recover(firstDrop - 1);
+      const steps = 1 + Math.floor((day - 1 - firstDrop) / stepDays);
+      look = stageThreshold(Math.max(1, stageAt(look) - steps));
+      dropped = firstDrop + (steps - 1) * stepDays;
+      if (averageAt && day <= end) look = Math.min(top, stageThreshold(stageAt(look) + 1));
+    }
+    last = day;
+  }
+  if (averageAt) recover(end);
+  return look;
+}
+
+// 두 바닥은 같은 달력과 기본기 평균을 쓴다. 몸·능력치에는 값을 쓰지 않는다.
+function floorCalendar(engine, body, runs, profile, now) {
   const { records, options } = rebuildInputs(engine, runs, profile, now);
   const { stamps, lastDay } = engine.stampCalendar(records, options);
   const end = dayNumber(lastDay);
-  const { graceDays, stepDays, regain } = engine.LOOK_REST ?? LOOK_REST;
-  const top = stageThreshold(floor);
-  let look = top;
-  // 구간 없는 옛 백업은 첫 도장까지 사라질 수 있다. 이때도 첫 반영일부터
-  // 복귀 전날까지의 쉼이 남아야 새 도장 하나로 여러 단계를 한꺼번에 되찾지 않는다.
+  const days = stamps.map(dayNumber);
   let first = stamps[0];
   for (const r of records) {
     if (growthCategory(r) !== 'applied') continue;
     const day = recordDay(r);
     if (day && (!first || day < first)) first = day;
   }
-  let last = dayNumber(first ?? kstDay(profile?.joinedAt) ?? lastDay);
-  let dropped = null;
-  // 쉰 뒤 남은 진척은 도장마다 다시 계산하지 않고, 다음 쉼 직전과 오늘에만 합산한다.
-  const averageAt = day => day === end ? masteryAverage(body)
-    : masteryAverage(engine.rebuildBody(records, { ...options, now: new Date(day * DAY_MS).toISOString().slice(0, 10) }));
-  function recover(until) {
-    if (dropped === null || look >= top || until <= dropped) return;
-    look = Math.min(top, look + regain * Math.max(0, averageAt(until) - averageAt(dropped)));
-    dropped = look < top ? until : null;
-  }
-  for (const day of [...stamps.map(dayNumber), end + 1]) {
-    const firstDrop = last + graceDays + stepDays;
-    if (firstDrop < day) {
-      recover(firstDrop - 1);
-      const steps = 1 + Math.floor((day - 1 - firstDrop) / stepDays);
-      look = stageThreshold(Math.max(1, stageAt(look) - steps));
-      dropped = firstDrop + (steps - 1) * stepDays;
-      if (day <= end) look = Math.min(top, stageThreshold(stageAt(look) + 1));
+  const start = dayNumber(first ?? kstDay(profile?.joinedAt) ?? lastDay);
+  const averages = new Map([[end, masteryAverage(body)]]);
+  function averageAt(day) {
+    if (!averages.has(day)) {
+      const now = new Date(day * DAY_MS).toISOString().slice(0, 10);
+      averages.set(day, masteryAverage(engine.rebuildBody(records, { ...options, now })));
     }
-    last = day;
+    return averages.get(day);
   }
-  recover(end);
-  return stageAt(look);
+  return { today: lastDay, look(stage, day) {
+    const from = day ? dayNumber(day) : start;
+    return floorAverage(stage, days, end, from, averageAt, engine.LOOK_REST);
+  } };
 }
 
-/**
- * 보일 단계에 업데이트 바닥을 더한다. 바뀐 character(바닥·판 표시)와 단계를 돌려준다. 저장은 부른 쪽이 한다.
- * @param {object} engine @param {object} body 새로 센 몸 @param {object} character @param {{ runs?: any[], profile?: any, before?: any, now?: Date }} ctx
- *   before = 다시 세기 전에 저장돼 있던 몸(그 asOf 뒤의 쉼만 바닥에서 뺀다)
- */
 export function stageWithUpdateFloor(engine, body, character, { runs = [], profile, before, now = new Date() } = {}) {
   if (!character) return { character, stage: stageWithFloor(engine, body, character) };
   let ch = character;
+  if (ch.lookFloor !== undefined && !validFloor(ch.lookFloor)) {
+    const { lookFloor, ...rest } = ch;
+    ch = rest;
+  }
   const changed = engine?.VERSION && ch.stageEngine !== engine.VERSION;
-  if (Number.isInteger(ch.stageFloor) && ch.stageFloor > 1 && engine.stampCalendar) {
-    // 이미 열었던 최고 단계는 기념품과 복귀에 쓴다. 업데이트 날부터 지킨 단계는 아래에서 따로 센다.
-    const floor = Math.min(STAGE_COUNT, Math.max(ch.stageFloor,
-      Number.isInteger(ch.lookFloor?.stage) ? ch.lookFloor.stage : 1,
+  const legacy = Number.isInteger(ch.stageFloor) && ch.stageFloor > 1 && typeof engine.stampCalendar === 'function';
+  if (legacy) {
+    const floor = Math.min(STAGE_COUNT, Math.max(ch.stageFloor, ch.lookFloor?.stage ?? 1,
       changed && Number.isInteger(ch.stage) ? ch.stage : 1));
     ch = { ...ch, stageFloor: floor };
   }
-  const computed = stageBeforeUpdateFloor(engine, body, ch, runs, profile, now);
-  if (!changed && !ch.lookFloor) return { character: ch, stage: computed };
-  const { stamps, today } = stampDayList(engine, runs, profile, now);
+  const useOld = legacy && engine.stageOf(body) < ch.stageFloor;
+  const calendar = (useOld || ch.lookFloor || changed) && engine.stampCalendar
+    ? floorCalendar(engine, body, runs, profile, now) : null;
+  const shown = legacy ? engine.visibleStageOf(body) : stageWithFloor(engine, body, ch);
+  let average = useOld ? calendar.look(ch.stageFloor) : 0;
+  const computed = Math.max(shown, stageAt(average));
   if (changed) {
     const prev = Number.isInteger(ch.stage) ? Math.min(STAGE_COUNT, ch.stage) : null;
-    const day = typeof before?.asOf === 'string' && /^\d{4}-\d\d-\d\d$/.test(before.asOf) && before.asOf <= today ? before.asOf : today;
-    // 이미 보호한 단계 때문에 판을 올릴 때마다 쉼의 기준 날을 오늘로 바꾸지 않는다.
+    const today = calendar?.today ?? kstDay(now);
+    const day = validDay(before?.asOf) && before.asOf <= today ? before.asOf : today;
     const held = Math.max(character.stageFloor ?? 1, ch.lookFloor?.stage ?? 1);
     ch = { ...ch, stageEngine: engine.VERSION };
     if (prev !== null && prev > computed && prev > held) ch.lookFloor = { stage: prev, day };
   }
-  const floor = ch.lookFloor ? lookFloorNow(ch.lookFloor, stamps, today) : 1;
-  if (ch.lookFloor && computed >= floor) { const { lookFloor: _done, ...rest } = ch; ch = rest; }
-  return { character: ch, stage: Math.min(STAGE_COUNT, Math.max(computed, ch.lookFloor ? floor : 1)) };
-}
-
-// 옛 바닥의 쉼과 복귀만 센다. 업데이트 전에 쉰 날을 업데이트 바닥에서 또 빼지 않는다.
-function stageBeforeUpdateFloor(engine, body, character, runs, profile, now) {
-  if (Number.isInteger(character?.stageFloor) && character.stageFloor > 1 && engine.stampCalendar) {
-    const floor = Math.min(STAGE_COUNT, character.stageFloor);
-    const shown = engine.visibleStageOf(body);
-    if (engine.stageOf(body) >= floor) return shown;
-    return Math.max(shown, legacyLook(engine, body, floor, runs, profile, now));
+  if (ch.lookFloor) {
+    const { stage, day } = ch.lookFloor;
+    const update = calendar ? calendar.look(stage, day) : stageThreshold(lookFloorNow(ch.lookFloor, [], kstDay(now)));
+    if (computed >= stage || stageAt(update) === 1) {
+      const { lookFloor, ...rest } = ch;
+      // 1단계까지 쉬면 업데이트 날짜는 더 필요 없다. 열었던 단계는 복귀 목표로 남긴다.
+      if (computed < stage && engine.stageOf(body) < stage && calendar && stageAt(calendar.look(stage)) === 1) {
+        rest.stageFloor = Math.max(rest.stageFloor ?? 1, stage);
+      }
+      ch = rest;
+    } else average = Math.max(average, update);
   }
-  return stageWithFloor(engine, body, character);
+  const stage = Math.min(STAGE_COUNT, Math.max(computed, stageAt(average)));
+  // 결과·홈·성장 화면은 달리기 목록을 다시 읽지 않고 같은 복귀 진척을 보여 준다.
+  if (average > stageThreshold(stage)) ch = { ...ch, floorAverage: average };
+  else if (ch.floorAverage !== undefined) {
+    const { floorAverage, ...rest } = ch;
+    ch = rest;
+  }
+  return { character: ch, stage };
 }
 
 /** 화면에서도 두 바닥을 각자 기준 날로 센 뒤 높은 쪽을 쓴다. */
 export function stageWithLookFloor(engine, body, character, runs, profile, now = new Date()) {
-  const computed = stageBeforeUpdateFloor(engine, body, character, runs, profile, now);
-  if (!character?.lookFloor) return computed;
-  const { stamps, today } = stampDayList(engine, runs, profile, now);
-  return Math.min(STAGE_COUNT, Math.max(computed, lookFloorNow(character.lookFloor, stamps, today)));
+  return stageWithUpdateFloor(engine, body, character, { runs, profile, now, before: body }).stage;
 }
 
 /**
  * "다음 모습까지"를 보이는 단계 기준으로(엔진 lookProgress). 업데이트 바닥으로 엔진 계산보다 높게 보이는 동안은
- * 바닥 단계에서 다음 단계까지로 다시 센다(2026-12-17). 바닥 단계는 쉬는 중 표시를 하지 않는다. 엔진이 모르면 null.
+ * 바닥 단계에서 다음 단계까지로 다시 센다(2026-12-17). 엔진이 모르면 null.
  */
 export function lookProgressShown(engine, body, character) {
   const lp = typeof engine?.lookProgress === 'function' ? engine.lookProgress(body) : null;
   const shown = Number.isInteger(character?.stage) ? character.stage : null;
-  const built = Math.max(lp?.built ?? 1, character?.stageFloor ?? 1);
+  const built = Math.max(lp?.built ?? 1, character?.stageFloor ?? 1, validFloor(character?.lookFloor) ? character.lookFloor.stage : 1);
   if (!lp || shown === null || (!character?.lookFloor && built <= lp.built)) return lp;
   const resting = shown < built;
-  if (shown === lp.stage) return { ...lp, built, resting, rate: resting ? LOOK_REST.regain : 1 };
+  const progress = Number.isFinite(character.floorAverage) && stageAt(character.floorAverage) === shown ? character.floorAverage : 0;
+  if (shown === lp.stage && !progress) return { ...lp, built, resting, rate: resting ? LOOK_REST.regain : 1 };
   const thresholds = engine.STAGE_THRESHOLDS ?? [];
   const next = thresholds[shown - 1] ?? null;
   const from = shown <= 1 ? 0 : thresholds[Math.min(shown, thresholds.length + 1) - 2] ?? 0;
-  const average = Math.max(Number(lp.average) || 0, from);
+  const average = Math.max(Number(lp.average) || 0, from, progress);
   const fraction = next === null ? 1 : Math.min(1, Math.max(0, (average - from) / (next - from)));
   const tenth = n => Math.round(n * 10) / 10;
   return { ...lp, stage: shown, built, resting, rate: resting ? LOOK_REST.regain : 1, average: tenth(average), next, toNext: next === null ? 0 : tenth(Math.max(0, next - average)), fraction };
@@ -292,8 +303,10 @@ export function lookNext(engine, before, after, character) {
     : (() => { const s = engine.stageProgress(after); return { stage: s.stage, toNext: s.toNext, next: s.next, resting: false, rate: 1, fraction: s.next === null ? 1 : 0 }; })();
   // 엔진 3.0: 성장 곡선대로 센 어림(runsToNextLook). 없으면 이번 달리기 증가분으로 나눈다(곡선 앞쪽이라 조금 적게 나온다).
   const gain = (masteryAverage(after) - masteryAverage(before)) * (p.rate || 1);
+  const sameLook = !character?.floorAverage && p.stage === engine.visibleStageOf?.(after) &&
+    p.rate === engine.lookProgress?.(after)?.rate;
   const runs = p.next === null ? null
-    : typeof engine?.runsToNextLook === 'function' && p.stage === engine.visibleStageOf?.(after) ? engine.runsToNextLook(before, after)
+    : typeof engine?.runsToNextLook === 'function' && sameLook ? engine.runsToNextLook(before, after)
       : !(gain > 1e-6) ? null : Math.max(1, Math.ceil(p.toNext / gain));
   return { stage: p.stage, next: p.next === null ? null : p.stage + 1, toNext: p.toNext, fraction: p.fraction ?? 0, resting: !!p.resting, rate: p.rate || 1, runs };
 }

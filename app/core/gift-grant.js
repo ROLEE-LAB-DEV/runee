@@ -9,8 +9,8 @@
 // 모두 부른 쪽의 store(또는 transaction의 draft)에 쓴다. ctx.applyRun은 성장 반영과 같은 transaction 안에서 부른다.
 import * as gifts from './gifts.js';
 import { replayGrowthRun, runHistoryForGrowth } from './run-growth-replay.js';
-import { isAppliedRun } from './run-eligibility.js';
-import { countedDayFor, withoutPastOverlaps } from './run-days.js';
+import { isAppliedRun, mergedParts, partIds, validRunId } from './run-eligibility.js';
+import { countedDayFor, isStampTime, withoutPastOverlaps } from './run-days.js';
 import { recordDay } from './kst.js';
 import { joinDayStart } from './past-runs.js';
 import * as walletLib from './wallet.js';
@@ -209,92 +209,249 @@ function dailyGiftKeys(keys, ledger, cap) {
   });
 }
 
-const validId = id => (typeof id === 'string' && id.length > 0) || Number.isFinite(id);
-const hasRunIds = entry => Array.isArray(entry.runIds) && entry.runIds.length > 0 && entry.runIds.every(validId);
-
-// 번호가 바뀐 워치 기록도 합치기 전과 같은 기록이다.
-const partIds = run => [run.id, ...(run.mergedFrom ?? []).map(r => r.id), ...(run.aliases ?? [])].filter(validId);
-
-// 엔진이 정한 첫 조각을 열쇠로 쓴다. 걷기와 지운 앞 조각도 연결에 쓰되 목표 시간에는 넣지 않는다.
+// 지운 기록도 당시 선물을 복원할 때는 후보이다. 새로 줄 때는 살아 있는 조각만 센다.
 function giftGroups(runs) {
   const firstOf = countedDayFor(runs, undefined, r => r);
   const groups = new Map();
   for (const r of runs) {
     const first = firstOf(r);
     if (!first) continue;
-    if (!groups.has(first)) groups.set(first, { day: recordDay(first), ids: new Set(partIds(first)), parts: [] });
+    if (!groups.has(first)) {
+      const day = recordDay(first);
+      groups.set(first, { day, week: day && mondayKey(day), first, ids: new Set(), parts: [], deleted: [] });
+    }
     const group = groups.get(first);
     for (const id of partIds(r)) group.ids.add(id);
     if (isAppliedRun(r)) group.parts.push(r);
+    else if (r.deleted) {
+      const original = { ...r, deleted: false };
+      if (isAppliedRun(original)) group.deleted.push(original);
+    }
   }
-  return [...groups.values()].filter(g => g.parts.length && g.day);
+  return [...groups.values()].filter(g => (g.parts.length || g.deleted.length) && g.day);
 }
 
-// 정산한 날과 지금 날짜를 따로 센다. 같은 묶음에서 날짜가 달랐던 조각도 지급은 통째로 잠근다.
+const inRange = (day, week, end) => typeof day === 'string' && /^\d{4}-\d\d-\d\d$/.test(day) && day >= week && day <= end;
+const enough = (target, week, groups, dates) =>
+  met(target, weekStats(groups.flatMap(g => g.parts), week, undefined, r => dates.get(r)));
+
+// 날짜 목록이 없는 옛 정산은 주 경계를 넘어간 조각만 원래 주로 돌린다.
 function settledDays(goals, week, groups) {
   const saved = goals.giftDaysByWeek?.[week];
-  const dates = new Map();
   const end = addDays(week, 6);
-  const inWeek = day => typeof day === 'string' && /^\d{4}-\d\d-\d\d$/.test(day) && day >= week && day <= end;
-  // 일부만 남기면 그 주를 채운 기록이 빠진다. 한 칸이라도 깨졌으면 날짜를 저장하기 전처럼 센다.
-  const byId = Array.isArray(saved) && saved.length && saved.every(row =>
-    Array.isArray(row) && row.length === 2 && validId(row[0]) && inWeek(row[1])) ? new Map(saved) : null;
-  for (const group of groups) {
-    for (const r of group.parts) {
-      // 날짜 목록이 없는 옛 정산은 주 경계를 넘어간 조각만 원래 주로 돌린다.
-      const day = byId ? partIds(r).map(id => byId.get(id)).find(Boolean)
-        : inWeek(group.day) ? group.day : [recordDay(r), ...(r.mergedFrom ?? []).map(p => p.day)].find(inWeek);
+  const inWeek = day => inRange(day, week, end);
+  const dates = new Map();
+  if (Array.isArray(saved) && saved.length && saved.every(row =>
+    Array.isArray(row) && row.length === 2 && validRunId(row[0]) && inWeek(row[1]))) {
+    const byId = new Map(saved);
+    for (const g of groups) for (const r of g.parts) {
+      const day = partIds(r).map(id => byId.get(id)).find(Boolean);
       if (day) dates.set(r, day);
     }
+    // 형식은 맞아도 일부가 사라져 달성을 설명할 수 없으면 옛 계산으로 돌아간다.
+    if (enough(targetForWeek(goals, week), week, groups, dates)) return dates;
+    dates.clear();
+  }
+  for (const g of groups) for (const r of g.parts) {
+    const day = inWeek(g.day) ? g.day : [recordDay(r), ...mergedParts(r).map(p => p.day)].find(inWeek);
+    if (day) dates.set(r, day);
   }
   return dates;
 }
 
+const compareGroups = (a, b) => a.day.localeCompare(b.day) ||
+  Date.parse(a.first.startedAt) - Date.parse(b.first.startedAt) || String(a.first.id).localeCompare(String(b.first.id));
+
 // 다른 주에도 들어갈 수 있는 묶음부터 빼 본다. 남은 것만으로 목표가 차면 뺀 것은 잠그지 않는다.
-function fillingGroups(goals, week, groups, dates, shared) {
-  const dayOf = r => dates.get(r);
-  const target = targetForWeek(goals, week);
-  const enough = list => met(target, weekStats(list.flatMap(g => g.parts), week, undefined, dayOf));
+function fillingGroups(target, week, groups, dates, shared, keep) {
   let chosen = groups.filter(g => g.parts.some(r => dates.has(r)));
-  if (!enough(chosen)) return null;
-  const rank = g => Number(shared.has(g)) * 2 + Number(g.parts.some(r => mondayKey(recordDay(r)) !== week));
-  chosen.sort((a, b) => rank(a) - rank(b) || a.day.localeCompare(b.day));
+  // 하루에 한 번씩 각자 도장을 채운 주는 날짜순으로 필요한 날만 고르면 된다.
+  if (target.type === 'days' && !keep?.size && !shared.size &&
+      chosen.every(g => g.parts.length === 1 && g.first.id === g.parts[0].id && isStampTime(g.parts[0].durationSec) &&
+        dates.get(g.parts[0]) === g.day && g.week === week) && new Set(chosen.map(g => g.day)).size === chosen.length) {
+    return chosen.length >= target.n ? chosen.sort(compareGroups).slice(0, target.n) : null;
+  }
+  if (!enough(target, week, chosen, dates)) return null;
+  const rank = g => Number(shared.has(g)) * 2 + Number(g.parts.some(r => (r === g.first ? g.week : mondayKey(recordDay(r))) !== week));
+  chosen.sort((a, b) => rank(a) - rank(b) || compareGroups(a, b));
   for (let i = chosen.length - 1; i >= 0; i--) {
+    if (keep?.has(chosen[i])) continue;
     const rest = chosen.toSpliced(i, 1);
-    if (enough(rest)) chosen = rest;
+    if (enough(target, week, rest, dates)) chosen = rest;
   }
   return chosen;
 }
 
-// 이미 준 선물은 그대로 두고, 옛 원장에 빠진 번호만 한 번 채운다.
-// 지금도 그 주에 남는 기록부터 쓰고, 모자랄 때만 주 경계를 넘은 묶음을 쓴다.
+const idsOf = groups => groups.flatMap(g => [...g.ids]);
+const overlaps = (g, used) => [...g.ids].some(id => used.has(id));
+
+// 기록마다 현재 주와 원래 주에 한 번씩만 넣는다. 복원 불가한 주도 해당 주 안에서만 찾는다.
+function indexWeeks(groups) {
+  const weeks = new Map();
+  for (const g of groups) {
+    const keys = new Set([g.week]);
+    for (const r of [...g.parts, ...g.deleted]) {
+      const day = r === g.first ? g.day : recordDay(r);
+      if (day && day !== g.day) keys.add(mondayKey(day));
+      for (const p of mergedParts(r)) {
+        if (typeof p.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(p.day) && Number.isFinite(Date.parse(p.day))) keys.add(mondayKey(p.day));
+      }
+    }
+    for (const key of keys) {
+      if (!weeks.has(key)) weeks.set(key, []);
+      weeks.get(key).push(g);
+    }
+  }
+  return weeks;
+}
+
+// 같은 달리기의 합치기 전후 시간을 더하지 않고 지급 당시 길이 하나만 쓴다.
+function beforeMerge(r, inWeek) {
+  const original = mergedParts(r).find(p => inWeek(p.day ?? recordDay(r)) &&
+    Number.isFinite(p.durationSec) && p.durationSec > 0);
+  return original ? { ...r, durationSec: original.durationSec } : r;
+}
+
+// 지급 뒤에 반영한 기록은 쓰지 않는다. 반영 시각이 없던 판에서는 시작 시각까지 확인한다.
+function atPayment(entry, candidates) {
+  const paid = Date.parse(entry.openedAt ?? entry.at);
+  const end = addDays(entry.key, 6);
+  const inWeek = day => inRange(day, entry.key, end);
+  const groups = [];
+  for (const g of candidates) {
+    const parts = [];
+    for (const r of [...g.parts, ...g.deleted]) {
+      const applied = Date.parse(r.appliedAt);
+      if ((Number.isFinite(applied) ? applied : Date.parse(r.startedAt)) > paid || Date.parse(r.deletedAt) < paid) continue;
+      parts.push(beforeMerge(r, inWeek));
+    }
+    if (parts.length) groups.push({ ...g, parts });
+  }
+  return groups;
+}
+
+// 이미 받은 선물과 확인되는 번호는 지킨다. 부족할 때만 그 주의 다른 기록으로 채운다.
 export function fillWeeklyRunIds(s, ledger = gifts.read(s), groups) {
-  const paid = ledger.filter(e => e.kind === 'weekly');
-  const used = new Set(paid.filter(hasRunIds).flatMap(e => e.runIds));
-  const legacy = paid.filter(e => !hasRunIds(e) && Number.isFinite(Date.parse(e.key + 'T00:00:00Z')));
-  if (!legacy.length) return used;
+  const paid = ledger.filter(e => e.kind === 'weekly' && Number.isFinite(Date.parse(e.key + 'T00:00:00Z')));
+  const used = new Set();
+  if (!paid.length) return used;
   const goals = s.get('goals');
   if (!goals?.target) return used;
   groups ??= giftGroups(giftRuns(s));
-  const filled = new Map();
-  for (const { key } of legacy) {
-    const free = groups.filter(g => ![...g.ids].some(id => used.has(id)));
+  const byWeek = indexWeeks(groups);
+  const allIds = new Set(idsOf(groups));
+  const repairs = [];
+  for (const entry of paid) {
+    const { key, runIds } = entry;
+    const candidates = byWeek.get(key) ?? [];
+    const ids = new Set(Array.isArray(runIds) ? runIds.filter(validRunId) : []);
+    const found = new Set([...ids].filter(id => allIds.has(id)));
+    for (const id of found) used.add(id);
+    const target = targetForWeek(goals, key);
+    if (found.size && found.size === runIds.length) {
+      const known = candidates.filter(g => overlaps(g, found));
+      const end = addDays(key, 6);
+      const inWeek = day => inRange(day, key, end);
+      // 뒤에 붙은 조각이 누락된 번호 대신 목표를 채우지 않도록 적힌 번호만 센다.
+      const listed = known.map(g => ({ ...g, parts: [...g.parts, ...g.deleted]
+        .filter(r => partIds(r).some(id => found.has(id))).map(r => beforeMerge(r, inWeek)) }));
+      if (enough(target, key, listed, settledDays(goals, key, listed))) continue;
+    }
+    repairs.push({ entry, candidates, target, found });
+  }
+  if (!repairs.length) return used;
+  const pending = repairs.map(({ entry, candidates, target, found }) => {
+    const key = entry.key;
+    const free = atPayment(entry, candidates.filter(g => !overlaps(g, used) || overlaps(g, found)));
+    const keep = new Set(free.filter(g => overlaps(g, found)));
     const dates = settledDays(goals, key, free);
-    const end = addDays(key, 6);
-    const moved = new Set(free.filter(g => g.day < key || g.day > end));
-    const chosen = fillingGroups(goals, key, free, dates, moved);
-    if (!chosen) continue;
-    const ids = chosen.flatMap(g => [...g.ids]);
-    filled.set(key, ids);
+    const moved = new Set(free.filter(g => g.week !== key));
+    return { key, target, found, groups: free, dates: [dates], moved, keep };
+  });
+  const filled = new Map();
+  const plan = chooseWeeks(pending);
+  for (const { key, found, moved } of pending) {
+    const chosen = plan.get(key);
+    // 원본이 사라져 모자라면 다른 주로 넘어간 기록만 보수적으로 막는다.
+    const ids = idsOf(chosen ?? [...moved]);
     for (const id of ids) used.add(id);
+    if (chosen) filled.set(key, [...new Set([...found, ...ids])]);
   }
   if (filled.size) {
     const raw = s.get('gifts');
     const entries = (Array.isArray(raw) ? raw : raw.entries).map(e =>
-      e?.kind === 'weekly' && filled.has(e.key) && !hasRunIds(e) ? { ...e, runIds: filled.get(e.key) } : e);
+      e?.kind === 'weekly' && filled.has(e.key) ? { ...e, runIds: filled.get(e.key) } : e);
     s.set('gifts', Array.isArray(raw) ? entries : { ...raw, entries });
   }
   return used;
+}
+
+// 다른 주와 겹치는 묶음 하나를 양보할 때마다 그 주를 채울 다른 방법을 찾는다.
+// 겹치는 묶음 없이도 채워지면 한 가지면 충분하다.
+function weekChoices({ key, target, groups, dates, keep, moved }, shared) {
+  const choices = new Map();
+  const borderOf = list => list.filter(g => shared.has(g.first));
+  const signature = list => JSON.stringify(list.map(g => g.first.id).sort());
+  const preferLocal = moved ?? new Set(borderOf(groups));
+  for (const date of dates) {
+    const tried = new Set();
+    const remaining = [groups];
+    while (remaining.length) {
+      const free = remaining.pop();
+      const chosen = fillingGroups(target, key, free, date, preferLocal, keep);
+      if (!chosen) continue;
+      const border = borderOf(chosen);
+      if (!border.length) return [{ chosen, border }];
+      const id = signature(border);
+      if (!choices.has(id)) choices.set(id, { chosen, border });
+      for (const g of border) {
+        if (keep?.has(g)) continue;
+        const rest = free.filter(item => item !== g);
+        const next = signature(borderOf(rest));
+        if (!tried.has(next)) { tried.add(next); remaining.push(rest); }
+      }
+    }
+  }
+  return [...choices.values()].sort((a, b) => a.border.length - b.border.length);
+}
+
+// 날짜순으로 한 주씩 이어 본다. 다음 주들이 쓸 수 있는 묶음이 같으면 더 많은 주를 채운 쪽만 남긴다.
+// 정산한 주가 하나라도 더 많으면 그쪽이 우선이다. 동점이면 앞 주의 선택을 지킨다.
+function chooseWeeks(weeks) {
+  const last = new Map(), shared = new Set();
+  weeks.sort((a, b) => a.key.localeCompare(b.key));
+  for (const w of weeks) for (const { first } of w.groups) {
+    if (last.has(first)) shared.add(first);
+    last.set(first, w.key);
+  }
+  const result = new Map();
+  if (!shared.size) {
+    for (const w of weeks) {
+      const [choice] = weekChoices(w, shared);
+      if (choice) result.set(w.key, choice.chosen);
+    }
+    return result;
+  }
+  let plans = [{ taken: new Set(), score: 0 }];
+  for (const w of weeks) {
+    const choices = weekChoices(w, shared);
+    const next = new Map();
+    for (const plan of plans) {
+      for (const choice of [...choices, null]) {
+        const border = choice?.border.map(g => g.first) ?? [];
+        if (border.some(first => plan.taken.has(first))) continue;
+        const taken = new Set([...plan.taken, ...border].filter(first => last.get(first) > w.key));
+        const state = JSON.stringify([...taken].map(r => r.id).sort());
+        const score = plan.score + (choice ? 1 + (w.settled ? weeks.length : 0) : 0);
+        if (!next.has(state) || score > next.get(state).score) {
+          next.set(state, { taken, score, previous: plan, key: w.key, chosen: choice?.chosen });
+        }
+      }
+    }
+    plans = [...next.values()];
+  }
+  for (let p = plans[0]; p?.key; p = p.previous) if (p.chosen) result.set(p.key, p.chosen);
+  return result;
 }
 
 function weeklyGifts(s, runs, ledger, fromKey, now) {
@@ -303,7 +460,7 @@ function weeklyGifts(s, runs, ledger, fromKey, now) {
   const all = giftGroups(runs);
   const used = fillWeeklyRunIds(s, ledger, all);
   const paid = new Set(ledger.filter(e => e.kind === 'weekly').map(e => e.key));
-  const groups = all.filter(g => ![...g.ids].some(id => used.has(id)));
+  const free = all.filter(g => g.parts.length && !overlaps(g, used));
   const achieved = new Set(achievedWeeksOf(goals));
   const weeks = [];
   const today = gifts.dayKey(now);
@@ -311,27 +468,15 @@ function weeklyGifts(s, runs, ledger, fromKey, now) {
   for (let key = goals.startedWeek > start ? goals.startedWeek : start; key <= today; key = addDays(key, 7)) {
     if (!lateOpen(key, now) || paid.has(key)) continue;
     const current = new Map();
-    for (const g of groups) if (mondayKey(g.day) === key) for (const r of g.parts) current.set(r, g.day);
-    const settled = achieved.has(key) ? settledDays(goals, key, groups) : null;
-    weeks.push({ key, current, settled });
+    for (const g of free) if (g.week === key) for (const r of g.parts) current.set(r, g.day);
+    const settled = achieved.has(key) ? settledDays(goals, key, free) : null;
+    const dates = settled ? [settled, current] : [current];
+    const groups = free.filter(g => g.parts.some(r => dates.some(d => d.has(r))));
+    weeks.push({ key, target: targetForWeek(goals, key), groups, dates, settled });
   }
-  const shared = new Set(groups.filter(g => weeks.filter(w =>
-    g.parts.some(r => w.current.has(r) || w.settled?.has(r))).length > 1));
-  // 이미 확정된 주가 먼저 고른다. 실제 선물은 아래에서 원래대로 날짜순으로 연다.
-  weeks.sort((a, b) => Number(!!b.settled) - Number(!!a.settled));
-  const todo = [];
-  for (const { key, current, settled } of weeks) {
-    const free = groups.filter(g => ![...g.ids].some(id => used.has(id)));
-    const choices = [settled, current].filter(Boolean)
-      .map(dates => fillingGroups(goals, key, free, dates, shared)).filter(Boolean);
-    const cost = list => list.filter(g => shared.has(g)).length;
-    const selected = choices.sort((a, b) => cost(a) - cost(b))[0];
-    if (!selected) continue;
-    const runIds = selected.flatMap(g => [...g.ids]);
-    for (const id of runIds) used.add(id);
-    todo.push({ kind: 'weekly', key, runIds, order: addDays(key, 6) + '~' });
-  }
-  return todo;
+  return [...chooseWeeks(weeks)].map(([key, chosen]) => ({
+    kind: 'weekly', key, runIds: idsOf(chosen), order: addDays(key, 6) + '~',
+  }));
 }
 
 // 일일·주간 선물과 주간 한도 모두 같은 기록을 쓴다. 삭제 요약은 날짜만 잇는다.

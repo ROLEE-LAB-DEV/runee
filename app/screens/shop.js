@@ -371,7 +371,9 @@ export function mount(container, ctx) {
     const isComing = product => product.later && !isOwned(product);
     // 함께 달리는 펫에게 꾸미기 그림이 없으면(말티즈 등) 펫 꾸미기는 가린다. 이미 산 것은 그대로 보인다(2026-12-17 결정 ㉲)
     const petWearHidden = !activePetCanWear(store);
-    const shown = list.filter(product => !isComing(product) && !(petWearHidden && product.cat === CAT.pet && !isOwned(product)));
+    // 입어도 캐릭터 그림에 안 보이는 겉모습(액세서리 색)은 가린다. 이미 산 것은 그대로 보인다(2026-12-17 후속)
+    const undrawn = product => !isOwned(product) && !product.ids.every(id => catalog.lookDrawn(id));
+    const shown = list.filter(product => !isComing(product) && !undrawn(product) && !(petWearHidden && product.cat === CAT.pet && !isOwned(product)));
     for (const fold of Object.values(folds)) {
       if (!fold.grid) continue;
       const products = shown.filter(product => foldOf(product) === fold.key);
@@ -382,7 +384,7 @@ export function mount(container, ctx) {
     const outfitProducts = mergedProducts().filter(product => product.id.startsWith('outfit-') && (product.phase !== 2 || phase2) && !product.hidden);
     updateFold('outfit', outfitProducts.filter(product => !isComing(product)), ownedIds);
     decideFolds();
-    laterGrid.replaceChildren(...list.filter(isComing).map(product => productCard(product, false)));
+    laterGrid.replaceChildren(...list.filter(product => isComing(product) && !undrawn(product)).map(product => productCard(product, false)));
   }
 
   page.append(

@@ -9,7 +9,7 @@
 //   남긴 기록에는 mergedFrom: [{ id, source, sourceName, recordingMethod, day(날짜가 다를 때) }]이 붙고, 기록장이 "같은 달리기로 합쳤어요"라고 보여 준다.
 // 순수 함수라 node에서 시험한다. store를 다루는 것은 consolidateStore 하나.
 import { isReplayPace } from './run-growth-replay.js';
-import { isDeletedRun, isSampleRun } from './run-eligibility.js';
+import { isAppliedRun, isDeletedRun, isSampleRun, mergedParts, runAliases } from './run-eligibility.js';
 import { recordDay } from './kst.js';
 
 export const OVERLAP_SHARE = 0.5;
@@ -156,12 +156,14 @@ export function consolidate(runs) {
     const rank = i => priority.get(representative[i]) ?? 0;
     const sorted = [...members].sort((x, y) => rank(x) - rank(y) || compareKeep(list[x], list[y], vehicles));
     const keeper = { ...list[sorted[0]] };
-    const from = [...(keeper.mergedFrom ?? [])];
+    const from = mergedParts(keeper);
     for (const i of sorted.slice(1)) {
       const run = list[i];
       // 옛 원장을 읽기 전에 합쳐져도 자정 건너편에서 선물에 쓴 날을 찾을 수 있게 한다.
       const day = recordDay(run);
-      from.push(...(run.mergedFrom ?? []), { id: run.id, source: run.source ?? null, sourceName: run.sourceName ?? null,
+      from.push(...mergedParts(run), { id: run.id, source: run.source ?? null, sourceName: run.sourceName ?? null,
+        // 이미 받은 분 목표 선물을 복원할 때만 합치기 전 시간을 쓴다.
+        ...(isAppliedRun(run) && run.durationSec !== keeper.durationSec && { durationSec: run.durationSec }),
         recordingMethod: run.recordingMethod ?? null, ...(day && day !== recordDay(keeper) && { day }) });
       // 손 입력은 성장에 들어가지 않으므로, 뒤늦게 들어온 실제 기록이 손 입력의 "반영됨"을 이어받으면 보상을 잃는다(2026-12-17 버그 사냥)
       const manualOnly = isManualRun(run) && !isManualRun(keeper);
@@ -183,7 +185,7 @@ export function consolidate(runs) {
 export function deletedRunMatcher(store) {
   const saved = store.get('deletedRuns');
   const deleted = Array.isArray(saved) ? saved.filter(isDeletedRun) : [];
-  const ids = new Set(deleted.flatMap(run => [run.id, ...(run.aliases ?? [])]));
+  const ids = new Set(deleted.flatMap(run => [run.id, ...runAliases(run)]));
   const applied = deleted.filter(run => run.applied);
   return (run, aliases = []) => !isSampleRun(run) && (
     ids.has(run.id) || aliases.some(id => ids.has(id)) || applied.some(old => isSameRun(old, run)));

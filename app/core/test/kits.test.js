@@ -181,7 +181,7 @@ test('아직 없는 아이템 안내(6차): 상점 상태(hidden·later)와 받�
   assert.equal(acquireOf(get('outfit-halfzip')).how, '첫 주간 목표를 채우면 받아요');
   for (const id of ['outfit-cherry-pink', 'outfit-dawn-slate', 'outfit-forest']) assert.equal(acquireOf(get(id)).kind, 'event', id);   // 2026-12-08 행사 전용(A16): 선물함으로만, 가졌을 때만 보인다(secret)
   for (const id of ['outfit-river-mint', 'outfit-city-mono', 'outfit-maple', 'outfit-dawn']) assert.equal(acquireOf(get(id)).kind, 'shop', id);
-  assert.equal(acquireOf(get('skin-acc-red')).kind, 'soon');   // 땀방울 상점에서 '나중에'로 내려 둔 것
+  assert.equal(acquireOf(get('skin-acc-red')).kind, 'closed');   // 액세서리 색은 그림이 없어 감춘다(2026-12-17 후속, 전에는 '나중에'로 soon)
   // 모든 아이템: 상점에서 산다고 안내하는 것은 정말 상점에서 열려 있고, 받는 법이 있는 것은 how가 있다
   for (const item of ITEMS) {
     const way = acquireOf(item);
