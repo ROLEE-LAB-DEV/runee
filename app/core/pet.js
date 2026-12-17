@@ -190,11 +190,11 @@ export function progressOf(store, engine, deps, now = new Date()) {
   const joined = store.get('profile')?.joinedAt;
   const daysSinceJoin = joined ? Math.max(0, Math.floor((Date.parse(kstDay(now) + 'T00:00:00Z') - Date.parse(kstDay(joined) + 'T00:00:00Z')) / DAY)) : 0;
   return {
-    stampDays: stampDates(runs).length,
+    stampDays: stampDates(runs, undefined, dayOf).length,
     goalsMet: store.get('goals')?.achieved || Number(Boolean(firstGoalWeek(store.get('goals'), applied))),
     certDays: shareDays(store.get('certs', []) || [], runs, store.get('settings')),
     officialRaces: (store.get('contestLog', []) || []).filter(e => e && e.rewardEligible).length,
-    streakWeeks: longestWeekStreak(runs),
+    streakWeeks: longestWeekStreak(runs, dayOf),
     totalKm: Math.round(totalKm * 10) / 10,
     badgeCount: badgeCount(store),
     peakLeague,

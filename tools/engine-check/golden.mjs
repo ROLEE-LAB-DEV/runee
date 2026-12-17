@@ -45,8 +45,9 @@ export function* scenario(engine, setName, { clear, summary = false, mixed = fal
   // 얼리지 않은 벌의 배열은 그대로 두고 사본만 얼린다.
   const runs = frozenRuns(plain.map((run) => {
     if (!run.growthRoute) return run;
-    const { v, td } = run.growthRoute;
-    return { ...run, growthRoute: Object.freeze({ v, td: td && Object.freeze(td.slice()) }) };
+    const copy = { ...run.growthRoute };
+    if (copy.v === 1 && copy.td) copy.td = Object.freeze(copy.td.slice());
+    return { ...run, growthRoute: Object.freeze(copy) };
   }));
   const start = { cardio: 1.2, tempo: 0.8, endurance: 1.4, sprint: 0.6, legs: 1 };
   const profile = { joinedAt, growth: { start } };

@@ -521,23 +521,24 @@ export function mount(container, ctx) {
         const btn = h('button', { type: 'button', class: 'rn-choice', 'aria-pressed': String(answers[q.key] === value), onclick: () => choose(value, btn) }, h('strong', {}, label));
         return btn;
       }));
-    return [h('p', { class: 'rn-sub' }, `${index + 1} / ${OB.QUESTIONS.length} · ${q.use}`), list,
-      h('p', { class: 'rn-cap' }, '달리기 습관을 물어요. 답은 시작 능력치와 추천에만 써요.')];
+    return [h('p', { class: 'rn-sub' }, `${index + 1} / ${OB.QUESTIONS.length} · ${q.use}`), list];
   }
 
   function healthContent() {
     return [
-      h('p', {}, '달린 기록은 헬스 커넥트에서 읽어요.'),
+      // 폰에서는 아래 가져오기 칸이 같은 말을 한다(2026-12-17 덜어내기)
+      !native.isNative() && h('p', {}, '달린 기록은 헬스 커넥트에서 읽어요.'),
       !native.healthReadsHidden() && h('p', { class: 'rn-sub' }, HEALTH_COPY.galaxyWatch),
       h('p', { class: 'rn-sub' }, REL.healthPolicy),
       // 처리방침은 글자 링크(밑줄)로 보이게 하고, 앱 안 창에서 연다(2026-12-07 점검 문제 2·5)
-      LEGAL.privacyUrl ? h('button', { type: 'button', class: 'rn-textlink', onclick: () => { openLegalDoc(REL.privacy, LEGAL.privacyUrl, ctx.toast); } }, REL.privacy) : null,
+      h('div', { class: 'rn-row' },
+        LEGAL.privacyUrl ? h('button', { type: 'button', class: 'rn-textlink', onclick: () => { openLegalDoc(REL.privacy, LEGAL.privacyUrl, ctx.toast); } }, REL.privacy) : null,
+        LEGAL.termsUrl ? h('button', { type: 'button', class: 'rn-textlink', onclick: () => openLegalDoc(REL.terms, LEGAL.termsUrl, ctx.toast) }, REL.terms) : null),
       ...(native.isNative()
         ? [h('div', { class: 'rn-stack' }, ...healthImportBody(ctx, { apply: false }))]   // 읽는 사이 설정을 마쳐도 몰래 반영하지 않는다: 첫 반영은 홈에서 첫 성장 장면과 함께(2026-12-17 버그 사냥 1-8)
         : [note('웹에서는 헬스 커넥트를 쓸 수 없어요. 견본 기록·파일·위치 기록은 쓸 수 있어요.')]),
-      h('p', { class: 'rn-sub' }, '성장은 오늘부터 달린 기록으로 쌓여요. 지난 기록은 평소 달리기(속도·시간·거리)를 아는 데만 써요.'),
+      h('p', { class: 'rn-sub' }, '성장은 오늘부터 달린 기록으로 쌓여요.'),
       baselineLine(),
-      h('p', { class: 'rn-sub' }, '위치·심박은 그 기능을 처음 쓸 때 물어요.'),
       feedAsk(),
     ];
   }

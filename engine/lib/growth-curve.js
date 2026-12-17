@@ -303,6 +303,9 @@ function booksFrom(outs, k, first = 0) {
  * @param {import('./runs.js').Session[]} sessions @param {number} since
  */
 function foldDays(sessions, since) {
+  // 선물은 가입 경계 없이, 홈은 가입 경계를 주고 같은 날을 센다. 가입 전 묶음이 없을 때만
+  // 쌓아 둔 날짜표의 열쇠를 공유한다. 실제 계산에는 받은 경계를 그대로 쓴다.
+  const cacheSince = Number.isFinite(since) && sessions.every(s => s.start >= since) ? -Infinity : since;
   const groups = [];
   for (let i = 0; i < sessions.length;) {
     const date = sessions[i].day;
@@ -315,7 +318,7 @@ function foldDays(sessions, since) {
   let base = null;
   let keep = 0;
   for (const entry of foldCache) {
-    if (!Object.is(entry.since, since)) continue;
+    if (!Object.is(entry.cacheSince, cacheSince)) continue;
     const n = Math.min(entry.sigs.length, groups.length);
     let k = 0;
     while (k < n && entry.sigs[k] === groups[k].sig) k++;
@@ -339,7 +342,7 @@ function foldDays(sessions, since) {
   }
   // 시간대가 섞여 날짜가 되돌아간 경우에는 목표 기록과 배터리 모두 원래 순서로 끝까지 살핀다.
   const increasing = groups.every((group, i) => !i || group.date > groups[i - 1].date);
-  const fold = { since, increasing, sigs: groups.map((group) => group.sig), outs, snaps, final: copyFold(state), days: books.days };
+  const fold = { cacheSince, increasing, sigs: groups.map((group) => group.sig), outs, snaps, final: copyFold(state), days: books.days };
   foldCache.unshift(fold);
   if (foldCache.length > FOLD_CACHE_SIZE) foldCache.pop();
   return { fold, groups };
@@ -358,8 +361,8 @@ export function dailyCredits(sessions, targetId, summaryDay, since = -Infinity) 
 // dailyCredits는 날짜표를 복사하며, 날짜별 값과 그 안의 xp 배열은 이미 얼려 두었다.
 export function growthCredits(sessions, targetId, summaryDay, since) {
   let saved = lastFold.get(sessions);
-  if (!saved || !Object.is(saved.fold.since, since)) {
-    saved = foldDays(sessions, since);
+  if (!saved || !Object.is(saved.since, since)) {
+    saved = { ...foldDays(sessions, since), since };
     lastFold = new WeakMap([[sessions, saved]]);
   }
   return creditsFrom(saved, sessions, targetId, summaryDay, since);

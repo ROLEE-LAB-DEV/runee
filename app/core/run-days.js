@@ -14,6 +14,24 @@ export function streakLinks(history) {
   return history.filter(r => r?.applied && !r.past && !isAppliedRun(r) && canGroup(r)).map(replayGrowthRun);
 }
 
+// 앞 기록이 끝나고 한 시간 이상 지나 시작한 기록은 15분 이내에 이어 달린 묶음일 수 없다.
+// 흔한 최신순·과거순은 한 번만 훑는다. 순서가 섞였거나 간격이 좁으면 엔진에 맡긴다.
+function wellSeparated(group) {
+  let direction = 0, previous, end;
+  for (const run of group) {
+    const start = Date.parse(run.startedAt);
+    const finish = start + run.durationSec * 1000;
+    if (!Number.isFinite(start) || !(finish > start)) return false;
+    if (previous !== undefined) {
+      direction ||= Math.sign(start - previous);
+      if ((direction > 0 ? start - end : previous - finish) < 3600000) return false;
+    }
+    previous = start;
+    end = finish;
+  }
+  return true;
+}
+
 function firstPartsOf(group) {
   // 엔진은 성장 구간을 쓰고, 날짜를 찾는 쪽은 원래 기록 객체로 조회한다.
   const originals = new Map();
@@ -95,7 +113,7 @@ export function countedDayFor(runs, settings, baseDay = recordDay) {
     for (const run of runs) if (!kept.has(run)) firstParts.set(run, null);
   }
   for (const group of [live, past]) {
-    if (group.length < 2) continue;
+    if (group.length < 2 || wellSeparated(group)) continue;
     const counted = firstPartsOf(group);
     for (const [run, first] of counted) if (first !== run) firstParts.set(run, first);
   }

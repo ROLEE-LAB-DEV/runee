@@ -5,6 +5,26 @@ export const md = value => String(value).replace(/[<>|]/g, character => ({ '<': 
 
 // 지도 공급 점검(flow-region.mjs)용: 앱 주소(localhost) 밖으로 나간 요청을 모두 적고, 일부러 막은 주소(비행기 모드 흉내)의 실패는 오류로 세지 않는다.
 export const external = { urls: [], blocked: [] };
+
+// build-release.mjs가 복사본에 쓰는 두 모듈만 바꿔 돌려준다. monitor 설치 뒤에 부른다.
+export async function publicEdition(page) {
+  const modules = {
+    'tester-edition.js': "export const TESTER_EDITION = false;\nexport const TESTER_UNTIL = '2027-03-01';\n",
+    'release-flag.js': 'export const RELEASE = true;\n',
+  };
+  const previous = page.onEvent;
+  page.onEvent = (method, params) => {
+    if (method !== 'Fetch.requestPaused') return previous(method, params);
+    const name = new URL(params.request.url).pathname.split('/').at(-1);
+    page.send('Fetch.fulfillRequest', {
+      requestId: params.requestId, responseCode: 200,
+      responseHeaders: [{ name: 'Content-Type', value: 'text/javascript' }, { name: 'Cache-Control', value: 'no-store' }],
+      body: Buffer.from(modules[name]).toString('base64'),
+    }).catch(() => {});
+  };
+  await page.send('Fetch.enable', { patterns: Object.keys(modules).map(name => ({ urlPattern: '*core/' + name + '*' })) });
+}
+
 const isExpectedBlock = url => Boolean(url) && external.blocked.some(prefix => String(url).startsWith(prefix));
 
 export function monitor(page) {

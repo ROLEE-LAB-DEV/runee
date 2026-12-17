@@ -148,6 +148,7 @@ async function nativeBack() {
 function buildCtx(route, params) {
   return {
     store, navigate, back, route, params,
+    onBirthSaved: () => pullHealth({ afterBirth: true }),
     ...(route === 'share' ? { previousHash: navigation.previousHash() } : {}),
     /** 고른 탭·필터를 이 화면에 기억한다: memo.get('tab', 기본값), memo.set('tab', 값) */
     memo: { get: (name, fallback) => uiMemo.get(route + ':' + name) ?? fallback, set: (name, value) => uiMemo.set(route + ':' + name, value) },
@@ -168,8 +169,8 @@ function buildCtx(route, params) {
     reportError: (error, where) => logError(error, 'caught', { where }),
     wallet: walletLib.make(store), goals: goalsLib.make(store, walletLib.make(store), { onLadderGear: s => tidyGiftGear(s) }), goalsLib,
     saveGoalTarget: choice => saveGoalTarget(store, shared.engine, choice),
-    growthBattery: () => growthBatteryFor(store, shared.status.engine === 'real' ? shared.engine : null),
-    weeklyStreak: () => weeklyStreakFor(store, shared.status.engine === 'real' ? shared.engine : null), milestones,
+    growthBattery: runs => growthBatteryFor(store, shared.status.engine === 'real' ? shared.engine : null, new Date(), runs),
+    weeklyStreak: runs => weeklyStreakFor(store, shared.status.engine === 'real' ? shared.engine : null, new Date(), runs), milestones,
     /** B3: 배지·숨은 배지, 내 대회 기록장, 겉모습 두 겹·내 모습 고정, 펫, 처음 설정 설문 값 */
     badges, contestLog, appearance, pet: petLib, onboardingLib,
     /** 6차: 메달(공식 경기에서 딴 것, 메달 칸)과 배지 수집 보상. syncAll()은 메달 칸 맞추기 + 수집 단계 주기 */
@@ -265,7 +266,7 @@ function petItems() {
 function stageNow() { return growthProfile.stageWithLookFloor(shared.engine, store.get('body'), store.get('character'), runHistoryForGrowth(store), store.get('profile')); }
 
 /** 반영을 기다리는 기록(계산이 실패한 것) */
-function pendingRuns() { return (store.get('runs', []) || []).filter(r => r.pending && isWaitingRun(r, store.get('settings'))); }
+function pendingRuns(runs = store.get('runs', []) || []) { return runs.filter(r => r.pending && isWaitingRun(r, store.get('settings'))); }
 
 function isCollectionSkin(id) {
   return id === medalsLib.COLLECTION_SKIN.id && Boolean(store.get('medals')?.collection?.['10']);
@@ -437,10 +438,10 @@ function weekCopy() {
 }
 
 /** 성장 반영과 똑같이 반영한 기록과 가입 전 기준 자료만 쓴다. */
-export function growthBatteryFor(store, engine, now = new Date()) {
+export function growthBatteryFor(store, engine, now = new Date(), live) {
   try {
     if (!engine?.growthBattery) return null;
-    const runs = engineRuns(runHistoryForGrowth(store), store.get('settings'));
+    const runs = engineRuns(runHistoryForGrowth(store, live), store.get('settings'));
     const input = growthInputs(runs, engineOptions(store.get('profile'), now));
     const battery = engine.growthBattery(input.runs, input.options);
     if (!battery?.dayCapHit) return battery;
@@ -452,8 +453,8 @@ export function growthBatteryFor(store, engine, now = new Date()) {
   catch (e) { return null; }
 }
 /** 주 단위 이어 달리기: { current, best, totalWeeks, thisWeekRan } (엔진 우선, 없으면 간이 계산) */
-export function weeklyStreakFor(store, engine, now = new Date()) {
-  const live = (store.get('runs', []) || []).filter(run => !isSampleRun(run));
+export function weeklyStreakFor(store, engine, now = new Date(), records = store.get('runs', []) || []) {
+  const live = records.filter(run => !isSampleRun(run));
   const history = withoutPastOverlaps(runHistoryForGrowth(store, live), store.get('settings'));
   const runs = history.filter(isAppliedRun);
   try {
@@ -671,20 +672,19 @@ function settleGoalsNow() {
   lateGoalNotice();
 }
 let goalTimer = null;
-let healthCatchUpAt = 0;
+const healthCooldown = { until: 0 };
+async function pullHealth({ afterBirth = false } = {}) {
+  if (document.hidden) return;
+  try {
+    const result = await catchUpHealthRuns(ctx, { cooldown: healthCooldown, afterBirth });
+    if (result?.added > 0 && document.body.dataset.route === 'home' && !ui.topLayer?.()) render({ quiet: true });
+  } catch (e) { console.warn('[health] catch-up', e); }
+}
 function startGoalCatchUp() {
   store.subscribe('runs', () => { clearTimeout(goalTimer); goalTimer = setTimeout(settleGoalsNow, 0); });
   setTimeout(lateGoalNotice, 1200);   // 앱을 열 때 정산(settleOnStart)에서 늦게 채운 주
-  const pull = async () => {
-    if (document.hidden || Date.now() - healthCatchUpAt < 30 * 60000) return;
-    healthCatchUpAt = Date.now();
-    try {
-      const result = await catchUpHealthRuns(ctx);
-      if (result?.added > 0 && document.body.dataset.route === 'home' && !ui.topLayer?.()) render({ quiet: true });
-    } catch (e) { console.warn('[health] catch-up', e); }
-  };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
-  setTimeout(pull, 800);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pullHealth(); });
+  setTimeout(pullHealth, 800);
 }
 
 // ───── 행사·소식 목록 (2026-12-08, design/A16 3-2·4장, core/event-feed.js) ─────

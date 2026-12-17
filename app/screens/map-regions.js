@@ -30,7 +30,7 @@ export function mapRegionsSetting({ store, ui, regions, unsubscribers = [], unde
   let busy = null;
 
   async function draw(refresh = false) {
-    const rows = await regions.list({ refresh }).catch(() => []);
+    const rows = await regions.list({ refresh: refresh && !underFourteen }).catch(() => []);
     total.textContent = S.total(rows.reduce((s, r) => s + (r.installed ? r.diskBytes : 0), 0));
     list.replaceChildren(...rows.map(r => {
       const size = r.bundled ? S.bundled : r.installed ? S.installed(r.diskBytes) : S.notYet(r.bytes);
@@ -66,18 +66,19 @@ export function mapRegionsSetting({ store, ui, regions, unsubscribers = [], unde
     });
   }
 
-  const off = !regions?.enabled?.();
-  const element = h('div', { class: 'rn-region-settings', 'data-control': 'map-regions' },
-    h('h3', { class: 'rn-settings__subtitle' }, S.title),
+  const off = underFourteen || !regions?.enabled?.();
+  const element = h('details', { class: 'rn-region-settings', 'data-control': 'map-regions' },
+    h('summary', { class: 'rn-settings__subtitle' }, S.title),
     h('p', { class: 'rn-sub' }, off ? S.off : S.intro),
-    h('p', { class: 'rn-sub' }, S.privacy),
+    !off && h('p', { class: 'rn-sub' }, S.privacy),
     list, total, status,
-    switchRow(store, 'mapRegionAuto', S.autoGet, S.autoGetHint, false, unsubscribers, toast),
-    switchRow(store, 'mapAutoUpdate', S.autoUpdate, S.autoUpdateHint, true, unsubscribers, toast),
+    !underFourteen && switchRow(store, 'mapRegionAuto', S.autoGet, S.autoGetHint, false, unsubscribers, toast),
+    !underFourteen && switchRow(store, 'mapAutoUpdate', S.autoUpdate, S.autoUpdateHint, true, unsubscribers, toast),
     h('p', { class: 'rn-sub' }, S.source));
   if (regions) {
-    draw(true);
-    unsubscribers.push(regions.onChange(() => draw()));
+    // 백업 등으로 설정만 열었을 때는 지도 목록을 요청하지 않는다.
+    element.addEventListener('toggle', () => { if (element.open) draw(true); });
+    unsubscribers.push(regions.onChange(() => { if (element.open) draw(); }));
   }
   return element;
 }

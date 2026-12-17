@@ -210,3 +210,27 @@ test('받은 지도 합계: 아무것도 안 받았으면 0.1MB가 아니라 "�
   assert.equal(S.total(0), '아직 받은 지도가 없어요.');
   assert.equal(S.total(5 * 1048576), '받은 지도 합계 5.0MB');
 });
+
+test('만 14세 미만은 설정을 펼쳐도 지도 목록을 새로 받지 않고 자동 받기를 켤 수 없다', async t => {
+  const { mapRegionsSetting } = await import('../../screens/map-regions.js');
+  const previous = globalThis.document;
+  t.after(() => { globalThis.document = previous; });
+  const inputs = [];
+  globalThis.document = {
+    querySelectorAll: () => [], head: { append() {} }, createTextNode: text => text,
+    createElement(tag) {
+      if (tag === 'input') inputs.push(tag);
+      return { nodeType: 1, setAttribute() {}, append() {}, replaceChildren() {},
+        addEventListener(name, handler) { this[name] = handler; } };
+    },
+  };
+  const refreshes = [];
+  const regions = { enabled: () => true, onChange() {}, async list({ refresh }) { refreshes.push(refresh); return []; } };
+  for (const underFourteen of [true, false]) {
+    const element = mapRegionsSetting({ store: { get() {}, subscribe() {} }, regions, underFourteen });
+    element.open = true;
+    element.toggle();
+    assert.equal(inputs.length, underFourteen ? 0 : 2);
+  }
+  assert.deepEqual(refreshes, [false, true]);
+});

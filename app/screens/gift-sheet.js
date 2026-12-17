@@ -26,24 +26,34 @@ function oddsTable(title, rows) {
     h('dl', { class: 'gift-odds__list' }, rows.filter(([, v]) => v > 0).map(([k, v]) => h('div', { class: 'rn-between' }, h('dt', {}, k), h('dd', { class: 'rn-num' }, pct(v))))));
 }
 
-/** 확률 보기: 첫 줄은 늘 "달려서 받는 무료 선물이에요. 내용은 무작위예요." */
+/** 선물마다 저장한 확률을 쓴다. 수량과 능력치 후보는 같은 판의 규칙일 때만 덧붙인다. */
 export function oddsPanel(ctx, entry) {
   const odds = oddsOf(ctx, entry);
+  const rules = entry.version === ctx.engine.GIFT?.version ? ctx.engine.GIFT : null;
+  const slotLabel = key => {
+    const variants = rules?.variants?.[key];
+    return variants ? [SLOT[key], variants.map(stat => STAT[stat]).join('·')].join(' · ') : SLOT[key] ?? key;
+  };
   let next = null;
   try { next = ctx.engine.giftOdds('daily', gifts.lastPity(gifts.read(ctx.store)) ?? ctx.engine.newGiftPity()); } catch { next = null; }
   return h('section', { class: 'gift-odds', 'aria-label': TEXT.oddsTitle },
     h('p', { class: 'gift-odds__lead' }, TEXT.oddsFirstLine),
     odds ? h('div', { class: 'rn-stack' },
       h('p', { class: 'rn-sub' }, `${TEXT.oddsThisGift} · ${NAME[entry.kind]}`),
-      entry.kind === 'daily' ? oddsTable(TEXT.oddsCategory, Object.entries(odds.category).map(([k, v]) => [CATEGORY[k], v])) : null,
-      odds.slot ? oddsTable(ECONOMY.oddsSlot, Object.entries(odds.slot).map(([k, v]) => [SLOT[k] ?? k, v])) : null,
+      entry.kind === 'daily' ? oddsTable(TEXT.oddsCategory, Object.entries(odds.category).map(([k, v]) => [CATEGORY[k], v]))
+        : h('p', { class: 'rn-sub' }, ECONOMY.oddsBoth),
+      odds.category.sweat > 0 && rules?.sweat ? h('p', { class: 'rn-sub' }, ECONOMY.oddsSweat(rules.sweat)) : null,
+      odds.slot ? oddsTable(ECONOMY.oddsSlot, Object.entries(odds.slot).map(([k, v]) => [slotLabel(k), v])) : null,
+      odds.slot && rules?.variants ? h('p', { class: 'rn-sub' }, ECONOMY.oddsVariants) : null,
       oddsTable(TEXT.oddsQuality, Object.entries(odds.quality).map(([k, v]) => [QUALITY[k], v])),
-      oddsTable(TEXT.oddsLook, Object.entries(odds.look).map(([k, v]) => [RARITY[k], v]))) : null,
+      odds.category.look > 0 ? oddsTable(TEXT.oddsLook, Object.entries(odds.look).map(([k, v]) => [RARITY[k], v])) : null,
+      odds.category.look > 0 ? h('p', { class: 'rn-sub' }, ECONOMY.oddsSkin) : null) : null,
     next ? h('div', { class: 'gift-odds__group' }, h('h4', { class: 'gift-odds__title' }, TEXT.oddsGuarantee),
       h('ul', { class: 'gift-odds__guarantee' }, guaranteeLines(next.left).map(t => h('li', {}, t)))) : null,
     h('p', { class: 'rn-sub' }, TEXT.oddsRule),
     h('p', { class: 'rn-sub' }, ECONOMY.oddsDupe),
-    h('p', { class: 'rn-sub' }, TEXT.howDaily, ' ', TEXT.howWeekly));
+    entry.kind === 'collection' ? h('p', { class: 'rn-sub' }, ECONOMY.oddsCollection)
+      : h('p', { class: 'rn-sub' }, TEXT.howDaily, ' ', TEXT.howWeekly));
 }
 
 // 밤샘 그림(2026-11-24): 선물 상자 닫힘·열림, 품질 표지(우수·특선·희귀). 그림이 안 불러와지면 그림만 빠지고 글자 표지가 남는다.

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { withBrowser } from './browser.mjs';
-import { firstLine, measure, monitor, report } from './lib.mjs';
+import { firstLine, measure, monitor, publicEdition, report } from './lib.mjs';
 import { flow } from './flow.mjs';
 import { flowNative } from './flow-native.mjs';
 import { flowRegion } from './flow-region.mjs';
@@ -71,18 +71,7 @@ node tools/smoke/run.mjs --phone   (USB로 꽂은 폰의 runee 웹뷰, tools/pho
     const withPacks = mode === 'native' && !values['no-packs'] ? run => withPackServer(repo, run) : run => run(null);
     await withPacks(packServer => withTarget(async (page, browser, url) => {
       const events = monitor(page);
-      if (values.edition === 'public' && mode !== 'phone') {
-        // 정식 판 모양: 앱이 읽는 판 스위치 둘(core/tester-edition.js의 TESTER_EDITION=false, core/release-flag.js의 RELEASE=true)만 바꿔 돌려준다(build-release.mjs가 복사본에 하는 일과 같다. 원본 파일은 건드리지 않는다)
-        const monitorEvent = page.onEvent;
-        const body = { 'tester-edition.js': "export const TESTER_EDITION = false;\nexport const TESTER_UNTIL = '2027-03-01';\n", 'release-flag.js': 'export const RELEASE = true;\n' };   // build-release.mjs가 복사본에 쓰는 값과 같다
-        page.onEvent = (method, params) => {
-          if (method !== 'Fetch.requestPaused') return monitorEvent(method, params);
-          const text = body[Object.keys(body).find(name => params.request.url.includes('core/' + name))];
-          page.send('Fetch.fulfillRequest', { requestId: params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/javascript' }, { name: 'Cache-Control', value: 'no-store' }],
-            body: Buffer.from(text ?? '').toString('base64') }).catch(() => {});
-        };
-        await page.send('Fetch.enable', { patterns: [{ urlPattern: '*core/tester-edition.js*' }, { urlPattern: '*core/release-flag.js*' }] });
-      }
+      if (values.edition === 'public' && mode !== 'phone') await publicEdition(page);
       const startup = newRow('브라우저 초기화');
       events.begin(startup);
       await Promise.all(['Page', 'Runtime', 'Log', 'Network'].map(domain => page.send(`${domain}.enable`)));

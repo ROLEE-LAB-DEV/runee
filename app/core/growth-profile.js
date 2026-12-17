@@ -1,4 +1,5 @@
 import { stageAt, stageFloor as stageThreshold } from '../../engine/lib/body.js';
+import { frozenSummary, growthRoute } from '../../engine/lib/runs.js';
 import { LOOK_REST } from '../../engine/lib/constants.js';
 import { engineRuns, growthCategory } from './run-eligibility.js';
 import { FAST_RULE } from '../run/lib/fast-segments.js';
@@ -85,7 +86,7 @@ export function growthInputs(runs, options, current) {
     // 엔진의 한국 날짜 계산 창에 현지 날짜의 달리기도 들어가게 한다.
     if (currentDay && lastDay && currentDay > lastDay) options = { ...options, now: currentDay };
   }
-  const hasRouteAdjustments = runs.some(run => run.growthBeforeRoute || run.pace?.length || run.deleted || (run.fastRule === FAST_RULE && run.fastSegments?.length));
+  const hasRouteAdjustments = runs.some(run => run.growthBeforeRoute || run.pace != null || run.deleted || (run.fastRule === FAST_RULE && run.fastSegments?.length));
   return { runs: hasRouteAdjustments ? runs.map(replayGrowthRun) : runs, options };
 }
 
@@ -366,14 +367,15 @@ const summaryKeys = new WeakMap();
 function summaryKey(summary) {
   const known = summaryKeys.get(summary);
   if (known) return known;
-  const key = fingerprint(JSON.stringify(summary));
-  if (Object.isFrozen(summary) && Object.isFrozen(summary.td)) summaryKeys.set(summary, key);
+  // 판이나 필드 순서가 달라도 같은 구간이면 같은 열쇠를 쓴다.
+  const key = fingerprint(JSON.stringify(growthRoute({ growthRoute: summary })));
+  if (frozenSummary(summary)) summaryKeys.set(summary, key);
   return key;
 }
 
 export const runsKey = runs => JSON.stringify(runs, (key, value) => {
   if (key === 'route' && Array.isArray(value)) return routeSig(value);
-  if (key === 'growthRoute' && value?.td) return summaryKey(value);
+  if (key === 'growthRoute' && value != null) return summaryKey(value);
   return value;
 });
 

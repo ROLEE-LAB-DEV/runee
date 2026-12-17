@@ -10,7 +10,7 @@ import { RECORD_SHARE } from '../copy/ko.js';
 import { orderedShareRuns } from '../run/lib/share-rules.js';
 import { fastRemovalText, recordDuration, track as TRACK } from '../copy/track.js';
 import { runDisplayDistanceM } from '../run/lib/auto-pause.js';
-import { displayRunTiming } from '../core/fast-baseline.js';
+import { displayRunTiming, listTimings } from '../core/fast-baseline.js';
 import { dayOf } from '../game/lib/data.js';
 import { formatTime } from '../game/lib/ui.js';
 import { gainsLine } from '../core/growth-batch.js';
@@ -251,9 +251,7 @@ export function mount(container, ctx) {
     return time ? `${date} · ${time}` : date;
   }
 
-  function runRow(run, sameDay) {
-    const settings = store.get('settings');
-    const timing = displayRunTiming(run, store);
+  function runRow(run, sameDay, settings, timing) {
     const short = growthCategory(run, settings) === 'short';
     const details = rowAction(runTitle(run, sameDay), runMetrics(run, settings, timing), badge(sourceName(run)),
       event => openRun(run, event.currentTarget));
@@ -295,11 +293,16 @@ export function mount(container, ctx) {
 
     const ordered = newestFirst(runs, 'startedAt');
     const sameDay = new Map();
-    for (const run of ordered) sameDay.set(recordDateText(run), (sameDay.get(recordDateText(run)) ?? 0) + 1);
+    for (const run of ordered) {
+      const date = recordDateText(run);
+      sameDay.set(date, (sameDay.get(date) ?? 0) + 1);
+    }
     // 달 이름 줄에는 그 달 전체(보이는 기록)의 횟수·거리를 적는다
-    const dayOf = recordDayFor(runHistoryForGrowth(store, runs), store.get('settings'));
+    const settings = store.get('settings');
+    const dayOf = recordDayFor(runHistoryForGrowth(store, runs), settings);
     // 먼저 달별로 묶고 열 개씩 보여야 더 보기로 늘릴 때 앞의 줄 순서가 바뀌지 않는다.
     const groups = byMonth(ordered, run => monthOf(dayOf(run)));
+    const timings = listTimings(groups.flatMap(group => group.items).slice(0, limit), store);
     let remaining = limit;
     const list = h('ul', { class: 'rn-list' }, groups.flatMap(({ key, items }) => {
       if (remaining <= 0) return [];
@@ -307,7 +310,7 @@ export function mount(container, ctx) {
       remaining -= visible.length;
       const meters = items.reduce((sum, run) => sum + (run.distanceM ?? 0), 0);
       return [monthRow(key, groups.length > 1 ? `${items.length}번, ${labels.km(meters)}` : null),
-        ...visible.map(run => runRow(run, sameDay))];
+        ...visible.map(run => runRow(run, sameDay, settings, timings.get(run)))];
     }));
     return h('div', { class: 'rn-card rn-card--tight rn-stack records-list-card' }, list, moreButton(ordered.length, '.records-row-action'));
   }

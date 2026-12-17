@@ -63,7 +63,10 @@ export function mount(container, ctx) {
       h('p', { class: 'rn-sub' }, T.birthHint), picker.element, msg,
       button(T.ageSave, () => {
         const state = check(picker.value());
-        if (state === 'ok' && book.saveBirthDate(store, picker.value())) main();
+        if (state === 'ok' && book.saveBirthDate(store, picker.value())) {
+          ctx.onBirthSaved?.();
+          main();
+        }
         else msg.textContent = state === 'empty' ? T.birthPick : T.ageBad;
       }, 'primary block')));
   }

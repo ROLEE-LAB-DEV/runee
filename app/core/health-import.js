@@ -231,8 +231,13 @@ export async function importHealthRuns(ctx, { weeks, env, apply = true, now = Da
  * 아이폰(HealthKit)은 읽기 허락 여부를 앱에 알려 주지 않아(health.status의 required: null) 여기서는 읽지 않는다. 화면의 가져오기 단추는 그대로.
  * → importHealthRuns의 결과, 읽지 않았으면 null
  */
-export async function catchUpHealthRuns(ctx, { env, now = Date.now(), weeks = CATCH_UP_WEEKS } = {}) {
-  if (!ctx?.store?.get('app')?.onboarded || ageGate(ctx.store.get('profile')) === 'under') return null;
+export async function catchUpHealthRuns(ctx, { env, now = Date.now(), weeks = CATCH_UP_WEEKS, cooldown, afterBirth = false } = {}) {
+  if (!ctx?.store?.get('app')?.onboarded || ageGate(ctx.store.get('profile'), new Date(now)) !== 'ok') return null;
+  // 나이를 확인한 뒤에만 다음 자동 읽기를 제한한다. 생년월일을 막 저장한 경우는 바로 한 번 읽는다.
+  if (cooldown) {
+    if (!afterBirth && now < cooldown.until) return null;
+    cooldown.until = now + 30 * 60000;
+  }
   const avail = await health.health.available(env);
   if (!avail?.available) return null;
   const status = await health.health.status(env);

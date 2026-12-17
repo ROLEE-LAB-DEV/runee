@@ -203,6 +203,7 @@ test('평소 달리기 요약과 알림 글', () => {
   assert.equal(baselineText(null), HEALTH_COPY.baselineNone);
   assert.match(baselineText({ count: 2, known: false }), /지난 기록 2개/);
   // 처음 설정 중: 평소 달리기와 "성장에 넣지 않는다"는 규칙을 함께 알린다
+  assert.equal(resultText({ added: 1, past: 0, baseline: { count: 0 } }, false), '달린 기록 1개를 가져왔어요.');
   const during = resultText({ added: 12, past: 12, baseline: base, manual: 0, merged: 0 }, false);
   assert.ok(during.includes('평소 1km에 8분 20초') && during.includes(HEALTH_COPY.baselineRule));
   assert.ok(!during.includes('성장에 반영'));

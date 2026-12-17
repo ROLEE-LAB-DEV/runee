@@ -25,31 +25,35 @@ export function check(value, now = new Date()) {
   return ageOn(value, now) == null ? 'bad' : 'ok';
 }
 
-/**
- * 기존 이용자에게 다음 실행 때 한 번 묻는다. 답하기 전까지는 러너 코드와 친선전만 닫히고 앱의 나머지는 그대로다.
- * 이미 답했거나 이미 한 번 물었으면 아무것도 하지 않는다. 쓴 뒤 true.
- */
+/** 기존 이용자에게 홈에서 한 번 묻는다. 나중에 워치 연결을 누르면 다시 확인할 수 있다. */
 export function askOnce(ctx, now = new Date()) {
   const { store } = ctx;
   const profile = store.get('profile') ?? {};
-  if (!store.get('app')?.onboarded || profile.birthDate || profile.birthAsked) return false;
+  if (!store.get('app')?.onboarded || gate(profile, now) !== 'ask' || profile.birthAsked) return false;
   store.set('profile', { ...profile, birthAsked: now.toISOString() });
+  askBirth(ctx, now);
+  return true;
+}
+
+export function askBirth({ store, onBirthSaved }, now = new Date(), onSave) {
   const picker = birthPicker('', now);
   const msg = h('p', { class: 'rn-sub', role: 'status', 'aria-live': 'polite' });
   sheet({
     title: T.askTitle,
-    body: [h('p', {}, T.askBody), h('p', { class: 'rn-sub' }, T.birthHint), picker.element, msg],
+    body: [h('p', {}, onSave ? T.askHealth : T.askBody), h('p', { class: 'rn-sub' }, T.birthHint), picker.element, msg],
     actions: [
       { label: T.ageSave, cls: 'primary', onclick: () => {
         const state = check(picker.value(), now);
         if (state !== 'ok') { msg.textContent = state === 'empty' ? T.birthPick : T.ageBad; return false; }
-        saveBirthDate(store, picker.value(), now);
+        if (!saveBirthDate(store, picker.value(), now)) return false;
+        // 워치 연결에서 연 창은 사용자가 누른 가져오기를 이어 간다. 홈에서만 자동으로 읽는다.
+        if (onSave) onSave();
+        else onBirthSaved?.();
         return true;
       } },
       { label: T.later },
     ],
   });
-  return true;
 }
 
 export { gate };

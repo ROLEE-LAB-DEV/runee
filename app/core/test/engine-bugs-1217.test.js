@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as engine from '../../../engine/index.js';
-import { readRun } from '../../../engine/lib/runs.js';
+import { readRun, summaryValues } from '../../../engine/lib/runs.js';
 import { applyRunToStore, weeklyStreakFor } from '../app.js';
 import { deleteRun } from '../run-delete.js';
 import { countedDayFor } from '../run-days.js';
@@ -43,7 +43,7 @@ test('2-14 길을 줄여 저장하고 다시 읽어도 끊김과 추정 거리�
   const expected = prepareRoute(route).totalM * (6371000 / 6371008.8);
   assert.ok(Math.abs(readRun(growthRun(saved)).distance - expected) < 1e-6);
   const replay = growthReplayOf(saved);
-  assert.equal(replay.pace[1][1], 0);
+  assert.equal(summaryValues(replay.pace)[3], 0);
   assert.ok(Math.abs(readRun(replayGrowthRun({ ...replay, id: sun.id, deleted: true })).distance - expected) < 1e-6);
 });
 

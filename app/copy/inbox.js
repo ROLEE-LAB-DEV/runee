@@ -1,6 +1,5 @@
 // 선물함·기록 행사 문구 (2026-12-08, design/A16 1장·5장). 말투는 D1: "받았어요", "넣었어요". "획득", "지급 완료", "축하합니다!"는 쓰지 않는다.
 // 못 채운 사람에게 실패 표시·마감 재촉("3일 남았어요!")을 하지 않는다(원칙 9-1). 상점·결제 안내를 두지 않는다.
-import { josa } from './josa.js';
 
 const md = day => `${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일`;
 
@@ -44,7 +43,7 @@ export const EVENTS = {
   close: '닫기',
   toInbox: '선물함 열기',
   /** 달리기 결과 화면의 조용한 한 줄(채운 그 달리기에만, 2026-12-11). 기한·재촉 말 없음 */
-  doneInResult: note => `${josa(note, '을/를')} 채웠어요. 선물함에서 받을 수 있어요.`,
+  doneInResult: note => `${note} 목표를 달성했어요. 선물함을 확인해 보세요.`,
   paused: '폰 시간이 맞지 않아 행사 진행을 잠시 셀 수 없어요.',
   period: ev => `${md(ev.runFrom)} ~ ${md(ev.runTo)}`,
   soonLine: ev => `${md(ev.runFrom)}에 열려요.`,

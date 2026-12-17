@@ -231,3 +231,16 @@ test('2판: 화면 스타일별 말투는 두 스타일 모두 같은 키를 채
     if (style === 'sport') assert.ok(!text.includes('!'), `베이직(sport) 말투에는 느낌표를 쓰지 않아요: ${key}`);
   }
 });
+
+test('정식 판 스토어의 짧은 설명·자세한 설명·화면 제목도 앱과 같은 금지어로 검사한다', () => {
+  const draft = readFileSync(join(APP, '..', '사업', '스토어-등록-초안.md'), 'utf8').replaceAll('\r', '');
+  const part = n => draft.split('### 7-' + n + '.')[1]?.split('### ')[0] ?? '';
+  const column = (section, row) => part(section).split('\n').filter(line => row.test(line)).map(line => line.split('|')[2].trim());
+  const short = column(1, /^\| (?:\*\*)?[ABC]\b/);
+  const detail = part(2).split('```')[1];
+  const titles = column(3, /^\| \d+ \|/);
+  assert.ok(short.length && detail?.trim() && titles.length, '스토어 7장의 검사 범위를 확인해 주세요.');
+  for (const text of [...short, detail, ...titles]) {
+    for (const [name, re] of BANNED) assert.doesNotMatch(text, re, '스토어 문구 · ' + name);
+  }
+});

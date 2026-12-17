@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as engine from '../../../engine/index.js';
-import { readRun } from '../../../engine/lib/runs.js';
+import { readRun, summaryValues } from '../../../engine/lib/runs.js';
 import { battleSweatState } from '../../game/lib/data.js';
 import { addRunOnce, buildRun, prepareRoute } from '../../run/lib/geo.js';
 import { shareWeek } from '../../run/lib/share-history.js';
@@ -102,7 +102,7 @@ test('② 600개를 복원하고 다음 기록을 저장해도 한도 안이고 
   assert.ok(used < 200000, String(used));
   assert.ok(backend.peak < 400000, String(backend.peak));
   const first = growthRun(runs[0]);
-  assert.equal(first.growthRoute.td.length, 362);
+  assert.equal(summaryValues(first.growthRoute).length, 362);
   assert.equal(growthRun(store.get('runs')[0]).growthRoute, first.growthRoute);
   // 새로 열어도 달별로 저장한 값이 한 자리까지 같다.
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { ...backend } });
@@ -110,9 +110,10 @@ test('② 600개를 복원하고 다음 기록을 저장해도 한도 안이고 
 
   // 전부 다른 구간이면 함께 쓸 수 없다. 그래도 저장할 때 두 벌이 필요하지 않다.
   const distinct = runs.map((run, i) => {
-    const pace = run.pace.slice();
-    pace[1] = [10, 25 + i / 1000];
-    return { ...run, pace };
+    const td = summaryValues(run.pace);
+    td[2] = 10;
+    td[3] = 25 + i / 1000;
+    return { ...run, pace: engine.growthRoute({ growthRoute: { v: 1, td } }) };
   });
   store.set('runs', distinct);
   backend.resetPeak();
@@ -206,7 +207,7 @@ test('② 함께 쓰던 구간의 첫 기록을 지워도 다른 달의 구간�
   const second = { ...short, applied: true, route: [point(0, 0), point(1500, 600)], pace };
   account([{ ...short, id: 'first:1', startedAt: '2026-11-30T18:00:00+09:00', pace }, second]);
   store.set('runs', store.get('runs').slice(1));
-  assert.deepEqual(store.get('runs'), [second]);
+  assert.deepEqual(store.get('runs'), [{ ...second, pace: engine.growthRoute({ growthRoute: { v: 1, td: pace.flat() } }) }]);
 });
 
 test('⑬ 구간이 망가져도 좌표가 있으면 좌표로 센다', () => {

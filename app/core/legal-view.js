@@ -29,6 +29,7 @@ export function docScale(w, layout = DOC_LAYOUT_WIDTH) {
  */
 export function openLegalDoc(title, url, toast) {
   if (!url) return null;
+  if (globalThis.navigator?.onLine === false) { toast?.(REL.docOffline); return null; }
   const frame = h('iframe', {
     class: 'rn-doc__frame', src: embedUrl(url), title, referrerpolicy: 'no-referrer',
     sandbox: 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox',

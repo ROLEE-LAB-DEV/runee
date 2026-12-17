@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as engine from '../../../engine/index.js';
-import { readRun } from '../../../engine/lib/runs.js';
+import { readRun, summaryValues } from '../../../engine/lib/runs.js';
 import { FAST_RULE } from '../../run/lib/fast-segments.js';
 import { makeBackup, readBackup, restoreBackup } from '../backup.js';
 import { STORE_VERSION } from '../migrate.js';
@@ -102,7 +102,7 @@ test('튄 점을 뺀 시각과 거리가 백업과 삭제 뒤에도 짝을 이�
   rebuildStoredBody(store, engine, now);
   const restored = restore(store);
   const [saved] = restored.get('runs');
-  assert.deepEqual(saved.pace.map(([t]) => t), [0, 100, 200, 400, 500, 600]);
+  assert.deepEqual(summaryValues(saved.pace).filter((_, i) => i % 2 === 0), [0, 100, 200, 400, 500, 600]);
   assert.deepEqual(readRun(growthRun(saved)).edges, readRun(run).edges);
   assert.deepEqual(restored.get('body'), after);
   for (const s of [store, restored]) {
@@ -114,11 +114,11 @@ test('튄 점을 뺀 시각과 거리가 백업과 삭제 뒤에도 짝을 이�
 
 test('3.3 백업과 지운 기록에 좌표가 없으면 저장한 구간을 다시 거르지 않는다', () => {
   const store = restore(account(saved33));
-  assert.deepEqual(store.get('runs')[0].pace, pace33);
+  assert.deepEqual(summaryValues(store.get('runs')[0].pace), pace33.flat());
   assert.deepEqual(store.get('body'), before);
   deleteRun(store, run.id, now);
   const restored = restore(store);
-  assert.deepEqual(restored.get('deletedRuns')[0].pace, pace33);
+  assert.deepEqual(summaryValues(restored.get('deletedRuns')[0].pace), pace33.flat());
   assert.deepEqual(restored.get('body'), before);
 });
 

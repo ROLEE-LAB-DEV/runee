@@ -27,6 +27,10 @@ def inside(root, rel):
 
 
 class Handler(SimpleHTTPRequestHandler):
+    # 꾸러미 그림마다 새 연결을 열면 끊김 뒤 재시도에서 로컬 요청도 시간 초과가 난다.
+    protocol_version = 'HTTP/1.1'
+    disable_nagle_algorithm = True
+
     def log_message(self, fmt, *args):
         pass
 

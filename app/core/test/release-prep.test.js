@@ -114,3 +114,39 @@ test('게임 접속 화면의 등급 표시 자리: 값이 비어 있으면 숨�
   assert.equal(ratingText({ label: '12세이용가', number: 'CC-OO-123456', date: '2026.12.01' }), '12세이용가 · 등급분류번호 CC-OO-123456 · 2026.12.01');
   assert.ok(read('app/screens/home.js').includes('ratingText()') && read('app/screens/onboarding.js').includes('ratingText()'));
 });
+
+test('위치와 건강 권한 안내에서 처리방침을 열 수 있고, 연결이 없을 때도 권한을 선택할 수 있다', async t => {
+  const { ensure } = await import('../permissions.js');
+  const saved = ['document', 'MutationObserver', 'Capacitor', 'navigator'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
+  t.after(() => {
+    for (const [key, desc] of saved) {
+      if (desc) Object.defineProperty(globalThis, key, desc);
+      else delete globalThis[key];
+    }
+  });
+  globalThis.document = { getElementById: () => ({}) };
+  globalThis.MutationObserver = class { observe() {} disconnect() {} };
+  globalThis.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android' };
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { onLine: false } });
+  let dialog, message;
+  const store = memory();
+  const ctx = { store, toast: text => { message = text; }, ui: {
+    h: (tag, props, text) => ({ tag, props, text }), sheet: options => { dialog = options; },
+  } };
+  store.set('settings', { permissionsAsked: { health: 'granted' } });
+  assert.equal(await ensure(ctx, 'health'), false, '나이 확인이 빠진 백업은 이전 권한만으로 통과하지 않는다');
+  store.set('profile', { birthDate: '1990-01-01' });
+  store.set('settings', {});
+  for (const key of ['route', 'health']) {
+    message = null;
+    const result = ensure(ctx, key);
+    const link = dialog.body.find(el => el.tag === 'button' && el.text === REL.privacy);
+    link.props.onclick();
+    assert.equal(message, REL.docOffline);
+    const lines = dialog.body.map(el => el.text).join(' ');
+    assert.match(lines, key === 'route' ? /알림을 거부해도 기록/ : /30일 넘은 기록은 선택/);
+    dialog.actions.find(a => a.label === '나중에').onclick();
+    assert.equal(await result, false);
+    assert.deepEqual(store.get('settings'), {});
+  }
+});

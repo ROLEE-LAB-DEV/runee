@@ -18,7 +18,7 @@ test('2-14 끊긴 375m는 시간만 남기고 추정 거리는 원본과 요약�
   assert.deepEqual(part.edges[1], { seconds: 120, distance: 0 });
   assert.ok(part.distance > 374 && part.distance < 376);
   const growthRoute = engine.growthRoute(record);
-  assert.equal(growthRoute.td[3], 0);
+  assert.equal(readRun({ ...sun, growthRoute }).edges[1].distance, 0);
   assert.deepEqual(readRun({ ...sun, growthRoute }).edges, part.edges);
 });
 

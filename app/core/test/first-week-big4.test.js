@@ -79,7 +79,7 @@ test('결과 장면 줄 순서: 축하 → 이번 주 목표·행사 한 줄 →
   assert.deepEqual(texts(kids[title]), ['5.00km, 잘 달렸어요'], '거리 자리 수는 어디서 반영하든 같다');
   const newsText = texts(kids[news]);
   assert.equal(newsText[0], '이번 주 목표 주 2회를 채웠어요.', '목표 한 줄이 소식의 맨 앞');
-  assert.match(newsText[1], /「첫 세 번」 행사를 채웠어요/);
+  assert.match(newsText[1], /「첫 세 번」 행사 목표를 달성했어요/);
   assert.doesNotMatch(newsText.join(' '), /까지|남았|마감|놓치|서둘/, '재촉 말 없음');
   assert.deepEqual(texts(kids[quiet]), ['최근 일주일, 평소의 3.8배를 달렸어요.']);
   assert.ok(texts(kids[actions]).includes('인증으로 남기기'));

@@ -332,6 +332,12 @@ export function mount(container, ctx) {
       // 폰 앱: 위치 기록 서비스를 멈추고 기기 안 위치 원본(files/track)을 먼저 지운다(2026-11-25 코드 검수 4)
       try { await nativeGeo()?.discard(); } catch { /* 지우지 못해도 아래 삭제는 계속한다 */ }
       store.clearAll();
+      // 다시 시작하면 오늘의 홈 인사와 혼잣말도 처음부터 보여 준다.
+      try {
+        for (const key of Object.keys(sessionStorage)) {
+          if (key === 'runee.home.visits' || key.startsWith('rn.lines.')) sessionStorage.removeItem(key);
+        }
+      } catch { /* 임시 저장소를 쓸 수 없는 경우 */ }
       // 다른 방이 저장한 것(지도 조각, 인증 그림 등)도 함께 지운다: 이 주소(origin)의 IndexedDB 전체
       const done = (async () => {
         try {

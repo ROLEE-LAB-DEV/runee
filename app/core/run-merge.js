@@ -19,7 +19,7 @@ const startMs = run => Date.parse(run?.startedAt);
 // 위치 기록의 겹침은 예전과 같은 활동 시간 범위로 비교한다.
 const durationMs = run => (Number(run?.elapsedSec ?? run?.durationSec) || 0) * 1000;
 const hasRoute = run => run?.hadRoute === true || (Array.isArray(run?.route) && run.route.length >= 2) ||
-  isReplayPace(run?.pace, run?.durationSec);
+  isReplayPace(run?.pace, run?.durationSec) || isReplayPace(run?.growthRoute, run?.durationSec);
 const methodRank = run => METHOD_RANK[run?.recordingMethod ?? 'unknown'] ?? 1;
 const hasDistance = run => Number(run?.distanceM) > 0;
 const isManualRun = run => run?.source === 'manual' || run?.recordingMethod === 'manual';

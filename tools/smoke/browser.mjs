@@ -31,9 +31,10 @@ async function stop(child, tree = false) {
   if (tree && child.process.pid) {
     const killer = launch('taskkill.exe', ['/PID', String(child.process.pid), '/T', '/F']);
     await Promise.race([killer.done, delay(8_000, undefined, { ref: false })]);   // 느린 PC에서는 3초가 모자랐다(2026-12-10)
-  } else {
-    child.process.kill();
+    // 관리 환경에서 taskkill이 늦거나 거부되면 띄운 프로세스의 핸들로 종료한다.
+    if (!killer.closed) killer.process.kill();
   }
+  if (!child.closed && child.process.exitCode == null) child.process.kill();
   if (!await Promise.race([child.done, delay(15_000, false, { ref: false })])) {
     throw new Error(`프로세스 종료 실패 (PID ${child.process.pid})`);
   }
@@ -159,7 +160,7 @@ export async function withBrowser(repo, width, height, signal, run) {
       signal.throwIfAborted();
       childCheck(chrome, '크롬');
       return chrome.output.includes(`DevTools listening on ws://127.0.0.1:${port}/`) && inspect('version');
-    }, '크롬 시작');
+    }, '크롬 시작', 30_000);
     browser = new Cdp(info.webSocketDebuggerUrl);
     await browser.connect();
     const tabs = await until(async () => (await inspect('list'))?.find(tab => tab.type === 'page'), '앱 탭');

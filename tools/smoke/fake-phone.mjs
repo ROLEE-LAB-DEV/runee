@@ -11,7 +11,10 @@ function install(platform, opts = {}) {
   //   몸 꾸러미(2026-12-10): sessionStorage __bodyPacked 가 있으면 "기본 반팔 L4~L9를 앱 밖에서 받는 판"처럼 돈다(tools/smoke/body-pack.mjs가 켠다).
   try { if (sessionStorage.getItem('__bodyPacked')) window.RUNEE_BODY_PACKED = true; } catch { /* 없음 */ }
   const fsBase = opts.fsBase || null;
-  const fsUrl = (path, kind = '__fakefs') => `${fsBase}/${kind}/DATA/${String(path).replace(/^\/+/, '')}`;
+  const fsUrl = (path, kind = '__fakefs') => {
+    if (!fsBase) throw new Error('File does not exist');
+    return `${fsBase}/${kind}/DATA/${String(path).replace(/^\/+/, '')}`;
+  };
   const b64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
   const unb64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
   const must = async res => { if (!res.ok || res.status === 204) throw new Error(`File does not exist (${res.status})`); return res; };

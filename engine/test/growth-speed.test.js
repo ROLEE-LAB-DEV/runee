@@ -171,3 +171,16 @@ test('내용 기억 상한을 넘기거나 초기화하면 옛 기록은 다시 
   clearGrowthCache();
   assert.notStrictEqual(growthRun({ ...run }, 0), next);
 });
+
+test('선물 계산 뒤 가입 경계가 첫 기록과 같거나 기록 사이일 때도 새 계산과 같다', () => {
+  const list = [run, { ...run, id: 'b', startedAt: '2026-06-08T02:00:00Z' }];
+  for (const joinedAt of [run.startedAt, '2026-06-07T20:00:00Z', options.now]) {
+    const joined = { ...options, profile: { joinedAt } };
+    clearGrowthCache();
+    const expected = rebuildBody(list, joined);
+    clearGrowthCache();
+    const gifts = giftDays(list, options);
+    assert.deepStrictEqual(rebuildBody(list, joined), expected);
+    assert.deepStrictEqual(giftDays(list, options), gifts);
+  }
+});

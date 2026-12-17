@@ -189,7 +189,7 @@ test('㉳ 처음부터 길이 있던 워치의 기본 백업에 길을 다시 �
   const store = account(withRoute());
   const body = store.get('body');
   const backup = makeBackup(store, { now });
-  assert.ok(backup.data.runs[0].pace?.length);
+  assert.equal(backup.data.runs[0].pace.v, 2);
   restoreBackup(store, engine, backup, { now });
   mergeRuns(store, [withRoute()]);
   rebuildStoredBody(store, engine, now);

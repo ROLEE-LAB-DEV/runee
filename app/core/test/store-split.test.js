@@ -1,12 +1,14 @@
 // 저장 칸 나누기와 옛 형식 옮기기(2026-12-13, briefs/개발-오래쓴사람-속도.md)
 import assert from 'node:assert/strict';
-import { growthReplayOf } from '../run-growth-replay.js';
+import { readRun, summaryValues } from '../../../engine/lib/runs.js';
+import { growthReplayOf, growthRun } from '../run-growth-replay.js';
 import { test } from 'node:test';
 import * as engine from '../../../engine/index.js';
 import { clearGrowthCache } from '../../../engine/lib/growth.js';
-import { store } from '../store.js';
+import { store, STORAGE_LIMIT_CHARS } from '../store.js';
+import { nextRun, oldHealthRuns, oldPaceSlots } from './legacy-pace.js';
 import { makeBackup, readBackup, restoreBackup } from '../backup.js';
-import { rebuildFromRuns, rebuildStoredBody } from '../growth-profile.js';
+import { rebuildFromRuns, rebuildStoredBody, runsKey } from '../growth-profile.js';
 import { deleteRun } from '../run-delete.js';
 import { consolidateStore } from '../run-merge.js';
 import { EMPTY_STATE } from '../sample.js';
@@ -16,14 +18,16 @@ function withStorage(t, init = {}) {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   const values = new Map(Object.entries(init));
   const backend = {
-    values, log: [], failAfter: Infinity, limit: Infinity,
+    values, log: [], peak: 0, failAfter: Infinity, limit: Infinity,
     get length() { return values.size; },
     key: i => [...values.keys()][i] ?? null,
     getItem: key => values.get(key) ?? null,
     setItem(key, value) {
       if (this.log.length >= this.failAfter) { const e = new Error('quota exceeded'); e.name = 'QuotaExceededError'; throw e; }
       const used = [...values].reduce((n, [k, v]) => n + (k === key ? 0 : k.length + v.length), 0);
-      if (used + key.length + String(value).length > this.limit) { const e = new Error('quota exceeded'); e.name = 'QuotaExceededError'; throw e; }
+      const needed = used + key.length + String(value).length;
+      this.peak = Math.max(this.peak, needed);
+      if (needed > this.limit) { const e = new Error('quota exceeded'); e.name = 'QuotaExceededError'; throw e; }
       this.log.push(key);
       values.set(key, String(value));
     },
@@ -269,4 +273,131 @@ test('기록을 지우거나 합친 뒤의 몸은 쌓은 값 없이 처음부터
   clearGrowthCache();
   rebuildStoredBody(store, engine, now);
   assert.deepEqual(store.get('body'), afterMerge, '합친 뒤: 쌓은 값 = 처음부터');
+});
+
+test('옛 배열·v:1과 v:2는 같은 계산과 열쇠를 쓰고 중간 구간이 바뀌면 열쇠도 바뀐다', () => {
+  const base = run(1, '03', { route: null });
+  const pace = [[-0, 0], [0, 0], [500.125, 1200], [500.125, 0], [1800, 3800]];
+  const old = { v: 1, td: ['-0', ...pace.flat().slice(1)] };
+  const current = engine.growthRoute({ growthRoute: old });
+  const expected = { ...base, growthRoute: current };
+  for (const value of [pace, old, current]) {
+    const restored = growthRun({ ...base, pace: value });
+    assert.equal(restored.growthRoute.v, 2);
+    assert.deepEqual(readRun(restored).edges, readRun(expected).edges);
+    assert.deepEqual(engine.rebuildBody([restored]), engine.rebuildBody([expected]));
+    assert.equal(runsKey([restored]), runsKey([expected]));
+  }
+  const original = { ...base, growthRoute: Object.freeze(old) };
+  assert.equal(runsKey([original]), runsKey([expected]));
+  assert.equal(runsKey([{ ...base, growthRoute: { t: current.t, v: 2, d: current.d } }]), runsKey([expected]));
+  old.td[5]++;
+  assert.notEqual(runsKey([original]), runsKey([expected]));
+  assert.notEqual(runsKey([{ ...base, growthRoute: engine.growthRoute(original) }]), runsKey([expected]));
+});
+
+test('옛 구간 800건 뒤에 한 건을 더해도 500만 자 안에서 기록 본문과 목차만 쓴다', t => {
+  const backend = withStorage(t, oldPaceSlots());
+  backend.limit = STORAGE_LIMIT_CHARS;
+  const before = store.usage().chars;
+  const runs = store.get('runs');
+  assert.equal(new Set(runs.map(r => r.pace.d)).size, 800);
+  store.set('runs', [...runs, nextRun]);
+  assert.deepEqual(backend.log, [keySlot(backend, 'runs'), 'runee.v2.head']);
+  const body = keySlot(backend, 'runs');
+  assert.ok(backend.peak <= before + body.length + backend.getItem(body).length + 2, '목차의 꼬리표 길이 차이만 허용');
+  assert.ok(backend.peak <= STORAGE_LIMIT_CHARS);
+  const reopened = withStorage(t, Object.fromEntries(backend.values));
+  assert.equal(store.get('runs').length, 801);
+  assert.deepEqual(store.get('runs').at(-1), nextRun);
+  assert.deepEqual(store.get('runs')[0].pace, runs[0].pace);
+  assert.equal(reopened.log.length, 0);
+});
+
+test('옛 한 칸 800건과 새 칸이 함께 안 들어가면 원본을 두고 제자리에서 801번째를 저장한다', t => {
+  const key = 'runee.v1.__transaction';
+  const raw = JSON.stringify({ runs: [oldHealthRuns()] });
+  const backend = withStorage(t, { [key]: raw });
+  backend.limit = STORAGE_LIMIT_CHARS;
+  const runs = store.get('runs');
+  assert.deepEqual(backend.log, []);
+  assert.equal(backend.getItem(key), raw);
+  store.transaction(draft => draft.set('runs', [...runs, nextRun]));
+  assert.deepEqual(backend.log, [key]);
+  assert.ok(backend.peak <= STORAGE_LIMIT_CHARS);
+  const reopened = withStorage(t, Object.fromEntries(backend.values));
+  reopened.limit = STORAGE_LIMIT_CHARS;
+  const saved = store.get('runs');
+  assert.equal(saved.length, 801);
+  assert.deepEqual(saved.at(-1), nextRun);
+  assert.deepEqual(summaryValues(saved[0].pace), runs[0].pace.flat());
+  assert.ok(reopened.getItem('runee.v2.head'));
+});
+
+test('월별 옛 구간은 바뀐 달만 v:2로 쓰고 삭제 기록과 백업에도 v:2를 쓴다', t => {
+  const base = run(1, '03', { route: null });
+  const pairs = [[0, 0], [30.125, 60.12345678901234], [1800, 4900]];
+  const old = { v: 1, td: pairs.flat() };
+  const expected = engine.growthRoute({ growthRoute: old });
+  const key = 'runee.v2.r.p.2027-03~old';
+  for (const packed of [{ raw: pairs }, old]) {
+    const backend = withStorage(t, {
+      'runee.v2.head': JSON.stringify({ v: 2, keys: { runs: 'old' }, routes: { 'p.2027-03': 'old' } }),
+      'runee.v2.k.runs~old': JSON.stringify([{ ...base, pace: '@p:2027-03:' + base.id }]),
+      [key]: JSON.stringify({ [base.id]: packed }),
+    });
+    const [record] = store.get('runs');
+    assert.deepEqual(growthRun(record).growthRoute, expected);
+    store.set('runs', [record]);
+    assert.deepEqual(JSON.parse(backend.getItem(key))[base.id], packed);
+    assert.deepEqual(makeBackup(store).data.runs[0].pace, expected);
+    store.set('runs', [record, run(2, '03', { route: null, pace: [[0, 0], [900, 2400]] })]);
+    assert.equal(backend.getItem(key), null);
+    const slot = slotNames(backend).find(name => name.startsWith('runee.v2.r.p.'));
+    assert.deepEqual(JSON.parse(backend.getItem(slot))[base.id], expected);
+    assert.ok(Object.isFrozen(store.get('runs')[0].pace));
+    store.set('deletedRuns', [{ ...base, id: 'gone', deleted: true, deletedAt: base.startedAt, pace: old }]);
+    const deleted = JSON.parse(backend.getItem(keySlot(backend, 'deletedRuns')));
+    assert.deepEqual(deleted[0].pace, expected);
+    assert.deepEqual(makeBackup(store).data.deletedRuns[0].pace, expected);
+  }
+});
+
+test('v:1 백업과 옛 숫자 쌍을 복원하고 v:2로 다시 열어도 시각과 거리가 같다', t => {
+  withStorage(t);
+  const base = run(1, '03', { route: null });
+  const old = { v: 1, td: ['-0', 0, 20.001, 44.44444444444444, 1800, 4900] };
+  store.set('app', EMPTY_STATE.app);
+  store.set('runs', [base]);
+  const backup = makeBackup(store);
+  for (const field of ['pace', 'growthRoute']) {
+    backup.data.runs = [{ ...base, [field]: old }];
+    restoreBackup(store, engine, readBackup(JSON.stringify(backup)));
+    const summary = store.get('runs')[0][field];
+    assert.equal(summary.v, 2);
+    assert.deepEqual(summaryValues(summary), [-0, ...old.td.slice(1)]);
+    const next = makeBackup(store, { includeRoute: true });
+    assert.deepEqual(next.data.runs[0][field], summary);
+    for (const bad of [{ v: 9 }, { ...summary, t: '!' }, { ...summary, d: 'AAAA' }]) {
+      next.data.runs[0][field] = bad;
+      assert.throws(() => readBackup(JSON.stringify(next)), /읽지 못했어요/);
+    }
+  }
+  backup.data.runs = [{ ...base, pace: [[0, 0], [1800, 5000]] }];
+  restoreBackup(store, engine, backup);
+  assert.equal(store.get('runs')[0].pace.v, 2);
+  assert.deepEqual(summaryValues(store.get('runs')[0].pace), [0, 0, 1800, 5000]);
+});
+
+test('백업에서 growthRoute만 되살린 서로 다른 GPX 두 건은 시작할 때 합치지 않는다', t => {
+  withStorage(t);
+  store.set('app', EMPTY_STATE.app);
+  const backup = makeBackup(store);
+  backup.data.runs = [3000, 4000].map((distanceM, i) => ({
+    id: i ? 'b' : 'a', source: 'gpx', applied: true, route: null, startedAt: '2026-12-12T10:0' + i + ':00Z',
+    durationSec: 1200, distanceM, growthRoute: { v: 1, td: [0, 0, 1200, distanceM] },
+  }));
+  restoreBackup(store, engine, readBackup(JSON.stringify(backup)));
+  consolidateStore(store);
+  assert.deepEqual(store.get('runs').map(r => [r.id, r.growthRoute.v]), [['a', 2], ['b', 2]]);
 });

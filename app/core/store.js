@@ -16,6 +16,8 @@
 //
 // 옛 형식(runee.v1.__transaction 한 칸 + runee.v1.<키>)은 처음 열 때 한 번 옮긴다(migrateLegacy). 새 칸을 쓴 뒤 저장소에서 다시 읽어
 // 옛 값과 글자 하나까지 같은지 확인하고, 같을 때만 목차를 쓰고 옛 칸을 지운다. 실패하면 옛 칸을 그대로 두고 옛 방식으로 계속 돈다(다음에 열 때 다시 해 본다).
+import { storedSummaries } from './run-growth-replay.js';
+
 const PREFIX = 'runee.v1.';
 const SNAPSHOT = PREFIX + '__transaction';
 const HEAD = 'runee.v2.head';
@@ -85,14 +87,17 @@ function packRoute(route) {
   return JSON.stringify(sets.length <= 1 ? { k: sets[0] ?? [], p: points } : { k: sets, p: points, i: index });
 }
 function unpackRoute(packed) {
+  // 옛 구간은 {raw: [[시각, 거리], ...]}, 새 구간은 엔진 요약 자체다.
+  if (Object.hasOwn(packed, 'v')) return packed;
   if (Object.hasOwn(packed, 'raw')) return packed.raw;
   const multi = Array.isArray(packed.i);
-  return packed.p.map((values, j) => {
+  // 점을 푸는 동안 안쪽 값까지 얼리면, 길 전체의 키를 다시 나열할 필요가 없다.
+  return Object.freeze(packed.p.map((values, j) => {
     const keys = multi ? packed.k[packed.i[j]] : packed.k;
     const point = {};
-    keys.forEach((key, n) => { point[key] = values[n]; });
-    return point;
-  });
+    for (let n = 0; n < keys.length; n++) point[keys[n]] = freezeDeep(values[n]);
+    return Object.freeze(point);
+  }));
 }
 /** 길을 얼린다(점과 그 안의 값까지). 얼린 길은 고칠 수 없어서 여러 곳이 함께 써도 안전하다. */
 function freezeDeep(value) {
@@ -103,24 +108,29 @@ function freezeDeep(value) {
   return value;
 }
 /** 줄여 적은 글 → 얼린 길(글도 함께 기억해 다시 쓸 때 견주는 데 쓴다) */
-function thawRoute(json) {
-  const route = freezeDeep(unpackRoute(JSON.parse(json)));
-  if (Array.isArray(route)) routeJson.set(route, json);
+function thawRoute(json, packed = JSON.parse(json)) {
+  const route = freezeDeep(unpackRoute(packed));
+  if (Array.isArray(route) || route?.v === 2) routeJson.set(route, json);
   return route;
 }
 /** 저장할 길: 이미 얼린 길(저장소가 준 것)이면 그대로, 아니면 줄여 적고 얼린 사본(받은 쪽이 나중에 고쳐도 저장값은 그대로) */
 function storedRoute(route) {
   const known = routeJson.get(route);
   if (known !== undefined) return { route, json: known };
-  const json = packRoute(route);
+  const json = Array.isArray(route) ? packRoute(route) : JSON.stringify(route);
   return { route: thawRoute(json), json };
 }
 
 const monthOf = run => (typeof run?.startedAt === 'string' && /^\d{4}-\d\d/.test(run.startedAt) ? run.startedAt.slice(0, 7) : '0000-00');
 
 // ───── 값 ↔ 칸 ─────
+function forStorage(key, value) {
+  return (key === 'runs' || key === 'deletedRuns') && Array.isArray(value) ? value.map(storedSummaries) : value;
+}
+
 // 값 하나를 저장할 꼴(entry): { raw } 또는 runs면 { raw, routes: Map(달 → Map(id → { route, json })) }
 function encode(key, value) {
+  value = forStorage(key, value);
   if (key !== 'runs' || !Array.isArray(value)) return { raw: JSON.stringify(value) };
   const count = new Map();
   for (const run of value) if (typeof run?.id === 'string') count.set(run.id, (count.get(run.id) ?? 0) + 1);
@@ -138,8 +148,8 @@ function encode(key, value) {
       put(month, run.id, storedRoute(run.route));
       saved.route = ROUTE_REF + month;
     }
-    if (Array.isArray(run.pace) && run.pace.length) {
-      // 구간은 이미 숫자 쌍이다. 반올림 없이 저장하고, 같은 글이면 한 번만 쓴다.
+    if (run.pace?.v === 2) {
+      // 완전히 같은 요약은 여러 달에 걸쳐 한 번만 쓴다.
       const item = storedRoute(run.pace);
       if (!paceRefs.has(item.json)) {
         put('p.' + month, run.id, item);
@@ -272,8 +282,14 @@ function monthRoutes(s, month, head = s.head) {
     map = new Map();
     try {
       for (const [id, packed] of Object.entries(JSON.parse(raw))) {
+        // 옛 칸도 메모리에서는 v:2로 비교한다. 같은 달은 원래 칸을 유지하고
+        // 구간을 더하거나 바꾼 달만 commit에서 v:2로 쓴다.
+        if (month.startsWith('p.') && (packed.v === 1 || Array.isArray(packed.raw))) {
+          const { pace } = storedSummaries({ pace: packed.raw ?? packed });
+          if (pace?.v === 2) { map.set(id, storedRoute(pace)); continue; }
+        }
         const json = JSON.stringify(packed);
-        map.set(id, { route: thawRoute(json), json });
+        map.set(id, { route: thawRoute(json, packed), json });
       }
     } catch { return null; }
     s.months.set(name, map);
@@ -398,25 +414,20 @@ function migrateLegacy(s) {
       if (value !== undefined) values.set(key, value);
     }
     head = emptyHead();
+    const writes = [];
     for (const [key, value] of values) {
       const entry = encode(key, value);
       const tag = newTag();
       head.keys[key] = tag;
-      backend.setItem(keySlot(key, tag), entry.raw); written.push(keySlot(key, tag));
+      writes.push([keySlot(key, tag), entry.raw]);
       if (entry.routes?.size) {
         for (const [month, items] of entry.routes) {
           const parts = [...items].map(([id, item]) => JSON.stringify(id) + ':' + item.json);
           const monthTag = newTag();
           head.routes[month] = monthTag;
-          backend.setItem(routeSlot(month, monthTag), `{${parts.join(',')}}`); written.push(routeSlot(month, monthTag));
+          writes.push([routeSlot(month, monthTag), `{${parts.join(',')}}`]);
         }
       }
-    }
-    // 확인: 기억 없이 저장소에서 다시 읽어 옛 값과 견준다
-    const check = { backend, head, slots: new Map(), months: new Map() };
-    for (const [key, value] of values) {
-      const back = readValue(check, key);
-      if (JSON.stringify(back) !== JSON.stringify(value)) throw new Error(`store migrate mismatch: ${key}`);
     }
     // 지울 옛 칸: 한 칸(__transaction)과, 읽어서 옮긴 runee.v1.<키>(읽지 못한 칸은 남긴다)
     //   한 칸에 더 새 값(또는 지움 표시)이 있어 가려진 runee.v1.<키>도 지운다
@@ -428,7 +439,20 @@ function migrateLegacy(s) {
       if (values.has(key) || Object.hasOwn(snap, key)) removable.push(k);
     }
     head.legacy = removable;
-    backend.setItem(HEAD, JSON.stringify(head));   // 확정
+    // 목차를 확정하기 전에는 원본과 새 칸이 함께 있어야 한다.
+    // 둘 다 들어가지 않으면 쓰기 전에 멈춘다. 다음 저장은 옛 한 칸을 제자리에서 교체한다.
+    const headRaw = JSON.stringify(head);
+    const used = allKeys(backend).reduce((n, k) => n + k.length + (read(backend, k)?.length ?? 0), 0);
+    const added = writes.reduce((n, [k, raw]) => n + k.length + raw.length, HEAD.length + headRaw.length);
+    if (used + added > STORAGE_LIMIT_CHARS) return false;
+    for (const [name, raw] of writes) { backend.setItem(name, raw); written.push(name); }
+    // 확인: 기억 없이 저장소에서 다시 읽어 옛 값과 견준다
+    const check = { backend, head, slots: new Map(), months: new Map() };
+    for (const [key, value] of values) {
+      const back = readValue(check, key);
+      if (JSON.stringify(back) !== JSON.stringify(forStorage(key, value))) throw new Error(`store migrate mismatch: ${key}`);
+    }
+    backend.setItem(HEAD, headRaw);   // 확정
   } catch (e) {
     for (const name of written) drop(backend, name);
     try { console.warn('[store] migrate to v2 failed, staying on v1', e?.message ?? e); } catch { /* 없음 */ }
@@ -462,7 +486,7 @@ export const store = {
   /** 값을 저장하고 구독자에게 알린다. undefined를 주면 지운다. */
   set(key, value) {
     const s = ready();
-    if (s.mode === 'legacy') legacyCommit(s, new Map([[key, clone(value)]]));
+    if (s.mode === 'legacy') legacyCommit(s, new Map([[key, clone(forStorage(key, value))]]));
     else commit(s, new Map([[key, value === undefined ? undefined : encode(key, value)]]));
     notify(key);
     return value;
@@ -482,7 +506,7 @@ export const store = {
         return value === undefined ? fallback : value;
       },
       set(key, value) {
-        changes.set(key, legacy ? clone(value) : value === undefined ? undefined : encode(key, value));
+        changes.set(key, legacy ? clone(forStorage(key, value)) : value === undefined ? undefined : encode(key, value));
         return value;
       },
     });

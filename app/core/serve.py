@@ -11,6 +11,11 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 
 class NoCacheHandler(SimpleHTTPRequestHandler):
+    # 폰 흉내에서 모듈마다 TCP 연결과 스레드를 새로 만드는 시간을 줄인다.
+    if os.environ.get("RUNEE_NO_BROWSER") == "1":
+        protocol_version = "HTTP/1.1"
+        disable_nagle_algorithm = True
+
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()

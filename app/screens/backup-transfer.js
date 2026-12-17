@@ -25,7 +25,7 @@ export function backupImporter(ctx, buttonStyle) {
     closeSheet = sheet({
       title: '백업을 불러올까요?',
       body: [
-        h('p', {}, `${runner}, 기록 ${data.runs.length}개, 만든 날 ${date}`),
+        h('p', {}, `${runner}, 기록 ${data.runs.length}개, ${date}에 백업`),
         h('p', {}, '지금 이 기기의 자료는 이 백업으로 바뀌어요.'),
       ],
       actions: [

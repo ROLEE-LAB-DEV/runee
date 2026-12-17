@@ -112,7 +112,8 @@ test('반영된 파일의 좌표와 딸린 자료를 지운 뒤 같은 능력치
   assert.deepEqual(Object.keys(store.get('scenes').byRun), [previous.id]);
   const [marker] = store.get('deletedRuns');
   assert.equal(marker.deleted, true);
-  assert.ok(marker.pace.length > 1);
+  assert.equal(marker.pace.v, 2);
+  assert.ok(marker.pace.d);
   assert.deepEqual(marker.zones, [4, 14, 10, 6, 3]);
   for (const field of ['route', 'title', 'place', 'avgHeartRate', 'device', 'sourceName', 'runCadenceShare']) {
     assert.ok(!Object.hasOwn(marker, field), field);
@@ -205,7 +206,8 @@ test('가입 전 기록은 개인 기준과 다섯 능력치를 유지하고 목
   assert.deepEqual(orderedShareRuns(store.get('runs')).map(run => run.id), [applied.id]);
   const [marker] = store.get('deletedRuns');
   assert.equal(marker.past, true);
-  assert.ok(marker.pace.length > 1);
+  assert.equal(marker.pace.v, 2);
+  assert.ok(marker.pace.d);
   for (const key of ['applied', 'route', 'place', 'avgHeartRate', 'zones', 'climbM']) {
     assert.ok(!Object.hasOwn(marker, key), key);
   }

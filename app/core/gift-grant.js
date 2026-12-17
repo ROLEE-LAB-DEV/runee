@@ -11,7 +11,7 @@ import * as gifts from './gifts.js';
 import { replayGrowthRun, runHistoryForGrowth } from './run-growth-replay.js';
 import { isAppliedRun, mergedParts, partIds, validRunId } from './run-eligibility.js';
 import { countedDayFor, isStampTime, withoutPastOverlaps } from './run-days.js';
-import { recordDay, storedTime } from './kst.js';
+import { kstMonday as mondayKey, recordDay, storedTime } from './kst.js';
 import { joinDayStart } from './past-runs.js';
 import * as walletLib from './wallet.js';
 import { ITEMS, GIFT_LOOKS, giftGearTemplate } from './catalog.js';
@@ -76,7 +76,6 @@ export function hash(text) {
   return h >>> 0;
 }
 const addDays = (key, n) => new Date(Date.parse(key + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
-const mondayKey = key => { const d = new Date(key + 'T00:00:00Z'); return addDays(key, -((d.getUTCDay() + 6) % 7)); };
 
 /** 이용자 번호: 선물 결과를 정하는 값. 처음 한 번 만들어 profile.userId에 둔다(같은 사람은 늘 같은 결과). */
 export function ensureUserId(s) {

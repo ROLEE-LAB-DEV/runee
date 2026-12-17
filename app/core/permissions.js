@@ -2,11 +2,14 @@ import * as native from './native.js';
 import * as health from './health.js';
 import { gate as ageGate } from './friends.js';
 import { friends as AGE } from '../copy/friends.js';
+import { LEGAL } from './release.js';
+import { openLegalDoc } from './legal-view.js';
+import { release as REL } from '../copy/release.js';
 import * as TEXT from '../copy/permission-text.js';
 // 권한을 "그 기능을 처음 쓰는 순간" 묻는다 (원칙 10, 2026-11-19 화면 다듬기 2차).
 // 순서: 짧은 안내(우리 창) → 브라우저 권한 요청 → 결과를 settings.permissionsAsked[key]에 기록.
 // 기록 값: 'granted' 허용 / 'denied' 허용 안 함 / 'informed' 안내만 봄(브라우저에 따로 묻는 창이 없는 것) / 없음 = 아직 안 물음.
-// 거부해도 그 기능 말고는 모두 계속 쓸 수 있다. 쓰는 곳이 아직 없는 권한(알림·심박)은 묻지 않는다.
+// 안드로이드 기록 알림은 위치 안내 뒤 폰에서 묻는다.
 export const PERMISSIONS = {
   route: { title: TEXT.LOCATION.title, ask: TEXT.LOCATION.ask, notice: TEXT.LOCATION.notice, how: TEXT.LOCATION.how, howApp: TEXT.LOCATION.howApp },
   photo: { title: TEXT.PHOTO.title, ask: TEXT.PHOTO.ask, notice: TEXT.PHOTO.notice, how: TEXT.PHOTO.how },
@@ -38,9 +41,16 @@ function askNotice(ctx, key, signal) {
       resolve(v);
     };
     const cancel = () => { finish(false); close?.(); };
+    const body = spec.notice.map(t => ctx.ui.h('p', { class: 'rn-info__line' }, t));
+    if (key === 'route' && native.platform() === 'android') {
+      body.push(ctx.ui.h('p', { class: 'rn-info__line' }, TEXT.LOCATION.androidNotice));
+    }
+    if ((key === 'route' || key === 'health') && LEGAL.privacyUrl) {
+      body.push(ctx.ui.h('button', { type: 'button', class: 'rn-textlink',
+        onclick: () => openLegalDoc(REL.privacy, LEGAL.privacyUrl, ctx.toast) }, REL.privacy));
+    }
     const close = ctx.ui.sheet({
-      title: spec.ask,
-      body: spec.notice.map(t => ctx.ui.h('p', { class: 'rn-info__line' }, t)),
+      title: spec.ask, body,
       actions: [{ label: '계속', cls: 'primary', onclick: () => finish(true) }, { label: '나중에', onclick: () => finish(false) }],
     });
     // 바깥을 누르거나 Esc로 닫아도 끝난 것으로 본다
@@ -64,13 +74,13 @@ export async function ensure(ctx, key, { signal } = {}) {
   if (signal?.aborted) return false;
   if (!PERMISSIONS[key] && !(NATIVE_PERMISSIONS[key] && native.isNative())) return true;
   const before = recorded(ctx, key);
-  // 헬스 커넥트는 나이 확인 뒤에 묻는다: 만 14세 미만이면 연결하지 않고, 아직 안 적었으면 먼저 적게 한다. 이미 허용한 기존 이용자는 그대로 쓴다.
+  // 헬스 커넥트는 나이 확인 뒤에 묻는다: 만 14세 미만이면 연결하지 않고, 아직 안 적었으면 먼저 적게 한다.
   // 위치로 달린 길 기록도 만 14세 이상만(2026-11-25 코드 검수 7): 생년월일을 적은 만 14세 미만이면 예전에 허용했어도 막는다.
   if (key === 'route' && ageGate(ctx.store.get('profile')) === 'under') { ctx.toast?.(AGE.underRoute); return false; }
   if (key === 'health') {
     const age = ageGate(ctx.store.get('profile'));
     if (age === 'under') { ctx.toast?.(AGE.underHealth); return false; }
-    if (age === 'ask' && !before) { ctx.toast?.(AGE.askHealth); return false; }
+    if (age === 'ask') { ctx.toast?.(AGE.askHealth); return false; }
     if (before) {
       // 아이폰은 읽기 허용 여부를 알려 주지 않는다.
       if (native.healthReadsHidden()) return true;

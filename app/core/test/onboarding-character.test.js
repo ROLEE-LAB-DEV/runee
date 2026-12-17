@@ -154,6 +154,8 @@ test('처음 설정은 소개부터 첫 선물까지 10화면이고 소개만 �
   page.tap('다음');
   page.progress(9, 10);
   assert.equal(page.heading(), '헬스 커넥트 연결');
+  assert.ok(page.choice('개인정보 처리방침'));
+  assert.ok(page.choice('이용약관'));
   page.tap('뒤로 가기');
   page.progress(8, 10);
   assert.equal(page.choice('체형 선택 2').attrs['aria-pressed'], 'true');

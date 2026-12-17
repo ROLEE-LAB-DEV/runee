@@ -306,7 +306,7 @@ export function mount(container, ctx) {
     const total = days.reduce((sum, day) => sum + day.meters, 0);
     const count = days.filter(hasDayStamp).length;
     const scale = Math.max(1, ...days.map(day => day.meters));
-    const { current: streak } = ctx.weeklyStreak();
+    const { current: streak } = ctx.weeklyStreak(runs);
     const madeDay = kstDay(madeAt);
     const todayKey = kstDay(new Date());
 
@@ -335,7 +335,7 @@ export function mount(container, ctx) {
       h('p', { class: 'rn-sub rn-num' }, `이번 주 달린 날 ${count}일 · 합계 ${labels.km(total)}`),
       streak >= 2 ? h('p', { class: 'rn-cap' }, `${streak}주째 이어 달리는 중`) : null,
       // 목표 숫자는 목표 화면과 같은 기준(반영 전 기록도 센다, health-import.js)으로. 그래프와 도장만 반영한 기록으로(2026-12-17 반박 검사 ⑪)
-      goalRow(store.get('runs') ?? [], showGoalLink));
+      goalRow(runs, showGoalLink));
   }
 
   // 도장 그림이 안 불러와지면 예전 도형(체크·별 아이콘)으로 돌아간다
@@ -346,7 +346,7 @@ export function mount(container, ctx) {
     img.replaceWith(icon(star ? 'star' : 'check', star ? 'home-week-star' : ''));
   }
 
-  function nextStep(newRun, battleAvailable, nextStage, weeklyDays, todayRuns) {
+  function nextStep(newRun, battleAvailable, nextStage, weeklyDays, todayRuns, runs, prefs) {
     let step;
     let destination;
     const go = (route, label, params) => {
@@ -355,24 +355,23 @@ export function mount(container, ctx) {
     };
     // 처음 설정의 "가장 해 보고 싶은 것" 답을 순서에 쓴다(새 기록 반영이 늘 먼저). 답이 없으면 아래 기본 순서.
     const aim = store.get('profile')?.onboarding?.answers?.aim;
-    const runs = store.get('runs') ?? [];
     const datedRuns = runs.filter(run => run?.startedAt).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
     const lastRun = datedRuns.at(-1);
     const certs = store.get('certs') ?? [];
     const toShare = datedRuns.findLast(run => todayRuns.some(today => today.id === run.id) && isAppliedRun(run) && !hasCertification(certs, run.id));
     if (newRun) {
-      const waiting = runs.filter(run => isWaitingRun(run, store.get('settings')) && !run.pending && run.startedAt)
+      const waiting = runs.filter(run => isWaitingRun(run, prefs) && !run.pending && run.startedAt)
         .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt)).map(run => run.id);
       step = waiting.length > 1
         ? button(growthBatch.BATCH_COPY.button(waiting.length), () => applyBatch(waiting), 'primary lg block')
         : button('성장에 반영하기', () => apply(newRun.id), 'primary lg block');
-    } else if (!runs.some(run => isRecordedRun(run, store.get('settings')) && !isSampleRun(run))) {
+    } else if (!runs.some(run => isRecordedRun(run, prefs) && !isSampleRun(run))) {
       step = go('run', '달리기 시작');
     } else if (toShare) {
       step = go('share', HOME_GROWTH.shareToday, { runId: toShare.id });
     } else if (aim === 'share' && lastRun) {
       step = go('share', '인증 만들기', { runId: lastRun.id });
-    } else if (aim === 'habit' && !ctx.goals.status(store.get('runs') ?? []).target) {
+    } else if (aim === 'habit' && !ctx.goals.status(runs).target) {
       step = go('goals', '주간 목표 정하기');
     } else if (aim === 'character' && nextStage) {
       step = go('growth', HOME_GROWTH.viewGrowth);
@@ -419,24 +418,25 @@ export function mount(container, ctx) {
     const now = new Date();
     const character = store.get('character');
     const petId = character?.equipped?.pet;
-    const ranToday = (store.get('runs') ?? []).some(run => isRecordedRun(run, store.get('settings')) && !isSampleRun(run) && recordDay(run) === kstDay(now));
+    const runs = store.get('runs') ?? [];
+    const prefs = store.get('settings');
+    const day = kstDay(now);
+    const ranToday = runs.some(run => isRecordedRun(run, prefs) && !isSampleRun(run) && recordDay(run) === day);
     const napPet = resting(store).find(pet => ctx.character.petNapSrc?.(pet.id));
     const characterData = ctx.shownCharacter(character);
     const repick = legacyRepickChoices(store, ctx.engine, ctx.pets.isOpen);
     const body = store.get('body') ?? ctx.engine.newBody?.();
-    const runs = store.get('runs') ?? [];
-    const day = kstDay(now);
     clearTimeout(midnightTimer);
     midnightTimer = setTimeout(scheduleDraw, Date.parse(day + 'T00:00:00+09:00') + DAY_MS - now.getTime());
-    const todayRuns = runs.filter(run => isRecordedRun(run, store.get('settings')) && !isSampleRun(run) && kstDay(run.startedAt) === day);
-    const battery = ctx.growthBattery?.();
+    const todayRuns = runs.filter(run => isRecordedRun(run, prefs) && !isSampleRun(run) && kstDay(run.startedAt) === day);
+    const battery = ctx.growthBattery?.(runs);
     // 옛 저장의 weekCap만으로는 성장이 줄었는지 멈췄는지 알 수 없다.
     const lastRun = store.get('app')?.lastRun;
     const weekCapHit = Boolean(lastRun?.weekCap && lastRun.weekStopped && lastRun.runAt && kstMonday(kstDay(lastRun.runAt)) === kstMonday(day));
     const applied = runs.filter(isAppliedRun);
-    const week = weekOf(now, applied, store.get('settings'), runHistoryForGrowth(store, runs));
-    const pendingCount = ctx.pendingRuns().length;
-    const newRun = runs.filter(run => isWaitingRun(run, store.get('settings')) && !run.pending)
+    const week = weekOf(now, applied, prefs, runHistoryForGrowth(store, runs));
+    const pendingCount = ctx.pendingRuns(runs).length;
+    const newRun = runs.filter(run => isWaitingRun(run, prefs) && !run.pending)
       .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))[0];
     // 다음 모습까지(2026-12-09): 엔진 3.0이면 보이는 단계 기준(lookProgress), 아니면 쌓은 단계 기준
     const sp = ctx.engine.stageProgress(body);
@@ -448,7 +448,7 @@ export function mount(container, ctx) {
     const thresholds = ctx.engine.STAGE_THRESHOLDS ?? labels.STAGE_THRESHOLDS;
     const currentThreshold = thresholds?.[stage - 2] ?? 0;
     const progress = next == null ? 1 : lp ? lp.fraction : Math.max(0, Math.min(1, (average - currentThreshold) / (next - currentThreshold)));
-    const restingLook = !!lp?.resting && !store.get('appearance')?.lockStage && store.get('settings')?.bodyChangeVisible !== false;
+    const restingLook = !!lp?.resting && !store.get('appearance')?.lockStage && prefs?.bodyChangeVisible !== false;
     // 아직 반영한 기록이 없으면(첫 달리기 전) "기본기 0.0점" 대신 첫 기록이 들어오면 바뀐다고 말한다(2026-12-11 첫 주 점검)
     const beforeFirst = !runs.some(run => isAppliedRun(run) || run.pending);
     // 가장 높은 모습(9단계)이면 다 찬 막대 아래에 "다음 목표" 한 줄(2026-12-12 3달째 이후, core/long-goals.js)
@@ -459,7 +459,7 @@ export function mount(container, ctx) {
     const stats = ctx.engine.displayStats(body);
     const parts = ctx.engine.statParts?.(body) ?? null;
     const toRegainTotal = parts ? labels.STAT_KEYS.reduce((sum, key) => sum + parts[key].toRegain, 0) : 0;
-    const restDays = restDaysOf(now, runs, store.get('settings'));
+    const restDays = restDaysOf(now, runs, prefs);
     const league = leagueCard(body, restDays, toRegainTotal);
     const battles = store.get('battles') ?? [];
     const meId = character?.id || 'me';
@@ -469,13 +469,13 @@ export function mount(container, ctx) {
       .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
     const openBattle = () => navigate('battle', DAILY_BATTLE);
     const nextStage = next != null && toNext <= 1 ? labels.STAGES.find(item => item.n === stage + 1) : null;
-    const recommended = nextStep(newRun, battleAvailable, nextStage, week.filter(hasDayStamp).length, todayRuns);
+    const recommended = nextStep(newRun, battleAvailable, nextStage, week.filter(hasDayStamp).length, todayRuns, runs, prefs);
     if (day !== shownDay) {
       shownDay = day;
       reopened = reopenedToday(now);
       monologue = undefined;
     }
-    const speech = (reopened ? null : greeting(now, runs, store.get('settings'))) ?? (monologue ??= ctx.line());
+    const speech = (reopened ? null : greeting(now, runs, prefs)) ?? (monologue ??= ctx.line());
 
     const settings = button(icon('settings'), () => navigate('settings'), 'icon circle');
     settings.setAttribute('aria-label', '설정');
@@ -525,7 +525,7 @@ export function mount(container, ctx) {
       }), 'block') : null,
       ctx.pets.card({ compact: true, home: true }),   // 친구가 기다려요(건너뛴 만남이 있을 때만)
       beforeFirst ? null : league,
-      weekCard(week, applied, store.get('app')?.onboardedAt, recommended.destination !== 'goals'),
+      weekCard(week, runs, store.get('app')?.onboardedAt, recommended.destination !== 'goals'),
       noticeCard(now),
       bagTidyCard(),
       pendingCount > 0 ? h('section', { class: 'rn-card rn-between home-pending' },

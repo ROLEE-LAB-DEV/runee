@@ -43,7 +43,17 @@ export function kstDay(at) {
 }
 /** 'YYYY-MM-DD' → 요일(0 일 ~ 6 토) */
 export const kstWeekday = key => new Date(key + 'T00:00:00Z').getUTCDay();
+// 목표·배지·펫이 같은 날짜를 반복해서 본다. 날짜 문자열만 제한된 수만큼 기억한다.
+const mondays = new Map();
 /** 'YYYY-MM-DD' → 그 주 월요일 'YYYY-MM-DD' */
 export function kstMonday(key) {
-  return new Date(Date.parse(key + 'T00:00:00Z') - ((kstWeekday(key) + 6) % 7) * DAY).toISOString().slice(0, 10);
+  const known = mondays.get(key);
+  if (known) return known;
+  const time = Date.parse(key + 'T00:00:00Z');
+  const monday = new Date(time - ((new Date(time).getUTCDay() + 6) % 7) * DAY).toISOString().slice(0, 10);
+  if (typeof key === 'string') {
+    if (mondays.size >= 4096) mondays.clear();
+    mondays.set(key, monday);
+  }
+  return monday;
 }

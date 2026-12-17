@@ -405,9 +405,9 @@
 .rg-podium-place--1 { --rg-delay: .24s; --rg-x: 50%; --rg-feet: 11%; --rg-lab: 20%; }
 .rg-podium-place--2 { --rg-delay: .39s; --rg-x: 17.5%; --rg-feet: 34%; --rg-lab: 44%; }
 .rg-podium-place--3 { --rg-delay: .54s; --rg-x: 83%; --rg-feet: 54%; --rg-lab: 63%; }
-.rg-podium-figure { position: absolute; left: var(--rg-x); bottom: calc(100% - var(--rg-feet)); transform: translateX(-50%); }
+.rg-podium-figure { position: absolute; width: 30%; left: var(--rg-x); bottom: calc(100% - var(--rg-feet)); transform: translateX(-50%); }
 .rg-podium-block { position: absolute; left: var(--rg-x); top: var(--rg-lab); width: 30%; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; color: #3a2a20; }
-.rg-podium-block > strong { font-size: var(--fs-20); }
+.rg-podium-block > strong { font-size: var(--fs-20); line-height: 1.1; }
 .rg-podium-name { max-width: 100%; font-size: var(--fs-12); font-weight: var(--fw-bold); overflow-wrap: anywhere; }
 .rg-podium-name .rn-badge { margin-inline-start: var(--sp-1); background: var(--ink-900); color: #fff; }
 .rg-result-figure { position: relative; z-index: 1; filter: drop-shadow(0 5px 4px #0008); }

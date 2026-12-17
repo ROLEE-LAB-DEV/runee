@@ -3,6 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import * as engine from '../../../engine/index.js';
+import { applyRunToStore, settleOnStart } from '../app.js';
+import { askOnce } from '../birth-picker.js';
+import { make as makeWallet } from '../wallet.js';
 import { make as makeGoals, LATE_DAYS, lateOpen, weekKey, GOAL_SWEAT } from '../goals.js';
 import { goalWeeks, dailyGiftOpen } from '../gift-grant.js';
 import { catchUpHealthRuns, CATCH_UP_WEEKS } from '../health-import.js';
@@ -156,29 +160,40 @@ test('1년 흉내: 주 4회·목표 주 3회, 금·일 기록은 1~10일 늦게,
   assert.ok(g.missed.every(m => m.week >= day('2026-01-05', 52 * 7)), JSON.stringify(g.missed));
 });
 
-test('앱을 열 때 조용히 읽기: 허락이 이미 있을 때만, 반영하지 않고 지난 5주', async () => {
-  assert.equal(CATCH_UP_WEEKS, 5);
-  let asked = 0, queried = null;
-  const env = authorized => ({ readHeartRate: false, Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android',
+function watchEnv(authorized, queries, onAsk) {
+  return { readHeartRate: false, Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android',
     registerPlugin: () => ({
       isAvailable: async () => ({ available: true }),
       checkAuthorization: async () => ({ readAuthorized: authorized ? ['workouts', 'distance'] : [] }),
-      requestAuthorization: async () => { asked++; return {}; },
-      queryWorkouts: async q => { queried = q; return { workouts: [{ platformId: 'late-1', workoutType: 'running', startDate: '2026-12-06T11:00:00Z',
+      requestAuthorization: async () => { onAsk(); return {}; },
+      queryWorkouts: async q => { queries.push(q); return { workouts: [{ platformId: 'late-1', workoutType: 'running', startDate: '2026-12-06T11:00:00Z',
         endDate: '2026-12-06T11:30:00Z', duration: 1800, totalDistance: 5000, recordingMethod: 'active' }] }; },
       readSamples: async () => ({ samples: [] }),
-    }) } });
+    }) } };
+}
+
+test('앱을 열 때 조용히 읽기: 허락이 이미 있을 때만, 반영하지 않고 지난 5주', async () => {
+  assert.equal(CATCH_UP_WEEKS, 5);
+  let asked = 0;
+  const queries = [], cooldown = { until: 0 };
+  const env = authorized => watchEnv(authorized, queries, () => { asked++; });
   const store = memoryStore({ app: { onboarded: true }, profile: { joinedAt: '2026-11-01T00:00:00Z' } });
   let applied = 0;
   const ctx = { store, applyRun: () => { applied++; return {}; } };
   const now = Date.parse('2026-12-08T03:00:00Z');
+  assert.equal(await catchUpHealthRuns(ctx, { env: env(true), now, cooldown }), null, '옛 백업에 생년월일이 없으면 읽지 않는다');
+  const profile = store.get('profile');
+  store.set('profile', { ...profile, birthDate: '2012-12-09' });
+  assert.equal(await catchUpHealthRuns(ctx, { env: env(true), now, cooldown, afterBirth: true }), null, '만 14세 생일 전에는 저장 직후에도 읽지 않는다');
+  assert.equal(cooldown.until, 0);
+  store.set('profile', { ...profile, birthDate: '2012-12-08' });
   assert.equal(await catchUpHealthRuns(ctx, { env: env(false), now }), null, '허락이 없으면 읽지 않는다');
-  assert.equal(queried, null);
+  assert.equal(queries.length, 0);
   const result = await catchUpHealthRuns(ctx, { env: env(true), now });
   assert.equal(result.added, 1);
   assert.equal(applied, 0, '성장 반영은 홈에서 이용자가');
   assert.equal(asked, 0, '허락 창을 띄우지 않는다');
-  assert.equal(Date.parse(queried.startDate), now - 5 * 7 * 86400000);
+  assert.equal(Date.parse(queries[0].startDate), now - 5 * 7 * 86400000);
   // 처음 설정 전에는 읽지 않는다
   const fresh = memoryStore({ app: { onboarded: false } });
   assert.equal(await catchUpHealthRuns({ store: fresh }, { env: env(true), now }), null);
@@ -186,6 +201,68 @@ test('앱을 열 때 조용히 읽기: 허락이 이미 있을 때만, 반영하
   const app = read('core/app.js');
   assert.match(app, /startGoalCatchUp\(\);/);
   assert.match(app, /store\.subscribe\('runs', \(\) => \{ clearTimeout\(goalTimer\)/);
+});
+
+test('마감 4분 전 홈에서 생년월일을 저장하면 워치 기록을 바로 읽어 주간 목표와 두 선물을 챙긴다', async t => {
+  const open = at('2027-01-03', '23:55'), saved = at('2027-01-03', '23:56');
+  const joinedAt = '2026-11-01T00:00:00Z';
+  const store = memoryStore({
+    app: { onboarded: true }, profile: { joinedAt, userId: 'late' }, character: { name: '러너', stage: 1 },
+    goals: goalsFrom('2026-11-30'), gifts: { since: joinedAt, entries: [] },
+    runs: ['2026-11-30', '2026-12-02'].map(day => runOn(day, { applied: true })),
+  });
+  let retry;
+  const queries = [];
+  const env = watchEnv(true, queries, () => assert.fail('자동 읽기는 권한을 요청하지 않는다'));
+  const cooldown = { until: 0 };
+  const ctx = { store, onBirthSaved() {
+    retry = catchUpHealthRuns(ctx, { env, cooldown, now: +saved, afterBirth: true });
+  } };
+  assert.match(read('core/app.js'), /onBirthSaved: \(\) => pullHealth\(\{ afterBirth: true \}\)/);
+  settleOnStart(store, open, engine);
+  assert.equal(await catchUpHealthRuns(ctx, { env, cooldown, now: +open }), null);
+  assert.equal(cooldown.until, 0);
+  assert.equal(queries.length, 0);
+
+  // 홈의 실제 생년월일 창에서 저장 단추를 누른다.
+  const selects = [], buttons = [];
+  const noop = () => {};
+  globalThis.document = {
+    head: { append: noop }, getElementById: () => ({ append: noop }), querySelectorAll: () => [],
+    createTextNode: String, addEventListener: noop, removeEventListener: noop,
+    createElement(tag) {
+      const el = { nodeType: 1, style: {}, append: noop, setAttribute: noop, focus: noop, remove: noop,
+        addEventListener(name, fn) { this[name] = fn; } };
+      if (tag === 'select') selects.push(el);
+      if (tag === 'button') buttons.push(el);
+      return el;
+    },
+  };
+  t.after(() => { delete globalThis.document; });
+  assert.equal(askOnce(ctx, open), true);
+  [selects[0].value, selects[1].value, selects[2].value] = ['1990', '1', '1'];
+  cooldown.until = +open + 30 * 60000; // 이전 제한이 남아 있어도 저장 직후 한 번은 읽는다.
+  buttons[0].click();
+  assert.equal(store.get('profile').birthDate, '1990-01-01');
+  assert.equal((await retry).added, 1);
+  assert.equal(store.get('runs').length, 3);
+  assert.equal(queries.length, 1);
+  const wallet = makeWallet(store);
+  const before = wallet.total();
+  const goals = makeGoals(store, wallet);
+  assert.equal(goals.settle(store.get('runs'), saved), 1);
+  assert.equal(store.get('goals').achieved, 1);
+  assert.equal(wallet.total() - before, 30);
+  const run = store.get('runs').find(r => !r.applied);
+  assert.ok(applyRunToStore(store, engine, run.id, { now: saved })?.gains);
+  assert.deepEqual(store.get('gifts').entries.map(e => [e.kind, e.key]),
+    [['daily', '2026-12-06'], ['weekly', '2026-11-30']]);
+  const later = at('2027-01-04', '00:26');
+  assert.equal(await catchUpHealthRuns(ctx, { env, cooldown, now: +later - 1 }), null);
+  assert.equal((await catchUpHealthRuns(ctx, { env, cooldown, now: +later })).added, 0);
+  assert.equal(queries.length, 2);
+  assert.equal(goals.settle(store.get('runs'), later), 0);
+  assert.equal(store.get('gifts').entries.length, 2);
 });
 
 test('늦게 채운 주 알림 문구: 두 스타일, 벌 같은 말 없음', () => {

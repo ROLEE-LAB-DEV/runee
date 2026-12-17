@@ -18,7 +18,10 @@ export function stampDays(runs) {
     perDay.set(k, (perDay.get(k) || 0) + (rewardRun(r).durationSec || 0));
   }
   const perWeek = new Map();
-  for (const [day, seconds] of perDay) if (isStampTime(seconds)) perWeek.set(kstMonday(day), (perWeek.get(kstMonday(day)) || 0) + 1);
+  for (const [day, seconds] of perDay) if (isStampTime(seconds)) {
+    const week = kstMonday(day);
+    perWeek.set(week, (perWeek.get(week) || 0) + 1);
+  }
   return [...perWeek.values()].reduce((a, n) => a + Math.min(4, n), 0);
 }
 export function longestRunM(runs) {

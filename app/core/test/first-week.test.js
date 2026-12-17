@@ -79,7 +79,7 @@ test('지난 날 기록의 거리 비유에는 "오늘"을 붙이지 않는다',
 
 test('첫 달리기 전 성장 화면도 "0.0점 남았어요" 대신 첫 기록 안내, 첫날에 어색한 혼잣말 없음', () => {
   assert.match(read('screens/growth.js'), /HOME_GROWTH\.firstLook\s+: toNext < 0\.05 && shown === 1 \? BODY_LOOK\.firstLater : BODY_LOOK\.nextPoints\(toNext\)/);
-  assert.equal(HOME_GROWTH.firstLook, '첫 기록이 들어오면 다음 모습으로 바뀌어요');
+  assert.equal(HOME_GROWTH.firstLook, '첫 기록을 반영하면 모습이 바뀌어요');
   assert.ok(!LINES.some(line => /길이 잘 들었어요/.test(line.s)));
 });
 
@@ -122,7 +122,7 @@ test('출시 기념 행사를 채운 그 달리기의 반영 결과에만 events
   assert.deepEqual(done.map(list => list.length), [0, 0, 1, 0], '셋째 날(조건을 채운 그 달리기)에만, 한 번만');
   assert.equal(done[2][0].ref, 'launch-2027');
   const line = EVENTS.doneInResult(done[2][0].note);
-  assert.equal(line, '출시 기념 「첫 세 번」 행사를 채웠어요. 선물함에서 받을 수 있어요.');
+  assert.equal(line, '출시 기념 「첫 세 번」 행사 목표를 달성했어요. 선물함을 확인해 보세요.');
   assert.doesNotMatch(line, /까지|남았|마감|놓치|서둘/);
 });
 

@@ -2,13 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyRun, growthRoute, rebuildBody } from '../index.js';
 import { clearGrowthCache } from '../lib/growth.js';
-import { growthRun, growthSessions, minuteProfile, readRun, sessionsThrough } from '../lib/runs.js';
+import { growthRun, growthSessions, minuteProfile, readRun, sessionsThrough, summaryValues } from '../lib/runs.js';
 
 const base = { id: '가', startedAt: '2026-10-01T10:00:00Z', durationSec: 900, distanceM: 2400 };
 const point = (t, lon = 0) => ({ lat: 0, lon, t });
 const saved = (run) => {
   const { route, ...rest } = run;
   const summary = growthRoute(run);
+  assert.equal(summary.v, 2);
   const copy = JSON.parse(JSON.stringify(summary));
   assert.deepStrictEqual(copy, summary);
   return { ...rest, growthRoute: copy };
@@ -36,7 +37,13 @@ test('소수 시각과 같은 시각, 멈춤, 초당 10m를 넘는 튐을 포함
       if (i % 4 !== 0) lon += i % 5 === 0 ? .01 : random() / 1000;
       route.push(point(t, lon));
     }
-    const { td } = compare({ ...base, route, durationSec: t + random() });
+    const run = { ...base, route, durationSec: t + random() };
+    const summary = compare(run);
+    const td = summaryValues(summary);
+    assert.deepStrictEqual(td.filter((_, i) => i % 2 === 0), route.map(p => p.t));
+    const old = { ...base, durationSec: run.durationSec, growthRoute: { v: 1, td } };
+    assert.deepStrictEqual(growthRoute(old), summary);
+    assert.deepStrictEqual(readRun(old).edges, readRun(run).edges);
     assert.equal(td.length, route.length * 2);
     assert.equal(td[9], 0);
     assert.equal(td[11], 0);
@@ -49,12 +56,12 @@ test('구간이 없는 길은 그 사실만 남기고 기록의 거리를 쓴다
   for (const route of [null, undefined, [], [point(1)], [point(0), { lat: 0, lon: 1 }],
     [point(0), point(8), point(7)], [point(2), point(2)], [point(-1), point(1)],
     [point(0), point(1, 181)], [point(0), { ...point(1), lat: -91 }], [point(0), point(NaN)], [point(0), point(1, Infinity)]]) {
-    assert.deepStrictEqual(compare({ ...base, route }), { v: 1, td: null });
+    assert.deepStrictEqual(compare({ ...base, route }), { v: 2, d: null });
   }
 });
 
 test('길이 우선하고 요약만 있으면 판과 자료를 검사한다', () => {
-  const bad = { ...base, growthRoute: { v: 2, td: null } };
+  const bad = { ...base, growthRoute: { v: 3, d: null } };
   assert.throws(() => readRun(bad), RangeError);
   assert.throws(() => rebuildBody([{ ...bad, route: null }]), RangeError);
   assert.throws(() => growthRoute(bad), RangeError);
@@ -70,7 +77,6 @@ test('길이 우선하고 요약만 있으면 판과 자료를 검사한다', ()
 test('얼린 요약은 같은 길이의 구간만 다시 쓰고 마지막 점이 끝을 넘으면 구간을 쓰지 않는다', () => {
   const original = { ...base, route: [point(5), point(800, .02)] };
   const copy = saved(original);
-  Object.freeze(copy.growthRoute.td);
   Object.freeze(copy.growthRoute);
   Object.freeze(copy);
   const part = growthRun(copy, 0);
@@ -129,8 +135,8 @@ test('시각이 없는 길도 요약과 함께 동률이면 활동 순서가 유
 
 test('바깥만 얼린 요약은 합계가 같은 구간 수정과 판 변경도 다시 읽는다', () => {
   const run = { ...base, route: [point(0), point(450, .01), point(900, .02)] };
-  const copy = Object.freeze(saved(run));
-  const { td } = Object.freeze(copy.growthRoute);
+  const td = summaryValues(growthRoute(run));
+  const copy = Object.freeze({ ...base, growthRoute: Object.freeze({ v: 1, td }) });
   const before = rebuildBody([copy]);
   td[2] = 150;
   assert.equal(readRun(run).distance, readRun(copy).distance);
@@ -148,7 +154,7 @@ test('마지막 점보다 짧은 기록에서 만든 요약도 기록 시간만 
   const route = Object.freeze([point(-0), point(450, .01), point(900.01, .02)].map(Object.freeze));
   const original = { ...base, route };
   const copy = saved(original);
-  assert.equal(copy.growthRoute.td[4], 900.01);
+  assert.equal(summaryValues(copy.growthRoute)[4], 900.01);
   assert.equal(readRun(copy).edges, null);
   for (const durationSec of [900.01, 1200, 0, 899, 1000]) {
     const actual = readRun({ ...copy, durationSec });
@@ -159,17 +165,59 @@ test('마지막 점보다 짧은 기록에서 만든 요약도 기록 시간만 
   }
 });
 
-test('다시 만든 요약은 숫자 -0인 시각과 거리도 길에서 만든 표기로 맞춘다', () => {
-  const td = Object.freeze([-0, -0, 0, 0, -0, -0, 900, -0]);
-  const summary = growthRoute({ ...base, growthRoute: { v: 1, td } });
-  assert.deepStrictEqual(summary, growthRoute({ ...base, route: [point(-0), point(0), point(-0), point(900)] }));
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(summary)), summary);
+test('옛 -0 표기와 숫자 -0, 소수 시각, 같은 시각과 긴 간격을 비트까지 보존한다', () => {
+  const td = [-0, -0, 0, 0, -0, -0, 0.1, 0, 0.1, 0, 0.4, 1.23, 900, -0];
+  const old = { ...base, growthRoute: { v: 1, td } };
+  const copy = saved(old);
+  assert.deepStrictEqual(summaryValues(copy.growthRoute), td);
+  assert.deepStrictEqual(readRun(copy).edges, readRun(old).edges);
+  const route = [point(-0), point(0), point(-0), point(900)];
+  assert.deepStrictEqual(summaryValues(compare({ ...base, route })), [-0, 0, 0, 0, -0, 0, 900, 0]);
+});
+
+test('v:1 저장본과 v:2의 구간·성장·기억을 비운 뒤 결과가 같다', () => {
+  const old = { ...base, growthRoute: JSON.parse('{"v":1,"td":["-0",0,300,900.1234567890123,600,0,900,1250]}') };
+  const copy = saved(old);
+  assert.deepStrictEqual(summaryValues(copy.growthRoute), [-0, 0, 300, 900.1234567890123, 600, 0, 900, 1250]);
+  assert.deepStrictEqual(readRun(old).edges, readRun(copy).edges);
+  const expected = applyRun(null, old, []);
+  assert.deepStrictEqual(applyRun(null, copy, []), expected);
+  clearGrowthCache();
+  assert.deepStrictEqual(applyRun(null, copy, []), expected);
+  assert.deepStrictEqual(growthRoute({ growthRoute: { v: 1, td: null } }), { v: 2, d: null });
+});
+
+test('거리 바이트 순서와 시각 차를 확인하고 잘리거나 잘못된 v:2는 거절한다', () => {
+  const summary = growthRoute({ growthRoute: { v: 1, td: [0, 0, 40, 123.456, 40, 0] } });
+  assert.equal(Buffer.from(summary.d, 'base64').readDoubleLE(0), 123.456);
+  assert.deepStrictEqual([...Buffer.from(summary.t, 'base64')], [128, 40, 128]);
+  const stopped = compare({ ...base, route: [point(0), point(5), point(900)] });
+  assert.equal(stopped.d, '');
+  assert.deepStrictEqual(summaryValues(stopped), [0, 0, 5, 0, 900, 0]);
+  const times = [0, 0, 1.001, 2, 32.345, 70, 32.345, 0, 32.345000000000006, 0];
+  const precise = saved({ ...base, growthRoute: { v: 1, td: times } });
+  assert.deepStrictEqual(summaryValues(precise.growthRoute), times);
+  assert.deepStrictEqual([...Buffer.from(precise.growthRoute.t, 'base64').subarray(0, 4)], [128, 126, 233, 3]);
+  for (const change of [{ t: '/g==' }, { d: '!!!!' }, { d: '' }, { d: null }, { t: '/w==' }, { t: 'AAAAAA==' },
+    { t: 'AAA=' }, { t: 'AAAA' }, { t: undefined }]) {
+    const bad = { ...base, growthRoute: { ...summary, ...change } };
+    assert.throws(() => readRun(bad), RangeError);
+    assert.throws(() => growthRoute(bad), RangeError);
+  }
+});
+
+test('정수 초로 저장한 생활 러너의 길은 v:1보다 40% 넘게 작다', () => {
+  const route = Array.from({ length: 80 }, (_, i) => point(i * 30, 127 + i * .00085));
+  const summary = compare({ ...base, durationSec: 2400, route });
+  const old = { v: 1, td: summaryValues(summary) };
+  assert.ok(JSON.stringify(summary).length < JSON.stringify(old).length * .6);
 });
 
 test('얼린 길과 요약은 최근에 읽은 두 시간만 기억하며 초기화하면 구간도 새로 만든다', () => {
   const route = Object.freeze([point(0), point(800, .01)].map(Object.freeze));
-  const { td } = growthRoute({ ...base, route });
-  for (const input of [{ route }, { growthRoute: Object.freeze({ v: 1, td: Object.freeze(td) }) }]) {
+  const summary = Object.freeze(growthRoute({ ...base, route }));
+  const td = Object.freeze(summaryValues(summary));
+  for (const input of [{ route }, { growthRoute: summary }, { growthRoute: Object.freeze({ v: 1, td }) }]) {
     const edges = (durationSec) => readRun({ ...base, ...input, durationSec }).edges;
     const first = edges(800);
     const second = edges(850);

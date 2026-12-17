@@ -17,6 +17,7 @@ export const GIFT = freeze({
   collection: freeze({ 'badges-3': false, 'badges-6': true, 'badges-10': true }),
   // 품질의 덤. 어떤 특선도 같은 칸의 다음 등급 일반을 넘지 않게 잡았다(액세서리는 등급 사이가 0.05라 덤이 작다).
   // 2026-12-12: 운의 폭을 ±0.3%로 줄인 대결에서 일반~특선 1위 확률 차가 평균 0.77%p(기준 0.5%p)라 절반으로 줄였다(옛 +0.03/+0.06, 액세서리 +0.02/+0.04).
+  // 2026-12-17: 기준을 "평균 1%p 안팎"으로 바꿨다(이용자가 실제로 겪는 차 0.7~0.85%p, briefs/조사-낮은칸-머무는기간-결과.md). 덤은 그대로.
   qualityBonus: freeze({ shoes: freeze({ plain: 0, fine: 0.02, select: 0.04 }), top: freeze({ plain: 0, fine: 0.02, select: 0.04 }),
     accessory: freeze({ plain: 0, fine: 0.01, select: 0.02 }) }),
   // 장비가 나올 때 칸의 확률. 액세서리는 종류가 하나(심폐력)뿐이라 같은 장비가 쌓이지 않게 덜 나온다(옛: 셋이 1/3씩).

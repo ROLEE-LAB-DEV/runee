@@ -167,3 +167,29 @@ test('성장 반영과 선물이 한 번에 저장되고, 주의 넷째 날은 "
   assert.equal(gifts.unseen(s).length, 3);
   assert.equal(gifts.read(s).length, 4); // 본 표시는 원장을 바꾸지 않는다
 });
+
+test('확률 보기에는 이번에 받을 수 있는 종류와 보장만 나오고, 대결 승률은 섞지 않는다', async t => {
+  const { oddsPanel } = await import('../../screens/gift-sheet.js');
+  const previous = globalThis.document;
+  t.after(() => { globalThis.document = previous; });
+  globalThis.document = {
+    createTextNode: text => ({ textContent: text }),
+    createElement: () => ({ nodeType: 1, textContent: '', setAttribute() {},
+      append(child) { this.textContent += child.textContent; } }),
+  };
+  const ctx = { engine, store: memoryStore() };
+  const panel = (kind, pity, key) => oddsPanel(ctx, {
+    kind, key, version: engine.GIFT.version, odds: engine.giftOdds(kind, pity, key),
+  }).textContent;
+  const daily = panel('daily');
+  assert.match(daily, /장비35%스킨45%땀방울20%/);
+  assert.match(daily, /5~15개/);
+  assert.match(daily, /신발 · 지속력·스퍼트40%/);
+  assert.match(daily, /일반60%우수30%특선10%/);
+  assert.doesNotMatch(daily, /%p|승률/);
+  const guaranteed = panel('daily', { ...engine.newGiftPity(), noGear: engine.GIFT.pity.gear });
+  assert.match(guaranteed, /장비100%/);
+  assert.doesNotMatch(guaranteed, /스킨45%|희귀20%|5~15개/);
+  assert.match(panel('weekly'), /하나씩 받아요.*우수70%특선30%/);
+  assert.match(panel('collection', undefined, 'badges-6'), /특선100%.*희귀100%.*보장 횟수에 세지/);
+});

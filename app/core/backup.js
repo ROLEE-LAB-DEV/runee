@@ -1,5 +1,6 @@
 import { STORE_VERSION, migrateDraft, migrateRunner, versionOf } from './migrate.js';
-import { growthReplayOf, hasFirstTotals, isReplayPace } from './run-growth-replay.js';
+import { summaryValues } from '../../engine/lib/runs.js';
+import { growthReplayOf, hasFirstTotals, isReplayPace, storedSummaries } from './run-growth-replay.js';
 import { rebuildStoredBody } from './growth-profile.js';
 import { fillWeeklyRunIds } from './gift-grant.js';
 import { mergedParts, runAliases } from './run-eligibility.js';
@@ -26,7 +27,17 @@ function isInbox(box) {
 const laterOf = (a, b) => (!isDate(a) ? (isDate(b) ? b : null) : !isDate(b) ? a : Date.parse(a) >= Date.parse(b) ? a : b);
 const invalid = () => new BackupError('이 백업 파일은 읽지 못했어요');
 
+function validSummary(run) {
+  if (run.growthRoute == null) return true;
+  try {
+    const summary = run.growthRoute;
+    return !Array.isArray(summary) && (summaryValues(summary) !== null ||
+      (summary.v === 1 ? summary.td === null : summary.d === null));
+  } catch { return false; }
+}
+
 function isRun(run) {
+  if (!validSummary(run)) return false;
   if (run.growthBeforeRoute !== undefined && !hasFirstTotals(run)) return false;
   const validDuration = Number.isFinite(run.durationSec) || (run.durationSec === null && !run.applied);
   return typeof run.id === 'string' && !!run.id && isDate(run.startedAt) &&
@@ -38,19 +49,23 @@ function isRun(run) {
 
 function isDeletedRunEntry(run) {
   if (run.deleted !== true || typeof run.id !== 'string' || !run.id || !isDate(run.deletedAt) || run.route != null) return false;
-  if (!run.applied && run.past !== true) return true;
+  if (!run.applied && run.past !== true) return validSummary(run) &&
+    (run.pace === undefined || isReplayPace(run.pace, run.durationSec));
   return isRun(run) && Number.isFinite(run.durationSec);
 }
 
 export function makeBackup(store, { includeRoute = false, now = new Date() } = {}) {
   const data = Object.fromEntries(store.keys().map(key => [key, store.get(key)]));
   delete data.dev;
+  for (const key of ['runs', 'deletedRuns']) {
+    if (Array.isArray(data[key])) data[key] = data[key].map(storedSummaries);
+  }
   if (!includeRoute && Array.isArray(data.runs)) {
     data.runs = data.runs.map(run => {
       // 시각 없는 파일은 아직 성장에 쓸 수 없다. 이미 복원한 기록은 구간을 그대로 둔다.
       if (!run.route?.length || !Number.isFinite(run.durationSec)) return { ...run, route: null };
       const { pace } = growthReplayOf(run);
-      const { pace: _old, ...rest } = run;
+      const { pace: _old, growthRoute: _summary, ...rest } = run;
       return { ...rest, route: null, ...(pace && { pace }) };
     });
   }
@@ -84,7 +99,7 @@ function validate(backup) {
       (!isObject(data.gifts) || !isDate(data.gifts.since) || !isList(data.gifts.entries))) throw invalid();
   // 원본은 건드리지 않는다. 복원 뒤 삭제·다시 가져오기도 같은 번호를 보게 한다.
   const clean = raw => {
-    const run = cleanTimes(raw, ['appliedAt', 'deletedAt']);
+    const run = storedSummaries(cleanTimes(raw, ['appliedAt', 'deletedAt']));
     if (run.mergedFrom === undefined && run.aliases === undefined) return run;
     const copy = { ...run };
     if (run.mergedFrom !== undefined) copy.mergedFrom = mergedParts(run);

@@ -117,7 +117,7 @@ export function openPetMeet(ctx, entry, { onDone } = {}) {
           petPicture(ctx, id, { size: 110 }), h('strong', {}, item?.name ?? id));
         return btn;
       })),
-      copy.next ? h('p', { class: 'rn-cap', style: { textAlign: 'center' } }, `남은 친구는 다음 만남(${copy.next})에 만나요.`) : null);
+      copy.next ? h('p', { class: 'rn-cap', style: { textAlign: 'center' } }, `다음 만남 · ${copy.next}`) : null);
     body.querySelector('button.pm__choice')?.focus({ preventScroll: true });
   }
 
@@ -154,7 +154,7 @@ export function openPetMeet(ctx, entry, { onDone } = {}) {
     body.replaceChildren(
       h('h3', { class: 'pm__title' }, `${name}의 역할을 골라요`),
       group,
-      h('p', { class: 'rn-cap' }, '역할은 대결 효과예요. 나중에 바꿀 수 있어요.'),
+      h('p', { class: 'rn-cap' }, '역할은 나중에 바꿀 수 있어요.'),
       ui.button('다음', bringStep, 'primary block'));
   }
 

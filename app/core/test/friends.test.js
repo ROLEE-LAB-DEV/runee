@@ -166,7 +166,7 @@ test('나이 확인이 헬스 커넥트 권한 앞에 있다: 14세 미만은 �
   const read = f => readFileSync(join(APP, f), 'utf8');
   const perm = read('core/permissions.js');
   assert.ok(perm.indexOf("key === 'health'") < perm.indexOf('if (before) return true;'));   // 이미 허용한 기록 확인보다 먼저
-  assert.ok(perm.includes("age === 'under'") && perm.includes("age === 'ask' && !before"));
+  assert.ok(perm.includes("age === 'under'") && perm.includes("if (age === 'ask')"));
   assert.match(read('core/health-ui.js'), /=== 'under'\) return \[/);
   const onboarding = read('screens/onboarding.js');
   assert.ok(onboarding.includes('!entry.health && !entry.importStep') && onboarding.includes('endStep'));

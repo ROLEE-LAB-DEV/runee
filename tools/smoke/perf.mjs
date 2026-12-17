@@ -14,6 +14,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { freemem } from 'node:os';
 import { withBrowser, until } from './browser.mjs';
+import { setupPerf, startProfile, stopProfile } from './perf-common.mjs';
 import { findControl } from './flow.mjs';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
@@ -49,9 +50,7 @@ function percentile(sorted, p) { return sorted[Math.min(sorted.length - 1, Math.
 
 try {
   await withBrowser(repo, 412, 915, abort.signal, async (page, browser, url) => {
-    await Promise.all(['Page', 'Runtime', 'Performance'].map(domain => page.send(`${domain}.enable`)));
-    await browser.send('Browser.setDownloadBehavior', { behavior: 'deny' });
-    await page.send('Emulation.setCPUThrottlingRate', { rate: slow });
+    await setupPerf(page, browser, slow);
 
     const wait = (expression, description, timeout) => until(async () => {
       try { return await page.eval(expression); }
@@ -160,7 +159,7 @@ try {
     };
     if (!gifOnly) await made(null, '그림', 60_000);
     if (!values['skip-video'] && !gifOnly) await made('영상', '영상', 240_000);
-    if (values.profile) { await page.send('Profiler.enable'); await page.send('Profiler.setSamplingInterval', { interval: 500 }); await page.send('Profiler.start'); }
+    if (values.profile) await startProfile(page);
     await made('영상을 GIF로', 'GIF', 240_000);   // 2026-12-10: 칩 이름이 "GIF"에서 "영상을 GIF로"(copy/share.js gifFormat)로 바뀌어 있었다
     if (values['save-gif']) {
       await page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
@@ -170,10 +169,7 @@ try {
       if (b64) { await mkdir(outDir, { recursive: true }); await writeFile(join(outDir, `gif-${values['save-gif']}.gif`), Buffer.from(b64, 'base64')); result.notes.push(`GIF 저장: 결과/gif-${values['save-gif']}.gif`); }
     }
     if (values.profile) {
-      const { profile } = await page.send('Profiler.stop');
-      const self = new Map(); const byId = new Map(profile.nodes.map(n => [n.id, n]));
-      profile.samples.forEach((id, i) => { const n = byId.get(id); const f = n.callFrame; const key = `${f.functionName || '(익명)'} ${f.url.split('/').slice(-2).join('/')}:${f.lineNumber + 1}`; self.set(key, (self.get(key) ?? 0) + (profile.timeDeltas[i] ?? 0)); });
-      const top = [...self].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `${k} ${Math.round(v / 1000)}ms`);
+      const top = await stopProfile(page);
       result.notes.push('프로파일 상위(주 줄기): ' + top.join(' | '));
     }
     put('JS 메모리 · 인증 만든 뒤(MB)', await heapMb(), 'MB');

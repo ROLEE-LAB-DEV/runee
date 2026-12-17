@@ -141,7 +141,7 @@ test('첫 기록 전 홈은 가볍게 보이고, 다음 모습 줄도 "0.0점" �
   assert.equal(first.battery, undefined);
   assert.equal(first.battleCard, undefined);
   assert.ok(first.texts.includes('리그와 대결, 성장 여유는 첫 기록을 넣은 뒤에 보여요.'));
-  assert.ok(first.texts.includes('첫 기록이 들어오면 다음 모습으로 바뀌어요'));
+  assert.ok(first.texts.includes('첫 기록을 반영하면 모습이 바뀌어요'));
   assert.ok(!first.texts.some(text => /기본기 0\.0점/.test(text)));
   const waiting = home([{ ...today, applied: false }], { toNext: 0 });   // 뛰고 와서 아직 반영 전: 반영이 먼저, 화면은 가볍게
   assert.equal(waiting.recommendation.label, '성장에 반영하기');

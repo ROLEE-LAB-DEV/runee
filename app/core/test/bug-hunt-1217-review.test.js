@@ -45,7 +45,7 @@ test('⑯·⑰ 대결 안내 문구가 실제 기준과 맞다', () => {
 test('⑩·⑪·⑱·⑲·⑳ 고친 자리가 남아 있다', () => {
   const home = read('screens/home.js');
   assert.match(home, /filter\(run => growthCategory\(run\) === 'applied'\)/);        // ⑩ 걷기 판정 기록으로 인증을 만들지 않는다
-  assert.match(home, /goalRow\(store\.get\('runs'\) \?\? \[\], showGoalLink\)/);      // ⑪ 목표 숫자는 목표 화면과 같은 기준
+  assert.match(home, /goalRow\(runs, showGoalLink\)/);      // ⑪ 목표 숫자는 목표 화면과 같은 기준
   assert.match(read('game/index.js'), /lastTips\.every\(key => key === draft\.tip\.key\)/);   // ⑱ 같은 조언 세 번째는 쉰다
   assert.match(read('screens/growth.js'), /kstDateKo\(e\.endedAt\)/);                 // ⑲ 대결 날짜는 한국 날짜
   const walk = readFileSync(new URL('../../../tools/smoke/release-walk.mjs', import.meta.url), 'utf8');

@@ -3,7 +3,7 @@ import { calculationDays, dateLabel, joinedOf, localDay, offsetMs, timestamp } f
 import { RUN_CADENCE_MIN_SHARE } from './constants.js';
 
 /** @typedef {{lat: number, lon: number, t?: number, movingM?: number, segBreak?: boolean, est?: boolean}} Point */
-/** @typedef {{v: 1, td: (number | '-0')[] | null}} GrowthRoute */
+/** @typedef {{v: 1, td: (number | '-0')[] | null} | {v: 2, d: string | null, t?: string}} GrowthRoute */
 /** @typedef {{id: string, startedAt: string, utcOffsetMinutes?: number, durationSec: number, distanceM: number, deleted?: boolean, climbM?: number, elevGainM?: number, source?: string, recordingMethod?: 'active' | 'auto' | 'manual' | 'unknown', activity?: 'walk' | 'run' | 'treadmill' | 'other', runCadenceShare?: number, zones?: number[] | Record<string, number> | null, route?: Point[] | null, growthRoute?: GrowthRoute | null}} Run */
 /** @typedef {{id: string, start: number, end: number, day: number, seconds: number, distance: number, climb: number, zones: number[] | null, route: Point[] | null, growthRoute?: GrowthRoute, edges: {seconds: number, distance: number}[] | null, manual: boolean, activity: 'walk' | 'run' | undefined, notRun: 'walk' | 'other' | 'cadence' | undefined}} RunPart */
 /** @typedef {{start: number, end: number, day: number, parts: RunPart[]}} Session */
@@ -78,32 +78,132 @@ function routeInput(run) {
   if (run.route != null) return Array.isArray(run.route) ? run.route : null;
   const summary = run.growthRoute;
   if (summary == null) return null;
-  if (summary.v !== 1 || Array.isArray(summary)) throw new RangeError('알 수 없는 길 요약 판');
+  if ((summary.v !== 1 && summary.v !== 2) || Array.isArray(summary)) throw new RangeError('알 수 없는 길 요약 판');
   return summary;
 }
 
-/**
- * 시각과 그 점까지의 구간 거리(m)를 번갈아 둔다. 첫 거리는 0, 끝의 정지 시간은 읽을 때 계산한다.
- * 시각을 차이로 저장해 다시 더하면 끝자리가 달라질 수 있다. JSON에서 부호가 사라지는 -0만 따로 적는다.
+/** 기록 시간은 나중에 고칠 수 있어 마지막 점이 그 안에 드는지는 읽을 때만 본다.
  * @param {Run} run @returns {GrowthRoute}
  */
 export function growthRoute(run) {
   const input = routeInput(run);
-  // 기록 시간은 나중에 고칠 수 있다. 마지막 점이 그 안에 드는지는 읽는 쪽에서만 본다.
-  if (!Array.isArray(input)) {
-    const source = input ? input.td : null;
-    const td = Array.isArray(source) ? source.slice() : source;
-    if (!summaryEdges(td, Infinity)) return { v: 1, td: null };
-    for (let i = 0; i < td.length; i += 2) {
-      if (Object.is(td[i], -0)) td[i] = '-0';
-      if (Object.is(td[i + 1], -0)) td[i + 1] = 0;
-    }
-    return { v: 1, td };
-  }
-  if (!timedRoute(input, Infinity)) return { v: 1, td: null };
+  if (!Array.isArray(input)) return packSummary(input && summaryValues(input));
+  if (!timedRoute(input, Infinity)) return packSummary(null);
   const td = [];
-  visitRoute(input, (t, seconds, distance) => td.push(Object.is(t, -0) ? '-0' : t, distance));
-  return { v: 1, td };
+  visitRoute(input, (t, seconds, distance) => td.push(t, distance));
+  return packSummary(td);
+}
+
+// 시각 첫 바이트의 맨 위 비트는 거리 +0(여덟 바이트가 전부 0) 표시다.
+// -0은 부호가 있으므로 다른 거리처럼 Float64로 남긴다.
+const ZERO_DISTANCE = 128, MILLIS = 126, ABSOLUTE = 127;
+const invalidSummary = () => new RangeError('잘못된 길 요약');
+
+function base64(bytes) {
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 8192) {
+    text += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  }
+  return btoa(text);
+}
+
+function binary(value) {
+  if (typeof value !== 'string' || value.length % 4) throw invalidSummary();
+  let text;
+  try { text = atob(value); } catch { throw invalidSummary(); }
+  if (btoa(text) !== value) throw invalidSummary();
+  const bytes = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+  return new DataView(bytes.buffer);
+}
+
+// 거리와 시각은 리틀 엔디언. 정수 초 차는 한 바이트, 기록기의 밀리초 차는 세 바이트.
+// 차로 되살린 시각의 부호나 끝자리가 다르면 그 점만 원래 Float64를 쓴다.
+function packSummary(td) {
+  if (!td) return { v: 2, d: null };
+  const count = td.length / 2;
+  const distances = new DataView(new ArrayBuffer(count * 8));
+  const times = new DataView(new ArrayBuffer(count * 9));
+  let previous = 0, pos = 0, bytes = 0;
+  for (let i = 0; i < count; i++) {
+    const distance = td[2 * i + 1];
+    const flag = Object.is(distance, 0) ? ZERO_DISTANCE : 0;
+    if (!flag) {
+      distances.setFloat64(bytes, distance, true);
+      bytes += 8;
+    }
+    const time = td[2 * i];
+    const delta = time - previous;
+    if (Number.isInteger(delta) && delta >= 0 && delta < MILLIS && Object.is(previous + delta, time)) {
+      times.setUint8(pos++, flag | delta);
+    } else {
+      const start = Math.round(previous * 1000);
+      const ms = Math.round(time * 1000) - start;
+      if (ms >= 0 && ms <= 65535 && Object.is((start + ms) / 1000, time)) {
+        times.setUint8(pos++, flag | MILLIS);
+        times.setUint16(pos, ms, true);
+        pos += 2;
+      } else {
+        times.setUint8(pos++, flag | ABSOLUTE);
+        times.setFloat64(pos, time, true);
+        pos += 8;
+      }
+    }
+    previous = time;
+  }
+  return { v: 2, d: base64(new Uint8Array(distances.buffer, 0, bytes)), t: base64(new Uint8Array(times.buffer, 0, pos)) };
+}
+
+function unpackSummary(summary) {
+  if (summary.v === 1) {
+    const td = summary.td;
+    if (td === null) return null;
+    if (!Array.isArray(td)) throw invalidSummary();
+    const copy = [];
+    for (let i = 0; i < td.length; i++) {
+      const value = td[i];
+      copy.push(i % 2 === 0 && value === '-0' ? -0 : value);
+    }
+    return copy;
+  }
+  if (summary.v !== 2 || Array.isArray(summary)) throw new RangeError('알 수 없는 길 요약 판');
+  if (summary.d === null && summary.t === undefined) return null;
+  const distances = binary(summary.d);
+  const times = binary(summary.t);
+  if (distances.byteLength % 8) throw invalidSummary();
+  const td = [];
+  let previous = 0, pos = 0, bytes = 0;
+  while (pos < times.byteLength) {
+    const code = times.getUint8(pos++);
+    const delta = code & 127;
+    if (delta === ABSOLUTE) {
+      if (pos + 8 > times.byteLength) throw invalidSummary();
+      previous = times.getFloat64(pos, true);
+      pos += 8;
+    } else if (delta === MILLIS) {
+      if (pos + 2 > times.byteLength) throw invalidSummary();
+      previous = (Math.round(previous * 1000) + times.getUint16(pos, true)) / 1000;
+      pos += 2;
+    } else {
+      previous += delta;
+    }
+    if (!nonnegative(previous) || (td.length && previous < td.at(-2))) throw invalidSummary();
+    let distance = 0;
+    if (!(code & ZERO_DISTANCE)) {
+      if (bytes >= distances.byteLength) throw invalidSummary();
+      distance = distances.getFloat64(bytes, true);
+      bytes += 8;
+    }
+    td.push(previous, distance);
+  }
+  if (bytes !== distances.byteLength || td.length < 4 || previous <= td[0]) throw invalidSummary();
+  return td;
+}
+
+// 옛 요약을 옮기거나 앱에서 백업을 확인할 때도 구간을 같은 기준으로 검사한다.
+export function summaryValues(summary) {
+  const td = unpackSummary(summary);
+  return summaryEdges(td, Infinity) ? td : null;
 }
 
 function summaryEdges(td, duration) {
@@ -114,8 +214,7 @@ function summaryEdges(td, duration) {
   const edges = [];
   let previous = 0;
   for (let i = 0; i < td.length; i += 2) {
-    const time = td[i];
-    const t = time === '-0' ? -0 : time;
+    const t = td[i];
     const distance = td[i + 1];
     if (!nonnegative(t) || t > duration || t < previous) return null;
     const seconds = i === 0 ? t : t - previous;
@@ -155,8 +254,11 @@ function frozenPoints(route) {
   return true;
 }
 
-function frozenSummary(summary) {
-  if (!plainRecord(summary) || !ownData(summary, 'v') || !ownData(summary, 'td')) return false;
+export function frozenSummary(summary) {
+  if (!Object.isFrozen(summary)) return false;
+  if (!plainRecord(summary) || !ownData(summary, 'v')) return false;
+  if (summary.v === 2) return ownData(summary, 'd') && (ownData(summary, 't') || !('t' in summary));
+  if (summary.v !== 1 || !ownData(summary, 'td')) return false;
   const td = summary.td;
   if (td === null) return true;
   if (!Array.isArray(td) || !Object.isFrozen(td)) return false;
@@ -179,7 +281,7 @@ function edgesOf(input, seconds) {
   if (!input) return null;
   const compute = () => Array.isArray(input)
     ? (timedRoute(input, seconds) ? routeEdges(input, seconds) : null)
-    : summaryEdges(input.td, seconds);
+    : summaryEdges(unpackSummary(input), seconds);
   if (!inputId(input)) return compute();
   let bySeconds = edgeMemo.get(input);
   if (!bySeconds) {

@@ -86,8 +86,8 @@ test('B1 복원 뒤 성장과 바닥', () => {
   assert.deepEqual(saved.get('character'), s.get('character'));
   assert.deepEqual(saved.get('body'), s.get('body'));
   const runs = saved.get('runs');
-  assert.equal(runs[1].pace[2][1], 0);
-  assert.ok(runs[2].pace.length > 1);
+  assert.equal(readRun(growthRun(runs[1])).edges[2].distance, 0);
+  assert.equal(runs[2].pace.v, 2);
   assert.deepEqual(readRun(replayGrowthRun(runs[2])).edges, readRun(growthRun(car)).edges);
   assert.deepEqual(makeBackup(saved).data.runs, backup.data.runs);
   deleteRun(saved, cut.id, close);

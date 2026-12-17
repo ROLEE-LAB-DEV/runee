@@ -1,5 +1,5 @@
 import { RUN_CADENCE_MIN_SHARE } from '../../engine/lib/constants.js';
-import { growthRoute } from '../../engine/lib/runs.js';
+import { frozenSummary, growthRoute, summaryValues } from '../../engine/lib/runs.js';
 import { isDeletedRun } from './run-eligibility.js';
 import { movingPoints, runDistanceRoute, runTiming } from '../run/lib/auto-pause.js';
 import { FAST_RULE } from '../run/lib/fast-segments.js';
@@ -23,32 +23,54 @@ export function hasFirstTotals(run) {
   return end > start && end <= Date.parse('9999-12-31T23:59:59.999+09:00');
 }
 
-// 저장소가 얼린 구간만 기억한다. 기록 시간이 바뀌면 마지막 시각은 다시 확인한다.
+// 옛 [시각, 거리] 쌍과 v:1도 읽고, 저장하거나 엔진에 넘길 때는 v:2로 맞춘다.
+// 저장소가 얼린 v:2만 기억한다. 기록 시간을 고치면 마지막 점은 다시 확인한다.
 const paceCache = new WeakMap();
-export function isReplayPace(pace, durationSec) {
-  if (!Number.isFinite(durationSec) || !Array.isArray(pace) || pace.length < 2) return false;
-  if (paceCache.has(pace)) return pace.at(-1)[0] <= durationSec;
-  let previous = 0;
-  for (let i = 0; i < pace.length; i++) {
-    const pair = pace[i];
-    if (!Array.isArray(pair) || pair.length !== 2) return false;
-    const [time, distance] = pair;
-    if (!Number.isFinite(time) || time < previous || time > durationSec ||
-        !Number.isFinite(distance) || distance < 0 || distance > (i ? 10 * (time - previous) : 0)) return false;
-    previous = time;
-  }
-  return previous > pace[0][0];
-}
-
 function paceSummary(pace) {
-  const cached = paceCache.get(pace);
-  if (cached) return cached;
-  const summary = Object.freeze({ v: 1, td: Object.freeze(pace.flat()) });
-  if (Object.isFrozen(pace) && pace.every(Object.isFrozen)) paceCache.set(pace, summary);
-  return summary;
+  if (!pace || typeof pace !== 'object') return null;
+  const known = paceCache.get(pace);
+  if (known) return known;
+  let source = pace;
+  if (Array.isArray(pace)) {
+    if (pace.length < 2 || !pace.every(pair => Array.isArray(pair) && pair.length === 2 &&
+        Number.isFinite(pair[0]) && Number.isFinite(pair[1]))) return null;
+    source = { v: 1, td: pace.flat() };
+  }
+  try {
+    const td = summaryValues(source);
+    if (!td) return null;
+    const summary = source.v === 2 ? source : growthRoute({ growthRoute: source });
+    const entry = { summary, last: td.at(-2) };
+    if (frozenSummary(source)) {
+      Object.freeze(summary);
+      paceCache.set(pace, entry);
+    }
+    return entry;
+  } catch (error) {
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
 }
 
-const usePace = run => (!run.route?.length || run.applied) && isReplayPace(run.pace, run.durationSec);
+export function isReplayPace(pace, durationSec) {
+  return Number.isFinite(durationSec) && paceSummary(pace)?.last <= durationSec;
+}
+
+// 좌표가 있는 기록은 그대로 둔다. 이미 요약인 값만 옮기며 원본은 바꾸지 않는다.
+export function storedSummaries(run) {
+  if (run?.growthRoute?.v === 1) run = { ...run, growthRoute: growthRoute({ growthRoute: run.growthRoute }) };
+  if (run?.pace != null && run.pace.v !== 2) {
+    const entry = paceSummary(run.pace);
+    if (entry) run = { ...run, pace: entry.summary };
+  }
+  return run;
+}
+
+function replaySummary(run) {
+  if ((run.route?.length && !run.applied) || !Number.isFinite(run.durationSec)) return null;
+  const entry = paceSummary(run.pace);
+  return entry && entry.last <= run.durationSec ? entry.summary : null;
+}
 
 // 경로가 늦게 온 워치는 처음 반영한 합계로 보상을 센다. 표시용 길과 차량 구간은 빼 둔다.
 export function rewardRun(run) {
@@ -86,25 +108,25 @@ export function growthReplayOf(run, past = false) {
       .map(key => Object.hasOwn(run.zones, key) ? run.zones[key] : 0);
   }
   // 기본 백업을 복원한 뒤 지울 때도 같은 구간을 쓴다.
-  if (usePace(run)) return { ...replay, pace: run.pace };
-  // 튄 점을 뺀 뒤에는 원래 좌표와 구간 수가 다르다. 남은 시각과 거리를 함께 가져온다.
-  const { td } = growthRoute(growthRun(run));
-  if (td && td.at(-2) <= run.durationSec) {
-    replay.pace = [];
-    for (let i = 0; i < td.length; i += 2) replay.pace.push([td[i] === '-0' ? -0 : td[i], td[i + 1]]);
-  }
+  const existing = replaySummary(run);
+  if (existing) return { ...replay, pace: existing };
+  // 차량 구간을 뺀 뒤 엔진에 넘기는 길을 쓴다. 튄 점을 빼면 원본과 점 수가 다를 수 있다.
+  const pace = growthRoute(growthRun(run));
+  if (isReplayPace(pace, run.durationSec)) replay.pace = pace;
   return replay;
 }
 
 /** 성장에만 쓸 입력. 이미 차량을 뺀 구간은 다시 자르지 않는다. */
 export function growthRun(run) {
   if (hasFirstTotals(run)) return rewardRun(run);
-  // 엔진의 길 요약은 시간과 거리를 번갈아 받는다. 좌표로 되바꾸면 거리 끝자리가 달라질 수 있다.
+  // 좌표로 되바꾸면 거리 끝자리가 달라질 수 있다.
   // 반영 뒤 다시 받은 좌표는 지도에만 쓴다.
-  if (usePace(run)) {
+  const summary = replaySummary(run);
+  if (summary) {
     const { pace, ...rest } = run;
-    return { ...rest, route: null, growthRoute: paceSummary(pace) };
+    return { ...rest, route: null, growthRoute: summary };
   }
+  if (run.route == null && run.growthRoute != null) return run;
   if (run.fastRule !== FAST_RULE || !run.fastSegments?.length) return run;
   const timing = runTiming(run);
   const prepared = runDistanceRoute(run, timing);
