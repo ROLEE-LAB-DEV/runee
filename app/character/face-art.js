@@ -7,13 +7,17 @@
 //     옷 자리 지도(-cloth·-zone)는 묶음에 없으면 기본 인물 것을 쓴다(몸은 같은 그림이다).
 import { personOf } from './whole.js';
 
-let active = null;   // { faceId, person, urls: Map<'whole/<파일>', 주소> }
+//   (12-18 섞은 안) 머리색·안경은 이용자가 고른 대로 입힌다. 머리색 칠하기 기준값(stats)과 안경 자리(glasses)는 묶음 face.json 값을 쓴다
+//     (받는 몸의 값은 얼굴·머리색이 달라 맞지 않는다). 그 그림 값이 없으면 같은 자세 기본 옷 그림 값, 그것도 없으면 받는 몸 값(index.js).
+let active = null;   // { faceId, person, hair, urls: Map<'whole/<파일>', 주소>, stats: { 그림 id: [L,a,b] }, glasses: { 그림 id: [x,y,w,h] } }
 const listeners = new Set();
+const table = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 
-/** entry = { faceId, person, urls: Map 또는 { 이름: 주소 } } | null */
+/** entry = { faceId, person, hair?, urls: Map 또는 { 이름: 주소 }, stats?, glasses? } | null */
 export function setFaceArt(entry) {
   active = entry && entry.faceId && entry.person
-    ? { faceId: entry.faceId, person: entry.person, urls: entry.urls instanceof Map ? entry.urls : new Map(Object.entries(entry.urls || {})) }
+    ? { faceId: entry.faceId, person: entry.person, hair: entry.hair ?? 'photo', urls: entry.urls instanceof Map ? entry.urls : new Map(Object.entries(entry.urls || {})),
+      stats: table(entry.stats), glasses: table(entry.glasses) }
     : null;
   for (const fn of listeners) { try { fn(active); } catch (e) { console.warn('[face-art]', e); } }
 }
@@ -54,3 +58,12 @@ export function faceSwap(face, url) {
 }
 /** 이 그림 id(<인물>-L<n>-<자세>[-옷])의 본그림이 묶음에 있는가 */
 export const faceHasId = (face, id) => !!face && has(face, `${id}.webp`);
+
+/** 머리색 칠하기 기준값: 그 그림 → 같은 자세 기본 옷 그림 → null(받는 몸 값을 쓴다) */
+export const faceStats = (face, rid, baseId) => (face && (face.stats[rid] || face.stats[baseId])) || null;
+/** 안경 층: 그 그림의 층과 자리가 둘 다 있을 때만 { src, box }. 없으면 null(안경 없이 그린다. 받는 몸의 안경은 얼굴에서 어긋난다) */
+export function faceGlasses(face, rid) {
+  if (!face) return null;
+  const src = face.urls.get(`whole/${rid}-glasses.webp`), box = face.glasses[rid];
+  return src && box ? { src, box } : null;
+}

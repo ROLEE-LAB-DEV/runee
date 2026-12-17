@@ -21,7 +21,7 @@ import { hasCutId, cutDy, setCutIds } from './run-cuts.js';
 import * as packs from './packs.js';
 import { trimHatHair } from './hat-trim.js';
 import { kitPackId, headPackId } from './pack-files.js';
-import { faceFor, facePose, faceStage, faceSwap, faceHasId } from './face-art.js';   // 닮은 러너(2026-12-16, design/A18 5장)
+import { faceFor, facePose, faceStage, faceSwap, faceHasId, faceStats, faceGlasses } from './face-art.js';   // 닮은 러너(2026-12-16, design/A18 5장)
 export { setFaceArt, faceArt, faceFor, onFaceArt } from './face-art.js';
 export { packs };
 export { runPose, cutAt, setCutIds };
@@ -64,14 +64,15 @@ function normalize(ch) {
 export function resolve(ch, pose = 'stand', size = 400) {
   ch = normalize(ch);
   if (!POSES.includes(pose)) pose = 'stand';
-  // 닮은 러너(face-art.js): 묶음에 있는 자세·단계·옷으로 맞춘다. 머리색·피부·안경·머리 소품은 그림에 그린 그대로 둔다(칠하지 않는다)
+  // 닮은 러너(face-art.js): 묶음에 있는 자세·단계·옷으로 맞춘다. 피부·머리 소품은 그림에 그린 그대로 둔다.
+  //   (12-18 섞은 안) 머리색·안경은 고른 대로: 칠하기 기준값과 안경 층·자리는 묶음 것(아래 face 칸). "검정"은 칠하지 않아 그린 머리색 그대로("내 머리색")
   const face = faceFor(ch);
   if (face) {
     const fpose = facePose(face, pose);
     const kitN = kitOfOutfit(ch.outfit);
     const kitStage = kitN ? faceStage(face, ch.stage, fpose, KITS[kitN]?.suffix.slice(1)) : null;
     const stage = kitStage ?? faceStage(face, ch.stage, fpose) ?? ch.stage;
-    ch = { ...ch, stage, outfit: kitN && kitStage == null ? 'basic' : ch.outfit, head: null, look: { ...ch.look, hairColor: 'black', eyewear: null } };
+    ch = { ...ch, stage, outfit: kitN && kitStage == null ? 'basic' : ch.outfit, head: null };
     if (CUT_POSE_SET.has(pose)) pose = fpose;
   }
   const person = personOf(ch);
@@ -108,7 +109,10 @@ export function resolve(ch, pose = 'stand', size = 400) {
     hairColor, skin, baseSkin: P.skin, glasses, lens: null, outfit, shoeHex, bib, exactLook: (ch.look.eyewear !== 'glasses' || glasses) };
   if (face) {
     r.face = face;
-    r.skin = r.baseSkin; r.glasses = false;
+    r.skin = r.baseSkin;
+    const fg = ch.look.eyewear === 'glasses' ? faceGlasses(face, rid) : null;   // 묶음에 그 그림의 안경 층이 없으면 안경 없이
+    r.glasses = !!fg; r.faceGlasses = fg; r.exactLook = ch.look.eyewear !== 'glasses' || !!fg;
+    r.tintStats = faceStats(face, rid, id);
     for (const k of ['src', 'srcSmall', 'baseSrc', 'baseSrcSmall']) r[k] = faceSwap(face, r[k]) ?? r[k];
   }
   return r;
@@ -163,12 +167,12 @@ function wholeLook(r, small) {
   const key = [src, r.hairColor, r.skin, r.glasses ? 'g' : '', r.jacket ? 'j:' + r.outfit : r.outfit, r.shoeHex || '', r.soleHex || '', r.socksHex || '', r.head || '', r.bib || '', r.patch || ''].join('|');
   if (!lookCache.has(key)) {
     const job = (async () => {
-      const [im, mask, gl] = await Promise.all([loadImg(src), loadImg(fx(r, maskSrc(r.id))), r.glasses ? loadImg(fx(r, glassesSrc(r.id))) : null]);
+      const [im, mask, gl] = await Promise.all([loadImg(src), loadImg(fx(r, maskSrc(r.id))), r.glasses ? loadImg(r.faceGlasses ? r.faceGlasses.src : glassesSrc(r.id)) : null]);
       const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
       const g = c.getContext('2d', { willReadFrequently: true });
       g.drawImage(im, 0, 0);
-      if (gl) { const [x, y, w, h] = glassesBox(r.id), s = c.height / 1080; g.drawImage(gl, x * s, y * s, w * s, h * s); }
-      tintCanvas(c, mask, { hair: r.hairColor, skin: r.skin, base: r.baseSkin, stats: statsOf(r.id) || undefined });
+      if (gl) { const [x, y, w, h] = r.faceGlasses ? r.faceGlasses.box : glassesBox(r.id), s = c.height / 1080; g.drawImage(gl, x * s, y * s, w * s, h * s); }
+      tintCanvas(c, mask, { hair: r.hairColor, skin: r.skin, base: r.baseSkin, stats: r.tintStats || statsOf(r.id) || undefined });
       if (dressed && clothStatsOf(r.id)) {
         const [cloth, zone, bibImg, patchImg] = await Promise.all([loadImg(fx(r, clothSrc(r.id))), loadImg(fx(r, zoneSrc(r.id))),
           r.bib || r.patch ? loadImg(bibSrc(r.pose)) : null, r.patch ? loadImg(patchSrc(r.patch, r.pose)).catch(() => null) : null]);
@@ -338,7 +342,7 @@ export function runCutsOf(ch) {
   const ok = id => {
     if (!hasCutId(id)) return false;
     if (r.face && !faceHasId(r.face, id)) return false;   // 닮은 러너: 묶음에 그 컷이 있을 때만
-    if (r.glasses && !glassesBox(id)) return false;
+    if (r.glasses && !(r.face ? faceGlasses(r.face, id) : glassesBox(id))) return false;
     if (r.head && !cutHeadOf(id)) return false;
     if ((r.bib || r.patch) && !bibOf(id)) return false;
     const dressed = r.outfit !== 'basic' || r.shoeHex || r.soleHex || r.socksHex || r.bib || r.patch;

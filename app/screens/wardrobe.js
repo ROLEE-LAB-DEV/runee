@@ -2,6 +2,7 @@ import { stageBg } from '../core/stage-bg.js';
 import { moneyFree } from '../core/release.js';
 import { josa } from '../copy/josa.js';
 import { petPicture } from './pet-meet.js';
+import { FACE as FACE_TEXT } from '../copy/face.js';
 const SECTIONS = [['bag', LOOK.bag.tab], ['gear', '장비'], ['history', '배지·메달'], ['pet', '펫'], ['look', '모습']];
 // 꾸미기의 모습 고르기도 처음 설정과 같은 "러너 고르기"다(2026-11-23). 얼굴·수염·체격 칸은 내렸다(러너 그림에 정해져 있다).
 const LOOK_OPTIONS = [['build', LOOK.pickBuild], ['runner', LOOK.pickRunner], ['hairColor', '머리색'], ['eyewear', '안경']];
@@ -330,10 +331,13 @@ export function mount(container, ctx0) {
       const choices = lookOptions[key] ?? [];
       if (!choices.length) return [];
       const value = character.look?.[key] ?? choices[0]?.id;
+      // 닮은 러너를 입었으면 "검정"은 칠하지 않는 칸이라 그린 머리색 그대로다 → "내 머리색"이라고 글로 보인다(2026-12-18 본기지 결정)
+      const myHair = key === 'hairColor' && !!characterModule.faceFor?.(character);
       return [h('div', { class: 'rn-stack' }, h('h3', { class: 'rn-body' }, title),
         h('div', { class: 'rn-wardrobe__choices', role: 'group', 'aria-label': title },
           choices.map(option => {
-            const { id, name, hex } = option;
+            const mine = myHair && option.id === 'black';
+            const { id } = option, name = mine ? FACE_TEXT.myHairColor : option.name, hex = mine ? null : option.hex;
             const selected = id === value;
             const control = h('button', {
               type: 'button', class: hex ? 'rn-swatch' : 'rn-chip',

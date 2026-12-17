@@ -3,10 +3,15 @@
 //   사진은 화면을 떠나면 버린다(폰에 저장하지 않는다). 다시 그려 보내므로 사진 속 위치·기기 정보(EXIF)도 빠진다.
 //   받기는 선물함 한 줄과 이 화면의 [받기]가 같은 함수(receiveFace)를 쓴다.
 //   이 파일은 설정의 "내 그림 코드" 칸(faceSettings)도 내보낸다.
+//   (12-18 섞은 안) 머리 고르기: 사진 머리 + 미리보기 머리 칸. 그린 머리는 누르면 바로 바꾸고, 안 그린 머리는 미리보기를 보고 그려 달라고 신청한다.
+//     머리색·안경은 꾸미기의 "모습"에서 바로 바꾼다(여기 두지 않는다).
 import * as faceLib from '../core/face.js';
 import { formatKey } from '../core/face-key.js';
 import { FACE as T } from '../copy/face.js';
 import * as native from '../core/native.js';
+import { hair as HAIRS } from '../character/options.js';
+
+const hairName = id => (id === 'photo' ? T.hairPhoto : HAIRS.find(x => x.id === id)?.name ?? id);
 
 export const PHOTO_EDGE = 1024;
 const MIN_EDGE = 256;
@@ -122,6 +127,8 @@ export function mount(container, ctx) {
     const line = { wearing: T.entryWearing, have: '', ready: T.entryReady, sent: T.entryWaiting, none: '' }[st];
     if (line) kids.push(h('p', { class: 'rn-body', 'data-face-state': st }, line));
     const acts = h('div', { class: 'rn-stack' });
+    if (f.ask && (st === 'wearing' || st === 'have')) kids.push(h('p', { class: 'rn-sub', 'data-face-ask': f.ask.hair }, T.entryAsked));
+    if ((st === 'wearing' || st === 'have') && faceLib.hairChoices(store).length > 1) acts.append(button(T.hairOpen, () => go('hair'), 'block'));
     if (st === 'wearing') acts.append(button(T.unwear, () => { faceLib.unwearFace(store); ctx.toast(T.unworn); draw(); }, 'block'));
     if (st === 'have') {
       if (f.art?.person && f.art.person !== ctx.character?.personOf?.(store.get('character'))) acts.append(h('p', { class: 'rn-sub' }, T.otherBody));
@@ -139,6 +146,60 @@ export function mount(container, ctx) {
         button(T.importPick, () => importInput.click(), 'block'), importInput),
       foot(),
     ];
+  }
+
+  function askSheet(c) {
+    const f = faceLib.read(store);
+    closeSheet?.();
+    closeSheet = sheet({
+      title: hairName(c.hair),
+      body: h('div', { class: 'rn-stack' },
+        c.preview ? h('img', { class: 'rn-face__hair-big', src: c.preview, alt: '' }) : null,
+        h('p', { class: 'rn-sub' }, T.askBody),
+        f.ask && f.ask.hair !== c.hair ? h('p', { class: 'rn-cap' }, T.askReplace(hairName(f.ask.hair))) : null),
+      actions: c.asked
+        ? [{ label: T.askCancel, onclick: () => { faceLib.cancelAsk(store); ctx.toast(T.askCanceled); draw(); } }, { label: T.close }]
+        : [{ label: T.askYes, cls: 'primary', onclick: () => { if (faceLib.askHair(store, c.hair)) ctx.toast(gate() ? T.asked : T.askedNoGate); draw(); } }, { label: T.later }],
+    });
+  }
+  function askRemoveHair(hair) {
+    closeSheet?.();
+    closeSheet = sheet({
+      title: T.removeHairAsk,
+      body: h('p', { class: 'rn-sub' }, T.removeHairBody),
+      actions: [
+        { label: T.removeYes, cls: 'primary', onclick: () => { faceLib.removeHair(store, hair).then(() => { ctx.toast(T.removedHair); draw(); }); } },
+        { label: T.removeNo },
+      ],
+    });
+  }
+
+  function hairView() {
+    const choices = faceLib.hairChoices(store);
+    const drawn = choices.filter(c => c.drawn);
+    const tile = c => {
+      const pic = c.preview ?? (c.drawn ? faceLib.artThumb(store, c.hair) : null);
+      return h('button', {
+        type: 'button', class: 'rn-choice rn-face__hair', 'aria-pressed': String(c.current), 'data-control': 'face-hair-' + c.hair,
+        'data-drawn': c.drawn ? '1' : null, 'data-asked': c.asked ? '1' : null,
+        onclick: async () => {
+          if (busy || c.current) return;
+          if (!c.drawn) { askSheet(c); return; }
+          busy = true;
+          try { if (await faceLib.chooseHair(store, c.hair)) ctx.toast(T.hairChanged); } finally { busy = false; draw(); }
+        },
+      },
+      h('span', { class: 'rn-face__hair-pic' + (c.preview ? '' : ' is-body'), style: pic ? { backgroundImage: `url("${pic}")` } : null, 'aria-hidden': 'true' }),
+      h('span', { class: 'rn-sub' }, hairName(c.hair)),
+      c.current ? h('span', { class: 'rn-badge' }, T.hairNow) : c.asked ? h('span', { class: 'rn-badge' }, T.hairDrawing) : null);
+    };
+    const cur = choices.find(c => c.current);
+    return [h('section', { class: 'rn-card rn-stack rn-face__hairs' },
+      h('h2', { class: 'rn-h2', tabindex: '-1' }, T.hairHead),
+      choices.some(c => !c.drawn) ? h('p', { class: 'rn-sub' }, T.hairLine) : null,
+      h('div', { class: 'rn-face__hair-grid', role: 'group', 'aria-label': T.hairHead }, choices.map(tile)),
+      drawn.length > 1 && cur ? button(T.removeHair, () => askRemoveHair(cur.hair), 'ghost block') : null,
+      button(T.close, () => go('home'), 'block'))];
   }
 
   function consentView() {
@@ -192,13 +253,13 @@ export function mount(container, ctx) {
   function draw() {
     views.forEach(v => v?.destroy?.());
     views = [];
-    const body = { home: homeView, consent: consentView, photo: photoView, confirm: confirmView, sent: sentView }[step]();
+    const body = { home: homeView, hair: hairView, consent: consentView, photo: photoView, confirm: confirmView, sent: sentView }[step]();
     page.replaceChildren(h('div', {}, back()), header(T.title), ...body.filter(Boolean));
   }
   draw();
   // 이 화면을 열면 그림이 왔는지 바로 묻는다(앱을 열 때 3시간 규칙과 별개, 같은 화면에서 1분 안 다시 묻기는 막는다)
   faceLib.onOpen(store, { every: faceLib.SCREEN_CHECK_EVERY_MS }).catch(() => {});
-  const stop = store.subscribe('face', () => { if (page.isConnected && step === 'home' && !busy) draw(); });
+  const stop = store.subscribe('face', () => { if (page.isConnected && (step === 'home' || step === 'hair') && !busy) draw(); });
   return { unmount() { stop(); dropPhoto(); closeSheet?.(); views.forEach(v => v?.destroy?.()); } };
 }
 
@@ -207,7 +268,8 @@ export function faceEntry(ctx) {
   const { store, ui } = ctx;
   if (!faceLib.enabled(store)) return null;
   const st = faceLib.status(store);
-  const line = { wearing: T.entryWearing, ready: T.entryReady, sent: T.entryWaiting, have: T.entryHave }[st] ?? T.entryHint;
+  const line = (st === 'wearing' || st === 'have') && faceLib.read(store).ask ? T.entryAsked
+    : { wearing: T.entryWearing, ready: T.entryReady, sent: T.entryWaiting, have: T.entryHave }[st] ?? T.entryHint;
   return ui.h('button', { type: 'button', class: 'rn-card rn-face__entry', 'data-control': 'face-entry', onclick: () => ctx.navigate('face') },
     ui.h('span', { class: 'rn-body' }, T.title), ui.h('span', { class: 'rn-sub' }, line));
 }

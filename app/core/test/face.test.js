@@ -114,7 +114,7 @@ test('그림 파일 가져오기(시범): 넣고 바로 입힌다. 내 러너만
   assert.ok(mine.face, '내 러너에 묶음이 붙는다');
   assert.match(mine.src, /^mem:\/\/face\/ftest01@v0001\/whole\/.+-L1-stand\.webp$/, '3단계 그림이 없으면 가장 가까운 단계(1·5가 같은 거리면 낮은 쪽)');
   assert.match(character.resolve({ ...ch, stage: 4 }, 'stand').src, /-L5-stand\.webp$/);
-  assert.equal(mine.hairColor, 'black', '그림에 그린 머리색 그대로(칠하지 않음)');
+  assert.equal(mine.hairColor, 'brown', '(12-18 섞은 안) 닮은 러너도 고른 머리색으로 칠한다');
   assert.equal(character.resolve({ ...ch, stage: 1 }, 'run').src.endsWith(`${ME}-L1-run.webp`), true);
   assert.equal(character.resolve(ch, 'run-mid').src.includes('-run.webp'), true, '묶음에 없는 달리기 컷은 첫 달리기 그림');
   assert.equal(character.resolve(ch, 'portrait').src.includes('-stand'), true);

@@ -8,3 +8,8 @@
 .rn-face__entry { display: grid; gap: 2px; width: 100%; text-align: left; cursor: pointer; }
 .rn-face__code { font-family: ui-monospace, "Consolas", monospace; font-size: 1.15rem; letter-spacing: 0.04em; word-break: break-all; user-select: all; }
 .rn-face__foot { padding: 0 4px; }
+.rn-face__hair-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.rn-face__hair { display: grid; gap: 4px; justify-items: center; padding: 6px 4px 8px; text-align: center; }
+.rn-face__hair-pic { width: 100%; aspect-ratio: 1; border-radius: var(--r-md); background: var(--c-surface-2) center 18% / cover no-repeat; }
+.rn-face__hair-pic.is-body { background-size: 190%; background-position: 50% 14%; }   /* 전신 그림(297×1080)에서 머리·어깨쯤 */
+.rn-face__hair-big { width: 100%; max-width: 280px; justify-self: center; border-radius: var(--r-md); }

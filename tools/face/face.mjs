@@ -11,12 +11,21 @@
 //   node tools/face/face.mjs push <id> [파일.face] [--force]  그림 묶음 검사 뒤 올리기(이용자 앱이 다음에 열 때 선물함에 뜬다).
 //                                                       잘렸거나 그 사람이 고른 몸과 다른 묶음은 막는다(--force: 몸이 달라도 올림)
 //   node tools/face/face.mjs drop <id>                  문지기의 사진 지우기 + 이 PC의 work/<id>/photo.jpg 지우기
-//   node tools/face/face.mjs clean <id>                 이 PC의 work/<id> 폴더 통째로 지우기(묶음을 올린 뒤)
-import { mkdir, readFile, writeFile, readdir, rm, stat } from 'node:fs/promises';
+//   node tools/face/face.mjs clean <id>                 이 PC의 work/<id> 폴더와 그 사람의 고른 머리 폴더(work/<id>-h-*)를 통째로 지우기
+//                                                       (12-18 섞은 안: 그림 얼굴을 이용자가 닮은 러너를 지울 때까지 남기므로, 올린 뒤에는 drop만 한다)
+//   (12-18 섞은 안)
+//   node tools/face/face.mjs preview <폴더> [파일.face]  work/<폴더>/preview/ 의 머리 미리보기(preview.json의 머리, <머리>.jpg)를 묶음에 싣는다.
+//                                                       push가 사진 머리 묶음에 미리보기가 없으면 저절로 싣는다
+//   node tools/face/face.mjs fill <id> <머리>            고른 머리 판 준비: work/<id>-h-<머리>/ 에 그림 얼굴(face-t5.png)과 주문서(hair·base)를 둔다.
+//                                                       → python -I art/전신/도구/face_draw.py all <id>-h-<머리> --hair <머리>
+//                                                       → node tools/face/face.mjs push <id> work/<id>-h-<머리>/<묶음>.face
+//   주문서 order.json: { id, person, bodyType, consent, at, hair: 'photo'|<머리>, base: <사진 머리 묶음 id>|null }
+import { mkdir, readFile, writeFile, readdir, rm, stat, copyFile } from 'node:fs/promises';
 import { createHash, randomBytes } from 'node:crypto';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeFacePack, readFacePack } from '../../app/character/face-pack.js';
+import { makeFacePack, readFacePack, parsePreviewFile, isFaceHair, PHOTO_HAIR } from '../../app/character/face-pack.js';
+import { decodeBody } from '../../app/character/body-pack.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const WORK = process.env.RUNEE_FACE_WORK || join(HERE, 'work');
@@ -35,6 +44,10 @@ async function api(path, init = {}, env) {
   return res;
 }
 const checkId = id => { if (!ID_RE.test(id ?? '')) throw new Error('사진 id(64자)를 넣어 주세요. list 로 볼 수 있어요.'); return id; };
+// 처리 폴더 이름: 사진 id(64자), 고른 머리 폴더(<id>-h-<머리>), 시험 폴더(friend1 같은 영소문자·숫자·줄표)
+const checkDir = name => { if (!/^[a-z0-9][a-z0-9-]{1,100}$/.test(name ?? '')) throw new Error('처리 폴더 이름이 이상해요: ' + name); return name; };
+/** 주문서의 머리 칸: 'photo' 또는 앱 머리 id. 모르는 값은 'photo' */
+export const orderHair = order => (isFaceHair(order?.hair) ? order.hair : PHOTO_HAIR);
 
 export async function list(env) { return (await (await api('/v1/admin/photos', {}, env)).json()).photos; }
 
@@ -45,7 +58,8 @@ export async function pull(env) {
     await mkdir(join(dir, 'out', 'whole'), { recursive: true });
     const bytes = new Uint8Array(await (await api(`/v1/admin/photo/${p.id}`, {}, env)).arrayBuffer());
     await writeFile(join(dir, 'photo.jpg'), bytes);
-    await writeFile(join(dir, 'order.json'), JSON.stringify({ id: p.id, person: p.person, bodyType: p.body, consent: p.consent, at: p.at }, null, 2));
+    // hair·base: 문지기가 고른 머리 신청을 받게 되면 함께 온다(지금 문지기는 사진만 받아 늘 사진 머리)
+    await writeFile(join(dir, 'order.json'), JSON.stringify({ id: p.id, person: p.person, bodyType: p.body, consent: p.consent, at: p.at, hair: orderHair(p), base: p.base ?? null }, null, 2));
   }
   return todo;
 }
@@ -71,11 +85,59 @@ export async function pack(id, { faceId, people, work = WORK } = {}) {
   }
   const fid = faceId ?? `f${randomBytes(5).toString('hex')}`;
   const v = randomBytes(4).toString('hex');
-  const bytes = await makeFacePack(fid, v, { person: order.person, bodyType: order.bodyType, made: new Date().toISOString().slice(0, 10) }, files, sha);
+  const hair = orderHair(order);
+  const extra = { hair };
+  for (const [k, fn] of [['stats', 'stats.json'], ['glasses', 'glasses.json']]) {
+    const t = await readFile(join(out, fn), 'utf8').then(JSON.parse, () => null);
+    if (t) extra[k] = t;
+  }
+  if (hair === PHOTO_HAIR) files.push(...await previewFiles(dir));
+  const bytes = await makeFacePack(fid, v, { person: order.person, bodyType: order.bodyType, made: new Date().toISOString().slice(0, 10), ...extra }, files, sha);
   if (people) { const chk = readFacePack(bytes, people); if (!chk.ok) throw new Error('묶음 검사에 걸렸어요: ' + chk.reason); }
   const file = join(dir, `${fid}.face`);
   await writeFile(file, bytes);
   return { file, faceId: fid, v, bytes: bytes.length, count: files.length };
+}
+
+/** work/<폴더>/preview/ 의 미리보기 → [{ n: 'preview/<머리>.jpg', bytes }] (preview.json에 적힌 머리만. 격자 원본 grid.png는 싣지 않는다) */
+export async function previewFiles(dir) {
+  const info = await readFile(join(dir, 'preview', 'preview.json'), 'utf8').then(JSON.parse, () => null);
+  const out = [];
+  for (const h of info?.hairs ?? []) {
+    const n = `preview/${h}.jpg`;
+    if (!parsePreviewFile(n)) continue;
+    const bytes = await readFile(join(dir, 'preview', `${h}.jpg`)).catch(() => null);
+    if (bytes) out.push({ n, bytes: new Uint8Array(bytes) });
+  }
+  return out;
+}
+
+/** 묶음에 미리보기를 싣는다(이미 있으면 바꾼다). 같은 그림 id, 새 판. → 새 바이트 | null(실을 미리보기가 없음) */
+export async function addPreviews(bytes, dir, people) {
+  const pv = await previewFiles(dir);
+  if (!pv.length) return null;
+  const pack = decodeBody(bytes);
+  const pick = f => bytes.subarray(f.start, f.start + f.b);
+  const metaFile = pack.files.find(f => f.n === 'face.json');
+  const { format, ...meta } = JSON.parse(new TextDecoder().decode(pick(metaFile)));
+  const files = pack.files.filter(f => f.n !== 'face.json' && !f.n.startsWith('preview/')).map(f => ({ n: f.n, bytes: pick(f) }));
+  const out = await makeFacePack(pack.id.slice(5), randomBytes(4).toString('hex'), meta, [...files, ...pv], sha);
+  if (people) { const chk = readFacePack(out, people); if (!chk.ok) throw new Error('묶음 검사에 걸렸어요: ' + chk.reason); }
+  return out;
+}
+
+/** 고른 머리 판 준비: work/<id>-h-<머리>/ 에 그림 얼굴과 주문서를 둔다(그림 얼굴이 없으면 그릴 수 없다) */
+export async function fill(id, hair, { work = WORK } = {}) {
+  checkDir(id);
+  if (!isFaceHair(hair) || hair === PHOTO_HAIR) throw new Error('앱 머리 id를 넣어 주세요(예: bob, side-part).');
+  const src = join(work, id), dst = join(work, `${id}-h-${hair}`);
+  const order = JSON.parse(await readFile(join(src, 'order.json'), 'utf8'));
+  await stat(join(src, 'face-t5.png')).catch(() => { throw new Error('그림 얼굴(face-t5.png)이 없어요. 사진 머리 판을 먼저 그려야 해요.'); });
+  const base = (await readdir(src)).find(n => n.endsWith('.face'))?.slice(0, -5) ?? null;
+  await mkdir(dst, { recursive: true });
+  await copyFile(join(src, 'face-t5.png'), join(dst, 'face-t5.png'));
+  await writeFile(join(dst, 'order.json'), JSON.stringify({ ...order, hair, base }, null, 2));
+  return { dir: dst, hair, base };
 }
 
 /**
@@ -97,11 +159,18 @@ export async function push(id, file, env, { people, force = false } = {}) {
   checkId(id);
   const path = file ?? (await readdir(join(WORK, id)).catch(() => [])).filter(n => n.endsWith('.face')).map(n => join(WORK, id, n))[0];
   if (!path) throw new Error('올릴 .face 파일이 없어요. 먼저 pack 을 해 주세요.');
-  const bytes = new Uint8Array(await readFile(path));
+  let bytes = new Uint8Array(await readFile(path));
+  // (12-18 섞은 안) 사진 머리 묶음에 미리보기가 없고 처리 폴더에 있으면 싣는다(이용자가 받기 한 번으로 머리를 고를 수 있게)
+  const people0 = people ?? (await import('../../app/character/whole-data.js')).PEOPLE;
+  const head = readFacePack(bytes, people0);
+  if (head.ok && head.meta.hair === PHOTO_HAIR && !head.previews.length) {
+    const withPv = await addPreviews(bytes, join(WORK, id), people0);
+    if (withPv) { bytes = withPv; await writeFile(path, bytes); }
+  }
   // 주문서: pull 한 폴더의 order.json, 없으면(clean 한 뒤 다시 올림 등) 문지기 사진 목록의 인물·체형
   let order = await readFile(join(WORK, id, 'order.json'), 'utf8').then(JSON.parse, () => null);
   if (!order) { const p = (await list(env)).find(x => x.id === id); order = p?.person ? { person: p.person, bodyType: p.body } : null; }
-  await checkPack(bytes, { people: people ?? (await import('../../app/character/whole-data.js')).PEOPLE, order, force });
+  await checkPack(bytes, { people: people0, order, force });
   const v = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
   return (await api(`/v1/admin/result/${id}`, { method: 'PUT', body: bytes, headers: { 'Content-Type': 'application/octet-stream', 'X-Runee-Version': v } }, env)).json();
 }
@@ -112,7 +181,11 @@ export async function drop(id, env) {
   await rm(join(WORK, id, 'photo.jpg'), { force: true });
   return true;
 }
-export async function clean(id) { await rm(join(WORK, checkId(id)), { recursive: true, force: true }); return true; }
+export async function clean(id) {
+  checkId(id);
+  for (const n of await readdir(WORK).catch(() => [])) if (n === id || n.startsWith(id + '-h-')) await rm(join(WORK, n), { recursive: true, force: true });
+  return true;
+}
 
 if (process.argv[1]?.replace(/\\/g, '/').endsWith('tools/face/face.mjs')) {
   const [cmd, id, ...rest] = process.argv.slice(2);
@@ -124,6 +197,17 @@ if (process.argv[1]?.replace(/\\/g, '/').endsWith('tools/face/face.mjs')) {
     else if (cmd === 'push') console.log(await push(id, rest.find(a => !a.startsWith('--')), undefined, { force: rest.includes('--force') }));
     else if (cmd === 'drop') { await drop(id); console.log('사진을 지웠어요.'); }
     else if (cmd === 'clean') { await clean(id); console.log('처리 폴더를 지웠어요.'); }
-    else console.log('쓰는 법: list | pull | pack <id> | push <id> [파일] | drop <id> | clean <id>  (자세한 것은 tools/face/README.md)');
+    else if (cmd === 'preview') {
+      const dir = join(WORK, checkDir(id));
+      const file = rest.find(a => !a.startsWith('--')) ?? (await readdir(dir)).filter(n => n.endsWith('.face')).map(n => join(dir, n))[0];
+      if (!file) throw new Error('묶음(.face)이 없어요.');
+      const { PEOPLE } = await import('../../app/character/whole-data.js');
+      const out = await addPreviews(new Uint8Array(await readFile(file)), dir, PEOPLE);
+      if (!out) throw new Error('실을 미리보기가 없어요(work/<폴더>/preview/preview.json).');
+      await writeFile(file, out);
+      console.log(`미리보기를 실었어요 → ${file} (${(out.length / 1048576).toFixed(1)}MB)`);
+    }
+    else if (cmd === 'fill') { const r = await fill(id, rest[0]); console.log(`준비했어요 → ${r.dir}\n  python -I art/전신/도구/face_draw.py all ${id}-h-${r.hair} --hair ${r.hair}`); }
+    else console.log('쓰는 법: list | pull | pack <id> | push <id> [파일] | drop <id> | clean <id> | preview <폴더> [파일] | fill <id> <머리>  (자세한 것은 tools/face/README.md)');
   } catch (e) { console.error(e.message); process.exitCode = 1; }
 }

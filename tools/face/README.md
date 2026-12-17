@@ -12,6 +12,7 @@
 - **닮음·그림결 판정은 Codex `gpt-6.3-astra` high**(`face_draw.py check`가 부릅니다. 모두 `--ephemeral`). `xhigh`는 쓰지 않습니다. `check.md` 끝 줄 `통과: 예|아니오`를 봅니다.
 - `통과: 아니오`(**닮음 "하"**, **그림결 "하"**, **"성인 아님"** 가운데 하나)이면 **한 번만 다시 그립니다**(`face_draw.py all <id> --fresh`: 그림결 얼굴·머리·합성을 지우고 처음부터, 사진은 그대로). 그래도 안 되면 올리지 말고 **사진을 다시 받습니다**(이용자에게 새 사진을 보내 달라고 안내).
 - **`push --force`는 몸이 다른 묶음을 올릴 때만, 이용자가 체형을 바꿔 달라고 한 때만** 씁니다. 평소에는 쓰지 않습니다.
+- **(12-18 섞은 안) 그림 얼굴(`face-t5.png`)은 이용자가 닮은 러너를 지울 때까지 남깁니다**(본기지 결정, 동의 판 4). 그래서 올린 뒤에는 `drop`만 하고 `clean`은 하지 않습니다. `clean <id>`는 그 사람이 닮은 러너를 지웠을 때 부릅니다(사진 머리 폴더와 고른 머리 폴더 `<id>-h-*`를 함께 지움). 지금 문지기의 운영자 목록은 사진이 남은 사람만 보여 줘서, 지운 사람을 도구가 스스로 찾지 못합니다(`briefs/개발-닮은러너-섞은안-앱연결-결과.md` 결정 사항).
 - **사진은 그림을 올린 뒤(`push` 뒤) 바로 지웁니다**(`drop`이 문지기와 이 PC의 `photo.jpg`를, `clean`이 처리 폴더 통째를 지웁니다). `all`은 사진을 지우지 않습니다(다시 그리기에 필요). 올리지 않고 끝낼 때(사진을 다시 받기로 한 때 등)는 `face_draw.py wipe <id>`로 이 PC 사진을 지우고 `drop`·`clean`을 부릅니다. 문지기에서도 늦어도 7일 안에 저절로 지워집니다.
 
 ## 하루 처리 순서
@@ -21,14 +22,29 @@ $env:RUNEE_FACE_URL = 'https://<문지기 주소>'; $env:RUNEE_FACE_ADMIN = '<�
 node tools/face/face.mjs pull
 python -I art/전신/도구/face_draw.py all <id>
 #  → work/<id>/sheet.jpg 와 check.md 를 본다(사진은 열지 않는다). "통과: 아니오"면 all <id> --fresh 로 한 번 다시
-node tools/face/face.mjs push <id>
-node tools/face/face.mjs drop <id>      # 사진 지우기(문지기 + 이 PC)
-node tools/face/face.mjs clean <id>     # 처리 폴더 통째(그림결 얼굴·줄인 사진 포함) 지우기
+python -I art/전신/도구/face_draw.py preview <id>   # 머리 미리보기 6장(섞은 안)
+node tools/face/face.mjs push <id>      # 사진 머리 묶음에 미리보기가 없으면 work/<id>/preview/ 것을 실어 올린다
+node tools/face/face.mjs drop <id>      # 사진 지우기(문지기 + 이 PC). 그림 얼굴은 남긴다
 ```
+
+### 고른 머리 채우기 (섞은 안)
+
+이용자가 앱의 "머리 모양"에서 안 그린 머리를 고르면 신청이 남습니다. 지금은 신청이 앱 안에만 있어서, 시범에서는 이용자가 운영자에게 고른 머리를 알려 줍니다(앱 안내 글도 그렇게 말합니다). 문지기가 신청을 받게 되면 `pull`이 주문서의 `hair`·`base`로 넘깁니다.
+
+```powershell
+node tools/face/face.mjs fill <id> <머리>           # work/<id>-h-<머리>/ 에 그림 얼굴·주문서(hair·base) 준비
+python -I art/전신/도구/face_draw.py all <id>-h-<머리> --hair <머리>
+node tools/face/face.mjs push <id> work/<id>-h-<머리>/<묶음>.face
+```
+
+이용자 앱은 받은 머리 묶음을 사진 머리 묶음 옆에 따로 두고 그 머리로 입습니다(머리마다 묶음 하나, 이미 그린 머리는 다시 그리지 않고 바꿉니다). 문지기에는 마지막에 올린 묶음 하나만 남으므로, 백업으로 새 폰에 옮긴 이용자는 마지막 묶음만 다시 받고 나머지 머리는 다시 신청합니다.
+
+시범(문지기 없이 카톡으로 `.face`를 줄 때): 사진 머리 묶음에 미리보기를 실으려면 `node tools/face/face.mjs preview <폴더>`(그림 도구의 `pack`이 만든 묶음에는 미리보기가 없습니다).
 
 한 사람 약 4~6분(마른 몸 Codex 그림 3장, 둥근 몸 5장). 하루 한두 번 돌립니다. 이용자 앱은 다음에 열 때(또는 "나를 닮은 러너" 화면을 열 때) 그림이 왔는지 묻고, 선물함에 한 줄이 뜹니다.
 
 ## 시험
 
-- 앱: `cd app; node --test core/test/face.test.js`(문지기 포함)
+- 앱: `cd app; node --test core/test/face.test.js core/test/face-mixed.test.js`(문지기 포함, 섞은 안)
+- 섞은 안 화면 한 바퀴: `node tools/smoke/face-mixed.mjs`(앱 안 러너 그림으로 만든 시험 묶음) 또는 `--real <폴더>`(work 안 3차 묶음, 캡처도 git 밖)
 - 끝까지 흐름: `node tools/smoke/face-flow.mjs --in <시험 그림 폴더>`(`tools/smoke/README.md`)
