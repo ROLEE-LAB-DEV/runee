@@ -5,7 +5,7 @@
 import { ITEMS } from './catalog.js';
 import { kstDay, kstMonday } from './kst.js';
 import { runHistoryForGrowth } from './run-growth-replay.js';
-import { countedDayFor, isStampTime } from './run-days.js';
+import { appliedRunsForGoals, countedDayFor, isStampTime } from './run-days.js';
 import { isAppliedRun } from './run-eligibility.js';
 import { firstGoalWeek } from './goals.js';
 
@@ -22,7 +22,7 @@ export function stampDays(runs) {
   return [...perWeek.values()].reduce((a, n) => a + Math.min(4, n), 0);
 }
 export function longestRunM(runs) {
-  return (runs || []).reduce((max, run) => isAppliedRun(run) ? Math.max(max, run.distanceM || 0) : max, 0);
+  return appliedRunsForGoals(runs).reduce((max, run) => Math.max(max, run.distanceM || 0), 0);
 }
 
 /** 새로 얻은 아이템 id 목록을 돌려주고 inventory에 넣는다 */

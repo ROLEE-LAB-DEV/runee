@@ -3,7 +3,7 @@ import { growthCategory, isSampleRun, isTooShortRun, isVisibleRun, isWaitingRun 
 import { confirmRunDeletion } from '../core/run-delete.js';
 import { RUN_DELETE } from '../copy/run-delete.js';
 import { runHistoryForGrowth } from '../core/run-growth-replay.js';
-import { countedDayFor } from '../core/run-days.js';
+import { recordDayFor } from '../core/run-days.js';
 import { runTotals, weekStamps } from '../core/record-summary.js';
 import { voice } from '../copy/voice.js';
 import { RECORD_SHARE } from '../copy/ko.js';
@@ -40,13 +40,13 @@ export const monthOf = value => (typeof value === 'string' && /^\d{4}-\d{2}/.tes
 export const monthLabel = key => key ? `${key.slice(0, 4)}년 ${Number(key.slice(5, 7))}월` : '날짜 알 수 없음';
 /** items(새것부터)를 달마다 묶는다: [{ key, items }] */
 export function byMonth(items, keyOf) {
-  const out = [];
+  const groups = new Map();
   for (const item of items) {
     const key = keyOf(item);
-    if (out.at(-1)?.key !== key) out.push({ key, items: [] });
-    out.at(-1).items.push(item);
+    if (!groups.has(key)) groups.set(key, { key, items: [] });
+    groups.get(key).items.push(item);
   }
-  return out;
+  return [...groups.values()];
 }
 
 function newestFirst(items, field) {
@@ -164,9 +164,9 @@ export function mount(container, ctx) {
     const month = today.slice(0, 7);
     const ordered = orderedShareRuns(runs, { includePast: true });
     const history = runHistoryForGrowth(store, ordered);
-    const dayOf = countedDayFor(history, store.get('settings'));
+    const dayOf = recordDayFor(history, store.get('settings'));
     const weekRun = ordered.findLast(run => Date.parse(run.startedAt) <= +now && kstMonday(dayOf(run)) === monday);
-    const monthRun = ordered.findLast(run => recordDay(run)?.slice(0, 7) === month);
+    const monthRun = ordered.findLast(run => dayOf(run)?.slice(0, 7) === month);
     const monthShare = shareButton(monthRun, 'month', 'block');
     const cells = weekStamps(history, now, store.get('settings'));
     const count = cells.filter(Boolean).length;
@@ -177,7 +177,7 @@ export function mount(container, ctx) {
             ran ? icon('check') : null),
           h('span', { 'aria-hidden': 'true' }, '월화수목금토일'[index])))),
       h('p', { class: 'rn-sub' }, `달린 날 ${count}일`));
-    const { monthDistance, monthCount, totalDistance, totalSeconds } = runTotals(runs, now, store.get('settings'));
+    const { monthDistance, monthCount, totalDistance, totalSeconds } = runTotals(runs, now, store.get('settings'), dayOf);
     const minutes = Math.round(totalSeconds / 60);
     const hours = Math.floor(minutes / 60);
     summary.replaceChildren(
@@ -294,16 +294,18 @@ export function mount(container, ctx) {
     const sameDay = new Map();
     for (const run of ordered) sameDay.set(recordDateText(run), (sameDay.get(recordDateText(run)) ?? 0) + 1);
     // 달 이름 줄에는 그 달 전체(보이는 기록)의 횟수·거리를 적는다
-    const monthTotals = new Map();
-    for (const run of ordered) {
-      const key = monthOf(recordDay(run));
-      const t = monthTotals.get(key) ?? { n: 0, m: 0 };
-      monthTotals.set(key, { n: t.n + 1, m: t.m + (run.distanceM ?? 0) });
-    }
-    const groups = byMonth(ordered.slice(0, limit), run => monthOf(recordDay(run)));
-    const list = h('ul', { class: 'rn-list' }, groups.flatMap(({ key, items }) => [
-      monthRow(key, monthTotals.size > 1 ? `${monthTotals.get(key).n}번, ${labels.km(monthTotals.get(key).m)}` : null),
-      ...items.map(run => runRow(run, sameDay))]));
+    const dayOf = recordDayFor(runHistoryForGrowth(store, runs), store.get('settings'));
+    // 먼저 달별로 묶고 열 개씩 보여야 더 보기로 늘릴 때 앞의 줄 순서가 바뀌지 않는다.
+    const groups = byMonth(ordered, run => monthOf(dayOf(run)));
+    let remaining = limit;
+    const list = h('ul', { class: 'rn-list' }, groups.flatMap(({ key, items }) => {
+      if (remaining <= 0) return [];
+      const visible = items.slice(0, remaining);
+      remaining -= visible.length;
+      const meters = items.reduce((sum, run) => sum + (run.distanceM ?? 0), 0);
+      return [monthRow(key, groups.length > 1 ? `${items.length}번, ${labels.km(meters)}` : null),
+        ...visible.map(run => runRow(run, sameDay))];
+    }));
     return h('div', { class: 'rn-card rn-card--tight rn-stack records-list-card' }, list, moreButton(ordered.length, '.records-row-action'));
   }
 

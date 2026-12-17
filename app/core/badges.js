@@ -5,15 +5,14 @@
 // store 'badges' = { earned: { <id>: { at } }, revealed: [<숨은 배지 id>] } — 한 번 받으면 보드에 남는다(다시 셈해 내려가도 지우지 않는다).
 import { kstMonday, kstWeekday, recordClock, recordDay } from './kst.js';
 import { runHistoryForGrowth } from './run-growth-replay.js';
-import { countedDayFor, isStampTime } from './run-days.js';
+import { appliedRunsForGoals as real, countedDayFor, isStampTime } from './run-days.js';
 import { firstGoalWeek } from './goals.js';
 import { growthCategory, isAppliedRun, isCadenceWalk } from './run-eligibility.js';
 import { ITEMS } from './catalog.js';
 import { petsPhase2 } from './features.js';
 import { normalize as normalizePets, petAt } from './pet.js';
 
-const real = runs => (runs || []).filter(isAppliedRun);
-const appliedRecords = runs => (runs || []).filter(r => r?.applied);
+const appliedRecords = runs => (runs || []).filter(r => r?.applied || r?.past);
 
 /** 도장 날 목록: [{ t: Date(그날 첫 기록 시각), day: 묶음 첫 기록의 날짜, min }] 그날 달린 합이 10분 이상인 날만 */
 export function stampDates(runs, include, dayOf = countedDayFor(appliedRecords(runs))) {
@@ -57,8 +56,9 @@ export function newYearDays(runs, dayOf) {
 /** 펫과 함께한 도장 날(같은 날 여러 번 달려도 하루) */
 export const petStampDays = (runs, pets, dayOf) => { const p = normalizePets(pets); return stampDates(runs, r => petAt(p, r.startedAt), dayOf).length; };   // 어느 펫이든 데리고 달린 도장 날(7차)
 /** 인증 그림·영상을 서로 다른 날 저장한 횟수 */
-export function shareDays(certs, runs, settings) {
-  const excluded = new Set((runs || []).filter(run => isCadenceWalk(run) || growthCategory(run, settings) === 'short').map(run => run.id));
+export function shareDays(certs, runs, settings, dayOf = countedDayFor(runs, settings)) {
+  const excluded = new Set((runs || []).filter(run => isCadenceWalk(run) ||
+    growthCategory(run, settings) === 'short' || dayOf(run) === null).map(run => run.id));
   return new Set((certs || []).filter(c => !excluded.has(c.runId))
     .map(c => recordDay({ startedAt: c.at, utcOffsetMinutes: c.utcOffsetMinutes })).filter(Boolean)).size;
 }
@@ -89,7 +89,7 @@ export const PHASE2 = [
   { id: 'hidden-pet-30', name: '늘 곁에 있던 친구', hidden: true, group: '숨은 배지', kind: 'plain', phase: 2, how: '펫과 함께 달린 날 30일', reward: '한정 펫 꾸미기 "단짝 반다나"', rewardItem: 'pet-bandana-buddy',
     hint: ['늘 곁에 있던 친구', '함께 지낸 날이 쌓이면 열려요.'], measure: (runs, store, dayOf) => ({ now: petStampDays(runs, store?.get('pets'), dayOf), goal: 30, unit: '일' }) },
   { id: 'hidden-share-10', name: '열 장의 길', hidden: true, group: '숨은 배지', kind: 'plain', phase: 2, how: '인증 이미지·영상을 서로 다른 날 10번 저장', reward: '한정 인증 틀 "새벽빛 틀"', rewardItem: 'frame-dawn',
-    hint: ['열 장의 길', '인증과 관련 있어요.'], measure: (runs, store) => ({ now: shareDays(store?.get('certs'), runs, store?.get('settings')), goal: 10, unit: '번' }) },
+    hint: ['열 장의 길', '인증과 관련 있어요.'], measure: (runs, store, dayOf) => ({ now: shareDays(store?.get('certs'), runs, store?.get('settings'), dayOf), goal: 10, unit: '번' }) },
   { id: 'hidden-new-year', name: '새해 첫 발', hidden: true, group: '숨은 배지', kind: 'plain', phase: 2, how: '1월 1~7일에 달린 날이 있어요', reward: '한정 스킨 "새해 머리띠"', rewardItem: 'acc-newyear-band',
     hint: ['새해 첫 발', '새해와 관련 있어요.'], measure: (runs, store, dayOf) => ({ now: Math.min(1, newYearDays(runs, dayOf)), goal: 1, unit: '일' }) },
 ];
@@ -100,12 +100,12 @@ const SEVEN = { rewardItem: 'acc-seven-band', reward: '한정 스킨 "일곱 요
 export const activeBadges = store => petsPhase2(store) ? [...PHASE1.map(b => b.id === 'hidden-seven-days' ? { ...b, ...SEVEN } : b), ...PHASE2] : PHASE1;
 export const allBadges = () => [...BADGES, ...PHASE2];
 
-// 반영한 걷기와 삭제 요약으로 첫날을 정한 뒤 실제 달리기의 날짜만 기억한다.
+// 반영한 걷기와 삭제 요약으로 첫날을 정한다. 인증은 대기 기록도 겹침으로 빠졌는지 확인한다.
 // 배지 진행과 획득일 역산에서 같은 기록 객체와 날짜표를 쓴다.
 function badgeHistory(store) {
   const runs = runHistoryForGrowth(store);
-  const dayOf = countedDayFor(appliedRecords(runs));
-  const dates = new Map(real(runs).map(run => [run, dayOf(run)]));
+  const dayOf = countedDayFor(runs, store.get('settings'), recordDay, store.get('profile')?.joinedAt);
+  const dates = new Map(runs.map(run => [run, dayOf(run)]));
   return { runs, dayOf: run => dates.get(run) };
 }
 

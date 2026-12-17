@@ -9,7 +9,7 @@
 // 모두 부른 쪽의 store(또는 transaction의 draft)에 쓴다. ctx.applyRun은 성장 반영과 같은 transaction 안에서 부른다.
 import * as gifts from './gifts.js';
 import { runHistoryForGrowth } from './run-growth-replay.js';
-import { countedDayFor } from './run-days.js';
+import { countedDayFor, withoutPastOverlaps } from './run-days.js';
 import { recordDay } from './kst.js';
 import * as walletLib from './wallet.js';
 import { ITEMS, GIFT_LOOKS, giftGearTemplate } from './catalog.js';
@@ -223,7 +223,8 @@ function paidInOriginWeek(goals, runs, ledger, week) {
 }
 
 // 일일·주간 선물과 주간 한도 모두 같은 기록을 쓴다. 삭제 요약은 날짜만 잇는다.
-const giftRuns = store => runHistoryForGrowth(store).filter(r => r?.applied && !r.past);
+const giftRuns = store => withoutPastOverlaps(runHistoryForGrowth(store), store.get('settings'), store.get('profile')?.joinedAt)
+  .filter(r => r?.applied && !r.past);
 
 /**
  * 받을 선물을 모두 굴려 원장에 잠그고 받은 것을 넣는다. 새로 잠근 원장 줄의 목록을 돌려준다(없으면 []).

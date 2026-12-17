@@ -1,4 +1,4 @@
-import { engineRuns, growthCategory } from './run-eligibility.js';
+import { engineRuns, growthCategory, selectGrowthRuns } from './run-eligibility.js';
 import { FAST_RULE } from '../run/lib/fast-segments.js';
 import { replayGrowthRun, runHistoryForGrowth } from './run-growth-replay.js';
 import { joinDayStart, markPastRuns } from './past-runs.js';
@@ -84,7 +84,6 @@ export function growthInputs(runs, options, current) {
     const hasRouteAdjustments = runs.some(run => run.deleted || (run.fastRule === FAST_RULE && run.fastSegments?.length));
     return { runs: hasRouteAdjustments ? runs.map(replayGrowthRun) : runs, options };
   }
-  const day = kstDay(options.profile.joinedAt);
   if (current && options.now === undefined) {
     const end = Date.parse(current.startedAt) + current.durationSec * 1000;
     const lastDay = kstDay(new Date(Math.ceil(end) - 1));
@@ -92,15 +91,9 @@ export function growthInputs(runs, options, current) {
     // 엔진의 한국 날짜 계산 창에 현지 날짜의 달리기도 들어가게 한다.
     if (currentDay && lastDay && currentDay > lastDay) options = { ...options, now: currentDay };
   }
-  const cutoff = (current ? [...runs, current] : runs).reduce((time, run) => {
-    const date = recordDay(run);
-    return date && date >= day ? Math.min(time, Date.parse(run.startedAt)) : time;
-  }, boundary);
+  const { cutoff, runs: selected } = selectGrowthRuns(runs, boundary, current);
   return {
-    runs: runs.filter(run => {
-      const date = recordDay(run);
-      return !date || date >= day || Date.parse(run.startedAt) < cutoff;
-    }).map(replayGrowthRun),
+    runs: selected.map(replayGrowthRun),
     options: cutoff === boundary ? options : {
       ...options, profile: { ...options.profile, joinedAt: new Date(cutoff).toISOString() },
     },

@@ -1,6 +1,6 @@
-import { kstDay, kstMonday, recordDay, shiftDay } from './kst.js';
+import { kstDay, kstMonday, shiftDay } from './kst.js';
 import { isRecordedRun, isSampleRun, isVisibleRun } from './run-eligibility.js';
-import { countedDayFor } from './run-days.js';
+import { countedDayFor, isStampTime, recordDayFor } from './run-days.js';
 import { runTiming } from '../run/lib/auto-pause.js';
 
 export function weekOf(now, runs, settings, history = runs) {
@@ -20,7 +20,7 @@ export function weekOf(now, runs, settings, history = runs) {
   return days;
 }
 
-export const hasDayStamp = day => day.seconds >= 600;
+export const hasDayStamp = day => isStampTime(day.seconds);
 
 export function weekStamps(runs, now = new Date(), settings) {
   return weekOf(now, runs, settings).map(hasDayStamp);
@@ -30,7 +30,7 @@ export function weekCopy(cells) {
   return `${cells.map(ran => ran ? '🟧' : '⬜').join('')} 러니 ${cells.filter(Boolean).length}일`;
 }
 
-export function runTotals(runs, now = new Date(), settings) {
+export function runTotals(runs, now = new Date(), settings, dayOf = recordDayFor(runs.filter(r => !isSampleRun(r)), settings)) {
   const month = kstDay(now).slice(0, 7);
   let monthDistance = 0, monthCount = 0, totalDistance = 0, totalSeconds = 0;
   for (const run of runs) {
@@ -38,7 +38,7 @@ export function runTotals(runs, now = new Date(), settings) {
     const distance = run.distanceM ?? 0;
     totalDistance += distance;
     totalSeconds += runTiming(run, settings).movingSec ?? 0;
-    if (recordDay(run)?.slice(0, 7) === month) {
+    if (dayOf(run)?.slice(0, 7) === month) {
       monthDistance += distance;
       monthCount++;
     }

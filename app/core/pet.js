@@ -174,7 +174,7 @@ export const needsMeeting = store => read(store).queue.length > 0;
 export function progressOf(store, engine, deps, now = new Date()) {
   const runs = runHistoryForGrowth(store);
   const { stampDates, longestWeekStreak, shareDays, earnedMedals, badgeCount } = deps;
-  const applied = runs.filter(r => r?.applied);
+  const applied = runs.filter(r => r?.applied || r?.past);
   const dayOf = countedDayFor(applied);
   const counted = applied.filter(r => isRecordedRun(r));
   // 달린 거리 누적: 한 주(기록 당시 날짜, 월요일 시작)에 30km까지만 더한다(거리를 채우려고 무리하지 않게, A7 6장 결정 5)
@@ -213,7 +213,7 @@ export function sync(store, engine, deps, { isOpen = () => true, now = new Date(
   const ids = Object.keys(p.owned);
   const goals = store.get('goals');
   if (goals?.target && !goals.achieved && !goals.firstMetWeek) {
-    const week = firstGoalWeek(goals, runHistoryForGrowth(store).filter(run => run.applied));
+    const week = firstGoalWeek(goals, runHistoryForGrowth(store).filter(run => run.applied || run.past));
     if (week) store.set('goals', { ...goals, firstMetWeek: week });
   }
   const meets = engine.petMeets(progressOf(store, engine, deps, now), ids);

@@ -4,7 +4,7 @@
 import { evaluate, totalKm } from './badges.js';
 import { runHistoryForGrowth } from './run-growth-replay.js';
 import { stampDays } from './milestones.js';
-import { isAppliedRun } from './run-eligibility.js';
+import { appliedRunsForGoals } from './run-days.js';
 import { LONG_GOALS as COPY } from '../copy/long-goals.js';
 
 /** 누적 거리 이정표(km). 누적 50km는 배지가 맡는다. 끝에 닿으면 1,000km마다 */
@@ -54,7 +54,7 @@ export function longGoals(store, engine = {}, { pet = null, max = 3 } = {}) {
 
 /** 내 기록(자기 기록 도전용 표시): 가장 긴 달리기, 5km 넘게 달린 날 가장 빠른 페이스(초/km), 달린 날(배지와 같은 셈), 누적 km. 지시하지 않고 보여 주기만 한다. */
 export function myRecords(runs) {
-  const real = (runs || []).filter(isAppliedRun);
+  const real = appliedRunsForGoals(runs);
   let longest = 0, best = null;
   for (const run of real) {
     const m = run.distanceM || 0, s = run.durationSec || 0;

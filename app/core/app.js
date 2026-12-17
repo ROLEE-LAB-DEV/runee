@@ -45,7 +45,7 @@ import * as ladderSeen from './ladder-seen.js';
 import { openGifts as openGiftSheetUi, giftCard } from '../screens/gift-sheet.js';
 import * as growthProfile from './growth-profile.js';
 import { growthRun } from './run-growth-replay.js';
-import { streakLinks } from './run-days.js';
+import { streakLinks, withoutPastOverlaps } from './run-days.js';
 import { weekCopy as copyWeekStamps, weekStamps } from './record-summary.js';
 import { engineRuns, growthCategory, isAppliedRun, isDeletedRun, isSampleRun, isWaitingRun } from './run-eligibility.js';
 import { kstDay } from './kst.js';
@@ -460,8 +460,8 @@ export function growthBatteryFor(store, engine, now = new Date()) {
 /** 주 단위 이어 달리기: { current, best, totalWeeks, thisWeekRan } (엔진 우선, 없으면 간이 계산) */
 export function weeklyStreakFor(store, engine, now = new Date()) {
   const live = (store.get('runs', []) || []).filter(run => !isSampleRun(run));
-  const runs = live.filter(isAppliedRun);
-  const history = runHistoryForGrowth(store, live);
+  const history = withoutPastOverlaps(runHistoryForGrowth(store, live), store.get('settings'), store.get('profile')?.joinedAt);
+  const runs = history.filter(isAppliedRun);
   try {
     if (engine?.weeklyStreak) {
       const input = growthInputs(runs, engineOptions(store.get('profile'), now));

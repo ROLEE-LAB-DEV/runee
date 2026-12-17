@@ -1,7 +1,7 @@
 import { shownCharacter } from '../../core/appearance.js';
 import { kstDay, kstMonday, kstWeekday, recordClock, recordDay, shiftDay } from '../../core/kst.js';
 import { runHistoryForGrowth } from '../../core/run-growth-replay.js';
-import { countedDayFor, streakLinks } from '../../core/run-days.js';
+import { recordDayFor, streakLinks, withoutPastOverlaps } from '../../core/run-days.js';
 import { runTotals } from '../../core/record-summary.js';
 import { isAppliedRun, isPastRun } from '../../core/run-eligibility.js';
 import { weeklyStreak } from '../../../engine/lib/growth.js';
@@ -90,7 +90,7 @@ export function shareWeek(store, now = new Date()) {
 function weekSummary(store, now, selected) {
   const runs = periodRuns(store).filter(run => timeOf(run) <= +now);
   const history = runHistoryForGrowth(store, runs);
-  const dayOf = countedDayFor(history);
+  const dayOf = recordDayFor(history);
   const weekOf = run => kstMonday(dayOf(run));
   const week = selected ? weekOf(selected) : kstMonday(kstDay(now));
   const offset = selected ? offsetOf(selected) : 540;
@@ -98,7 +98,7 @@ function weekSummary(store, now, selected) {
   const thisWeek = runs.filter(run => timeOf(run) <= recordThrough && weekOf(run) === week);
   const days = [...new Set(thisWeek.map(dayOf))];
   const weekdays = days.map(kstWeekday);
-  const { totalDistance } = runTotals(thisWeek, now);
+  const { totalDistance } = runTotals(thisWeek, now, undefined, dayOf);
   const end = Date.parse(`${shiftDay(week, 7)}T00:00:00Z`) - 1;
   // 같은 주의 기록을 가장 늦게 마감하는 시간대까지 포함한다.
   const latestOffset = -720;
@@ -106,7 +106,7 @@ function weekSummary(store, now, selected) {
   const streakOffset = through > end - offset * 60000 ? latestOffset : offset;
   const withOffset = run => ({ ...run, utcOffsetMinutes: offsetOf(run) });
   const joinedAt = store.get('profile')?.joinedAt;
-  const streakRuns = runs.filter(run => countsForShare(run, { joinedAt }) && isAppliedRun(run) && weekOf(run) <= week).map(withOffset);
+  const streakRuns = withoutPastOverlaps(runs, store.get('settings'), joinedAt).filter(run => countsForShare(run, { joinedAt }) && isAppliedRun(run) && weekOf(run) <= week).map(withOffset);
   const links = streakLinks(history).filter(run => countsForShare(run, { joinedAt })).map(withOffset);
   return { week, days, weekdays, km: totalDistance / 1000,
     streak: weeklyStreak(streakRuns, { now: new Date(through).toISOString(), utcOffsetMinutes: streakOffset }, links).current,
@@ -121,11 +121,11 @@ export function weekForRun(store, run, now = new Date()) {
 
 /** 이 기록이 든 달의 1일부터 말일까지. 내 기록 화면처럼 가입 전 기록도 기본으로 센다. */
 export function monthForRun(store, run, { includePast = PERIOD_INCLUDE_PAST } = {}) {
-  const currentDay = recordDay(run);
+  const runs = periodRuns(store, includePast);
+  const dayOf = recordDayFor(runHistoryForGrowth(store, runs), store.get('settings'));
+  const currentDay = dayOf(run);
   if (!currentDay) return null;
-  const clock = recordClock(run.startedAt, run.utcOffsetMinutes);
-  const year = clock.getUTCFullYear();
-  const month = clock.getUTCMonth() + 1;
+  const [year, month] = currentDay.split('-').map(Number);
   const first = new Date(`${currentDay}T00:00:00Z`);
   first.setUTCDate(1);
   const firstDay = first.toISOString().slice(0, 10);
@@ -138,10 +138,10 @@ export function monthForRun(store, run, { includePast = PERIOD_INCLUDE_PAST } = 
   }));
   const byDay = new Map(days.map(day => [day.date, day]));
   const through = timeOf(run);
-  const records = periodRuns(store, includePast).filter(record => timeOf(record) <= through && byDay.has(recordDay(record)));
-  const { monthDistance: meters, monthCount: count } = runTotals(records, first);
+  const records = runs.filter(record => timeOf(record) <= through && byDay.has(dayOf(record)));
+  const { monthDistance: meters, monthCount: count } = runTotals(records, first, undefined, dayOf);
   for (const record of records) {
-    const day = byDay.get(recordDay(record));
+    const day = byDay.get(dayOf(record));
     const distance = record.distanceM ?? 0;
     day.meters += distance;
     day.count++;
@@ -160,7 +160,9 @@ function closingMonthSuggestion(store, day, now, seen) {
   if (seen.month?.includes(key)) return null;
   // 가입 뒤 기록이 있는 달만 권한다(2026-12-12 2~4주차): 2월에 가입한 사람에게 가입 전 기록뿐인 "1월 한 달"을 권하지 않는다.
   //   달 판 자체는 예전처럼 가입 전 기록도 함께 센다(PERIOD_INCLUDE_PAST).
-  const last = joinedRuns(store).findLast(run => timeOf(run) <= +now && recordDay(run)?.slice(0, 7) === key);
+  const runs = joinedRuns(store);
+  const dayOf = recordDayFor(runHistoryForGrowth(store, runs), store.get('settings'));
+  const last = runs.findLast(run => timeOf(run) <= +now && dayOf(run)?.slice(0, 7) === key);
   return last ? { template: 'month', key, run: last } : null;
 }
 
@@ -174,7 +176,7 @@ export function stackForRun(store, run) {
   const firstDay = recordDay(runs[0]);
   const lastDay = recordDay(run);
   if (!firstDay || !lastDay) return null;
-  const dayOf = countedDayFor(runHistoryForGrowth(store, runs));
+  const dayOf = recordDayFor(runHistoryForGrowth(store, runs));
   const firstWeek = kstMonday(dayOf(runs[0]));
   const lastWeek = kstMonday(dayOf(run));
   const [startWeek, endWeek] = [firstWeek, lastWeek].sort();
@@ -213,7 +215,7 @@ export function shareSuggestions(store, run, stack, now = new Date()) {
   const closingWeek = weekday === 1 ? shiftDay(week, -7) : sundayEvening ? week : null;
   if (closingWeek && seen.monthShownOn !== day && !seen.week?.includes(closingWeek)) {
     const runs = periodRuns(store);
-    const dayOf = countedDayFor(runHistoryForGrowth(store, runs));
+    const dayOf = recordDayFor(runHistoryForGrowth(store, runs));
     const through = closingWeek === kstMonday(dayOf(run)) ? timeOf(run) : +now;
     const closingRun = runs.findLast(candidate => kstMonday(dayOf(candidate)) === closingWeek && timeOf(candidate) <= through);
     if (closingRun) suggestions.push({ template: 'week', key: closingWeek, run: closingRun });
