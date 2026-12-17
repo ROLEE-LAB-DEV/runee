@@ -15,6 +15,9 @@
   stylize = 사진 + 기본 인물 머리 3개(그림결 기준) → Codex가 그 사람을 T5 그림결 얼굴 한 장(face-t5.png, 정면 어깨 위)으로 옮긴다
   draw(p6) = 그 그림결 얼굴을 사진 자리에 넣어 몸 판 위에 머리를 그린다(사진은 이 단계에 보내지 않는다).
              둥근 몸은 L1 두 장을 먼저 그리고, L9를 그릴 때 같은 자세 L1 머리를 셋째 그림으로 붙여 머리 모양을 맞춘다.
+(12-18 3차, briefs/그림-닮은러너-3차-결과.md) stylize에 보내는 사진은 soften_photo(긴 변 768, 잔결 누그러뜨림, 흑백 판단)를 거친다.
+  STYLIZE_Q에 "사진 상태 무시·세부 수준·부드러운 뼈대·표정 그대로"를 더했다. --hair <헤어id>는 p6에서 얼굴만 그림결 얼굴에서, 머리는 정한 모양으로.
+  머리 잘라 내기(head_only_compose.make_head)는 빛 받은 밝은 머리카락까지 머리로 넣는다(여성 달리기 머리 왼쪽이 잘리던 원인).
   all = shrink → stylize → draw → compose → sheet → check → pack. **사진을 지우지 않는다**(검수가 "다시 그리기"면 사진이 있어야 함).
         사진은 push 뒤 face.mjs drop·clean이 지운다. 이 PC 사진만 먼저 지울 때는 wipe를 따로 부른다.
   다시 그리기: all <id> --fresh (그림결 얼굴·머리·합성을 지우고 처음부터. 사진은 그대로)
@@ -182,6 +185,16 @@ STYLIZE_Q = ("Use the image generation tool to create ONE new image (1024x1024 s
     "simple clean rounded shapes, smooth matte skin with soft even shading, no pores, no skin texture, no sweat, no wrinkles, no photographic detail, "
     "slightly simplified and stylized facial features exactly like the characters in the FIRST image, soft natural daylight from the upper left. "
     "It must look like a frame from the same animated film as the FIRST image, NOT like a photo, NOT like a realistic 3D render, NOT like a painted portrait.\n"
+    # (12-17 3차) 고해상도·흑백·강한 조명의 사진은 세부가 많이 남아 실사 느낌이 났다(남성), 작고 부드러운 사진은 더 캐릭터 같았다(여성). 사진 상태를 따라가지 않게 한다
+    "PHOTO CONDITIONS DO NOT MATTER: the photo may be large and sharp, black-and-white, retouched, lit by hard studio light, or small and soft. Ignore all of that. "
+    "Take only the SHAPES from the photo (face shape, features, hairstyle, expression). Never copy its lighting, contrast, hard shadows, skin texture, pores, stubble texture, "
+    "individual hair strands, sharpness or color treatment. Every user, whatever the photo, must come out at the SAME level of detail and simplicity as the FIRST image.\n"
+    "DETAIL LEVEL: exactly as simple as the characters in the FIRST image: hair as a few large smooth clumps with soft highlights, never single strands; "
+    "eyes, nose and lips drawn with the same few simple shapes as in the FIRST image; facial hair, if any, as a soft flat shadow shape without texture.\n"
+    "SOFT SHAPES like the FIRST image: no sharp cheekbones, no folds or lines from the nose to the mouth, no lines under the eyes, softly rounded cheeks with a light natural blush, "
+    "a soft rounded nose tip, eyes drawn the way the FIRST image draws them (clear dark irises with a small highlight). Keep the person's face outline (long, round, square or narrow), "
+    "eye shape and eyelids so they are still recognizable.\n"
+    "{GRAY}"
     # (12-16 시험) 눈을 조금 크게·코 단순하게·얼굴 길이 지키기 문장을 더한 2판도 견줬으나 두 번째 눈이 1판을 골라 넣지 않았다(결과 문서 참고)
     "BEFORE DRAWING: study the SECOND image and decide for yourself the 5 to 7 features that make this person recognizable "
     "(for example face shape, jawline, eye shape and eyelids, eye spacing, eyebrow shape and thickness, nose, mouth and smile, cheeks, hairline, skin tone, facial hair, glasses, moles). "
@@ -190,11 +203,17 @@ STYLIZE_Q = ("Use the image generation tool to create ONE new image (1024x1024 s
     "GLASSES: keep glasses only if the SECOND image clearly shows them.\n"
     "Clearly an adult in the late twenties to thirties, never childlike: adult face, no big baby eyes.\n"
     "FRAMING: head and shoulders only, facing straight to the viewer, centered, the top of the hair well inside the picture with space above it, "
-    "neutral friendly expression with a slight closed-mouth smile, plain simple round-neck gray T-shirt.\n"
+    "plain simple round-neck gray T-shirt.\n"
+    # (12-17 3차) "slight closed-mouth smile"로 고정하니 사진의 환한 웃음이 줄었다(여성)
+    "EXPRESSION: copy the expression of the SECOND image as it is. If the person smiles broadly, draw the same broad smile: the same mouth shape and opening, "
+    "the teeth if they show (one clean simple white shape), the raised round cheeks and the smiling crescent-shaped eyes. If the smile is small, keep it small. "
+    "Do not tone the smile down. Keep it a natural, warm adult smile with smooth skin, no wrinkles or lines around the eyes and mouth.\n"
     "BACKGROUND: one flat plain light gray color (#E6E6E2) filling the whole picture. No pattern, no gradient, no props.\n"
     "Original character only: do not copy any existing animated film, cartoon, game or mascot character, and do not make the person look like any celebrity. "
     "No logos, no text, no letters, no numbers.\n"
     "Do not ask questions. Do not run shell commands. In the final answer write the saved image path, one line.\n")
+GRAY_Q = ("The photo is black-and-white: give the person a natural warm Korean adult skin tone and a natural dark hair color (black or dark brown, "
+          "as dark as it looks in the photo), like the characters in the FIRST image.\n")
 STYLE_PEOPLE = {'m': ['round-two-block', 'slim-side-part', 'slim-short-curly'], 'f': ['f-slim-bob', 'f-round-ponytail', 'f-slim-wavy-short']}
 
 
@@ -217,7 +236,8 @@ def style_ref(sex, dst):
 
 
 P6_SECOND = ("SECOND image = a drawn portrait of the person who must get this head (the user; they must recognize themselves). It is ALREADY drawn in the correct art style. "
-             "Copy its face and hair as drawn: the same face shape, eyes, eyebrows, nose, mouth, skin tone and the same hairstyle, hair shape, volume and hair color. "
+             "Copy its face and hair as drawn: the same face shape, eyes, eyebrows, nose, mouth, skin tone, the same facial expression and smile (mouth shape, teeth if shown, eye smile) "
+             "and the same hairstyle, hair shape, volume and hair color. "
              "Do NOT make it more realistic or more detailed; keep the same simple, smooth, matte animated look.\n")
 HEADROOM = ("HEADROOM: the whole head and all of the hair stay inside the picture with clear green space above the top of the hair; nothing touches or crosses the top edge.\n")
 P6_THIRD = ("THIRD image = the same character already drawn on its stage-1 body in the same pose. The new head must have EXACTLY the same hairstyle as in the THIRD image "
@@ -231,10 +251,27 @@ def prompt6(sex, stage, pose, body, hair='photo', glasses=False, third=False):
     p = p.replace("must clearly look like the person in the SECOND image", "must clearly be the same person as the drawn portrait in the SECOND image")
     p = p.replace("translated into the art style of the FIRST image.", "keeping the art style of the FIRST image.")
     p = p.replace("Keep EVERYTHING below the chin", HEADROOM + "Keep EVERYTHING below the chin")
+    if hair not in (None, 'photo'):      # (12-17 3차) 앱 기본 머리로 그리기: 그림결 얼굴에서는 얼굴만 가져오고 머리는 정한 모양으로
+        p = p.replace("Copy its face and hair as drawn:", "Copy its face as drawn:")
+        p = p.replace("and the same hairstyle, hair shape, volume and hair color. ", "and the same hair color. Do NOT copy its hairstyle; the hairstyle is given below. ")
+        p = p.replace("give the character the face and hair of the person in the SECOND image.", "give the character the face of the person in the SECOND image with the hairstyle given below.")
+        p = p.replace(", natural black hair.", ", in the same hair color as the SECOND image.")
     if third:
         p = p.replace("CHANGE ONLY THE HEAD", P6_THIRD + "CHANGE ONLY THE HEAD")
     p = p.replace("AVOID: a generic face,", "AVOID: a photographic or realistic face, skin texture, a generic face,")
     return p
+
+
+def soften_photo(src, dst, side=768):
+    """(12-17 3차) 그림결 옮기기에 보낼 사진을 고르게 만든다: 긴 변 768로 줄이고 가장자리는 살린 채 잔결(피부 결·수염 결·머리 올)을 누그러뜨린다.
+    고해상도 스튜디오 사진과 작은 폰 사진이 비슷한 세부로 들어가게 한다. 흑백 여부(색 채도 평균)를 돌려준다. 사진 내용은 찍지 않는다"""
+    im = ImageOps.exif_transpose(Image.open(src)).convert('RGB'); im.thumbnail((side, side), Image.LANCZOS)
+    a = np.asarray(im)
+    lab = cv2.cvtColor(a, cv2.COLOR_RGB2LAB).astype(np.float32)
+    gray = float(np.hypot(lab[..., 1] - 128, lab[..., 2] - 128).mean()) < 4.0
+    a = cv2.bilateralFilter(a, 7, 35, 7)
+    Image.fromarray(a).save(dst, quality=85)
+    return gray
 
 
 def stylize(d):
@@ -245,9 +282,10 @@ def stylize(d):
     photo = os.path.join(d, 'photo-1024.jpg')
     if not os.path.exists(photo): raise SystemExit('먼저 shrink 를 돌려 주세요(사진을 긴 변 1024 JPEG로 줄임).')
     os.makedirs(TMP, exist_ok=True); os.makedirs(os.path.join(d, 'log'), exist_ok=True); base = os.path.basename(os.path.normpath(d))
-    tp = os.path.join(TMP, base + '-photo.jpg'); shutil.copy(photo, tp); sr = style_ref(sex, os.path.join(TMP, base + '-style.jpg'))
+    tp = os.path.join(TMP, base + '-photo.jpg'); gray = soften_photo(photo, tp); sr = style_ref(sex, os.path.join(TMP, base + '-style.jpg'))
     t0 = time.time()
-    msg = run_codex(STYLIZE_Q, [winpath(sr), winpath(tp)], os.path.join(d, 'log', 'stylize.txt'), out)
+    if gray: say('흑백 사진: 피부색·머리색 문장을 더해요')
+    msg = run_codex(STYLIZE_Q.replace('{GRAY}', GRAY_Q if gray else ''), [winpath(sr), winpath(tp)], os.path.join(d, 'log', 'stylize.txt'), out)
     os.remove(tp); os.remove(sr)
     say('그림결 얼굴', round(time.time() - t0), '초', msg)
     if not os.path.exists(out): raise SystemExit('그림결 얼굴을 못 받았어요(log/stylize.txt).')
@@ -387,6 +425,220 @@ def compose(d, kits=('base', 'jacket', 'race')):
     json.dump(stats, open(os.path.join(d, 'compose.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
     say('합성', len(stats), '장 →', od)
     return stats
+
+
+# ───────────────────────── 머리 미리보기 (12-18 섞은 안) ─────────────────────────
+# 고르기 화면용: 그림결 얼굴(face-t5.png) 하나로 머리 6종을 머리·어깨만 그린 미리보기. Codex 그림 한 장(2×3 격자)을 칸마다 잘라 preview/<머리>.jpg.
+# 온전한 판(몸·9단계·옷)은 고른 머리로 all <id> --hair <머리>를 따로 돌린다.
+PREVIEW_HAIRS = {'m': ['two-block', 'dandy', 'side-part', 'short-curly', 'as-perm', 'half-bun'],
+                 'f': ['bob', 'ponytail', 'wavy-short', 'long-straight', 'top-bun', 'braid']}
+PREVIEW_Q = ("Use the image generation tool to create ONE new image (1536x1024 landscape). Draw only this one image, highest quality.\n"
+             "The attached image is a drawn portrait of one person (a character of our game, already in the correct art style).\n"
+             "TASK: a 3-column by 2-row grid of six equal square panels separated by thin white gaps. Every panel shows THE SAME PERSON as the attached portrait, "
+             "head and shoulders, facing the viewer, centered, at the same size and position in every panel: the same face, the same eyes, nose, mouth, "
+             "the same facial expression and smile, the same skin tone, the same plain gray T-shirt, the same hair color as the attached portrait. "
+             "ONLY THE HAIRSTYLE changes from panel to panel, in this order (left to right, top row first):\n{LIST}"
+             "Keep the art style of the attached portrait exactly: theatrical 3D animated feature film look, simple smooth matte shapes, no photographic detail. "
+             "The whole hair stays inside each panel with space above it. Each panel has the same flat plain light gray background (#E6E6E2).\n"
+             "Clearly an adult in the late twenties to thirties. Original character only. No logos, no text, no letters, no numbers, no labels in the picture.\n"
+             "Do not ask questions. Do not run shell commands. In the final answer write the saved image path, one line.\n")
+
+
+def preview(d, hairs=None):
+    """머리 6종 미리보기(한 장 그려 여섯 칸으로 자름) → preview/<머리>.jpg, preview/grid.png. 이미 있으면 건너뛴다"""
+    o, sex, body, rcv = order_of(d); pd = os.path.join(d, 'preview'); os.makedirs(pd, exist_ok=True); os.makedirs(os.path.join(d, 'log'), exist_ok=True)
+    hairs = (hairs or PREVIEW_HAIRS[sex])[:6]
+    grid = os.path.join(pd, 'grid.png')
+    if not os.path.exists(grid):
+        face = os.path.join(d, 'face-t5.png')
+        if not os.path.exists(face): raise SystemExit('먼저 stylize 를 돌려 주세요(그림결 얼굴 face-t5.png).')
+        os.makedirs(TMP, exist_ok=True); tp = os.path.join(TMP, os.path.basename(os.path.normpath(d)) + '-pv.jpg'); to_jpg(Image.open(face), tp)
+        lst = ''.join(f"{i + 1}. {HAIR_EN.get(h, h)}\n" for i, h in enumerate(hairs))
+        t0 = time.time(); msg = run_codex(PREVIEW_Q.replace('{LIST}', lst), [winpath(tp)], os.path.join(d, 'log', 'preview.txt'), grid); os.remove(tp)
+        say('머리 미리보기', round(time.time() - t0), '초', msg)
+    if not os.path.exists(grid): raise SystemExit('미리보기 그림을 못 받았어요(log/preview.txt).')
+    im = Image.open(grid).convert('RGB'); a = np.asarray(im).astype(int)
+    # 칸 나누기: 흰 틈(밝고 색 없는 줄)을 찾고, 못 찾으면 똑같이 3×2로 나눈다
+    white = (a.min(-1) > 235)
+    def cuts(frac, n):
+        idx = np.nonzero(frac > 0.9)[0]; L_ = len(frac); out = []
+        for k in range(1, n):
+            c = L_ * k / n; near = idx[np.abs(idx - c) < L_ * 0.06]
+            out.append(int(near.mean()) if len(near) else int(c))
+        return [0] + out + [L_]
+    xs = cuts(white.mean(0), 3); ys = cuts(white.mean(1), 2)
+    files = []
+    for r in range(2):
+        for c in range(3):
+            h = hairs[r * 3 + c]; cell = im.crop((xs[c] + 6, ys[r] + 6, xs[c + 1] - 6, ys[r + 1] - 6))
+            side = min(cell.size); cell = cell.crop(((cell.width - side) // 2, (cell.height - side) // 2, (cell.width + side) // 2, (cell.height + side) // 2)).resize((384, 384), Image.LANCZOS)
+            f_ = os.path.join(pd, h + '.jpg'); cell.save(f_, quality=86); files.append(f_)
+    json.dump({'hairs': hairs, 'grid': [xs, ys]}, open(os.path.join(pd, 'preview.json'), 'w', encoding='utf-8'))
+    say('미리보기 칸', len(files), '장 →', pd)
+    return files
+
+
+# ───────────────────────── 안경 층 (12-18 섞은 안) ─────────────────────────
+# 앱은 안경을 그림마다 덧그림(<id>-glasses.webp)을 자리 상자 [x, y, w, h](높이 1080 좌표)에 얹어 끼웠다 뺐다 한다.
+# 닮은 러너: 머리 그림 판(raw/<L>-<자세>.png)마다 Codex "안경만 더하기"(EDIT) → 바뀐 곳(안경)만 떼어 → 합성 때 머리를 옮긴 변환(compose.json M)으로
+# 합성 그림마다 옮겨 놓는다. 자리 상자는 out/glasses.json에 모아 pack이 face.json "glasses"에 싣는다. 받는 몸의 상자는 얼굴이 달라 쓰지 않는다.
+GLASSES_Q = ("Use the image generation tool in EDIT mode to create ONE new image (1024x1536 portrait) from the attached image. Draw only this one image.\n"
+             "Edit request: add ONLY a pair of simple thin dark-brown rectangular eyeglasses with clear lenses, sitting naturally on the nose and ears, fitting the face. "
+             "Keep EVERYTHING else exactly the same as the input image: the same face, expression, hair, body, pose, clothes, colors, lighting, framing, size and the flat green background. "
+             "Do not redraw or restyle anything else. No sunglasses, no tinted lenses. No logos, text or numbers.\n"
+             "Do not ask questions. Do not run shell commands. In the final answer write the saved image path and any visible change outside the glasses, one line each.\n")
+
+
+def glasses_draw(d):
+    """머리 그림 판마다 안경 낀 판 raw-g/<k>.png (Codex EDIT, 원본 PNG를 그대로 붙인다: 픽셀을 맞춰야 해서 줄이지 않음). 있으면 건너뛴다"""
+    o, sex, body, rcv = order_of(d); gd = os.path.join(d, 'raw-g'); os.makedirs(gd, exist_ok=True); os.makedirs(os.path.join(d, 'log'), exist_ok=True)
+    jobs = [f'L{L}-{p}' for L, p in PLATES[body] if not os.path.exists(os.path.join(gd, f'L{L}-{p}.png'))]
+
+    def job(k):
+        t0 = time.time(); msg = run_codex(GLASSES_Q, [winpath(os.path.join(d, 'raw', k + '.png'))], os.path.join(d, 'log', f'glasses-{k}.txt'), os.path.join(gd, k + '.png'))
+        return k, round(time.time() - t0), msg
+    with ThreadPoolExecutor(3) as ex:
+        for grp in [jobs[i:i + 3] for i in range(0, len(jobs), 3)]:
+            for r in ex.map(job, grp): say('안경 그림', *r)
+
+
+def glasses_patch(d, k):
+    """raw/<k>.png 와 raw-g/<k>.png 를 견줘 안경 조각(RGBA)과 머리 그림 좌표의 왼쪽 위 자리를 돌려준다"""
+    base = np.asarray(key(HC.open_src(os.path.join(d, 'raw', k + '.png'))))
+    gim = HC.open_src(os.path.join(d, 'raw-g', k + '.png'))
+    if gim.size != (base.shape[1], base.shape[0]): gim = gim.resize((base.shape[1], base.shape[0]), Image.LANCZOS)
+    gl = np.asarray(key(gim))
+    hm, sk, _ = masks(base); g, f = HC.face_from_skin(sk > 0.5, base[..., 3]); cd = HC.chin_y(f, g); w = g['w']
+    dd = np.abs(base[..., :3].astype(int) - gl[..., :3].astype(int)).sum(-1)
+    rr = np.arange(base.shape[0])[:, None]; xx = np.arange(base.shape[1])[None, :]
+    zone = (rr > g['y'] - 0.75 * w) & (rr < g['y'] + 0.45 * w) & (np.abs(xx - g['cx']) < 0.95 * w)      # 눈 둘레(안경 자리)만 본다
+    # 안경테는 3픽셀 남짓으로 얇아서 잡음 지우기(열기)를 하면 사라진다(12-18 1차). 대신 덩어리마다 "원래보다 어두워졌나"로 고른다(다시 그려진 귀·머리카락은 빠진다)
+    ch = ((dd > 60) & (base[..., 3] > 128) & zone).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(ch, 8)
+    if n < 2: return None
+    Lb = lab_f(base)[..., 0]; Lg = lab_f(gl)[..., 0]
+    keep = [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] > 12 and float((Lg - Lb)[lab == i].mean()) < -8]
+    if not keep: return None
+    # 가장 큰 덩어리 = 앞테. 다리(옆)는 그 높이 안에 있는 것만, 렌즈 안쪽(속눈썹이 다시 그려진 곳)·위쪽(눈썹)·아래(머리카락 끝)는 뺀다
+    big = max(keep, key=lambda i: st[i, cv2.CC_STAT_AREA])
+    fy0, fh = st[big, cv2.CC_STAT_TOP], st[big, cv2.CC_STAT_HEIGHT]
+    hole = HC.CL.fill_holes(lab == big) & ~(lab == big)
+    def ok(i):
+        if i == big: return True
+        cy = st[i, cv2.CC_STAT_TOP] + st[i, cv2.CC_STAT_HEIGHT] / 2
+        return fy0 + 0.05 * fh <= cy <= fy0 + 0.8 * fh and (hole & (lab == i)).sum() < 0.5 * st[i, cv2.CC_STAT_AREA]
+    keep = [i for i in keep if ok(i)]
+    m = np.isin(lab, keep) & ~hole & ~(Lb < 40)      # 원래 어두운 곳(눈·속눈썹·머리카락)은 빼다: 다시 그려진 눈이 안경 층에 겹쳐 남았다
+    m &= (Lg - Lb < -12) & (Lg < 62)      # 픽셀마다도 '테처럼 어두워진 곳'만(다시 그려진 눈꺼풀·눈썹 가장자리는 덜 어두워진다)
+    m = cv2.dilate(m.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0      # 테 둘레 부드러운 가장자리
+    a = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.5) * (gl[..., 3] / 255.0)
+    ys, xs = np.nonzero(a > 0.02)
+    y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    patch = gl[y0:y1, x0:x1].copy(); patch[..., 3] = np.clip(a[y0:y1, x0:x1] * 255, 0, 255).astype(np.uint8)
+    hinfo = json.load(open(os.path.join(d, 'head', k + '.json'), encoding='utf-8'))
+    ox, oy = g['cx'] - hinfo['cx'], g['y'] - hinfo['y']      # 머리 그림(잘라 낸 것)의 왼쪽 위 = 판 좌표 (ox, oy)
+    return patch, (x0 - ox, y0 - oy), int(m.sum())
+
+
+def glasses_layers(d):
+    """합성 그림마다 <id>-glasses.webp(자리 상자 크기)와 out/glasses.json 상자. compose 뒤에 부른다"""
+    o, sex, body, rcv = order_of(d); od = os.path.join(d, 'out', 'whole')
+    if not os.path.isdir(os.path.join(d, 'raw-g')): return {}
+    cj = json.load(open(os.path.join(d, 'compose.json'), encoding='utf-8'))
+    patches = {}
+    for L, p in PLATES[body]:
+        k = f'L{L}-{p}'
+        if os.path.exists(os.path.join(d, 'raw-g', k + '.png')): patches[k] = glasses_patch(d, k)
+    boxes = {}
+    for bn, info in cj.items():
+        if not isinstance(info, dict) or 'M' not in info: continue
+        m_ = re.match(r'.*-L(\d)-(stand|run-mid|run2|run)', bn)
+        if not m_: continue
+        pk = patches.get(head_for(body, int(m_.group(1)), m_.group(2)))
+        if not pk: continue
+        patch, (px, py), _ = pk
+        M = np.array(info['M'], np.float64); s = M[0, 0]
+        tx = M[0, 2] + s * px - info['pad_x']; ty = M[1, 2] + s * py      # 합성 그림 좌표 = 넓힌 판 좌표 − pad_x
+        Wd, Hd = max(1, round(patch.shape[1] * s)), max(1, round(patch.shape[0] * s))
+        img = Image.fromarray(patch, 'RGBA').resize((Wd, Hd), Image.LANCZOS)
+        img.save(os.path.join(od, bn + '-glasses.webp'), 'WEBP', quality=92)
+        boxes[bn] = [round(float(tx), 1), round(float(ty), 1), Wd, Hd]
+    json.dump(boxes, open(os.path.join(d, 'out', 'glasses.json'), 'w', encoding='utf-8'), separators=(',', ':'))
+    say('안경 층', len(boxes), '장')
+    return boxes
+
+
+# ───────────────────────── 머리색 (12-18 섞은 안) ─────────────────────────
+# 앱 tint.js(tintCanvas)와 같은 셈. 앱은 그림마다 머리 Lab 가운데 값(STATS)을 기준으로 머리색을 옮긴다.
+# 닮은 러너는 머리색이 받는 몸(짧은 검은 머리)과 달라서, 받는 몸의 값을 쓰면 색이 너무 밝거나 어둡게 간다 → 묶음 그림마다 값을 재서 face.json "stats"에 싣는다.
+HAIR_T = {'black': None, 'brown': (34, 1.35, 12, 20), 'ash': (40, 1.4, 6, 13), 'gray': (46, 2.1, 0, 2)}
+
+
+def lab_f(rgb):
+    return cv2.cvtColor(rgb[..., :3].astype(np.float32) / 255, cv2.COLOR_RGB2Lab)
+
+
+def hair_stats(im, mk):
+    """그림(RGBA)과 지도(R 머리)에서 머리 Lab 가운데 값 [L, a, b] (recolor.build_app과 같은 셈)"""
+    m = (mk[..., 0] / 255 > 0.5) & (im[..., 3] > 128)
+    if not m.any(): return [15, 4, 3]
+    lab = lab_f(im)
+    return [round(float(np.median(lab[..., c][m])), 2) for c in range(3)]
+
+
+def tint(im, mk, hair, stats):
+    """tint.js tintCanvas의 머리 부분과 같은 셈(피부는 칠하지 않음)"""
+    t = HAIR_T[hair]
+    if not t: return im
+    out = im.copy(); lab = lab_f(im); L, A, B = lab[..., 0], lab[..., 1], lab[..., 2]
+    wh = mk[..., 0].astype(np.float32) / 255 * (im[..., 3] > 0)
+    wh = np.where(L <= 45, wh, np.where(L >= 70, 0, wh * (70 - L) / 25))
+    Lm, Am, Bm = stats; tL, g, ta, tb = t
+    Lt = tL + (L - Lm) * g; Lt = np.where(Lt > 74, 74 + (Lt - 74) * 0.3, Lt)
+    L2 = L * (1 - wh) + Lt * wh; A2 = A * (1 - wh) + (ta + (A - Am) * 0.4) * wh; B2 = B * (1 - wh) + (tb + (B - Bm) * 0.4) * wh
+    rgb = cv2.cvtColor(np.dstack([np.clip(L2, 0, 100), A2, B2]).astype(np.float32), cv2.COLOR_Lab2RGB)
+    out[..., :3] = np.clip(rgb * 255 + 0.5, 0, 255).astype(np.uint8)
+    return out
+
+
+def stats_all(d):
+    """묶음 그림마다 머리 가운데 값 → out/stats.json (pack이 face.json "stats"에 싣는다). 키는 앱 그림 id(<인물>-L<n>-<자세>[-옷])"""
+    od = os.path.join(d, 'out', 'whole'); st = {}
+    for n in sorted(os.listdir(od)):
+        if not n.endswith('.webp') or n.endswith(('-s.webp', '-mask.webp', '-glasses.webp')): continue
+        mp = os.path.join(od, n[:-5] + '-mask.webp')
+        if not os.path.exists(mp): continue
+        st[n[:-5]] = hair_stats(np.asarray(Image.open(os.path.join(od, n)).convert('RGBA')), np.asarray(Image.open(mp).convert('RGB')))
+    json.dump(st, open(os.path.join(d, 'out', 'stats.json'), 'w', encoding='utf-8'), separators=(',', ':'))
+    say('머리 가운데 값', len(st), '장')
+    return st
+
+
+def tint_sheet(d, out=None, ids=None):
+    """머리색 4색 견본: 줄마다 그림 하나, 칸 = 검정(그대로) · 갈색 · 애쉬 브라운 · 희끗희끗. 위 줄은 앱이 지금 쓰는 받는 몸 값, 아래 줄은 묶음 그림 값"""
+    import importlib, re as _re
+    o, sex, body, rcv = order_of(d); od = os.path.join(d, 'out', 'whole')
+    wd = open('app/character/whole-data.js', encoding='utf-8').read()
+    STATS = json.loads(wd.split('export const STATS = ', 1)[1].split(';\n', 1)[0])
+    ids = ids or [f'{rcv}-L{L}-{p}' for L, p in ((1, 'stand'), (9, 'run'))]
+    font = ImageFont.truetype('C:/Windows/Fonts/malgun.ttf', 20); C = 260; rows = []
+    for i in ids:
+        im = np.asarray(Image.open(os.path.join(od, i + '.webp')).convert('RGBA')); mk = np.asarray(Image.open(os.path.join(od, i + '-mask.webp')).convert('RGB'))
+        a = im[..., 3]; ys, xs = np.nonzero(a > 128); top = ys.min(); h = ys.max() - top; cx = int(np.median(xs[(ys > top + .05 * h) & (ys < top + .12 * h)]))
+        box = (cx - int(.17 * h), max(0, top - 8), cx + int(.17 * h), top + int(.34 * h))
+        base_key = _re.sub(r'-(jacket|race|halfzip|winter-ivory|charcoal-sage|all-black)$', '', i)
+        for lab_, stv in (('앱 지금(받는 몸 값)', STATS.get(base_key, [15, 4, 3])), ('묶음 그림 값', hair_stats(im, mk))):
+            row = Image.new('RGB', (230 + 4 * (C + 6), C + 30), (255, 255, 255)); dr = ImageDraw.Draw(row)
+            dr.multiline_text((8, 20), f'{i}\n{lab_}\nL {stv[0]:.0f} a {stv[1]:.0f} b {stv[2]:.0f}', fill=(30, 30, 30), font=font, spacing=4)
+            for k, hc in enumerate(('black', 'brown', 'ash', 'gray')):
+                t_ = Image.fromarray(tint(im, mk, hc, stv), 'RGBA').crop(box); bg = Image.new('RGBA', t_.size, (236, 236, 232, 255)); bg.alpha_composite(t_)
+                bg = bg.convert('RGB'); bg.thumbnail((C, C)); row.paste(bg, (230 + k * (C + 6), 0))
+                dr.text((230 + k * (C + 6) + 4, C + 4), {'black': '검정(그대로)', 'brown': '갈색', 'ash': '애쉬 브라운', 'gray': '희끗희끗'}[hc], fill=(90, 90, 90), font=font)
+            rows.append(row)
+    sh = Image.new('RGB', (rows[0].width, sum(r.height for r in rows)), (255, 255, 255)); y = 0
+    for r in rows: sh.paste(r, (0, y)); y += r.height
+    out = out or os.path.join(d, 'tint.jpg'); sh.save(out, quality=86); say('머리색 견본', out)
+    return out
 
 
 # ───────────────────────── 검수판 ─────────────────────────
@@ -539,7 +791,7 @@ def fresh(d):
     for n in ('face-t5.png', 'face-t5.src.txt', 'check.md', 'compose.json', 'sheet.jpg'):
         p = os.path.join(d, n)
         if os.path.exists(p): os.remove(p)
-    for n in ('raw', 'head', 'out'):
+    for n in ('raw', 'raw-g', 'head', 'out'):
         shutil.rmtree(os.path.join(d, n), ignore_errors=True)
     for n in os.listdir(d):
         if n.endswith('.face'): os.remove(os.path.join(d, n))
@@ -550,17 +802,27 @@ def pack(d, face_id=None):
     """tools/face/face.mjs 의 pack을 부른다(out/ 아래 webp를 묶음으로). 처리 폴더 이름이 사진 id(64자)가 아닌 시험 폴더도 묶을 수 있게 직접 부른다"""
     o, sex, body, rcv = order_of(d)
     od = os.path.abspath(d).replace('\\', '/')
-    js = ("import {readFile,readdir,writeFile} from 'node:fs/promises';import {join,relative} from 'node:path';import {createHash,randomBytes} from 'node:crypto';"
+    js = ("import {readFileSync} from 'node:fs';import {readFile,readdir,writeFile} from 'node:fs/promises';import {join,relative} from 'node:path';import {createHash,randomBytes} from 'node:crypto';"
           "import {makeFacePack,readFacePack} from './app/character/face-pack.js';import {PEOPLE} from './app/character/whole-data.js';"
-          "const d=process.argv[1],person=process.argv[2],bt=process.argv[3],fid=process.argv[4];"
+          "const d=process.argv[1],person=process.argv[2],bt=process.argv[3],fid=process.argv[4],extra=process.argv[5]?JSON.parse(readFileSync(process.argv[5],'utf8')):{};"
           "async function walk(x){const o=[];for(const e of await readdir(x,{withFileTypes:true})){const p=join(x,e.name);if(e.isDirectory())o.push(...await walk(p));else o.push(p)}return o}"
           "const out=join(d,'out');const files=[];for(const p of await walk(out)){if(!p.endsWith('.webp'))continue;files.push({n:relative(out,p).replace(/\\\\/g,'/'),bytes:new Uint8Array(await readFile(p))})}"
           "const sha=async b=>createHash('sha256').update(b).digest('hex');const v=randomBytes(4).toString('hex');"
-          "const bytes=await makeFacePack(fid,v,{person,bodyType:bt,made:new Date().toISOString().slice(0,10)},files,sha);"
+          "const bytes=await makeFacePack(fid,v,{person,bodyType:bt,made:new Date().toISOString().slice(0,10),...extra},files,sha);"
           "const chk=readFacePack(bytes,PEOPLE);if(!chk.ok){console.error('묶음 검사에 걸림: '+chk.reason);process.exit(1)}"
           "await writeFile(join(d,fid+'.face'),bytes);console.log(JSON.stringify({file:join(d,fid+'.face'),faceId:fid,files:files.length,bytes:bytes.length}))")
     fid = face_id or ('f' + os.urandom(5).hex())
-    r = subprocess.run(['node', '--input-type=module', '-e', js, od, rcv, body, fid], capture_output=True, text=True, encoding='utf-8')
+    # (12-18 섞은 안) face.json에 그림마다 머리 가운데 값(stats, 머리색 칠하기 기준)·안경 자리(glasses)·그린 머리(hair)를 싣는다. 지금 앱은 읽지 않고 넘어간다
+    extra = {}
+    for k, fn in (('stats', 'stats.json'), ('glasses', 'glasses.json')):
+        p_ = os.path.join(d, 'out', fn)
+        if os.path.exists(p_): extra[k] = json.load(open(p_, encoding='utf-8'))
+    dj = os.path.join(d, 'draw.json')
+    if os.path.exists(dj): extra['hair'] = json.load(open(dj, encoding='utf-8'))['runs'][-1].get('hair', 'photo')
+    os.makedirs(TMP, exist_ok=True); ef = os.path.join(TMP, os.path.basename(os.path.normpath(d)) + '-extra.json')
+    with open(ef, 'w', encoding='utf-8') as f_: json.dump(extra, f_)
+    r = subprocess.run(['node', '--input-type=module', '-e', js, od, rcv, body, fid, ef], capture_output=True, text=True, encoding='utf-8')
+    os.remove(ef)
     if r.returncode: raise SystemExit(r.stderr)
     say('묶음', r.stdout.strip()); return json.loads(r.stdout)
 
@@ -584,7 +846,7 @@ def main():
     ap.add_argument('cmd'); ap.add_argument('args', nargs='*')
     ap.add_argument('--variant', default='p6'); ap.add_argument('--hair', default='photo'); ap.add_argument('--glasses', action='store_true')
     ap.add_argument('--desc', default=''); ap.add_argument('--kits', default='all'); ap.add_argument('--only', default='')
-    ap.add_argument('--face-id', default=None); ap.add_argument('--fresh', action='store_true')
+    ap.add_argument('--face-id', default=None); ap.add_argument('--fresh', action='store_true'); ap.add_argument('--no-glasses-layer', action='store_true'); ap.add_argument('--hairs', default='')
     a = ap.parse_args()
     kits = list(KITS) if a.kits == 'all' else a.kits.split(',')
     if a.cmd == 'photo': return make_photo(*a.args)
@@ -599,12 +861,22 @@ def main():
     elif a.cmd == 'describe': describe(d)
     elif a.cmd == 'stylize': stylize(d)
     elif a.cmd == 'wipe': wipe(d)
+    elif a.cmd == 'stats': stats_all(d)
+    elif a.cmd == 'glasses': glasses_draw(d); glasses_layers(d)
+    elif a.cmd == 'layers': glasses_layers(d); stats_all(d)
+    elif a.cmd == 'preview': preview(d, [x for x in a.hairs.split(',') if x] or None)
+    elif a.cmd == 'tint': tint_sheet(d)
     elif a.cmd == 'all':
         t0 = time.time()
         if a.fresh: fresh(d)
         if os.path.exists(os.path.join(d, 'photo.jpg')): shrink(d)
         if a.variant == 'p6': stylize(d)
-        draw(d, a.variant, a.hair, a.glasses, a.desc); compose(d, kits); sheet(d, kits); check(d); pack(d, a.face_id)
+        draw(d, a.variant, a.hair, a.glasses, a.desc); compose(d, kits)
+        if not a.no_glasses_layer: glasses_draw(d); glasses_layers(d)      # (12-18 섞은 안) 앱에서 끼웠다 뺐다 하는 안경 층
+        stats_all(d); sheet(d, kits)
+        if os.path.exists(os.path.join(d, 'photo-1024.jpg')): check(d)
+        else: say('사진이 없어 닮음 판정은 건너뜀(그림결 얼굴만으로 그린 다른 머리 판)')
+        pack(d, a.face_id)
         # (12-16 낮) 사진은 여기서 지우지 않는다: 검수가 "다시 그리기"면 사진이 있어야 한다. push 뒤 drop·clean(또는 wipe)이 지운다
         say(f'끝 {round(time.time() - t0)}초. 검수판·check.md를 보고 통과면 node tools/face/face.mjs push <id> → drop <id> → clean <id>'
             f' (통과 아니오면 all <id> --fresh 로 한 번 다시)')

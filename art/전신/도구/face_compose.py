@@ -198,6 +198,7 @@ def place(head, body, bmask, mode='bare', pad_x=140, skin_match=True, ref=None, 
                 face_per_body=round(float(wR / (bys.max() - bys.min())), 4))
     # 틀: 좌우 여백을 그림 범위로 다시 자른다(앱처럼 가로 4% 여백)
     x0 = max(0, xs.min() - 43); x1 = min(W_, xs.max() + 43)
+    info['M'] = [[round(float(v), 5) for v in r_] for r_ in M]; info['pad_x'] = int(pad_x)      # (12-18) 머리 그림 → 넓힌 판 좌표 변환(안경 층을 같은 자리에 옮길 때 쓴다)
     info['x_off'] = int(x0 - pad_x)      # 받는 몸 앱 틀 기준으로 잘라 낸 왼쪽 끝(음수면 왼쪽으로 넓어짐)
     hmask = np.dstack([hair_o * 255, skin_o * 255, np.zeros_like(hair_o)]).clip(0, 255).astype(np.uint8)
     return comp[:, x0:x1], hmask[:, x0:x1], info

@@ -89,6 +89,30 @@ def make_head(src_png, neck=0.42):
     n, lab_, st = comps(hreg)
     keep = [i for i in range(1, n) if st[i, cv2.CC_STAT_TOP] < cd and st[i, cv2.CC_STAT_AREA] > 200]
     hair = np.isin(lab_, keep)
+    # (2026-12-17 3차) 빛 받은 밝은 갈색 머리카락(하이라이트)은 머리카락 지도(hm)가 놓친다. 그 조각이 머리 바깥 가장자리에 있으면
+    # fill_holes로도 안 메워져 머리 한쪽이 잘렸다(지인 여성 달리기 L1 머리 왼쪽, 가상 인물 웨이브 머리 가장자리).
+    # 그래서 머리카락·얼굴에 붙은 불투명한 곳 가운데 피부(얼굴 밖)·옷이 아닌 곳을 머리카락으로 넓힌다:
+    #  턱 위는 얼굴 둘레(가로 ±1.6 얼굴폭) 전부, 턱 아래는 머리카락에 맞닿은 곳만 조금씩(긴 머리, 턱 아래 1.0 얼굴폭까지)
+    #  (빛 받은 머리카락은 피부 지도에도 잡힌다. 그래서 턱 위에서는 피부도 빼지 않고, 머리카락·얼굴에 이어진 덩어리만 고른다. 팔·손은 턱 아래에 있다)
+    opaque0 = (rgba[..., 3] > 128) & (np.abs(xx - g['cx']) < 1.6 * w) & ~(cv2.dilate(tee.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0)
+    opaque = opaque0 & ~((sk > 0.5) & ~f)
+    blob = opaque0 & (rr < cd)
+    nb, lb, _ = comps(blob)
+    seed = np.unique(lb[(hair | f) & blob]); seed = seed[seed > 0]
+    # 얼굴 윤곽(피부 덩어리의 볼록 껍질) 안쪽은 넓히지 않는다: 눈썹·눈·입이 머리카락 지도에 들어가 머리색을 바꿀 때 같이 칠해졌다(12-18 섞은 안 시험)
+    hull = np.zeros_like(f, np.uint8)
+    cs, _ = cv2.findContours(f.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if cs: cv2.fillPoly(hull, [cv2.convexHull(max(cs, key=cv2.contourArea))], 1)
+    inner = CL.fill_holes(f) | ((hull > 0) & (rr < g['y']))      # 얼굴 안 구멍(눈·입) + 눈 높이 위 윤곽 안쪽(눈썹). 귀 아래 뒷머리는 남긴다
+    hair |= np.isin(lb, seed) & ~f & ~inner
+    labS = lab_of(rgba)
+    grayish = (labS[..., 0] > 55) & (np.hypot(labS[..., 1], labS[..., 2]) < 14)      # 밝은 회색 옷(목둘레 반팔)은 머리카락이 아니다
+    low = opaque & (rr >= cd) & (rr < cd + 1.0 * w) & ~f & ~grayish
+    for _ in range(8):
+        grow = (cv2.dilate(hair.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0) & low & ~hair
+        if not grow.any(): break
+        hair |= grow
+    hm = np.maximum(hm, hair.astype(np.float32) * 0.9)      # 넓힌 곳도 머리카락 지도에 넣는다(앱 머리색 바꾸기·몸 앞 머리 층)
     # 얼굴·목: 얼굴 피부 덩어리에서 턱 아래 neck까지, 목 둘레 폭 안
     neck_zone = (rr < cd + neck * w) & (xx > g['cx'] - 0.75 * w) & (xx < g['cx'] + 0.85 * w)
     face = f & neck_zone
