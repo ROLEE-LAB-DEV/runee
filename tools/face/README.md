@@ -26,7 +26,7 @@ python -I art/전신/도구/face_draw.py preview <id>   # 머리 미리보기 6�
 node tools/face/face.mjs push <id>      # 사진 머리 묶음에 미리보기가 없으면 work/<id>/preview/ 것을 실어 올린다
 node tools/face/face.mjs drop <id>      # 사진 지우기(문지기 + 이 PC). 그림 얼굴은 남긴다
 node tools/face/face.mjs people         # 사람 목록: 사진·그림·머리 신청·지운 사람
-node tools/face/face.mjs forget         # 지운 사람의 처리 폴더를 지우고 "지움" 표시를 거둔다(하루 한 번)
+node tools/face/face.mjs forget         # 지운 사람의 처리 폴더·그 사람을 그린 Codex 원본(generated_images)을 지우고 "지움" 표시를 거둔다(하루 한 번)
 ```
 
 `push`는 그 사람의 처리 폴더(`work/<id>`, `work/<id>-h-*`) 밖의 묶음을 올리지 않습니다. 고른 머리 묶음은 그 폴더 주문서의 `base`가 지금 사진 머리 묶음과 같아야 올립니다(옛 얼굴로 그린 머리를 막음). 몸 검사는 고른 인물과 체형·체격이 같으면 통과합니다(그림 도구는 같은 체형·체격의 "받는 몸"에 그립니다).
@@ -50,5 +50,6 @@ node tools/face/face.mjs push <id> work/<id>-h-<머리>/<묶음>.face
 ## 시험
 
 - 앱: `cd app; node --test core/test/face.test.js core/test/face-mixed.test.js`(문지기 포함, 섞은 안)
+- 운영자 도구 원본 정리: `node --test tools/face/face-tool.test.mjs`
 - 섞은 안 화면 한 바퀴: `node tools/smoke/face-mixed.mjs`(앱 안 러너 그림으로 만든 시험 묶음) 또는 `--real <폴더>`(work 안 3차 묶음, 캡처도 git 밖)
 - 끝까지 흐름: `node tools/smoke/face-flow.mjs --in <시험 그림 폴더>`(`tools/smoke/README.md`)

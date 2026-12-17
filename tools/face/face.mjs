@@ -25,7 +25,7 @@
 import { mkdir, readFile, writeFile, readdir, rm, stat, copyFile } from 'node:fs/promises';
 import { createHash, randomBytes } from 'node:crypto';
 import { join, dirname, relative, resolve, sep } from 'node:path';
-import { tmpdir } from 'node:os';
+import { tmpdir, homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { makeFacePack, readFacePack, parsePreviewFile, isFaceHair, PHOTO_HAIR } from '../../app/character/face-pack.js';
 import { decodeBody } from '../../app/character/body-pack.js';
@@ -207,6 +207,29 @@ export async function push(id, file, env, { people, force = false } = {}) {
   return out;
 }
 
+/**
+ * 그 처리 폴더를 그린 Codex 실행의 원본 그림 폴더(~/.codex/generated_images/<session id>/)를 지운다.
+ *   그림 도구가 원본을 복사한 뒤 바로 지우지만(pin_output --drop, 12-18), 그 전에 그린 것·중간에 끊긴 실행이 남을 수 있다.
+ *   이 폴더의 log/*.txt 에 적힌 session id 와 *.src.txt 의 원본 경로만 본다(다른 실행·프로젝트의 그림은 건드리지 않는다).
+ * → 지운 실행 폴더 수
+ */
+export async function dropCodexOriginals(dir, { root = join(homedir(), '.codex', 'generated_images') } = {}) {
+  const sessions = new Set();
+  const files = await walk(dir).catch(() => []);
+  for (const f of files) {
+    if (!/[\\/]log[\\/][^\\/]+\.txt$/.test(f) && !f.endsWith('.src.txt')) continue;
+    const t = await readFile(f, 'utf8').catch(() => '');
+    for (const m of t.matchAll(/session id:\s*([0-9a-f]{8}-[0-9a-f-]{20,})/gi)) sessions.add(m[1]);
+    for (const m of t.matchAll(/generated_images[\\/]([0-9a-f]{8}-[0-9a-f-]{20,})[\\/]/gi)) sessions.add(m[1]);
+  }
+  let n = 0;
+  for (const s of sessions) {
+    const p = join(root, s);
+    if (await stat(p).then(x => x.isDirectory(), () => false)) { await rm(p, { recursive: true, force: true }); n++; }
+  }
+  return n;
+}
+
 /** 이 PC의 사진과 사진에서 나온 것(줄인 사본·특징 글·그 기록·그림 도구 임시 사본)을 지운다. 그림 얼굴(face-t5.png)은 남긴다 */
 export async function wipePhoto(dir) {
   for (const n of ['photo.jpg', 'photo-1024.jpg', 'desc.txt', join('log', 'describe.txt')]) await rm(join(dir, n), { force: true });
@@ -241,7 +264,7 @@ export async function clean(id) {
   checkId(id);
   // 처리 폴더 목록을 못 읽으면(없는 경우 말고) 오류로 둔다: forget 이 "지움" 표시를 거두지 않고 다음에 다시 지운다
   const names = await readdir(WORK).catch(e => { if (e?.code === 'ENOENT') return []; throw e; });
-  for (const n of names) if (n === id || n.startsWith(id + '-h-')) { await wipePhoto(join(WORK, n)); await rm(join(WORK, n), { recursive: true, force: true }); }
+  for (const n of names) if (n === id || n.startsWith(id + '-h-')) { await wipePhoto(join(WORK, n)); await dropCodexOriginals(join(WORK, n)); await rm(join(WORK, n), { recursive: true, force: true }); }
   return true;
 }
 

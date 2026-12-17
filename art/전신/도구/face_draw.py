@@ -296,14 +296,25 @@ def stylize(d):
 def run_codex(text, images, log, out):
     with open(log, 'w', encoding='utf-8') as f:
         subprocess.run(CODEX + ['--image=' + ','.join(images)], input=text.encode('utf-8'), stdout=f, stderr=subprocess.STDOUT)
-    r = subprocess.run([sys.executable, '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pin_output.py'), log, out],
+    # --drop: 개인 얼굴 그림이라 Codex 원본(~/.codex/generated_images/<이 실행>/)은 복사한 뒤 바로 지운다(12-18)
+    r = subprocess.run([sys.executable, '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pin_output.py'), log, out, '--drop'],
                        capture_output=True, text=True, encoding='utf-8', errors='ignore')
     return r.stdout.strip()
 
 
+def sex_of(person):
+    """고른 인물의 체격: 앱 인물표(whole-data.js)의 build 'b' = 여성형. 이름 머리글자('f-')로 보지 않는다(여성형 'w'가 있다, 12-18)"""
+    try:
+        wd = open('app/character/whole-data.js', encoding='utf-8').read()
+        people = json.loads(wd.split('export const PEOPLE = ', 1)[1].split(';\n', 1)[0])
+        if person in people: return 'f' if people[person].get('build') == 'b' else 'm'
+    except (OSError, IndexError, ValueError): pass
+    return 'f' if person.startswith('f-') else 'm'
+
+
 def order_of(d):
     o = json.load(open(os.path.join(d, 'order.json'), encoding='utf-8'))
-    sex = 'f' if o['person'].startswith('f-') else 'm'
+    sex = sex_of(o['person'])
     body = o.get('bodyType') or ('round' if '-round-' in '-' + o['person'] + '-' else 'slim')
     return o, sex, body, RECEIVER[(body, sex)]
 
