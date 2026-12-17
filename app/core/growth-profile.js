@@ -140,6 +140,79 @@ export function stageWithFloor(engine, body, character) {
   return Math.max(1, built - Math.max(0, counted - shown));
 }
 
+// 업데이트 바닥(2026-12-17 본기지 결정): 엔진 판이 바뀌어 같은 기록을 다시 셌더니 보이는 단계가 낮아지면,
+// 업데이트 직전에 보이던 단계를 character.lookFloor = { stage, day } 로 한 번만 적고 그보다 낮게 보이지 않게 한다.
+//  - 실제 계산이 바닥에 닿거나 넘으면 바닥을 지운다(그 뒤로는 계산값).
+//  - 쉬면 바닥도 엔진과 같은 규칙으로 내려간다: 도장 날(10분 이상 달린 날) 없이 28일 그대로, 그 뒤 21일마다 한 단계(LOOK_REST).
+//    업데이트 때문에만 내려가는 것을 막고, 쉬어서 내려가는 원래 규칙은 막지 않는다.
+//  - 능력치(대결에 쓰는 몸)에는 바닥을 두지 않는다. 줄었다는 알림·표시도 없다.
+//  - character.stageEngine 에 단계를 마지막으로 센 엔진 판을 적어 판 바뀜을 안다(없으면 처음 바뀐 것으로 본다).
+const LOOK_REST_RULE = { graceDays: 28, stepDays: 21 };
+const DAY_MS = 86_400_000;
+const dayNumber = day => Math.round(Date.parse(`${day}T00:00:00Z`) / DAY_MS);
+
+/**
+ * 엔진이 도장 날로 세는 날과 계산 기준 날(몸을 다시 셀 때와 같은 입력, 엔진 stampCalendar). 엔진이 모르면(옛 엔진) 빈 목록과 오늘.
+ * @returns {{ stamps: string[], today: string }}
+ */
+export function stampDayList(engine, runs, profile, now = new Date()) {
+  if (typeof engine?.stampCalendar !== 'function') return { stamps: [], today: kstDay(now) };
+  const { records, options } = rebuildInputs(engine, runs, profile, now);
+  const { stamps, lastDay } = engine.stampCalendar(records, options);
+  return { stamps, today: lastDay ?? kstDay(now) };
+}
+
+/**
+ * 지금 바닥(1~9): 적은 날(day) 뒤에 쉼으로 내려간 칸 수만큼 뺀다. 바닥이 없으면 1.
+ * 엔진처럼 마지막 도장 날부터 센 쉰 날 수가 49, 70, 91…일이 되는 날마다 한 단계(적은 날 뒤, 오늘까지만 센다).
+ */
+export function lookFloorNow(lookFloor, stampDays, today) {
+  if (!lookFloor || !Number.isInteger(lookFloor.stage) || lookFloor.stage <= 1 || !lookFloor.day) return 1;
+  const from = dayNumber(lookFloor.day), end = dayNumber(today);
+  const days = [...new Set(stampDays || [])].map(dayNumber).filter(Number.isFinite).sort((a, b) => a - b);
+  let last = from;
+  for (const d of days) if (d <= from) last = d;
+  let drops = 0;
+  const count = (since, until) => {          // since 다음 날부터 until 전날까지 도장 없이 지난 날 가운데 단계가 내려가는 날
+    for (let d = since + LOOK_REST_RULE.graceDays + LOOK_REST_RULE.stepDays; d < until && d <= end; d += LOOK_REST_RULE.stepDays) if (d > from) drops++;
+  };
+  for (const d of days) { if (d <= from || d > end) continue; count(last, d); last = d; }
+  count(last, end + 1);
+  return Math.max(1, lookFloor.stage - drops);
+}
+
+/**
+ * 보일 단계에 업데이트 바닥을 더한다. 바뀐 character(바닥·판 표시)와 단계를 돌려준다. 저장은 부른 쪽이 한다.
+ * @param {object} engine @param {object} body 새로 센 몸 @param {object} character @param {{ runs?: any[], profile?: any, before?: any, now?: Date }} ctx
+ *   before = 다시 세기 전에 저장돼 있던 몸(그 asOf 뒤의 쉼만 바닥에서 뺀다)
+ */
+export function stageWithUpdateFloor(engine, body, character, { runs = [], profile, before, now = new Date() } = {}) {
+  if (!character) return { character, stage: stageWithFloor(engine, body, character) };
+  let ch = character;
+  const computed = stageWithFloor(engine, body, ch);
+  const changed = engine?.VERSION && ch.stageEngine !== engine.VERSION;
+  if (!changed && !ch.lookFloor) return { character: ch, stage: computed };
+  const { stamps, today } = stampDayList(engine, runs, profile, now);
+  if (changed) {
+    const prev = Number.isInteger(ch.stage) ? Math.min(STAGE_COUNT, ch.stage) : null;
+    const day = typeof before?.asOf === 'string' && /^\d{4}-\d\d-\d\d$/.test(before.asOf) && before.asOf <= today ? before.asOf : today;
+    const held = lookFloorNow(ch.lookFloor, stamps, today);
+    ch = { ...ch, stageEngine: engine.VERSION };
+    if (prev !== null && prev > computed && prev > held) ch.lookFloor = { stage: prev, day };
+  }
+  const floor = ch.lookFloor ? lookFloorNow(ch.lookFloor, stamps, today) : 1;
+  if (ch.lookFloor && computed >= floor) { const { lookFloor: _done, ...rest } = ch; ch = rest; }
+  return { character: ch, stage: Math.min(STAGE_COUNT, Math.max(computed, ch.lookFloor ? floor : 1)) };
+}
+
+/** 화면에서 지금 단계를 읽을 때: 저장된 몸의 단계와 업데이트 바닥(쉼으로 내려간 만큼 뺀 값) 가운데 높은 쪽. */
+export function stageWithLookFloor(engine, body, character, runs, profile, now = new Date()) {
+  const computed = stageWithFloor(engine, body, character);
+  if (!character?.lookFloor) return computed;
+  const { stamps, today } = stampDayList(engine, runs, profile, now);
+  return Math.min(STAGE_COUNT, Math.max(computed, lookFloorNow(character.lookFloor, stamps, today)));
+}
+
 const masteryAverage = body => {
   const m = body?.mastery;
   return m ? KEYS.reduce((sum, key) => sum + (Number(m[key]) || 0), 0) / KEYS.length : 0;
@@ -242,11 +315,14 @@ export function bodyInputKey(store, engine, now = new Date()) {
 export function rebuildStoredBody(store, engine, now = new Date()) {
   if (!store.get('app')?.onboarded) return;
   markPastRuns(store); // 가입 전 기록이 성장에 들어가 있던 자료를 바로잡는다(이미 준 땀방울·선물은 그대로)
-  const body = keepAcrossRules(store, engine, rebuildFromRuns(engine, runHistoryForGrowth(store), store.get('profile'), now));
+  const before = store.get('body');
+  const runs = runHistoryForGrowth(store);
+  const body = keepAcrossRules(store, engine, rebuildFromRuns(engine, runs, store.get('profile'), now));
   store.set('body', body);
   const character = store.get('character');
   if (character) {
-    const stage = stageWithFloor(engine, body, character);
-    if (character.stage !== stage) store.set('character', { ...character, stage });
+    // 판이 바뀌어 다시 센 단계가 낮아지면 업데이트 전 단계를 바닥으로 지킨다(stageWithUpdateFloor)
+    const { character: ch, stage } = stageWithUpdateFloor(engine, body, character, { runs, profile: store.get('profile'), before, now });
+    if (ch !== character || character.stage !== stage) store.set('character', { ...ch, stage });
   }
 }

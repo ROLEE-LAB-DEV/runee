@@ -1,6 +1,6 @@
 ﻿export { VERSION, RUN_CADENCE_SPM, RUN_CADENCE_MIN_SHARE, STAT_KEYS, STAT_LABELS, STRATEGIES, COURSES, GEAR_CAP, GEAR_ORDER, STAGE_THRESHOLDS, STAGE_COUNT, LOOK_REST } from './lib/constants.js';
 export { newBody, stageOf, stageAt, stageFloor, stageProgress, visibleStageOf, lookProgress, runsToNextLook, displayStats, statParts } from './lib/body.js';
-export { applyRun, checkRun, rebuildBody, growthBattery, weeklyStreak, giftDays, officialEntry, OFFICIAL_WINDOW_DAYS } from './lib/growth.js';
+export { applyRun, checkRun, rebuildBody, stampCalendar, growthBattery, weeklyStreak, giftDays, officialEntry, OFFICIAL_WINDOW_DAYS } from './lib/growth.js';
 export { growthRoute, runDays } from './lib/runs.js';
 export { baselineFrom, BASELINE } from './lib/baseline.js';
 export { GIFT, giftOdds, newGiftPity, rollGift } from './lib/gift.js';

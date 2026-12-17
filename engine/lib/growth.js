@@ -251,6 +251,30 @@ function calculate(sessions, asOf, lastDay, targetId, summaryDay, start = zeros(
   return { body, weeks, target, battery };
 }
 
+/**
+ * 도장 날(가입 뒤 하루 10분 이상 달린 날, 오래 쉬면 모습이 되돌아가는 규칙의 기준)과 계산 기준 날. rebuildBody와 같은 입력·같은 길로 센다.
+ * 앱의 업데이트 바닥이 엔진과 같은 날에 쉼으로 내려가게 쓴다(2026-12-17). 결과에 영향은 없다.
+ * @param {Run[]} runs @param {Options} [options] @returns {{ stamps: string[], lastDay: string | null }}
+ */
+export function stampCalendar(runs, options = {}) {
+  if (!Array.isArray(runs) || !options || typeof options !== 'object') throw new RangeError('Invalid growth input');
+  const offset = offsetMs(options.utcOffsetMinutes);
+  const records = Array.from(runs, (run) => growthRun(run, offset));
+  const since = joinedOf(options);
+  let sessions, clock;
+  if (options.now !== undefined) {
+    clock = calculationDays(options.now, undefined, offset);
+    sessions = growthSessions(records, clock.cutoff, since);
+  } else {
+    sessions = growthSessions(records, Infinity, since);
+    clock = calculationDays(undefined, sessions.at(-1)?.end, offset);
+  }
+  const { days } = growthCredits(sessions, undefined, undefined, since);
+  const { lastDay } = clock;
+  const stamps = calendarOf(days).stamps.filter((day) => lastDay === null || day <= lastDay).map(dateLabel);
+  return { stamps, lastDay: lastDay === null ? null : dateLabel(lastDay) };
+}
+
 /** @param {Run[]} runs @param {Options} [options] */
 export function rebuildBody(runs, options = {}) {
   if (!Array.isArray(runs) || !options || typeof options !== 'object') throw new RangeError('Invalid growth input');

@@ -262,7 +262,7 @@ function petItems() {
 }
 
 /** 지금 몸 자료에서 외형 단계 */
-function stageNow() { return stageWithFloor(shared.engine, store.get('body'), store.get('character')); }
+function stageNow() { return growthProfile.stageWithLookFloor(shared.engine, store.get('body'), store.get('character'), runHistoryForGrowth(store), store.get('profile')); }
 
 /** 반영을 기다리는 기록(계산이 실패한 것) */
 function pendingRuns() { return (store.get('runs', []) || []).filter(r => r.pending && isWaitingRun(r, store.get('settings'))); }
@@ -314,8 +314,10 @@ function applyRunDraft(store, engine, runId, now = new Date()) {
   if (engine.cellOf) ladderSeen.ensureSeen(store, engine, isBodyV2(saved) ? saved : engine.newBody?.());
   store.set('body', cleanBody(ladderSeen.keepAcrossRules(store, engine, result.body, { moveSeen: false })));
   const before = store.get('character')?.stage || 1;
-  const ch = store.get('character');
-  const after = stageWithFloor(engine, result.body, ch);              // 보이는 단계(그림·이름)
+  const floored = growthProfile.stageWithUpdateFloor(engine, result.body, store.get('character'),
+    { runs: runHistoryForGrowth(store).map(r => (r.id === runId ? { ...r, applied: true, pending: false } : r)), profile, before: saved, now });   // 엔진 판이 바뀌어 낮아진 단계는 업데이트 전 단계를 바닥으로(2026-12-17)
+  const ch = floored.character;
+  const after = floored.stage;                                         // 보이는 단계(그림·이름)
   const built = builtStageWithFloor(engine, result.body, ch);         // 쌓은 단계(기념품 기준, 쉬어도 그대로)
   if (ch) { ch.stage = after; store.set('character', ch); }
   const appliedAt = events.appliedStamp(store);   // 행사 판정의 반영 시각(A16 2-4): 서버 시각 기준이라 폰 시계를 뒤로 돌려도 작아지지 않는다
