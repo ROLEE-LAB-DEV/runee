@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as engine from '../../../engine/index.js';
-import { lookFloorNow, rebuildFromRuns, rebuildStoredBody, runHistoryForGrowth, stageWithFloor, stageWithLookFloor } from '../growth-profile.js';
+import { builtStageWithFloor, lookFloorNow, lookProgressShown, rebuildFromRuns, rebuildStoredBody, runHistoryForGrowth, stageWithFloor, stageWithLookFloor } from '../growth-profile.js';
 import { applyRunToStore } from '../app.js';
 
 const memStore = (init = {}) => {
@@ -136,4 +136,20 @@ test('바닥의 도장 날은 엔진과 같다: 끊긴 GPS만 있는 기록은 �
   assert.equal(store.get('character').stage, 3);
   rebuildStoredBody(store, engine, new Date('2027-02-04T12:00:00+09:00'));        // 12/17 + 49일: 1월 12일은 쉼을 끊지 못한다
   assert.equal(store.get('character').stage, 2);
+});
+
+test('바닥이 있는 동안 "다음 모습까지"와 "내 모습 고정"은 바닥 단계에 맞춘다', () => {
+  const store = updated32('2026-12-17T22:00:00+09:00');
+  const body = store.get('body'), ch = store.get('character');
+  const lp = lookProgressShown(engine, body, ch);
+  assert.equal(engine.lookProgress(body).stage, 2);
+  assert.equal(lp.stage, 3);
+  assert.equal(lp.next, engine.STAGE_THRESHOLDS[2]);                              // 3단계 → 4단계 문턱
+  assert.ok(lp.toNext > 0 && lp.fraction >= 0 && lp.fraction < 1);
+  assert.equal(lp.resting, false);
+  // 고정 선택지: 쌓은 단계(2)와 보이는 단계(3) 가운데 높은 쪽까지만 열린다
+  assert.equal(Math.max(ch.stage, builtStageWithFloor(engine, body, ch)), 3);
+  // 바닥이 없으면 엔진 값 그대로
+  const { lookFloor: _f, ...plain } = ch;
+  assert.deepEqual(lookProgressShown(engine, body, { ...plain, stage: 2 }), engine.lookProgress(body));
 });

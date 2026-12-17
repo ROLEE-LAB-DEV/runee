@@ -1,3 +1,4 @@
+import { lookProgressShown } from '../core/growth-profile.js';
 import * as tester from '../core/tester.js';
 import { hasPending as inboxHasPending } from '../core/inbox.js';
 import * as faceLib from '../core/face.js';
@@ -439,7 +440,7 @@ export function mount(container, ctx) {
       .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))[0];
     // 다음 모습까지(2026-12-09): 엔진 3.0이면 보이는 단계 기준(lookProgress), 아니면 쌓은 단계 기준
     const sp = ctx.engine.stageProgress(body);
-    const lp = ctx.engine.lookProgress?.(body) ?? null;
+    const lp = lookProgressShown(ctx.engine, body, character) ?? null;   // 업데이트 바닥이면 바닥 단계 기준(2026-12-17)
     const { average, next, toNext } = lp ?? sp;
     const stage = lp?.stage ?? sp.stage;
     const shown = Math.max(1, Math.min(9, Math.round(character?.stage ?? stage))); // 이름·단계는 보이는 단계(그림만 고정할 수 있다)

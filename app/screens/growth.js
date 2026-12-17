@@ -1,7 +1,7 @@
 import * as tester from '../core/tester.js';
 import { TESTER } from '../copy/tester.js';
 import { stageBg } from '../core/stage-bg.js';
-import { growthInputs, runHistoryForGrowth } from '../core/growth-profile.js';
+import { builtStageWithFloor, growthInputs, lookProgressShown, runHistoryForGrowth } from '../core/growth-profile.js';
 import { equippedBonuses } from './wardrobe.js';
 import { moneyFree } from '../core/release.js';
 import { josa } from '../copy/josa.js';
@@ -107,7 +107,7 @@ export function mount(container, ctx) {
 
   // ── 다음 모습까지(2026-12-09): 보이는 단계 기준 네 칸과 다음 모습 미리보기. 쉬어서 낮게 보이면 조용히 한 줄. ──
   function nextLookCard(raw, shown, progressNow, body) {
-    const lp = engine.lookProgress?.(body);
+    const lp = lookProgressShown(engine, body, store.get('character'));   // 업데이트 바닥이면 바닥 단계 기준
     const next = lp ? lp.next : progressNow.next;
     const fraction = lp ? lp.fraction : next == null ? 1 : Math.max(0, Math.min(1, progressNow.average / next));
     const toNext = lp ? lp.toNext : progressNow.toNext;
@@ -402,7 +402,8 @@ export function mount(container, ctx) {
     const real = Math.max(1, Math.min(9, Math.round(character?.stage ?? stageProgress.stage)));   // 보이는 단계(쉬면 내려갈 수 있다)
     // 열린 단계(내 모습 고르기): 쌓은 단계. 쉬어서 낮게 보여도 한 번 연 모습은 고를 수 있다.
     const counted = engine.stageOf?.(body) ?? stageProgress.stage;
-    const built = Math.min(9, real + Math.max(0, counted - (engine.visibleStageOf?.(body) ?? counted)));
+    // 쌓은 단계(옮기기 바닥 포함)와 보이는 단계(업데이트 바닥 포함) 가운데 높은 쪽. 쉼 차이를 보이는 단계에 더하면 바닥이 있을 때 열지 않은 모습까지 열렸다(2026-12-17)
+    const built = Math.min(9, Math.max(real, character && engine.stageOf ? builtStageWithFloor(engine, body, character) : real + Math.max(0, counted - (engine.visibleStageOf?.(body) ?? counted))));
     const data = character ? ctx.shownCharacter(character) : null;
     renderOverview(data, real, stageProgress, body, character);
     renderMyLook(character, built);

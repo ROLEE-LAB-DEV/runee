@@ -10,6 +10,7 @@
 import * as gifts from './gifts.js';
 import { runHistoryForGrowth } from './run-growth-replay.js';
 import { countedDayFor } from './run-days.js';
+import { recordDay } from './kst.js';
 import * as walletLib from './wallet.js';
 import { ITEMS, GIFT_LOOKS, giftGearTemplate } from './catalog.js';
 import { weekStats, met, lateOpen, LATE_DAYS, targetForWeek } from './goals.js';
@@ -201,6 +202,26 @@ function dailyGiftKeys(keys, ledger, start, cap) {
   });
 }
 
+/**
+ * 같은 달리기로 주간 선물을 두 번 주지 않는다(2026-12-17, 엔진 3.3 업데이트).
+ * 3.3부터 자정을 넘겨 이어 달린 조각은 처음 시작한 주로 센다. 3.2에서 그 조각으로 다음 주 선물을 이미 받은 사람이
+ * 업데이트 뒤 앞 주 선물을 또 받지 않게, 그 주가 옮겨 온 조각 없이는 목표에 못 미치고(원래 날짜로 세면 미달)
+ * 옮겨 온 조각의 원래 주에 주간 선물이 이미 있으면 주지 않는다.
+ */
+function paidInOriginWeek(goals, runs, ledger, week) {
+  const plain = run => recordDay(run);
+  if (met(targetForWeek(goals, week), weekStats(runs, week, undefined, plain))) return false;
+  const dayOf = countedDayFor(runs);
+  const end = addDays(week, 6);
+  for (const run of runs) {
+    const counted = dayOf(run), own = plain(run);
+    if (!counted || !own || counted < week || counted > end) continue;
+    const origin = mondayKey(own);
+    if (origin !== week && gifts.has(ledger, 'weekly', origin)) return true;
+  }
+  return false;
+}
+
 // 일일·주간 선물과 주간 한도 모두 같은 기록을 쓴다. 삭제 요약은 날짜만 잇는다.
 const giftRuns = store => runHistoryForGrowth(store).filter(r => r?.applied && !r.past);
 
@@ -223,7 +244,8 @@ export function grantGifts(s, engine, { now = new Date(), currentWeekOnly = fals
     .map(key => ({ kind: 'daily', key, order: key }));
   const fromKey = currentWeekOnly && gifts.dayKey(now) > gifts.dayKey(start) ? gifts.dayKey(now) : gifts.dayKey(start);
   const weekly = goalWeeks(s.get('goals'), runs, { fromKey, now })
-    .filter(key => !gifts.has(ledger, 'weekly', key)).map(key => ({ kind: 'weekly', key, order: addDays(key, 6) + '~' }));
+    .filter(key => !gifts.has(ledger, 'weekly', key) && !paidInOriginWeek(s.get('goals'), runs, ledger, key))
+    .map(key => ({ kind: 'weekly', key, order: addDays(key, 6) + '~' }));
   const todo = [...daily, ...weekly].sort((a, b) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0));
   const added = [];
   for (const { kind, key } of todo) {

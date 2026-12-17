@@ -213,6 +213,23 @@ export function stageWithLookFloor(engine, body, character, runs, profile, now =
   return Math.min(STAGE_COUNT, Math.max(computed, lookFloorNow(character.lookFloor, stamps, today)));
 }
 
+/**
+ * "다음 모습까지"를 보이는 단계 기준으로(엔진 lookProgress). 업데이트 바닥으로 엔진 계산보다 높게 보이는 동안은
+ * 바닥 단계에서 다음 단계까지로 다시 센다(2026-12-17). 바닥 단계는 쉬는 중 표시를 하지 않는다. 엔진이 모르면 null.
+ */
+export function lookProgressShown(engine, body, character) {
+  const lp = typeof engine?.lookProgress === 'function' ? engine.lookProgress(body) : null;
+  const shown = Number.isInteger(character?.stage) ? character.stage : null;
+  if (!lp || !character?.lookFloor || shown === null || shown <= lp.stage) return lp;
+  const thresholds = engine.STAGE_THRESHOLDS ?? [];
+  const next = thresholds[shown - 1] ?? null;
+  const from = shown <= 1 ? 0 : thresholds[Math.min(shown, thresholds.length + 1) - 2] ?? 0;
+  const average = Math.max(Number(lp.average) || 0, from);
+  const fraction = next === null ? 1 : Math.min(1, Math.max(0, (average - from) / (next - from)));
+  const tenth = n => Math.round(n * 10) / 10;
+  return { ...lp, stage: shown, resting: false, rate: 1, average: tenth(average), next, toNext: next === null ? 0 : tenth(Math.max(0, next - average)), fraction };
+}
+
 const masteryAverage = body => {
   const m = body?.mastery;
   return m ? KEYS.reduce((sum, key) => sum + (Number(m[key]) || 0), 0) / KEYS.length : 0;

@@ -374,3 +374,25 @@ test('③④ 읽을 수 없는 걷기는 홈과 인증의 주 계산에서 건�
   assert.equal(weeklyStreakFor(s, engine, checkAt).thisWeekRan, true);
   assert.equal(shareWeek(s, checkAt).streak, 2);
 });
+
+test('3.2에서 다음 주 선물을 받은 이어 달린 조각으로 업데이트 뒤 앞 주 선물을 또 주지 않는다', () => {
+  // 3.2: 일요일 23:50 걷기 + 월요일 00:05 달리기는 월요일로 세어 12/14 주(월·화)를 채우고 그 주 선물을 받았다
+  const walkSun = { ...sun, activity: 'walk' };
+  const s = goalAccount([wed, walkSun, mon, tue]);
+  const ledger = s.get('gifts');
+  // 3.2가 남긴 원장처럼 만든다: 12/14 주 선물만 있고 12/07 주 선물은 없다
+  const paid = ledger.entries.find(e => e.kind === 'weekly' && e.key === last);
+  ledger.entries = ledger.entries.filter(e => e !== paid);
+  if (!ledger.entries.some(e => e.kind === 'weekly' && e.key === week)) ledger.entries.push({ ...paid, key: week });
+  s.set('gifts', ledger);
+  assert.deepEqual(goalWeeks(s.get('goals'), runHistoryForGrowth(s).filter(r => r.applied), { fromKey: last, now: checkAt }).includes(last), true);   // 3.3으로는 12/07 주가 찼다
+  const added = grantGifts(s, engine, { now: checkAt });
+  assert.deepEqual(added.filter(e => e.kind === 'weekly').map(e => e.key), []);
+});
+
+test('원래 날짜로도 찬 주나 원래 주에 선물이 없으면 주간 선물을 그대로 준다', () => {
+  const walkSun = { ...sun, activity: 'walk' };
+  const s = goalAccount([wed, walkSun, mon, tue]);
+  // 3.3만 쓴 사람: 12/07 주 선물을 받는다(원래 주 12/14에 선물을 받기 전이었으므로)
+  assert.ok(weeklyKeys(s).includes(last));
+});
