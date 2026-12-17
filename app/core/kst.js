@@ -2,6 +2,9 @@
 const KST_MS = 9 * 3600000;
 const DAY = 86400000;
 
+// 저장된 시각은 글자만 읽는다. 숫자나 객체를 날짜로 바꾸지 않는다.
+export const storedTime = value => typeof value === 'string' ? Date.parse(value) : NaN;
+
 /** 한국 날짜 키를 달력에서 days일 옮긴다. */
 export const shiftDay = (key, days) => new Date(Date.parse(key + 'T00:00:00Z') + days * DAY).toISOString().slice(0, 10);
 

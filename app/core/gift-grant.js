@@ -11,7 +11,7 @@ import * as gifts from './gifts.js';
 import { replayGrowthRun, runHistoryForGrowth } from './run-growth-replay.js';
 import { isAppliedRun, mergedParts, partIds, validRunId } from './run-eligibility.js';
 import { countedDayFor, isStampTime, withoutPastOverlaps } from './run-days.js';
-import { recordDay } from './kst.js';
+import { recordDay, storedTime } from './kst.js';
 import { joinDayStart } from './past-runs.js';
 import * as walletLib from './wallet.js';
 import { ITEMS, GIFT_LOOKS, giftGearTemplate } from './catalog.js';
@@ -306,23 +306,28 @@ function indexWeeks(groups) {
 }
 
 // 같은 달리기의 합치기 전후 시간을 더하지 않고 지급 당시 길이 하나만 쓴다.
-function beforeMerge(r, inWeek) {
+function beforeMerge(r, inWeek, listedIds) {
   const original = mergedParts(r).find(p => inWeek(p.day ?? recordDay(r)) &&
-    Number.isFinite(p.durationSec) && p.durationSec > 0);
+    Number.isFinite(p.durationSec) && p.durationSec > 0 &&
+    (!listedIds || (listedIds.has(p.id) && p.durationSec > r.durationSec)));
   return original ? { ...r, durationSec: original.durationSec } : r;
 }
 
-// 지급 뒤에 반영한 기록은 쓰지 않는다. 반영 시각이 없던 판에서는 시작 시각까지 확인한다.
+// 옛 판은 작업 시작과 성장 계산 뒤에 시계를 따로 읽었다. 실제 57밀리초 차이를 포함하되
+// 별도 반영까지 섞이지 않도록 반영 시각에만 100밀리초까지 여유를 둔다.
+const APPLY_GRACE_MS = 100;
 function atPayment(entry, candidates) {
-  const paid = Date.parse(entry.openedAt ?? entry.at);
+  const opened = storedTime(entry.openedAt);
+  const paid = Number.isFinite(opened) ? opened : storedTime(entry.at);
   const end = addDays(entry.key, 6);
   const inWeek = day => inRange(day, entry.key, end);
   const groups = [];
   for (const g of candidates) {
     const parts = [];
     for (const r of [...g.parts, ...g.deleted]) {
-      const applied = Date.parse(r.appliedAt);
-      if ((Number.isFinite(applied) ? applied : Date.parse(r.startedAt)) > paid || Date.parse(r.deletedAt) < paid) continue;
+      const applied = storedTime(r.appliedAt);
+      const late = Number.isFinite(applied) ? applied > paid + APPLY_GRACE_MS : storedTime(r.startedAt) > paid;
+      if (late || storedTime(r.deletedAt) < paid) continue;
       parts.push(beforeMerge(r, inWeek));
     }
     if (parts.length) groups.push({ ...g, parts });
@@ -350,12 +355,15 @@ export function fillWeeklyRunIds(s, ledger = gifts.read(s), groups) {
     const target = targetForWeek(goals, key);
     if (found.size && found.size === runIds.length) {
       const known = candidates.filter(g => overlaps(g, found));
-      const end = addDays(key, 6);
-      const inWeek = day => inRange(day, key, end);
       // 뒤에 붙은 조각이 누락된 번호 대신 목표를 채우지 않도록 적힌 번호만 센다.
       const listed = known.map(g => ({ ...g, parts: [...g.parts, ...g.deleted]
-        .filter(r => partIds(r).some(id => found.has(id))).map(r => beforeMerge(r, inWeek)) }));
+        .filter(r => partIds(r).some(id => found.has(id))) }));
       if (enough(target, key, listed, settledDays(goals, key, listed))) continue;
+      // 지급 전 늘어난 시간은 그대로 둔다. 줄어든 기록만 원장에 있는 옛 번호의 시간으로 다시 본다.
+      const end = addDays(key, 6);
+      const inWeek = day => inRange(day, key, end);
+      const original = listed.map(g => ({ ...g, parts: g.parts.map(r => beforeMerge(r, inWeek, found)) }));
+      if (enough(target, key, original, settledDays(goals, key, original))) continue;
     }
     repairs.push({ entry, candidates, target, found });
   }
@@ -488,7 +496,7 @@ const giftRuns = store => withoutPastOverlaps(runHistoryForGrowth(store), store.
  * @param s store 또는 transaction의 draft
  * @param engine 진짜 계산 모듈(giftDays·rollGift·newGiftPity). 없으면 아무것도 하지 않는다
  */
-export function grantGifts(s, engine, { now = new Date(), currentWeekOnly = false } = {}) {
+export function grantGifts(s, engine, { now = new Date(), openedAt = now, currentWeekOnly = false } = {}) {
   if (!engine?.rollGift || !engine.giftDays || !engine.newGiftPity) return [];
   const profile = s.get('profile');
   if (!profile?.joinedAt || !s.get('app')?.onboarded) return [];
@@ -517,7 +525,7 @@ export function grantGifts(s, engine, { now = new Date(), currentWeekOnly = fals
     const pity = gifts.lastPity(gifts.read(s)) ?? engine.newGiftPity();
     const rolled = engine.rollGift({ userId, kind, key, grades: gradesOf(s.get('inventory', [])), pity });
     const items = rolled.items.map((item, i) => deliver(s, rolled, item, i, userId, now));
-    if (gifts.lock(s, { ...rolled, items, runIds }, now)) added.push(gifts.read(s).find(e => e.kind === kind && e.key === key));
+    if (gifts.lock(s, { ...rolled, items, runIds }, openedAt)) added.push(gifts.read(s).find(e => e.kind === kind && e.key === key));
   }
   return added;
 }

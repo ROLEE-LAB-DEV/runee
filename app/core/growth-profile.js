@@ -231,17 +231,30 @@ export function stageWithUpdateFloor(engine, body, character, { runs = [], profi
   const shown = legacy ? engine.visibleStageOf(body) : stageWithFloor(engine, body, ch);
   let average = useOld ? calendar.look(ch.stageFloor) : 0;
   const computed = Math.max(shown, stageAt(average));
+  const updateAverage = floor => calendar ? calendar.look(floor.stage, floor.day)
+    : stageThreshold(lookFloorNow(floor, [], kstDay(now)));
+  let update = ch.lookFloor ? updateAverage(ch.lookFloor) : 0;
   if (changed) {
     const prev = Number.isInteger(ch.stage) ? Math.min(STAGE_COUNT, ch.stage) : null;
     const today = calendar?.today ?? kstDay(now);
-    const day = validDay(before?.asOf) && before.asOf <= today ? before.asOf : today;
-    const held = Math.max(character.stageFloor ?? 1, ch.lookFloor?.stage ?? 1);
+    const dated = validDay(before?.asOf) && before.asOf <= today;
+    // 직전 모습의 날짜가 없으면 기존 바닥의 쉼을 오늘부터 다시 세지 않는다.
+    const day = dated ? before.asOf : today;
+    const held = dated ? Math.max(computed, stageAt(update))
+      : Math.max(computed, character.stageFloor ?? 1, ch.lookFloor?.stage ?? 1);
     ch = { ...ch, stageEngine: engine.VERSION };
-    if (prev !== null && prev > computed && prev > held) ch.lookFloor = { stage: prev, day };
+    if (prev !== null && prev > held) {
+      // 두 바닥 모두 쉼과 복귀를 반영한 뒤에도 직전 모습을 지키지 못할 때만 바꾼다.
+      const floor = { stage: prev, day };
+      const next = updateAverage(floor);
+      if (next > update) {
+        ch.lookFloor = floor;
+        update = next;
+      }
+    }
   }
   if (ch.lookFloor) {
-    const { stage, day } = ch.lookFloor;
-    const update = calendar ? calendar.look(stage, day) : stageThreshold(lookFloorNow(ch.lookFloor, [], kstDay(now)));
+    const { stage } = ch.lookFloor;
     if (computed >= stage || stageAt(update) === 1) {
       const { lookFloor, ...rest } = ch;
       // 1단계까지 쉬면 업데이트 날짜는 더 필요 없다. 열었던 단계는 복귀 목표로 남긴다.

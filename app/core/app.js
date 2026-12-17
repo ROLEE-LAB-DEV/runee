@@ -48,7 +48,7 @@ import { growthRun } from './run-growth-replay.js';
 import { streakLinks, withoutPastOverlaps } from './run-days.js';
 import { weekCopy as copyWeekStamps, weekStamps } from './record-summary.js';
 import { engineRuns, isAppliedRun, isSampleRun, isWaitingRun, mergedParts } from './run-eligibility.js';
-import { kstDay } from './kst.js';
+import { kstDay, storedTime } from './kst.js';
 import { engineOptions, growthInputs, cleanBody, isBodyV2, rebuildStoredBody, runHistoryForGrowth, builtStageWithFloor, lookNext, bodyInputKey } from './growth-profile.js';
 import { markPastRuns, startedBeforeJoin } from './past-runs.js';
 import { migrate as migrateStore, migrateRunner } from './migrate.js';
@@ -319,7 +319,8 @@ function applyRunDraft(store, engine, runId, now = new Date()) {
   const after = floored.stage;                                         // 보이는 단계(그림·이름)
   const built = builtStageWithFloor(engine, result.body, ch);         // 쌓은 단계(기념품 기준, 쉬어도 그대로)
   if (ch) { ch.stage = after; store.set('character', ch); }
-  const appliedAt = events.appliedStamp(store);   // 행사 판정의 반영 시각(A16 2-4): 서버 시각 기준이라 폰 시계를 뒤로 돌려도 작아지지 않는다
+  // 한 번 반영할 때는 기록과 선물 원장에 같은 시각을 쓴다. 서버에서 본 시각보다 이르지 않게 한다.
+  const appliedAt = events.appliedStamp(store, now);
   // 그날 낀 장비(신발·의류·액세서리)를 기록에 적어 둔다(2026-12-12 경제 정리 1차, 나중의 "함께 달린 신발" 바탕. 화면은 아직 없다)
   const equipped = ch?.equipped ?? {};
   const gearWorn = Object.fromEntries(['shoes', 'top', 'accessory'].map(slot => [slot, equipped[slot] ?? null]));
@@ -333,7 +334,7 @@ function applyRunDraft(store, engine, runId, now = new Date()) {
   store.set('runs', runs.map(r => {
     if (r.id !== runId) return r;
     const { pending, growthExclusion, dayCap: previousCap, ...rest } = r;
-    return { ...rest, applied: true, appliedAt: rest.appliedAt ?? appliedAt, gearWorn: rest.gearWorn ?? gearWorn,
+    return { ...rest, applied: true, appliedAt: Number.isFinite(storedTime(rest.appliedAt)) ? rest.appliedAt : appliedAt, gearWorn: rest.gearWorn ?? gearWorn,
       ...(walk && { growthExclusion: 'cadence-walk' }), ...(dayCap && { dayCap: true }) };
   }));
   const hist = store.get('history', []);
@@ -380,7 +381,7 @@ function applyRunDraft(store, engine, runId, now = new Date()) {
   try { petQueue = syncPets(store, engine).added; } catch (e) { console.warn('[pets]', e); }
   // 완주 선물: 성장 반영과 같은 저장 묶음에서 굴려 원장에 잠그고 받은 것을 넣는다(실패하면 다음에 앱을 열 때 다시)
   let gifts = [], giftWeekFull = false;
-  try { gifts = grantGifts(store, engine, { now }); giftWeekFull = !gifts.some(g => g.kind === 'daily') && weekFullFor(store, engine, run, now); }
+  try { gifts = grantGifts(store, engine, { now, openedAt: appliedAt }); giftWeekFull = !gifts.some(g => g.kind === 'daily') && weekFullFor(store, engine, run, now); }
   catch (e) { console.warn('[gifts] 선물을 정하지 못했어요', e); gifts = []; }
   const capped = { ...result.capped, week: weekStopped, dayCap };
   return { eventsDone, gifts, giftWeekFull, collection, petQueue, bondUp, newItems, notices, curve: result.curve || null, gains: result.gains || {}, reasons, capped, stageUp, look: lookInfo(engine, body, result.body, ch), ladder: result.ladder ?? null, sweat: gained, sweatFull: sweat > gained };

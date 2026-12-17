@@ -12,6 +12,7 @@ import * as gifts from './gifts.js';
 import { markPastRuns } from './past-runs.js';
 import { lookFromOld, stageFromOld } from './stage9.js';
 import { tidyGiftGear } from './gift-grant.js';
+import { storedTime } from './kst.js';
 
 export const STORE_VERSION = 4;
 
@@ -37,8 +38,8 @@ export function migrateRunner(store) {
 
 /** 기존 이용자의 가입일: 처음 지급 → 설문을 마친 때 → 지금 순서로 찾는다. */
 export function guessJoinedAt(profile, now = new Date()) {
-  const at = profile?.starterGrant?.at || profile?.onboarding?.completedAt;
-  return at && Number.isFinite(Date.parse(at)) ? at : now.toISOString();
+  const times = [profile?.starterGrant?.at, profile?.onboarding?.completedAt];
+  return times.find(at => Number.isFinite(storedTime(at))) ?? now.toISOString();
 }
 
 /**

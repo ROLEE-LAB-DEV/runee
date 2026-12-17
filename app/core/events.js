@@ -5,7 +5,7 @@
 //   - 행사 정의는 자료뿐이다. eval·HTML·바깥 링크를 받지 않고, 보상은 앱 안 허용 목록(catalog.eventRewardOk)만 고를 수 있다(A16 3-2·3-3).
 //   - 원격 목록(events.json)을 받는 일은 core/event-feed.js(② 방)가 한다. 이 파일은 받은 JSON을 검사·합치는 함수(acceptFeed)와
 //     서버 시각을 적는 함수(noteServerTime)만 둔다. 원격 목록이 없어도(inbox.feed가 비어 있어도) 앱에 넣은 행사로 그대로 돈다.
-import { kstDay, kstMonday, shiftDay } from './kst.js';
+import { kstDay, kstMonday, shiftDay, storedTime } from './kst.js';
 import { growthCategory } from './run-eligibility.js';
 import { appliedRunsForGoals } from './run-days.js';
 import { itemById, eventRewardOk } from './catalog.js';
@@ -288,7 +288,7 @@ export function eventRuns(ev, runs, settings) {
     if (run.source === 'sample' || growthCategory(run, settings) === 'short') return false;
     const day = kstDay(run.startedAt);
     if (!day || day < ev.runFrom || day > ev.runTo) return false;
-    if (run.appliedAt != null) { const at = kstDay(run.appliedAt); if (!at || at > lastApplied) return false; }
+    if (Number.isFinite(storedTime(run.appliedAt)) && kstDay(run.appliedAt) > lastApplied) return false;
     return true;
   });
 }

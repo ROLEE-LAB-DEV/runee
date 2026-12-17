@@ -10,7 +10,7 @@
 // 순수 함수라 node에서 시험한다. store를 다루는 것은 consolidateStore 하나.
 import { isReplayPace } from './run-growth-replay.js';
 import { isAppliedRun, isDeletedRun, isSampleRun, mergedParts, runAliases } from './run-eligibility.js';
-import { recordDay } from './kst.js';
+import { recordDay, storedTime } from './kst.js';
 
 export const OVERLAP_SHARE = 0.5;
 const METHOD_RANK = { active: 3, auto: 2, unknown: 1, manual: 0 };
@@ -171,7 +171,8 @@ export function consolidate(runs) {
       if (manualOnly) { drop.add(i); continue; }
       if (run.applied && !keeper.applied) { keeper.applied = true; delete keeper.pending; }
       // 성장에 반영한 시각(행사 판정, core/events.js): 둘 다 있으면 이른 쪽을 남긴다(2026-12-08 A16 2-4)
-      if (run.appliedAt && (!keeper.appliedAt || Date.parse(run.appliedAt) < Date.parse(keeper.appliedAt))) keeper.appliedAt = run.appliedAt;
+      const applied = storedTime(run.appliedAt), kept = storedTime(keeper.appliedAt);
+      if (Number.isFinite(applied) && (!Number.isFinite(kept) || applied < kept)) keeper.appliedAt = run.appliedAt;
       drop.add(i);
     }
     keeper.mergedFrom = from.filter((entry, k) => from.findIndex(other => other.id === entry.id) === k);

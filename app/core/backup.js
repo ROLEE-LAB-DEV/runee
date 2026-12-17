@@ -3,6 +3,7 @@ import { growthReplayOf, hasFirstTotals, isReplayPace } from './run-growth-repla
 import { rebuildStoredBody } from './growth-profile.js';
 import { fillWeeklyRunIds } from './gift-grant.js';
 import { mergedParts, runAliases } from './run-eligibility.js';
+import { storedTime } from './kst.js';
 
 export const APP_VERSION = 'v0';
 const FORMAT = 'runee-backup';
@@ -10,7 +11,7 @@ const LIST_KEYS = ['runs', 'deletedRuns', 'inventory', 'battles', 'certs', 'card
 const OBJECT_KEYS = ['character', 'body', 'profile', 'wallet', 'goals', 'pets', 'settings', 'appearance',
   'onboardingDraft', 'badges', 'ladder', 'dev', 'scenes', 'skins', 'trialStats', 'face', 'tester', 'inbox'];   // face: 닮은 러너의 내 그림 코드·받은 판(그림 바이트는 넣지 않는다, 2026-12-16 A18)
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-const isDate = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
+const isDate = value => Number.isFinite(storedTime(value));
 const isList = value => Array.isArray(value) && value.every(isObject);
 export class BackupError extends Error {}
 /** 선물함(core/inbox.js) 모양: entries는 목록(줄마다 id·items), rules는 객체, seenNotices는 글자 목록(2026-12-08 A16 2-4) */
@@ -56,6 +57,15 @@ export function makeBackup(store, { includeRoute = false, now = new Date() } = {
   return { format: FORMAT, storeVersion: versionOf(store), createdAt: now.toISOString(), appVersion: APP_VERSION, data };
 }
 
+// 선택 시각이 깨져도 원본은 그대로 두고 시각만 없는 기록으로 읽는다.
+function cleanTimes(record, fields) {
+  const bad = fields.filter(key => record[key] !== undefined && !isDate(record[key]));
+  if (!bad.length) return record;
+  const copy = { ...record };
+  for (const key of bad) delete copy[key];
+  return copy;
+}
+
 function validate(backup) {
   if (!isObject(backup) || backup.format !== FORMAT ||
       !Number.isInteger(backup.storeVersion) || backup.storeVersion < 1) throw invalid();
@@ -73,14 +83,19 @@ function validate(backup) {
   if (data.gifts != null && !(storeVersion === 1 && isList(data.gifts)) &&
       (!isObject(data.gifts) || !isDate(data.gifts.since) || !isList(data.gifts.entries))) throw invalid();
   // 원본은 건드리지 않는다. 복원 뒤 삭제·다시 가져오기도 같은 번호를 보게 한다.
-  const clean = run => {
+  const clean = raw => {
+    const run = cleanTimes(raw, ['appliedAt', 'deletedAt']);
     if (run.mergedFrom === undefined && run.aliases === undefined) return run;
     const copy = { ...run };
     if (run.mergedFrom !== undefined) copy.mergedFrom = mergedParts(run);
     if (run.aliases !== undefined) copy.aliases = runAliases(run);
     return copy;
   };
+  const cleanGift = entry => cleanTimes(entry, ['openedAt', 'at']);
+  const gifts = data.gifts;
   return { ...backup, data: { ...data, runs: data.runs.map(clean),
+    ...(data.profile && { profile: cleanTimes(data.profile, ['joinedAt']) }),
+    ...(gifts && { gifts: Array.isArray(gifts) ? gifts.map(cleanGift) : { ...gifts, entries: gifts.entries.map(cleanGift) } }),
     ...(data.deletedRuns && { deletedRuns: data.deletedRuns.map(clean) }) } };
 }
 
