@@ -107,6 +107,7 @@ export function mount(container, ctx) {
   }
 
   function askRemove() {
+    if (busy) return;   // 받는 중에는 지우지 않는다(받은 뒤에 지운다)
     closeSheet?.();
     closeSheet = sheet({
       title: T.removeAskTitle,
@@ -127,8 +128,10 @@ export function mount(container, ctx) {
     const line = { wearing: T.entryWearing, have: '', ready: T.entryReady, sent: T.entryWaiting, none: '' }[st];
     if (line) kids.push(h('p', { class: 'rn-body', 'data-face-state': st }, line));
     const acts = h('div', { class: 'rn-stack' });
-    if (f.ask && (st === 'wearing' || st === 'have')) kids.push(h('p', { class: 'rn-sub', 'data-face-ask': f.ask.hair }, T.entryAsked));
-    if ((st === 'wearing' || st === 'have') && faceLib.hairChoices(store).length > 1) acts.append(button(T.hairOpen, () => go('hair'), 'block'));
+    const drawnHere = Object.values(f.arts).some(a => !a.missing);
+    // 신청: 문지기에 보냈으면(또는 문지기가 없는 시범이면) "그리는 중", 못 보냈으면 "연결되면 보낼게요"
+    if (f.ask && drawnHere) kids.push(h('p', { class: 'rn-sub', 'data-face-ask': f.ask.hair, 'data-face-ask-sent': f.ask.sent ? '1' : '0' }, gate() && !f.ask.sent ? T.entryAskWait : T.entryAsked));
+    if ((st === 'wearing' || st === 'have' || (st === 'ready' && drawnHere)) && faceLib.hairChoices(store).length > 1) acts.append(button(T.hairOpen, () => go('hair'), 'block'));
     if (st === 'wearing') acts.append(button(T.unwear, () => { faceLib.unwearFace(store); ctx.toast(T.unworn); draw(); }, 'block'));
     if (st === 'have') {
       if (f.art?.person && f.art.person !== ctx.character?.personOf?.(store.get('character'))) acts.append(h('p', { class: 'rn-sub' }, T.otherBody));
@@ -158,8 +161,13 @@ export function mount(container, ctx) {
         h('p', { class: 'rn-sub' }, T.askBody),
         f.ask && f.ask.hair !== c.hair ? h('p', { class: 'rn-cap' }, T.askReplace(hairName(f.ask.hair))) : null),
       actions: c.asked
-        ? [{ label: T.askCancel, onclick: () => { faceLib.cancelAsk(store); ctx.toast(T.askCanceled); draw(); } }, { label: T.close }]
-        : [{ label: T.askYes, cls: 'primary', onclick: () => { if (faceLib.askHair(store, c.hair)) ctx.toast(gate() ? T.asked : T.askedNoGate); draw(); } }, { label: T.later }],
+        ? [{ label: T.askCancel, onclick: () => { faceLib.cancelAsk(store).catch(() => {}); ctx.toast(T.askCanceled); draw(); } }, { label: T.close }]
+        : [{ label: T.askYes, cls: 'primary', onclick: async () => {
+          if (!faceLib.askHair(store, c.hair)) return;
+          if (!gate()) { ctx.toast(T.askedNoGate); draw(); return; }
+          const r = await faceLib.sendAsk(store).catch(() => ({ ok: false }));   // 못 보내면 앱을 열 때 다시 보낸다
+          ctx.toast(r.ok ? T.asked : T.askedLater); draw();
+        } }, { label: T.later }],
     });
   }
   function askRemoveHair(hair) {
@@ -168,17 +176,37 @@ export function mount(container, ctx) {
       title: T.removeHairAsk,
       body: h('p', { class: 'rn-sub' }, T.removeHairBody),
       actions: [
-        { label: T.removeYes, cls: 'primary', onclick: () => { faceLib.removeHair(store, hair).then(() => { ctx.toast(T.removedHair); draw(); }); } },
+        { label: T.removeYes, cls: 'primary', onclick: () => { if (busy) return; faceLib.removeHair(store, hair).then(() => { ctx.toast(T.removedHair); draw(); }); } },
         { label: T.removeNo },
       ],
     });
+  }
+
+  /**
+   * 그린 머리 칸: 전신 그림에서 얼굴 둘레를 잘라 정사각 칸에 그린다(미리보기 칸과 같은 크기로 보이게).
+   *   안경 자리(높이 1080 기준 [x,y,w,h])를 눈 둘레로 보고, 그 너비의 약 3.3배 정사각(머리카락·턱까지)을 자른다.
+   */
+  function faceCrop({ src, box }) {
+    const SIZE = 192;
+    const cv = h('canvas', { class: 'rn-face__hair-pic', width: SIZE, height: SIZE, 'aria-hidden': 'true', 'data-face-crop': '1' });
+    const img = new Image();
+    img.onload = () => {
+      const s = img.naturalHeight / 1080, [x, y, w, bh] = box;
+      const side = Math.min(w * 3.3, img.naturalWidth / s), cx = x + w / 2, cy = y + bh / 2 - w * 0.2;
+      const sx = Math.max(0, Math.min(img.naturalWidth / s - side, cx - side / 2)), sy = Math.max(0, cy - side / 2);
+      cv.getContext('2d')?.drawImage(img, sx * s, sy * s, side * s, side * s, 0, 0, SIZE, SIZE);
+    };
+    img.onerror = () => cv.replaceWith(h('span', { class: 'rn-face__hair-pic is-body', style: { backgroundImage: `url("${src}")` }, 'aria-hidden': 'true' }));
+    img.src = src;
+    return cv;
   }
 
   function hairView() {
     const choices = faceLib.hairChoices(store);
     const drawn = choices.filter(c => c.drawn);
     const tile = c => {
-      const pic = c.preview ?? (c.drawn ? faceLib.artThumb(store, c.hair) : null);
+      const thumb = !c.preview && c.drawn ? faceLib.artThumb(store, c.hair) : null;
+      const pic = c.preview ?? thumb?.src ?? null;
       return h('button', {
         type: 'button', class: 'rn-choice rn-face__hair', 'aria-pressed': String(c.current), 'data-control': 'face-hair-' + c.hair,
         'data-drawn': c.drawn ? '1' : null, 'data-asked': c.asked ? '1' : null,
@@ -189,9 +217,9 @@ export function mount(container, ctx) {
           try { if (await faceLib.chooseHair(store, c.hair)) ctx.toast(T.hairChanged); } finally { busy = false; draw(); }
         },
       },
-      h('span', { class: 'rn-face__hair-pic' + (c.preview ? '' : ' is-body'), style: pic ? { backgroundImage: `url("${pic}")` } : null, 'aria-hidden': 'true' }),
+      thumb?.box ? faceCrop(thumb) : h('span', { class: 'rn-face__hair-pic' + (c.preview ? '' : ' is-body'), style: pic ? { backgroundImage: `url("${pic}")` } : null, 'aria-hidden': 'true' }),
       h('span', { class: 'rn-sub' }, hairName(c.hair)),
-      c.current ? h('span', { class: 'rn-badge' }, T.hairNow) : c.asked ? h('span', { class: 'rn-badge' }, T.hairDrawing) : null);
+      c.current ? h('span', { class: 'rn-badge' }, T.hairNow) : c.asked ? h('span', { class: 'rn-badge' }, gate() && !faceLib.read(store).ask?.sent ? T.hairQueued : T.hairDrawing) : null);
     };
     const cur = choices.find(c => c.current);
     return [h('section', { class: 'rn-card rn-stack rn-face__hairs' },

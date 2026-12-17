@@ -193,8 +193,13 @@ await withBrowser(repo, 412, 915, new AbortController().signal, async (page, _b,
     await wait(`document.querySelectorAll('.rn-face__hair').length === 7`, '머리 칸 7개');
     const lines = await ev(`[...document.querySelectorAll('.rn-face__hairs p.rn-sub')].length`);
     expect(lines === 1, '설명 ' + lines + '줄');
+    // 사진 머리 칸: 얼굴 둘레를 잘라 그린 칸(안경 자리가 있을 때) 또는 그림 배경 칸. 빈 칸이면 안 된다
+    await wait(`(() => { const t = document.querySelector('[data-control="face-hair-photo"] .rn-face__hair-pic'); if (!t) return false;
+      if (t.tagName !== 'CANVAS') return t.style.backgroundImage.includes('url');
+      const d = t.getContext('2d').getImageData(0, 0, t.width, t.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n > d.length / 4 * 0.1; })()`, '사진 머리 칸 그림');
+    const kind = await ev(`document.querySelector('[data-control="face-hair-photo"] .rn-face__hair-pic').tagName`);
     await shotEl('.rn-face__hairs', '4-머리고르기');
-    return '7칸';
+    return '7칸 · 사진 머리 칸 ' + (kind === 'CANVAS' ? '얼굴 둘레 잘라 그림' : '그림 배경');
   });
   await step(`5. 안 그린 머리(${HAIR}) 누르기 → 미리보기 크게·신청 → "그리는 중"`, async () => {
     await clickSel(`[data-control="face-hair-${HAIR}"]`);
@@ -233,9 +238,9 @@ await withBrowser(repo, 412, 915, new AbortController().signal, async (page, _b,
     expect(r.face && r.glasses, '다시 열어도 입음·안경 ' + JSON.stringify(r));
     return 'ok';
   });
-  await step('9. 새 폰(백업 되살리기): 목록·고른 머리는 오고 그림은 없음 → 기본 인물 → 묶음 다시 넣으면 입음', async () => {
+  await step('9. 새 폰(백업 되살리기): 목록·고른 머리·기준값은 오고 그림은 없음 → 기본 인물 → 묶음 다시 넣으면 입음', async () => {
     const backup = await ev(`import('./core/backup.js').then(m => JSON.stringify(m.makeBackup(window.runee.store)))`);
-    expect(!backup.includes('faceMeta') && backup.length < 400_000, '백업 크기 ' + backup.length);
+    expect(backup.includes('faceMeta') && backup.length < 400_000, '백업 크기 ' + backup.length);   // 기준값 표는 가고 그림 바이트는 안 간다
     await ev(`new Promise(r => { const q = indexedDB.deleteDatabase('runee-face'); q.onsuccess = q.onerror = q.onblocked = () => r(true); })`);
     await ev(`(async () => { const m = await import('./core/backup.js'); const e = window.runee.ctx.engine;
       for (const k of Object.keys(localStorage)) if (k.startsWith('runee.')) localStorage.removeItem(k);

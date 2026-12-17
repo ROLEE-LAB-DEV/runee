@@ -57,7 +57,6 @@ function isDeletedRunEntry(run) {
 export function makeBackup(store, { includeRoute = false, now = new Date() } = {}) {
   const data = Object.fromEntries(store.keys().map(key => [key, store.get(key)]));
   delete data.dev;
-  delete data.faceMeta;   // 닮은 러너 묶음의 머리색 기준값·안경 자리(묶음을 다시 받으면 다시 생긴다. 그림 바이트처럼 백업에 넣지 않는다, 2026-12-18)
   for (const key of ['runs', 'deletedRuns']) {
     if (Array.isArray(data[key])) data[key] = data[key].map(storedSummaries);
   }

@@ -63,7 +63,7 @@ export function parseFaceFile(name, person) {
 
 /**
  * 묶음 바이트를 읽고 검사한다. people = 앱의 인물 목록(PEOPLE).
- * → { ok: true, id, v, faceId, meta: { person, bodyType, made, hair, stats, glasses }, files: [{ n, b, h, start }] (whole/ 그림), previews: [{ n, b, h, start, hair }] }
+ * → { ok: true, id, v, faceId, meta: { person, bodyType, made, hair, base, stats, glasses }, files: [{ n, b, h, start }] (whole/ 그림), previews: [{ n, b, h, start, hair }] }
  *   | { ok: false, reason: 'format'|'broken'|'person' }
  * 그림마다의 SHA-256(h)은 여기서 맞추지 않는다(비동기라 face.js가 저장하면서 맞춘다).
  */
@@ -100,6 +100,7 @@ export function readFacePack(bytes, people) {
   return { ok: true, id: pack.id, v: pack.v, faceId: pack.id.slice(5), files: art, previews,
     meta: { person, bodyType: meta.bodyType ?? people[person].bodyType ?? null, made: typeof meta.made === 'string' ? meta.made.slice(0, 10) : null,
       hair: isFaceHair(meta.hair) ? meta.hair : PHOTO_HAIR,
+      base: typeof meta.base === 'string' && /^[A-Za-z0-9._-]{1,64}$/.test(meta.base) ? meta.base : null,   // 고른 머리 묶음: 어느 얼굴(사진 머리 묶음 id)로 그렸는지
       stats: cleanTable(meta.stats, person, 3, ([L]) => L >= 0 && L <= 100),
       glasses: cleanTable(meta.glasses, person, 4, ([x, y, w, h]) => w > 0 && h > 0 && x > -2000 && y > -2000 && x < 4000 && y < 4000) } };
 }

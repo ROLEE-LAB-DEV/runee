@@ -22,7 +22,8 @@ import { startLocalGate } from '../../../tools/face/local-gate.mjs';
 
 const PEOPLE = character.WHOLE_PEOPLE;
 const ME = 'round-buzz' in PEOPLE ? 'round-buzz' : Object.keys(PEOPLE)[0];
-const OTHER = Object.keys(PEOPLE).find(id => id !== ME && PEOPLE[id].bodyType === PEOPLE[ME].bodyType);
+// 고른 몸과 다른 몸: 체형은 같고 체격이 다른 인물(같은 체형·체격이면 "받는 몸"으로 보고 통과시킨다, 12-18)
+const OTHER = Object.keys(PEOPLE).find(id => id !== ME && PEOPLE[id].bodyType === PEOPLE[ME].bodyType && PEOPLE[id].build !== PEOPLE[ME].build);
 const sha = async b => createHash('sha256').update(b).digest('hex');
 const fake = (seed, n = 200) => Uint8Array.from({ length: n }, (_, i) => (i * 31 + seed.length * 7 + seed.charCodeAt(0)) % 256);
 const jpeg = () => { const b = fake('photo', 4000); b.set([0xff, 0xd8, 0xff, 0xe0]); return b; };
@@ -263,7 +264,7 @@ test('끝까지 한 바퀴: 보내기 → 운영자 목록·내려받기·묶기
   // 지우기: 폰과 문지기 양쪽
   const del = await face.removeFace(store);
   assert.equal(del.server, 'done');
-  assert.equal(gate.env.FACES.map.size, 0, '문지기 칸이 비었다');
+  assert.deepEqual([...gate.env.FACES.map.keys()], [`gone/${await keyHash(key)}`], '문지기 칸이 비었다("지운 사람" 표시만 남아 운영자가 처리 폴더를 지운다)');
   assert.equal(face.read(store).key, null, '지운 뒤에는 새 코드로 시작');
   assert.equal(store.get('character').look.myFace, undefined);
   assert.equal(face.status(store), 'none');
@@ -283,7 +284,7 @@ test('지우기를 눌렀는데 연결이 안 되면 폰에서는 지우고, 다
   assert.equal(face.status(store), 'none');
   await face.onOpen(store);
   assert.equal(face.read(store).pendingDelete, false);
-  assert.equal(gate.env.FACES.map.size, 0);
+  assert.deepEqual([...gate.env.FACES.map.keys()].filter(k => !k.startsWith('gone/')), []);
 });
 
 test('연결 없이 지운 뒤 다시 열기 전에 새 사진을 보내면: 옛 코드를 먼저 마저 지우고 새 코드로 보낸다(새 사진이 지워지지 않는다)', async t => {
@@ -302,10 +303,11 @@ test('연결 없이 지운 뒤 다시 열기 전에 새 사진을 보내면: 옛
   const f = face.read(store);
   assert.notEqual(f.key, oldKey, '새 코드');
   assert.equal(f.pendingDelete, false);
-  assert.deepEqual([...gate.env.FACES.map.keys()], [`photo/${await keyHash(f.key)}.jpg`], '옛 사진은 지워지고 새 사진만');
+  assert.deepEqual([...gate.env.FACES.map.keys()].filter(k => !k.startsWith('gone/')), [`photo/${await keyHash(f.key)}.jpg`], '옛 사진은 지워지고 새 사진만');
+  assert.ok(gate.env.FACES.map.has(`gone/${await keyHash(oldKey)}`), '옛 코드는 "지운 사람"으로 남아 운영자가 처리 폴더를 지운다');
   await face.onOpen(store, { force: true });
   assert.equal(face.status(store), 'sent', '다시 열어도 새 사진은 그대로');
-  assert.equal(gate.env.FACES.map.size, 1);
+  assert.equal(gate.env.FACES.map.size, 2, '새 사진 + 옛 코드의 "지운 사람" 표시');
 });
 
 test('운영자 올리기 검사(12-16 끝까지 시험): 잘린 묶음·그림 바이트가 바뀐 묶음·고른 몸과 다른 묶음은 막고, --force는 몸만 건너뛴다', async t => {
@@ -320,7 +322,7 @@ test('운영자 올리기 검사(12-16 끝까지 시험): 잘린 묶음·그림 
   await face.sendPhoto(store, jpeg(), { consent: CONSENT });
   const [p] = await tool.pull(env);
   const good = await pack(ME, { faceId: 'fpush01' });
-  const put = async (name, bytes) => { const f = join(work, name); await writeFile(f, bytes); return f; };
+  const put = async (name, bytes) => { await mkdir(join(work, p.id), { recursive: true }); const f = join(work, p.id, name); await writeFile(f, bytes); return f; };   // 이 사람의 처리 폴더 안(밖의 묶음은 push가 막는다)
   await assert.rejects(tool.push(p.id, await put('cut.face', good.subarray(0, Math.floor(good.length * 0.7))), env, { people: PEOPLE }), /묶음 검사/);
   const flipped = good.slice(); flipped[flipped.length - 3] ^= 0xff;
   await assert.rejects(tool.push(p.id, await put('flip.face', flipped), env, { people: PEOPLE }), /broken/);
@@ -330,10 +332,11 @@ test('운영자 올리기 검사(12-16 끝까지 시험): 잘린 묶음·그림 
     // 처리 폴더를 지운 뒤(clean)에도 문지기 사진 목록의 인물로 견준다
     await tool.clean(p.id);
     await assert.rejects(tool.push(p.id, await put('other2.face', other), env, { people: PEOPLE }), /달라요/);
-    assert.equal((await tool.push(p.id, join(work, 'other2.face'), env, { people: PEOPLE, force: true })).ok, true, '--force는 몸이 달라도 올린다');
+    assert.equal((await tool.push(p.id, join(work, p.id, 'other2.face'), env, { people: PEOPLE, force: true })).ok, true, '--force는 몸이 달라도 올린다');
   }
   assert.equal((await tool.push(p.id, await put('good.face', good), env, { people: PEOPLE })).ok, true);
   assert.equal([...gate.env.FACES.map.keys()].filter(k => k.startsWith('result/')).length, 1);
+  await assert.rejects(tool.push(p.id, await put('../x.face', good), env, { people: PEOPLE }), /밖의 묶음/, '처리 폴더 밖(남의 묶음)은 막는다');
 });
 
 test('시험 문지기도 사진 7일 자동 삭제를 흉내 낸다(그림은 남긴다)', async t => {

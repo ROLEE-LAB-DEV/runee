@@ -331,6 +331,8 @@ export function mount(container, ctx) {
     confirm('자료를 지울까요?', native.isNative() ? REL.erasePhoneConfirm : REL.eraseWebConfirm, '모두 지우기', async () => {
       // 폰 앱: 위치 기록 서비스를 멈추고 기기 안 위치 원본(files/track)을 먼저 지운다(2026-11-25 코드 검수 4)
       try { await nativeGeo()?.discard(); } catch { /* 지우지 못해도 아래 삭제는 계속한다 */ }
+      // 닮은 러너: 폰 파일 영역(face/)의 그림도 지운다(저장소만 비우면 남는다, 12-18 반박 검사). 기기 자료만 지운다고 물었으니 문지기의 그림은 둔다(백업으로 다시 받는다)
+      try { const lib = await import('../core/face.js'); if (store.get('face')) await lib.wipeDevice(store); } catch { /* 지우지 못해도 아래 삭제는 계속한다 */ }
       store.clearAll();
       // 다시 시작하면 오늘의 홈 인사와 혼잣말도 처음부터 보여 준다.
       try {

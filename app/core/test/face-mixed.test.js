@@ -16,6 +16,8 @@ import { makeFacePack, readFacePack } from '../../character/face-pack.js';
 import { decodeBody } from '../../character/body-pack.js';
 import * as character from '../../character/index.js';
 import { FACE, CONSENT_VERSION } from '../../copy/face.js';
+import { startLocalGate } from '../../../tools/face/local-gate.mjs';
+import { keyHash } from '../face-key.js';
 
 const PEOPLE = character.WHOLE_PEOPLE;
 const ME = 'round-buzz' in PEOPLE ? 'round-buzz' : Object.keys(PEOPLE)[0];
@@ -24,7 +26,7 @@ const fake = (seed, n = 200) => Uint8Array.from({ length: n }, (_, i) => (i * 31
 const PREVIEW_HAIRS = ['two-block', 'dandy', 'side-part', 'short-curly', 'as-perm', 'half-bun'];
 
 /** 시험 묶음: L1·L5 서기·달리기 + 지도, 서기에만 안경 층. hair·stats·glasses·미리보기를 고를 수 있다 */
-async function pack({ faceId = 'fphoto1', v = 'v0001', hair = 'photo', previews = [], stats = true, glasses = true, seed = '' } = {}) {
+async function pack({ faceId = 'fphoto1', v = 'v0001', hair = 'photo', previews = [], stats = true, glasses = true, seed = '', base } = {}) {
   const files = [], st = {}, gl = {};
   for (const s of [1, 5]) for (const p of ['stand', 'run']) {
     const id = `${ME}-L${s}-${p}`;
@@ -34,6 +36,7 @@ async function pack({ faceId = 'fphoto1', v = 'v0001', hair = 'photo', previews 
   }
   for (const h of previews) files.push({ n: `preview/${h}.jpg`, bytes: fake(seed + 'p' + h, 120) });
   const meta = { person: ME, bodyType: PEOPLE[ME].bodyType, made: '2026-12-18', hair };
+  if (base) meta.base = base;
   if (stats) meta.stats = st;
   if (glasses) meta.glasses = gl;
   return makeFacePack(faceId, v, meta, files, sha);
@@ -112,12 +115,13 @@ test('머리 고르기: 사진 머리 + 미리보기 6칸, 안 그린 머리 신
   assert.deepEqual(c.filter(x => x.drawn).map(x => x.hair), ['photo']);
   assert.equal(c[0].current, true);
   assert.ok(c.slice(1).every(x => x.preview?.startsWith('mem://face/pv-fphoto1@v0001/preview/')), '미리보기 주소');
-  assert.ok(face.artThumb(store, 'photo').endsWith(`whole/${ME}-L1-stand.webp`), '사진 머리 칸은 서기 그림');
+  assert.ok(face.artThumb(store, 'photo').src.endsWith(`whole/${ME}-L1-stand.webp`), '사진 머리 칸은 서기 그림');
+  assert.deepEqual(face.artThumb(store, 'photo').box, [100, 210, 120, 48], '얼굴 둘레를 자를 자리(안경 자리)');
   assert.equal(face.askHair(store, 'photo'), false, '사진 머리는 신청 대상이 아니다');
   assert.equal(face.askHair(store, 'mohawk'), false);
   assert.equal(face.askHair(store, 'bob', new Date('2026-12-18T10:00:00Z')), true);
   assert.equal(face.askHair(store, 'side-part', new Date('2026-12-18T10:01:00Z')), true, '다른 머리를 고르면 마지막 것으로');
-  assert.deepEqual(face.read(store).ask, { hair: 'side-part', at: '2026-12-18T10:01:00.000Z', base: 'fphoto1' });
+  assert.deepEqual(face.read(store).ask, { hair: 'side-part', at: '2026-12-18T10:01:00.000Z', base: 'fphoto1', sent: false });
   assert.equal(face.hairChoices(store).find(x => x.hair === 'side-part').asked, true);
   // 운영자가 그린 가르마 묶음이 온다(미리보기 없음)
   const r = await face.importFile(store, await pack({ faceId: 'fside01', hair: 'side-part', seed: 's' }));
@@ -195,7 +199,7 @@ test('옛 저장 꼴(묶음 하나 art)은 읽을 때 사진 머리 묶음으로
   assert.equal(store.get('face').arts.photo.faceId, 'fold01');
 });
 
-test('백업·새 폰: 머리별 묶음 목록·고른 머리·신청이 함께 가고 그림·미리보기·기준값은 안 간다. 되살린 폰은 받을 묶음을 다시 받는다', async () => {
+test('백업·새 폰: 머리별 묶음 목록·고른 머리·신청·기준값이 함께 가고 그림·미리보기는 안 간다. 되살린 폰은 받을 묶음을 다시 받는다', async () => {
   fresh();
   face.ensureKey(store);
   await face.importFile(store, await pack({ previews: PREVIEW_HAIRS }));
@@ -204,7 +208,7 @@ test('백업·새 폰: 머리별 묶음 목록·고른 머리·신청이 함께 
   const sides = face.read(store).arts['side-part'].sha;
   const json = JSON.stringify(makeBackup(store));
   assert.ok(json.length < 20000, '그림 바이트 없음');
-  assert.ok(!json.includes('faceMeta'), '기준값 표는 백업에 없다');
+  assert.ok(json.includes('faceMeta'), '기준값 표는 백업에 간다(같은 폰에 되살리면 그림은 그대로라 기준값이 있어야 한다)');
   store.clearAll();
   face._reset({ storage: memoryFaceFiles() });
   restoreBackup(store, engine, readBackup(json));
@@ -280,6 +284,10 @@ test('운영자 도구: 사진 머리 묶음에 미리보기를 싣고(격자 �
   assert.deepEqual(await readFile(join(fl.dir, 'face-t5.png')), Buffer.from(fake('face', 300)));
   await assert.rejects(tool.fill(id, 'photo'));
   await assert.rejects(tool.fill(id, 'mohawk'));
+  // 같은 머리를 다시 준비하면 앞 판의 그림(옛 얼굴로 그린 raw 등)을 남기지 않는다
+  await writeFile(join(fl.dir, 'old-raw.png'), fake('old'));
+  await tool.fill(id, 'bob');
+  await assert.rejects(readFile(join(fl.dir, 'old-raw.png')), '앞 판 그림은 지운다');
   // 고른 머리 폴더에서 묶으면 hair = bob, 미리보기는 싣지 않는다
   await mkdir(join(fl.dir, 'out', 'whole'), { recursive: true });
   for (const p of ['stand', 'run']) {
@@ -301,4 +309,173 @@ test('화면 글: 동의에 그림 얼굴 보관 줄, 동의 판 4, "내 머리�
   assert.equal(FACE.myHairColor, '내 머리색');
   assert.ok(!FACE.hairLine.includes('\n') && FACE.hairLine.split('.').filter(Boolean).length === 1, '설명 한 문장');
   for (const t of [FACE.askBody, FACE.asked, FACE.hairLine, FACE.removeHairBody]) assert.ok(!/결제|구매|지금 바로|서두르/.test(t));
+});
+
+test('운영자 도구(문지기와 함께): 머리 신청 보내기·보냈음, 사람 목록, 고른 머리를 올리면 신청을 거두고, 지운 사람의 처리 폴더를 forget으로 지운다', async t => {
+  const gate = await startLocalGate({ port: 0 });
+  const work = await mkdtemp(join(tmpdir(), 'runee-face-forget-'));
+  t.after(async () => { await gate.close(); await rm(work, { recursive: true, force: true }); delete process.env.RUNEE_FACE_WORK; });
+  process.env.RUNEE_FACE_WORK = work;
+  const tool = await import('../../../tools/face/face.mjs?forget' + Date.now());
+  const env = { RUNEE_FACE_URL: gate.url, RUNEE_FACE_ADMIN: gate.adminToken };
+  fresh();
+  globalThis.RUNEE_FACE_GATE = gate.url;
+  const key = face.ensureKey(store), id = await keyHash(key);
+  // 그림을 받은 사람이라 치고(문지기에 사진 머리 묶음) 이 폰에도 넣는다
+  const photoPack = await pack({ previews: PREVIEW_HAIRS });
+  await mkdir(join(work, id), { recursive: true });
+  await writeFile(join(work, id, 'fphoto1.face'), photoPack);
+  await writeFile(join(work, id, 'order.json'), JSON.stringify({ id, person: ME, bodyType: PEOPLE[ME].bodyType }));
+  await writeFile(join(work, id, 'face-t5.png'), fake('face', 300));
+  for (const n of ['photo.jpg', 'photo-1024.jpg', 'desc.txt']) await writeFile(join(work, id, n), fake(n));
+  await mkdir(join(work, id, 'log'), { recursive: true });
+  await writeFile(join(work, id, 'log', 'describe.txt'), 'x');
+  assert.equal((await tool.push(id, join(work, id, 'fphoto1.face'), env, { people: PEOPLE })).ok, true);
+  await face.importFile(store, photoPack);
+  // 앱: 신청 → 보내기 → 보냈음
+  assert.equal(face.askHair(store, 'dandy'), true);
+  assert.equal(face.read(store).ask.sent, false);
+  assert.equal((await face.sendAsk(store)).ok, true);
+  assert.equal(face.read(store).ask.sent, true, '보냈음');
+  let [p] = await tool.people(env);
+  assert.deepEqual([p.id, p.result, p.ask.hair, p.ask.base], [id, true, 'dandy', 'fphoto1']);
+  // 다른 머리로 바꾸면 다시 보낸다(마지막 것으로)
+  face.askHair(store, 'bob');
+  await face.onOpen(store, { force: true });
+  assert.equal(face.read(store).ask.sent, true, '앱을 열 때 못 보낸 신청을 보낸다');
+  assert.equal((await tool.people(env))[0].ask.hair, 'bob');
+  // 운영자: fill(머리를 안 적으면 신청에서) → 묶기 대신 시험 묶음을 그 폴더에 두고 올리기 → 신청을 거둔다
+  await assert.rejects(tool.push(id, join(work, 'elsewhere.face'), env, { people: PEOPLE }), /밖의 묶음/);
+  const fl = await tool.fill(id, 'bob');
+  await writeFile(join(fl.dir, 'fbob001.face'), await pack({ faceId: 'fbob001', hair: 'bob', seed: 'b' }));
+  // 옛 얼굴로 준비한 머리 폴더는 막는다
+  await writeFile(join(fl.dir, 'order.json'), JSON.stringify({ ...JSON.parse(await readFile(join(fl.dir, 'order.json'), 'utf8')), base: 'fold999' }));
+  await assert.rejects(tool.push(id, join(fl.dir, 'fbob001.face'), env, { people: PEOPLE }), /다른 얼굴/);
+  await tool.fill(id, 'bob');
+  await writeFile(join(fl.dir, 'fbob001.face'), await pack({ faceId: 'fbob001', hair: 'bob', seed: 'b' }));
+  assert.equal((await tool.push(id, join(fl.dir, 'fbob001.face'), env, { people: PEOPLE })).ok, true);
+  assert.equal((await tool.people(env))[0].ask, null, '그 머리를 올리면 신청을 거둔다');
+  // 앱이 받으면 신청이 거둬지고 그 머리로
+  await face.onOpen(store, { force: true });
+  assert.equal(face.status(store), 'ready');
+  assert.equal((await face.receive(store)).ok, true);
+  assert.equal(face.read(store).hair, 'bob');
+  assert.equal(face.read(store).ask, null);
+  // 앱에서 신청 거두기는 문지기에도 보낸다
+  face.askHair(store, 'dandy'); await face.sendAsk(store);
+  await face.cancelAsk(store);
+  assert.equal((await tool.people(env))[0].ask, null);
+  // drop: 사진과 사진에서 나온 것(줄인 사본·특징 글·그 기록)을 지우고 그림 얼굴은 남긴다
+  await tool.drop(id, env);
+  for (const n of ['photo.jpg', 'photo-1024.jpg', 'desc.txt', join('log', 'describe.txt')]) await assert.rejects(readFile(join(work, id, n)), n);
+  await readFile(join(work, id, 'face-t5.png'));
+  // 이용자가 지운다 → 지운 사람 → 그림 다시 올리기 거절 → forget이 처리 폴더(그림 얼굴 포함)를 지우고 표시를 거둔다
+  await mkdir(join(work, 'f'.repeat(64)), { recursive: true });   // 문지기에 기록 없는 폴더(알리기만)
+  assert.equal((await face.removeFace(store)).server, 'done');
+  [p] = await tool.people(env);
+  assert.ok(p.gone);
+  await assert.rejects(tool.push(id, join(work, id, 'fphoto1.face'), env, { people: PEOPLE }), /409|gone/);
+  const fg = await tool.forget(env);
+  assert.deepEqual(fg.forgot, [id]);
+  assert.deepEqual(fg.strays, ['f'.repeat(64)]);
+  await assert.rejects(readFile(join(work, id, 'face-t5.png')), '그림 얼굴까지 지웠다');
+  await assert.rejects(readFile(join(fl.dir, 'order.json')), '고른 머리 폴더도');
+  assert.deepEqual(await tool.people(env), []);
+});
+
+test('받는 중에 지우면 늦게 온 묶음을 넣지 않고, 지운 머리 묶음은 받을 것으로 다시 띄우지 않는다. 사진 머리가 없으면 사진 머리를 다시 신청한다', async t => {
+  const gate = await startLocalGate({ port: 0 });
+  t.after(() => gate.close());
+  fresh();
+  globalThis.RUNEE_FACE_GATE = gate.url;
+  const key = face.ensureKey(store), id = await keyHash(key);
+  const photoPack = await pack({ previews: PREVIEW_HAIRS });
+  const side = await pack({ faceId: 'fside01', hair: 'side-part', seed: 's' });
+  await face.importFile(store, photoPack);
+  // 문지기에 마지막으로 올린 것 = 가르마 묶음
+  const put = b => fetch(`${gate.url}/v1/admin/result/${id}`, { method: 'PUT', body: b, headers: { Authorization: `Bearer ${gate.adminToken}`, 'X-Runee-Version': 'v' + Math.random().toString(36).slice(2, 8) } });
+  await put(side);
+  await face.onOpen(store, { force: true });
+  assert.equal(face.status(store), 'ready');
+  // 받는 동안 지운다: 느린 연결을 흉내 내 지우기를 끼워 넣는다
+  let removing;
+  const slow = async (url, init) => { const r = await fetch(url, init); if (String(url).endsWith('/v1/result/pack')) removing = face.removeFace(store); return r; };
+  const got = await face.receive(store, { fetchImpl: slow });
+  await removing;
+  assert.equal(got.ok, false, '지운 뒤에 도착한 묶음은 넣지 않는다');
+  assert.deepEqual(Object.keys(face.read(store).arts), []);
+  // 다시 시작: 새 코드로 사진 머리 + 가르마를 받은 뒤 가르마만 지운다
+  fresh();
+  globalThis.RUNEE_FACE_GATE = gate.url;
+  const key2 = face.ensureKey(store), id2 = await keyHash(key2);
+  await face.importFile(store, photoPack);
+  await fetch(`${gate.url}/v1/admin/result/${id2}`, { method: 'PUT', body: side, headers: { Authorization: `Bearer ${gate.adminToken}`, 'X-Runee-Version': 'v0side' } });
+  await face.onOpen(store, { force: true });
+  assert.equal((await face.receive(store)).ok, true);
+  await face.removeHair(store, 'side-part');
+  await face.onOpen(store, { force: true });
+  assert.equal(face.receivable(store), false, '방금 지운 머리 묶음은 받을 것으로 다시 뜨지 않는다');
+  assert.equal(face.status(store), 'wearing');
+  // 사진 머리를 지우면(가르마만 남음) 사진 머리를 다시 신청할 수 있다
+  await face.importFile(store, side);
+  await face.removeHair(store, 'photo');
+  assert.deepEqual(Object.keys(face.read(store).arts), ['side-part']);
+  assert.equal(face.read(store).base, 'fphoto1', '지금 얼굴은 기억한다');
+  assert.equal(face.askHair(store, 'photo'), true);
+  assert.equal(face.read(store).ask.base, 'fphoto1');
+  // 다른 얼굴의 가르마 묶음이 아니라, 새 얼굴 사진 머리가 오면 옛 가르마를 비운다(사진 머리를 지운 뒤라도)
+  await face.importFile(store, await pack({ faceId: 'fphoto9', seed: 'n' }));
+  assert.deepEqual(Object.keys(face.read(store).arts), ['photo']);
+  assert.equal(face.read(store).base, 'fphoto9');
+});
+
+test('고른 머리 묶음의 얼굴 대조(base): 다른 얼굴로 그린 머리는 넣지 않고, 코드로 되찾은 폰은 머리 묶음의 base로 지금 얼굴을 안다. "자료 지우기"는 폰 그림만 지운다', async t => {
+  fresh();
+  await face.importFile(store, await pack({ previews: PREVIEW_HAIRS }));
+  const bad = await face.importFile(store, await pack({ faceId: 'fbob01', hair: 'bob', seed: 'b', base: 'fother9' }));
+  assert.deepEqual([bad.ok, bad.reason], [false, 'face']);
+  assert.ok(FACE.importFail.face, '안내 문구');
+  assert.equal((await face.importFile(store, await pack({ faceId: 'fbob01', hair: 'bob', seed: 'b', base: 'fphoto1' }))).ok, true);
+  // 코드로 되찾은 새 폰: 마지막에 올린 것이 머리 묶음이면 그것만 온다 → base로 사진 머리를 다시 신청할 수 있다
+  fresh();
+  await face.importFile(store, await pack({ faceId: 'fbob01', hair: 'bob', seed: 'b', base: 'fphoto1' }));
+  assert.equal(face.read(store).base, 'fphoto1');
+  assert.equal(face.askHair(store, 'photo'), true);
+  // 자료 지우기: 폰 그림만(문지기에는 보내지 않는다)
+  const gate = await startLocalGate({ port: 0 });
+  t.after(() => gate.close());
+  globalThis.RUNEE_FACE_GATE = gate.url;
+  face.ensureKey(store);
+  const before = [...gate.env.FACES.map.keys()];
+  const r = await face.wipeDevice(store);
+  assert.equal(r.ok, true);
+  assert.deepEqual([...gate.env.FACES.map.keys()], before, '문지기에는 아무것도 보내지 않는다');
+  assert.equal(face.previewUrl('dandy'), null);
+});
+
+test('운영자 pull: 지웠던 코드로 새 사진을 보낸 사람은 옛 처리 폴더(옛 그림 얼굴)를 먼저 지우고 표시를 거둔 뒤 받는다', async t => {
+  const gate = await startLocalGate({ port: 0 });
+  const work = await mkdtemp(join(tmpdir(), 'runee-face-pull-'));
+  t.after(async () => { await gate.close(); await rm(work, { recursive: true, force: true }); delete process.env.RUNEE_FACE_WORK; });
+  process.env.RUNEE_FACE_WORK = work;
+  const tool = await import('../../../tools/face/face.mjs?pull' + Date.now());
+  const env = { RUNEE_FACE_URL: gate.url, RUNEE_FACE_ADMIN: gate.adminToken };
+  const { makeKey } = await import('../face-key.js');
+  const k = makeKey(), id = await keyHash(k);
+  const jpeg = () => { const b = new Uint8Array(4000); b.set([0xff, 0xd8, 0xff, 0xe0]); return b; };
+  const send = () => fetch(`${gate.url}/v1/photo`, { method: 'POST', body: jpeg(), headers: { Authorization: `Runee-Face ${k}`, 'Content-Type': 'image/jpeg', 'X-Runee-Person': ME, 'X-Runee-Body': PEOPLE[ME].bodyType, 'X-Runee-Consent': '4' } });
+  assert.equal((await send()).status, 200);
+  await tool.pull(env);
+  await writeFile(join(work, id, 'face-t5.png'), fake('oldface'));
+  await mkdir(join(work, `${id}-h-bob`), { recursive: true });
+  await fetch(`${gate.url}/v1/me`, { method: 'DELETE', headers: { Authorization: `Runee-Face ${k}` } });
+  // 하루가 지나 같은 코드로 새 사진(시험 문지기는 20시간 간격 검사를 건너뛸 수 없어 표시만 확인)
+  gate.env.FACES.map.delete(`photo/${id}.jpg`);
+  assert.equal((await send()).status, 200);
+  assert.ok(gate.env.FACES.map.has(`gone/${id}`));
+  await tool.pull(env);
+  await assert.rejects(readFile(join(work, id, 'face-t5.png')), '옛 그림 얼굴은 지웠다');
+  await assert.rejects(readFile(join(work, `${id}-h-bob`, 'x')));
+  await readFile(join(work, id, 'photo.jpg'));
+  assert.ok(!gate.env.FACES.map.has(`gone/${id}`), '표시를 거뒀다');
 });

@@ -59,7 +59,7 @@ test('결과: 없음 → 기다림 → 있음 → 받기, 지우기는 사진·�
   assert.equal((await (await call(env, '/v1/result/pack', { key })).arrayBuffer()).byteLength, 64);
   assert.equal((await call(env, '/v1/result/pack', { key: makeKey() })).status, 404, '다른 코드로는 못 받는다');
   assert.equal((await call(env, '/v1/me', { method: 'DELETE', key })).status, 200);
-  assert.equal(env.FACES.map.size, 0);
+  assert.deepEqual([...env.FACES.map.keys()], [`gone/${id}`], '사진·그림은 없고 "지운 사람" 표시만');
   assert.equal((await (await call(env, '/v1/result', { key })).json()).state, 'none');
 });
 
@@ -91,4 +91,105 @@ test('CORS: 정한 출처에만 답 머리 칸을 붙인다', async () => {
 test('요청 횟수 제한 묶음이 있으면 넘친 요청은 429', async () => {
   const env = { ...envOf(), API_LIMIT: { limit: async () => ({ success: false }) } };
   assert.equal((await call(env, '/v1/result', { key: makeKey() })).status, 429);
+});
+
+// ── (12-18 섞은 안) 머리 신청·사람 목록·지운 사람 ─────────────────
+const hairCall = (env, key, body) => call(env, '/v1/hair', { method: 'POST', key, body: typeof body === 'string' ? body : JSON.stringify(body), headers: { 'Content-Type': 'application/json' } });
+const putPack = (env, id) => call(env, `/v1/admin/result/${id}`, { method: 'PUT', admin: ADMIN, body: packBytes(), headers: { 'X-Runee-Version': 'v0001' } });
+const peopleOf = async env => (await (await call(env, '/v1/admin/people', { admin: ADMIN })).json()).people;
+
+test('머리 신청: 코드 인증, 값 검사, 얼굴이 없으면 409, 한 사람에 하나(마지막 것으로 바뀜), 거두기', async () => {
+  const env = envOf(), key = makeKey(), id = await keyHash(key);
+  assert.equal((await call(env, '/v1/hair', { method: 'POST', body: '{"hair":"bob"}' })).status, 401, '코드 없이');
+  assert.equal((await hairCall(env, key, { hair: 'bob', base: null })).status, 409, '사진도 그림도 없는 코드');
+  await call(env, '/v1/photo', { method: 'POST', key, body: jpeg(), headers: photoHeaders });
+  assert.equal((await hairCall(env, key, 'not json')).status, 400);
+  assert.equal((await hairCall(env, key, { hair: 'mohawk-x' })).status, 400, '앱에 없는 머리');
+  assert.equal((await hairCall(env, key, { hair: 'bob', base: '../x' })).status, 400, 'base 꼴');
+  assert.equal((await hairCall(env, key, { hair: 'bob', base: 'a'.repeat(2000) })).status, 413, '긴 본문');
+  const ok = await hairCall(env, key, { hair: 'bob', base: 'fphoto01' });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { ok: true, hair: 'bob' });
+  assert.equal((await hairCall(env, key, { hair: 'side-part', base: 'fphoto01' })).status, 200);
+  assert.equal((await hairCall(env, key, { hair: 'photo', base: 'fphoto01' })).status, 200, '사진 머리 다시 보내 달라도 받는다');
+  assert.equal((await hairCall(env, key, { hair: 'dandy', base: 'fphoto01' })).status, 200);
+  assert.equal([...env.FACES.map.keys()].filter(k => k.startsWith('hair/')).length, 1, '신청은 하나만');
+  const photos = (await (await call(env, '/v1/admin/photos', { admin: ADMIN })).json()).photos;
+  assert.deepEqual([photos[0].id, photos[0].hair, photos[0].base], [id, 'dandy', 'fphoto01'], '운영자 사진 목록에 마지막 신청');
+  assert.equal((await call(env, '/v1/hair', { method: 'DELETE', key })).status, 200);
+  assert.equal((await call(env, '/v1/hair', { method: 'DELETE', key })).status, 200, '없어도 200');
+  assert.equal((await (await call(env, '/v1/admin/photos', { admin: ADMIN })).json()).photos[0].hair, null);
+});
+
+test('사진을 지운 뒤에도(그림만 남음) 머리 신청을 받고, 운영자는 그 머리를 올린 뒤 신청을 지운다', async () => {
+  const env = envOf(), key = makeKey(), id = await keyHash(key);
+  await call(env, '/v1/photo', { method: 'POST', key, body: jpeg(), headers: photoHeaders });
+  assert.equal((await putPack(env, id)).status, 200);
+  await call(env, `/v1/admin/photo/${id}`, { method: 'DELETE', admin: ADMIN });
+  assert.equal((await hairCall(env, key, { hair: 'bob', base: 'fphoto01' })).status, 200);
+  let [p] = await peopleOf(env);
+  assert.deepEqual([p.id, p.photo, p.result, p.ask.hair, p.ask.base, p.gone], [id, false, true, 'bob', 'fphoto01', null]);
+  assert.ok(p.ask.at);
+  assert.equal((await call(env, `/v1/admin/hair/${id}`, { method: 'DELETE', admin: ADMIN })).status, 200);
+  [p] = await peopleOf(env);
+  assert.equal(p.ask, null);
+  assert.equal((await call(env, '/v1/admin/people')).status, 401, '운영자 비밀값 없이');
+});
+
+test('지우기: 사진·그림·신청을 지우고 "지운 사람"으로 남긴다. 지운 사람에게는 그림을 못 올린다. 운영자가 정리하면 표시를 거둔다', async () => {
+  const env = envOf(), key = makeKey(), id = await keyHash(key);
+  await call(env, '/v1/photo', { method: 'POST', key, body: jpeg(), headers: photoHeaders });
+  await putPack(env, id);
+  await hairCall(env, key, { hair: 'bob', base: 'fphoto01' });
+  assert.equal((await call(env, '/v1/me', { method: 'DELETE', key })).status, 200);
+  assert.deepEqual([...env.FACES.map.keys()], [`gone/${id}`], '사진·그림·신청은 없고 표시만');
+  const [p] = await peopleOf(env);
+  assert.deepEqual([p.id, p.photo, p.result, p.ask], [id, false, false, null]);
+  assert.ok(p.gone, '지운 때');
+  const put = await putPack(env, id);
+  assert.equal(put.status, 409, '지운 사람에게 그림을 다시 올리지 않는다');
+  assert.equal((await put.json()).error, 'gone');
+  assert.equal((await hairCall(env, key, { hair: 'bob' })).status, 409, '지운 뒤 신청은 얼굴이 없어 409');
+  assert.equal((await call(env, '/v1/me', { method: 'DELETE', key: makeKey() })).status, 200);
+  assert.equal([...env.FACES.map.keys()].filter(k => k.startsWith('gone/')).length, 1, '아무것도 없던 코드는 표시하지 않는다');
+  assert.equal((await call(env, `/v1/admin/gone/${id}`, { method: 'DELETE', admin: ADMIN })).status, 200);
+  assert.deepEqual(await peopleOf(env), []);
+});
+
+test('지운 코드로 새 사진을 다시 보내도 "지운 사람" 표시는 운영자가 정리할 때까지 남고, 그동안 그림은 못 올리고 못 받는다', async () => {
+  const env = envOf(), key = makeKey(), id = await keyHash(key);
+  await call(env, '/v1/photo', { method: 'POST', key, body: jpeg(), headers: photoHeaders });
+  await putPack(env, id);
+  await call(env, '/v1/me', { method: 'DELETE', key });
+  assert.equal((await call(env, '/v1/photo', { method: 'POST', key, body: jpeg(), headers: photoHeaders })).status, 200);
+  assert.ok(env.FACES.map.has(`gone/${id}`), '표시는 남는다(옛 그림 얼굴로 다시 그리지 않게)');
+  let [p] = await peopleOf(env);
+  assert.deepEqual([p.photo, Boolean(p.gone)], [true, true]);
+  assert.equal((await putPack(env, id)).status, 409, '정리 전에는 올리지 못한다');
+  assert.equal((await (await call(env, '/v1/result', { key })).json()).state, 'waiting');
+  // 운영자가 옛 처리 폴더를 지우고 표시를 거두면 새 사진으로 그릴 수 있다
+  await call(env, `/v1/admin/gone/${id}`, { method: 'DELETE', admin: ADMIN });
+  assert.equal((await putPack(env, id)).status, 200);
+  assert.equal((await (await call(env, '/v1/result', { key })).json()).state, 'ready');
+});
+
+test('사진이 7일 뒤 지워진 뒤에 지워도, 운영자가 내려받은 적이 있으면 "지운 사람"으로 남긴다', async () => {
+  const env = envOf(), key = makeKey(), id = await keyHash(key);
+  await call(env, '/v1/photo', { method: 'POST', key, body: jpeg(), headers: photoHeaders });
+  assert.equal((await call(env, `/v1/admin/photo/${id}`, { admin: ADMIN })).status, 200);
+  await sweep(env, Date.now() + PHOTO_KEEP_MS + 1);
+  assert.equal((await call(env, '/v1/me', { method: 'DELETE', key })).status, 200);
+  assert.deepEqual([...env.FACES.map.keys()], [`gone/${id}`]);
+});
+
+test('그림을 올리는 사이에 지우면 방금 올린 그림을 거둔다(받기도 막는다)', async () => {
+  const env = envOf(), key = makeKey(), id = await keyHash(key);
+  await call(env, '/v1/photo', { method: 'POST', key, body: jpeg(), headers: photoHeaders });
+  const put0 = env.FACES.put.bind(env.FACES);
+  env.FACES.put = async (k, ...rest) => { const r = await put0(k, ...rest); if (k.startsWith('result/')) await call(env, '/v1/me', { method: 'DELETE', key }); return r; };
+  const r = await putPack(env, id);
+  env.FACES.put = put0;
+  assert.equal(r.status, 409);
+  assert.ok(!env.FACES.map.has(`result/${id}.face`), '그림이 남지 않는다');
+  assert.equal((await call(env, '/v1/result/pack', { key })).status, 404);
 });
