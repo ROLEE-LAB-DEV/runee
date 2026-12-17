@@ -1,0 +1,10 @@
+읽기만 하라. 파일을 고치지 말고 명령으로 무엇도 바꾸지 마라. 한국어로 답한다.
+
+러닝 게임 앱 runee(웹 앱 app/ + 엔진 engine/)의 "큰 묶음 2" 변경을 반박 검사한다. 변경은 `git diff -- app engine`과 새 파일 app/run/test/leftovers-1218.test.js 이다(art/, tools/face/ 변경은 다른 작업이라 보지 않는다).
+
+변경 내용:
+1. app/copy/release.js mapData·mapSwitchHint: 설정 화면 "내 자료는 어디에" 줄을 "지도를 받을 때 서버에 지역 이름이 전달돼요. 달린 길과 위치 좌표는 보내지 않아요."로. 실제 코드(app/run/lib/region-maps.js, mapstore.js WAREHOUSE_URL='', overpass=false, map-consent.js)와 맞는지.
+2. app/copy/permission-text.js: 헬스 커넥트 안내에 읽는 기간(자동 5주 CATCH_UP_WEEKS, 누를 때 importWeeks = 가입 8주 전부터 최대 104주, 기준 없으면 52주로 넓힘 — app/core/health-import.js)과 심박 문구(평균 심박 저장만, 엔진 미사용) — 실제 코드와 다른 점이 있는지. 처음 설정 중(가입 전)에 이 문구가 보일 때 틀린 말이 되는지도 본다.
+3. ⑫ 결정 "50km 넘는 한 걸음은 추정 표시(est)가 있어도 앱·엔진 모두 0": app/run/lib/geo.js prepareRoute, engine/lib/runs.js visitRoute. 확인할 것: 앱 거리(totalM)·점의 d·durationSec·고도·멈춤 처리, 엔진 원본·길 요약(growthRoute, v:2 요약 포함) 재생, 지운 기록·백업 구간(pace), 앱 다른 거리 계산(live-metrics, recorder, track.js, gpx 가져오기)이 서로 같은지. 엔진 판 번호(engine/lib/constants.js 3.4)를 올리지 않았다 — 고정 비교(tools/engine-check/golden.mjs --appform) 차이 0이었다. 판 번호를 안 올려서 이미 저장된 사람의 몸·외형 단계 바닥(character.lookFloor)이 어긋나는 길이 있는지.
+
+출력: 지적마다 [심각/보통/사소], 파일:줄, 재현 입력, 왜 틀린지. 확실하지 않으면 그렇다고 적는다. 마지막에 "출시 전 꼭 고칠 것" 목록. 지적이 없으면 없다고 쓴다.

@@ -58,7 +58,7 @@ for (const version of ['3.3', '3.2']) {
     assert.notDeepEqual(engine.displayStats(before), engine.displayStats(after));
     rebuildStoredBody(store, engine, now);
     const ch = store.get('character');
-    assert.equal(ch.stageEngine, 'runee-engine/3.4');
+    assert.equal(ch.stageEngine, engine.VERSION);   // 3.5부터는 지금 판(2026-12-18)
     assert.deepEqual(ch.lookFloor, { stage: 2, day: before.asOf });
     assert.equal(ch.stage, 2);
     assert.equal(stageWithLookFloor(engine, store.get('body'), ch, [run], profile, now), 2);

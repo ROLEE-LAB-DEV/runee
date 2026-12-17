@@ -66,10 +66,12 @@ export function prepareRoute(points, { stops = [], useMovingDistance = false, om
     if (!useMovingDistance && step > 300 && next && !next.segBreak && !breaks.has(i + 1) &&
         isRouteSpike(previous, points[i], next)) continue;
     // Keep an isolated spike out as above, and break any remaining implausibly long leg.
-    if (step > 50_000) segBreak = true;
+    // 50km 넘는 한 걸음은 추정 구간(est)이어도 거리에 넣지 않는다(2026-12-18 결정 ⑫, 엔진 runs.js와 같음).
+    const tooLong = step > 50_000;
+    if (tooLong) segBreak = true;
     let stopped = false;
     if (useMovingDistance) totalM = points[i].movingM;
-    else if (!segBreak || est) {
+    else if (!tooLong && (!segBreak || est)) {
       // 멈춤 경계를 건너는 선분은 이동 거리로 센다. 같은 멈춤 안의 떠돎만 뺀다.
       const start = previous?.t;
       if (stops.length && Number.isFinite(start) && Number.isFinite(t)) {
@@ -87,7 +89,7 @@ export function prepareRoute(points, { stops = [], useMovingDistance = false, om
       hasElevation = true;
     }
     lastElevation = ele;
-    pts.push({ lat, lon, t, d: totalM, ...(Number.isFinite(ele) && { ele }), ...(segBreak && { segBreak: true }), ...(est && { est: true }), ...(points[i].pauseBreak && { pauseBreak: true, pauseAt: points[i].pauseAt }) });
+    pts.push({ lat, lon, t, d: totalM, ...(Number.isFinite(ele) && { ele }), ...(segBreak && { segBreak: true }), ...(est && !tooLong && { est: true }), ...(points[i].pauseBreak && { pauseBreak: true, pauseAt: points[i].pauseAt }) });
   }
 
   const timed = pts.filter((point) => point.t !== null).map(({ t, d }) => ({ t, d }));

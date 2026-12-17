@@ -219,7 +219,8 @@ function summaryEdges(td, duration) {
     if (!nonnegative(t) || t > duration || t < previous) return null;
     const seconds = i === 0 ? t : t - previous;
     if (!nonnegative(distance) || distance > 10 * seconds) throw new RangeError('잘못된 길 요약 거리');
-    edges.push({ seconds, distance });
+    // ⑫(2026-12-18): 옛 요약·지운 기록 구간에 남은 50km 넘는 한 걸음도 원본 길처럼 0으로 센다.
+    edges.push({ seconds, distance: distance > BREAK_M ? 0 : distance });
     previous = t;
   }
   if (previous <= edges[0].seconds) return null;
@@ -644,7 +645,7 @@ export function isRouteSpike(previous, point, next) {
     halfAngle(previous, next) < 0.3 * Math.min(out, back);
 }
 
-// 저장된 점의 표시를 쓴다. 끊김(segBreak, 추정 구간 est 제외)과 50km 넘는 한 걸음은 앱 geo.js처럼 시간만 남긴다.
+// 저장된 점의 표시를 쓴다. 끊김(segBreak, 추정 구간 est 제외)과 50km 넘는 한 걸음(est여도)은 앱 geo.js처럼 시간만 남긴다.
 function visitRoute(route, visit) {
   const breaks = route.segBreaks ? new Set(route.segBreaks) : null;
   const useMovingDistance = route.every(point => Number.isFinite(point.movingM));
@@ -659,7 +660,8 @@ function visitRoute(route, visit) {
         isRouteSpike(previous, p, next)) continue;
     const step = angle * 12_742_000;
     const seconds = p.t - previous.t;
-    visit(p.t, seconds, step > 10 * seconds || (step > BREAK_M && !p.est) ? 0 : step);
+    // 2026-12-18 결정(⑫): 50km 넘는 한 걸음은 추정 표시(est)가 있어도 0. 길 요약 재생·앱 geo.js와 같다.
+    visit(p.t, seconds, step > 10 * seconds || step > BREAK_M ? 0 : step);
     previous = p;
   }
 }

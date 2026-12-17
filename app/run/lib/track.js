@@ -69,7 +69,8 @@ export function processTrack(raw, { pauses = [], startTs: fixedStart = null, kee
     const move = haversineM(last, point);
     const speed = move / (gap / 1000);
     if (gap > GAP_MS) {
-      const ok = speed >= EST_SPEED[0] && speed <= EST_SPEED[1];
+      // 50km 넘는 한 걸음은 거리에 넣지 않으므로(⑫, geo.js·엔진과 같음) 추정 이동으로도 보지 않는다
+      const ok = move <= 50_000 && speed >= EST_SPEED[0] && speed <= EST_SPEED[1];
       if (ok) { kept.push({ ...point, est: true }); estimatedM += move; }
       else kept.push({ ...point, segBreak: true });
       last = point; rejectRun = 0; continue;

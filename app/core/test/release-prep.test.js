@@ -81,6 +81,9 @@ test('설정은 창고 주소가 있을 때만 지도 자료 받기 칸을 만�
   const settings = read('app/screens/settings.js');
   assert.match(settings, /mapDownloadsOn\(\)\s*\?\s*mapSetting\(\)\s*:\s*null/);
   assert.ok(settings.includes('REL.mapData'));
+  // 2026-12-18: 지역 지도 받기가 켜져 있으므로 "앱에 넣어 둔 지도만"이라고 말하지 않는다
+  assert.ok(REL.mapData.includes('지역 이름') && REL.mapData.includes('보내지 않아요'));
+  assert.ok(!/넣어 둔 지도만/.test(REL.mapData + REL.mapSwitchHint.join(' ')));
 });
 
 test('자료 지우기 안내: 폰 앱이면 "이 폰", 브라우저면 "이 브라우저"', () => {

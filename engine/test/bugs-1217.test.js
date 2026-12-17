@@ -187,3 +187,11 @@ test('④ 지운 걷기는 겹친 달리기의 날짜와 일일 선물을 밀어
   assert.deepEqual([...engine.runDays([deleted, mon])], [[mon, '2026-12-13']]);
   assert.deepEqual([...engine.runDays([deleted, mon], { profile })], [[mon, now]]);
 });
+test('⑫ 50km 넘는 한 걸음은 추정 표시가 있어도 원본·길 요약 모두 0이다(2026-12-18 결정)', () => {
+  const far = { ...sun, durationSec: 7000, route: [point(0, 0), point(.5, 7000, { segBreak: true, est: true })] };
+  assert.equal(readRun(far).distance, 0);
+  assert.deepEqual(readRun({ ...sun, durationSec: 7000, growthRoute: engine.growthRoute(far) }).edges, readRun(far).edges);
+  // 50km 안쪽 추정 구간은 그대로 센다
+  const near = { ...sun, durationSec: 7000, route: [point(0, 0), point(.4, 7000, { segBreak: true, est: true })] };
+  assert.ok(readRun(near).distance > 44000);
+});
