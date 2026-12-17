@@ -33,7 +33,8 @@ export function ranRecently(ctx, at) {
   if (!engine?.officialEntry) return true;
   const runs = (store.get('runs') ?? []).filter(run => run && run.applied);
   try {
-    return engine.officialEntry(runs, { ...(ctx.engineOptions?.(at) ?? {}), now: at }).open;
+    const input = growthInputs(runs, { ...(ctx.engineOptions?.(at) ?? {}), now: at });
+    return engine.officialEntry(input.runs, input.options).open;
   } catch (error) {
     console.warn('[runee] 최근 달린 날 확인 오류', error);
     return true;
@@ -41,22 +42,29 @@ export function ranRecently(ctx, at) {
 }
 
 /**
- * 대결 땀방울(2026-12-12 사용자 결정): 이번 주에 땀방울을 받은 공식 판 수와 최근 7일 달린 날.
+ * 대결 땀방울(2026-12-12 사용자 결정): 이번 주에 치른 공식 판 수와 최근 7일 달린 날.
+ * 땀방울은 그 주 첫 공식 세 판에만 붙는다. 안 달린 채 치른 판도 세 판에 든다(2026-12-17 대표 결정 ㉯).
  * 출전 화면, 출발할 때의 보상 계산, 결과 저장이 모두 이 값 하나를 쓴다. 주간 횟수는 경기 목록(최근 200개)과 따로
- * store 'battleWeek' = { week, paid }에도 남겨, 연습 판이 많아 옛 공식 판이 목록에서 밀려나도 줄지 않게 한다.
+ * store 'battleWeek' = { week, paid, played }에도 남겨, 연습 판이 많아 옛 공식 판이 목록에서 밀려나도 줄지 않게 한다.
+ * paid = 땀방울을 받은 판, played = 치른 공식 판. played가 없는 옛 저장은 paid를 아랫값으로 쓴다.
  */
 export function battleSweatState(ctx, at, meId) {
   const { store, engine } = ctx;
   const week = weekOf(dayOf(at));
   const saved = store.get('battleWeek');
-  const savedPaid = saved?.week === week && Number.isSafeInteger(saved.paid) ? saved.paid : 0;
-  const counted = (store.get('battles') ?? []).filter(record => record?.rewards?.official && record.rewards.sweat > 0
-    && (!record.meId || record.meId === meId) && weekOf(dayOf(record.at)) === week).length;
-  const weekPaid = Math.max(savedPaid, counted);
+  const thisWeek = saved?.week === week;
+  const savedPaid = thisWeek && Number.isSafeInteger(saved.paid) && saved.paid >= 0 ? saved.paid : 0;
+  const savedPlayed = thisWeek && Number.isSafeInteger(saved.played) && saved.played >= 0 ? saved.played : 0;
+  const mine = (store.get('battles') ?? []).filter(record => record?.rewards?.official
+    && (!record.meId || record.meId === meId) && weekOf(dayOf(record.at)) === week);
+  const weekPaid = Math.max(savedPaid, mine.filter(record => record.rewards.sweat > 0).length);
+  // 옛 저장(played 없음)에서 공식 판이 목록(최근 200개)에서 밀려났을 수 있어, 1월 시험 숫자(주당 공식 판 수)도 아랫값으로 쓴다(반박 검사 ④)
+  const noted = store.get('trialStats')?.officialWeeks?.[week];
+  const weekOfficial = Math.max(savedPlayed, weekPaid, mine.length, Number.isSafeInteger(noted) && noted > 0 ? noted : 0);
   const recent = ranRecently(ctx, at);
   const perWeek = engine.BATTLE_SWEAT?.perWeek ?? 3;
-  return { week, weekPaid, ranRecently: recent, perWeek, perBattle: engine.BATTLE_SWEAT?.perBattle ?? 5,
-    left: recent ? Math.max(0, perWeek - weekPaid) : 0 };
+  return { week, weekPaid, weekOfficial, ranRecently: recent, perWeek, perBattle: engine.BATTLE_SWEAT?.perBattle ?? 5,
+    left: recent ? Math.max(0, perWeek - weekOfficial) : 0 };
 }
 
 export function officialCount(records, day, meId) {
@@ -348,7 +356,14 @@ export function recordBattle({ store, engine, draft, result, rewards, history, a
   store.set('battles', records.slice(-200).map(compactBattle));   // 옛 기록도 이때 함께 줄여 적는다(2026-12-13)
   reconcileBattleRewards(store);
   // 주간 대결 땀방울 횟수와 1월 시험 숫자는 지갑 입금 뒤에 남긴다(입금이 끊겨도 경기 목록으로 다시 셀 수 있다)
-  if (rewards.official && rewards.sweat > 0) store.set('battleWeek', { week: weekOf(dayOf(at)), paid: rewards.weekPaid ?? 1 });
+  if (rewards.official) {
+    const week = weekOf(dayOf(at));
+    const saved = store.get('battleWeek');
+    const before = saved?.week === week ? saved : {};
+    const paid = Math.max(Number.isSafeInteger(before.paid) ? before.paid : 0, rewards.sweat > 0 ? rewards.weekPaid ?? 1 : 0);
+    const played = Math.max(Number.isSafeInteger(before.played) ? before.played : 0, rewards.weekOfficial ?? paid);
+    store.set('battleWeek', { week, paid, played });
+  }
   if (rewards.official) noteOfficialBattle(store, weekOf(dayOf(at)));
   return { newTitle, raceId: record.id };
 }

@@ -4,7 +4,7 @@
 //  기념: 한 번에 5km·10km 이상 달린 기록이 있으면
 import { ITEMS } from './catalog.js';
 import { kstDay, kstMonday } from './kst.js';
-import { runHistoryForGrowth } from './run-growth-replay.js';
+import { rewardRun, runHistoryForGrowth } from './run-growth-replay.js';
 import { appliedRunsForGoals, countedDayFor, isStampTime } from './run-days.js';
 import { isAppliedRun } from './run-eligibility.js';
 import { firstGoalWeek } from './goals.js';
@@ -15,7 +15,7 @@ export function stampDays(runs) {
   for (const r of runs || []) {
     if (!isAppliedRun(r)) continue;
     const k = dayOf(r); if (!k) continue;
-    perDay.set(k, (perDay.get(k) || 0) + (r.durationSec || 0));
+    perDay.set(k, (perDay.get(k) || 0) + (rewardRun(r).durationSec || 0));
   }
   const perWeek = new Map();
   for (const [day, seconds] of perDay) if (isStampTime(seconds)) perWeek.set(kstMonday(day), (perWeek.get(kstMonday(day)) || 0) + 1);

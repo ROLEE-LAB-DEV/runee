@@ -38,7 +38,7 @@ test('가져온 수와 반영할 수가 다르면 둘 다 말한다', () => {
 });
 
 test('⑯·⑰ 대결 안내 문구가 실제 기준과 맞다', () => {
-  assert.equal(competition.weekSweatRest, '10분 이상 달리면 대결 땀방울도 다시 모여요.');
+  assert.equal(competition.weekSweatRest, '10분 이상 달리고 나서 대결해야 땀방울을 받아요.');
   assert.doesNotMatch(read('game/lib/ui.js'), /같은 리그 러너 7명/);
 });
 

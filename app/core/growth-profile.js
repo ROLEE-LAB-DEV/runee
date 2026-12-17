@@ -1,4 +1,6 @@
-import { engineRuns, growthCategory, selectGrowthRuns } from './run-eligibility.js';
+import { stageAt, stageFloor as stageThreshold } from '../../engine/lib/body.js';
+import { LOOK_REST } from '../../engine/lib/constants.js';
+import { engineRuns, growthCategory } from './run-eligibility.js';
 import { FAST_RULE } from '../run/lib/fast-segments.js';
 import { replayGrowthRun, runHistoryForGrowth } from './run-growth-replay.js';
 import { joinDayStart, markPastRuns } from './past-runs.js';
@@ -74,30 +76,17 @@ export function engineOptions(profile, now) {
   return opts;
 }
 
-/**
- * 엔진은 시작 시각 하나로 가입 전 기록을 가른다. 기록에 남은 날짜가 가입일인 달리기에 맞춰
- * 경계를 앞당기고, 그 경계로는 가입 전으로 표시할 수 없는 기준용 기록은 계산에서 뺀다.
- */
+/** 가입 경계는 engineOptions가 정한 한국 자정 그대로 두고, 기록의 날짜가 앞설 때만 계산할 날을 맞춘다. */
 export function growthInputs(runs, options, current) {
-  const boundary = Date.parse(options?.profile?.joinedAt);
-  if (!Number.isFinite(boundary)) {
-    const hasRouteAdjustments = runs.some(run => run.deleted || (run.fastRule === FAST_RULE && run.fastSegments?.length));
-    return { runs: hasRouteAdjustments ? runs.map(replayGrowthRun) : runs, options };
-  }
-  if (current && options.now === undefined) {
+  if (current && options?.now === undefined && Number.isFinite(Date.parse(options?.profile?.joinedAt))) {
     const end = Date.parse(current.startedAt) + current.durationSec * 1000;
     const lastDay = kstDay(new Date(Math.ceil(end) - 1));
     const currentDay = recordDay(current);
     // 엔진의 한국 날짜 계산 창에 현지 날짜의 달리기도 들어가게 한다.
     if (currentDay && lastDay && currentDay > lastDay) options = { ...options, now: currentDay };
   }
-  const { cutoff, runs: selected } = selectGrowthRuns(runs, boundary, current);
-  return {
-    runs: selected.map(replayGrowthRun),
-    options: cutoff === boundary ? options : {
-      ...options, profile: { ...options.profile, joinedAt: new Date(cutoff).toISOString() },
-    },
-  };
+  const hasRouteAdjustments = runs.some(run => run.growthBeforeRoute || run.pace?.length || run.deleted || (run.fastRule === FAST_RULE && run.fastSegments?.length));
+  return { runs: hasRouteAdjustments ? runs.map(replayGrowthRun) : runs, options };
 }
 
 /** 저장·화면에 내보내는 몸: 컨디션은 엔진 2.x에서 늘 50이라 뺀다. */
@@ -140,7 +129,6 @@ export function stageWithFloor(engine, body, character) {
 //    업데이트 때문에만 내려가는 것을 막고, 쉬어서 내려가는 원래 규칙은 막지 않는다.
 //  - 능력치(대결에 쓰는 몸)에는 바닥을 두지 않는다. 줄었다는 알림·표시도 없다.
 //  - character.stageEngine 에 단계를 마지막으로 센 엔진 판을 적어 판 바뀜을 안다(없으면 처음 바뀐 것으로 본다).
-const LOOK_REST_RULE = { graceDays: 28, stepDays: 21 };
 const DAY_MS = 86_400_000;
 const dayNumber = day => Math.round(Date.parse(`${day}T00:00:00Z`) / DAY_MS);
 
@@ -167,11 +155,54 @@ export function lookFloorNow(lookFloor, stampDays, today) {
   for (const d of days) if (d <= from) last = d;
   let drops = 0;
   const count = (since, until) => {          // since 다음 날부터 until 전날까지 도장 없이 지난 날 가운데 단계가 내려가는 날
-    for (let d = since + LOOK_REST_RULE.graceDays + LOOK_REST_RULE.stepDays; d < until && d <= end; d += LOOK_REST_RULE.stepDays) if (d > from) drops++;
+    for (let d = since + LOOK_REST.graceDays + LOOK_REST.stepDays; d < until && d <= end; d += LOOK_REST.stepDays) if (d > from) drops++;
   };
   for (const d of days) { if (d <= from || d > end) continue; count(last, d); last = d; }
   count(last, end + 1);
   return Math.max(1, lookFloor.stage - drops);
+}
+
+// 옛 바닥은 이미 열린 모습이다. 계산이 따라잡아도 옛 백업을 위해 번호는 남겨 둔다.
+// 계산 단계가 낮으면 엔진은 1단계에서 더 내려가지 못한다. 이때만 같은 도장 달력으로
+// 옛 단계의 쉼과 복귀를 센다. 몸·능력치에는 값을 쓰지 않는다.
+function legacyLook(engine, body, floor, runs, profile, now) {
+  const { records, options } = rebuildInputs(engine, runs, profile, now);
+  const { stamps, lastDay } = engine.stampCalendar(records, options);
+  const end = dayNumber(lastDay);
+  const { graceDays, stepDays, regain } = engine.LOOK_REST ?? LOOK_REST;
+  const top = stageThreshold(floor);
+  let look = top;
+  // 구간 없는 옛 백업은 첫 도장까지 사라질 수 있다. 이때도 첫 반영일부터
+  // 복귀 전날까지의 쉼이 남아야 새 도장 하나로 여러 단계를 한꺼번에 되찾지 않는다.
+  let first = stamps[0];
+  for (const r of records) {
+    if (growthCategory(r) !== 'applied') continue;
+    const day = recordDay(r);
+    if (day && (!first || day < first)) first = day;
+  }
+  let last = dayNumber(first ?? kstDay(profile?.joinedAt) ?? lastDay);
+  let dropped = null;
+  // 쉰 뒤 남은 진척은 도장마다 다시 계산하지 않고, 다음 쉼 직전과 오늘에만 합산한다.
+  const averageAt = day => day === end ? masteryAverage(body)
+    : masteryAverage(engine.rebuildBody(records, { ...options, now: new Date(day * DAY_MS).toISOString().slice(0, 10) }));
+  function recover(until) {
+    if (dropped === null || look >= top || until <= dropped) return;
+    look = Math.min(top, look + regain * Math.max(0, averageAt(until) - averageAt(dropped)));
+    dropped = look < top ? until : null;
+  }
+  for (const day of [...stamps.map(dayNumber), end + 1]) {
+    const firstDrop = last + graceDays + stepDays;
+    if (firstDrop < day) {
+      recover(firstDrop - 1);
+      const steps = 1 + Math.floor((day - 1 - firstDrop) / stepDays);
+      look = stageThreshold(Math.max(1, stageAt(look) - steps));
+      dropped = firstDrop + (steps - 1) * stepDays;
+      if (day <= end) look = Math.min(top, stageThreshold(stageAt(look) + 1));
+    }
+    last = day;
+  }
+  recover(end);
+  return stageAt(look);
 }
 
 /**
@@ -182,14 +213,22 @@ export function lookFloorNow(lookFloor, stampDays, today) {
 export function stageWithUpdateFloor(engine, body, character, { runs = [], profile, before, now = new Date() } = {}) {
   if (!character) return { character, stage: stageWithFloor(engine, body, character) };
   let ch = character;
-  const computed = stageWithFloor(engine, body, ch);
   const changed = engine?.VERSION && ch.stageEngine !== engine.VERSION;
+  if (Number.isInteger(ch.stageFloor) && ch.stageFloor > 1 && engine.stampCalendar) {
+    // 이미 열었던 최고 단계는 기념품과 복귀에 쓴다. 업데이트 날부터 지킨 단계는 아래에서 따로 센다.
+    const floor = Math.min(STAGE_COUNT, Math.max(ch.stageFloor,
+      Number.isInteger(ch.lookFloor?.stage) ? ch.lookFloor.stage : 1,
+      changed && Number.isInteger(ch.stage) ? ch.stage : 1));
+    ch = { ...ch, stageFloor: floor };
+  }
+  const computed = stageBeforeUpdateFloor(engine, body, ch, runs, profile, now);
   if (!changed && !ch.lookFloor) return { character: ch, stage: computed };
   const { stamps, today } = stampDayList(engine, runs, profile, now);
   if (changed) {
     const prev = Number.isInteger(ch.stage) ? Math.min(STAGE_COUNT, ch.stage) : null;
     const day = typeof before?.asOf === 'string' && /^\d{4}-\d\d-\d\d$/.test(before.asOf) && before.asOf <= today ? before.asOf : today;
-    const held = lookFloorNow(ch.lookFloor, stamps, today);
+    // 이미 보호한 단계 때문에 판을 올릴 때마다 쉼의 기준 날을 오늘로 바꾸지 않는다.
+    const held = Math.max(character.stageFloor ?? 1, ch.lookFloor?.stage ?? 1);
     ch = { ...ch, stageEngine: engine.VERSION };
     if (prev !== null && prev > computed && prev > held) ch.lookFloor = { stage: prev, day };
   }
@@ -198,9 +237,20 @@ export function stageWithUpdateFloor(engine, body, character, { runs = [], profi
   return { character: ch, stage: Math.min(STAGE_COUNT, Math.max(computed, ch.lookFloor ? floor : 1)) };
 }
 
-/** 화면에서 지금 단계를 읽을 때: 저장된 몸의 단계와 업데이트 바닥(쉼으로 내려간 만큼 뺀 값) 가운데 높은 쪽. */
+// 옛 바닥의 쉼과 복귀만 센다. 업데이트 전에 쉰 날을 업데이트 바닥에서 또 빼지 않는다.
+function stageBeforeUpdateFloor(engine, body, character, runs, profile, now) {
+  if (Number.isInteger(character?.stageFloor) && character.stageFloor > 1 && engine.stampCalendar) {
+    const floor = Math.min(STAGE_COUNT, character.stageFloor);
+    const shown = engine.visibleStageOf(body);
+    if (engine.stageOf(body) >= floor) return shown;
+    return Math.max(shown, legacyLook(engine, body, floor, runs, profile, now));
+  }
+  return stageWithFloor(engine, body, character);
+}
+
+/** 화면에서도 두 바닥을 각자 기준 날로 센 뒤 높은 쪽을 쓴다. */
 export function stageWithLookFloor(engine, body, character, runs, profile, now = new Date()) {
-  const computed = stageWithFloor(engine, body, character);
+  const computed = stageBeforeUpdateFloor(engine, body, character, runs, profile, now);
   if (!character?.lookFloor) return computed;
   const { stamps, today } = stampDayList(engine, runs, profile, now);
   return Math.min(STAGE_COUNT, Math.max(computed, lookFloorNow(character.lookFloor, stamps, today)));
@@ -213,14 +263,17 @@ export function stageWithLookFloor(engine, body, character, runs, profile, now =
 export function lookProgressShown(engine, body, character) {
   const lp = typeof engine?.lookProgress === 'function' ? engine.lookProgress(body) : null;
   const shown = Number.isInteger(character?.stage) ? character.stage : null;
-  if (!lp || !character?.lookFloor || shown === null || shown <= lp.stage) return lp;
+  const built = Math.max(lp?.built ?? 1, character?.stageFloor ?? 1);
+  if (!lp || shown === null || (!character?.lookFloor && built <= lp.built)) return lp;
+  const resting = shown < built;
+  if (shown === lp.stage) return { ...lp, built, resting, rate: resting ? LOOK_REST.regain : 1 };
   const thresholds = engine.STAGE_THRESHOLDS ?? [];
   const next = thresholds[shown - 1] ?? null;
   const from = shown <= 1 ? 0 : thresholds[Math.min(shown, thresholds.length + 1) - 2] ?? 0;
   const average = Math.max(Number(lp.average) || 0, from);
   const fraction = next === null ? 1 : Math.min(1, Math.max(0, (average - from) / (next - from)));
   const tenth = n => Math.round(n * 10) / 10;
-  return { ...lp, stage: shown, resting: false, rate: 1, average: tenth(average), next, toNext: next === null ? 0 : tenth(Math.max(0, next - average)), fraction };
+  return { ...lp, stage: shown, built, resting, rate: resting ? LOOK_REST.regain : 1, average: tenth(average), next, toNext: next === null ? 0 : tenth(Math.max(0, next - average)), fraction };
 }
 
 const masteryAverage = body => {
@@ -234,13 +287,13 @@ const masteryAverage = body => {
  * 엔진이 lookProgress를 모르면(옛 엔진·임시 계산) stageProgress로 셈한다.
  * @returns {{ stage, next: number|null, toNext, fraction, resting, rate, runs: number|null }}
  */
-export function lookNext(engine, before, after) {
-  const p = typeof engine?.lookProgress === 'function' ? engine.lookProgress(after)
+export function lookNext(engine, before, after, character) {
+  const p = typeof engine?.lookProgress === 'function' ? lookProgressShown(engine, after, character)
     : (() => { const s = engine.stageProgress(after); return { stage: s.stage, toNext: s.toNext, next: s.next, resting: false, rate: 1, fraction: s.next === null ? 1 : 0 }; })();
   // 엔진 3.0: 성장 곡선대로 센 어림(runsToNextLook). 없으면 이번 달리기 증가분으로 나눈다(곡선 앞쪽이라 조금 적게 나온다).
   const gain = (masteryAverage(after) - masteryAverage(before)) * (p.rate || 1);
   const runs = p.next === null ? null
-    : typeof engine?.runsToNextLook === 'function' ? engine.runsToNextLook(before, after)
+    : typeof engine?.runsToNextLook === 'function' && p.stage === engine.visibleStageOf?.(after) ? engine.runsToNextLook(before, after)
       : !(gain > 1e-6) ? null : Math.max(1, Math.ceil(p.toNext / gain));
   return { stage: p.stage, next: p.next === null ? null : p.stage + 1, toNext: p.toNext, fraction: p.fraction ?? 0, resting: !!p.resting, rate: p.rate || 1, runs };
 }
@@ -278,12 +331,25 @@ export function rebuildInputs(engine, runs, profile, now = new Date()) {
 }
 
 // 몸 다시 세기 지문의 열쇠(2026-12-12 core/engine-memo.js에서 옮김. 엔진이 날마다 센 값을 쌓아 두게 되어(2026-12-13) 엔진 기억 층은 걷어 냈다)
-//  - 기록 열쇠: 기록 전체를 글로 바꾸되 달린 길(route)은 점 개수·처음·끝 점으로 줄인다(저장한 길은 바뀌지 않는다).
+//  - 기록 열쇠: 좌표는 점 개수와 양 끝, 성장 구간은 전체 수치의 짧은 지문으로 줄인다.
 //  - 시각: 모든 기록이 지금보다 앞서 끝났으면 엔진 결과는 "그날"에만 달려 있으므로(엔진 calculationDays) 날짜로 줄인다.
 const KST_MIN = 540;
 const routeSig = route => { const a = route[0], b = route.at(-1); return `route:${route.length}:${a?.t}:${a?.lat}:${a?.lon}:${b?.t}:${b?.lat}:${b?.lon}`; };
-/** 기록 목록의 열쇠(달린 길은 줄여서) */
-export const runsKey = runs => JSON.stringify(runs, (key, value) => (key === 'route' && Array.isArray(value) ? routeSig(value) : value));
+// 중간 속도만 달라져도 다시 세야 한다. 얼린 요약만 한 번 계산해 둔다.
+const summaryKeys = new WeakMap();
+function summaryKey(summary) {
+  const known = summaryKeys.get(summary);
+  if (known) return known;
+  const key = fingerprint(JSON.stringify(summary));
+  if (Object.isFrozen(summary) && Object.isFrozen(summary.td)) summaryKeys.set(summary, key);
+  return key;
+}
+
+export const runsKey = runs => JSON.stringify(runs, (key, value) => {
+  if (key === 'route' && Array.isArray(value)) return routeSig(value);
+  if (key === 'growthRoute' && value?.td) return summaryKey(value);
+  return value;
+});
 
 /** 설정의 열쇠: now는 모든 기록이 앞서 끝났으면 그 지역 날짜로 줄인다 */
 export function optionsKey(runs, options) {

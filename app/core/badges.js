@@ -4,7 +4,7 @@
 //  - 성능이 붙는 꾸준함·훈련량 배지는 아이템(catalog badge-steady-*, badge-volume-*)이고 core/milestones.js가 inventory에 넣는다.
 // store 'badges' = { earned: { <id>: { at } }, revealed: [<숨은 배지 id>] } — 한 번 받으면 보드에 남는다(다시 셈해 내려가도 지우지 않는다).
 import { kstMonday, kstWeekday, recordClock, recordDay } from './kst.js';
-import { runHistoryForGrowth } from './run-growth-replay.js';
+import { rewardRun, runHistoryForGrowth } from './run-growth-replay.js';
 import { appliedRunsForGoals as real, countedDayFor, isStampTime } from './run-days.js';
 import { firstGoalWeek } from './goals.js';
 import { growthCategory, isAppliedRun, isCadenceWalk } from './run-eligibility.js';
@@ -21,7 +21,7 @@ export function stampDates(runs, include, dayOf = countedDayFor(appliedRecords(r
     if (!isAppliedRun(r) || (include && !include(r))) continue;
     const t = new Date(r.startedAt); const k = dayOf(r); if (!k) continue;
     const cur = perDay.get(k);
-    const duration = r.durationSec || 0;
+    const duration = rewardRun(r).durationSec || 0;
     perDay.set(k, { t: cur && cur.t < t ? cur.t : t, day: k,
       min: (cur?.min || 0) + duration / 60, seconds: (cur?.seconds || 0) + duration });
   }
@@ -57,7 +57,7 @@ export function newYearDays(runs, dayOf) {
 export const petStampDays = (runs, pets, dayOf) => { const p = normalizePets(pets); return stampDates(runs, r => petAt(p, r.startedAt), dayOf).length; };   // 어느 펫이든 데리고 달린 도장 날(7차)
 /** 인증 그림·영상을 서로 다른 날 저장한 횟수 */
 export function shareDays(certs, runs, settings, dayOf = countedDayFor(runs, settings)) {
-  const excluded = new Set((runs || []).filter(run => isCadenceWalk(run) ||
+  const excluded = new Set((runs || []).filter(run => run?.past || isCadenceWalk(run) ||
     growthCategory(run, settings) === 'short' || dayOf(run) === null).map(run => run.id));
   return new Set((certs || []).filter(c => !excluded.has(c.runId))
     .map(c => recordDay({ startedAt: c.at, utcOffsetMinutes: c.utcOffsetMinutes })).filter(Boolean)).size;
@@ -104,7 +104,7 @@ export const allBadges = () => [...BADGES, ...PHASE2];
 // 배지 진행과 획득일 역산에서 같은 기록 객체와 날짜표를 쓴다.
 function badgeHistory(store) {
   const runs = runHistoryForGrowth(store);
-  const dayOf = countedDayFor(runs, store.get('settings'), recordDay, store.get('profile')?.joinedAt);
+  const dayOf = countedDayFor(runs, store.get('settings'));
   const dates = new Map(runs.map(run => [run, dayOf(run)]));
   return { runs, dayOf: run => dates.get(run) };
 }

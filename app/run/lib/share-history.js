@@ -1,6 +1,6 @@
 import { shownCharacter } from '../../core/appearance.js';
 import { kstDay, kstMonday, kstWeekday, recordClock, recordDay, shiftDay } from '../../core/kst.js';
-import { runHistoryForGrowth } from '../../core/run-growth-replay.js';
+import { replayGrowthRun, runHistoryForGrowth } from '../../core/run-growth-replay.js';
 import { recordDayFor, streakLinks, withoutPastOverlaps } from '../../core/run-days.js';
 import { runTotals } from '../../core/record-summary.js';
 import { isAppliedRun, isPastRun } from '../../core/run-eligibility.js';
@@ -106,10 +106,10 @@ function weekSummary(store, now, selected) {
   const streakOffset = through > end - offset * 60000 ? latestOffset : offset;
   const withOffset = run => ({ ...run, utcOffsetMinutes: offsetOf(run) });
   const joinedAt = store.get('profile')?.joinedAt;
-  const streakRuns = withoutPastOverlaps(runs, store.get('settings'), joinedAt).filter(run => countsForShare(run, { joinedAt }) && isAppliedRun(run) && weekOf(run) <= week).map(withOffset);
+  const streakRuns = withoutPastOverlaps(history, store.get('settings')).filter(run => countsForShare(run, { joinedAt }) && isAppliedRun(run) && weekOf(run) <= week).map(withOffset);
   const links = streakLinks(history).filter(run => countsForShare(run, { joinedAt })).map(withOffset);
   return { week, days, weekdays, km: totalDistance / 1000,
-    streak: weeklyStreak(streakRuns, { now: new Date(through).toISOString(), utcOffsetMinutes: streakOffset }, links).current,
+    streak: weeklyStreak(streakRuns.map(replayGrowthRun), { now: new Date(through).toISOString(), utcOffsetMinutes: streakOffset }, links).current,
     count: thisWeek.length, runDays: weekdays };
 }
 

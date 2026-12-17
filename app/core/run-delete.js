@@ -1,7 +1,7 @@
 import { RUN_DELETE } from '../copy/run-delete.js';
 import { fileRunKeys } from '../run/lib/geo.js';
 import { preserveCompletedWeek } from './goals.js';
-import { isSampleRun, isVisibleRun } from './run-eligibility.js';
+import { hasGrowthGain, isSampleRun, isVisibleRun } from './run-eligibility.js';
 import { growthReplayOf } from './run-growth-replay.js';
 import { transact } from './run-merge.js';
 import { startedBeforeJoin } from './past-runs.js';
@@ -20,12 +20,15 @@ export function deleteRun(store, id, now = new Date()) {
     const sample = isSampleRun(run);
     const past = run.past === true || startedBeforeJoin(run, draft.get('profile')?.joinedAt);
     const keepGrowth = run.applied && !past && run.source !== 'manual' && run.recordingMethod !== 'manual';
+    const history = draft.get('history') ?? [];
     if (!sample) {
       const aliases = [...new Set([...ids, ...fileRunKeys(run)])].filter(key => key && key !== id);
       const marker = { id, deleted: true, deletedAt: now.toISOString(), ...(aliases.length && { aliases }) };
       if (past && Number.isFinite(run.durationSec)) Object.assign(marker, growthReplayOf(run, true));
       if (keepGrowth) Object.assign(marker, growthReplayOf(run), {
         source: run.source,
+        // 성장량은 지우되 첫 기록 알림에 필요한 인정 여부만 남긴다.
+        ...(history.some(row => ids.has(row.runId) && hasGrowthGain(row)) && { credited: true }),
         hadRoute: run.route?.length >= 2,
         ...(Number.isFinite(run.elapsedSec) && { elapsedSec: run.elapsedSec }),
       });
@@ -35,7 +38,6 @@ export function deleteRun(store, id, now = new Date()) {
     const remaining = runs.filter(entry => !ids.has(entry?.id));
     preserveCompletedWeek(draft, run, runs, remaining);
     draft.set('runs', remaining);
-    const history = draft.get('history') ?? [];
     if (run.applied || history.some(entry => ids.has(entry.runId))) makeWallet(draft).rememberRunRewards([...ids]);
     if (history.some(entry => ids.has(entry.runId))) {
       // 외형이 처음 열린 날짜는 남기고, 개별 달리기의 거리와 성장 내역은 걷어 낸다.

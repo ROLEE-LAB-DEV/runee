@@ -2,7 +2,7 @@
 import { calculationDays, dateLabel, joinedOf, localDay, offsetMs, timestamp } from './dates.js';
 import { RUN_CADENCE_MIN_SHARE } from './constants.js';
 
-/** @typedef {{lat: number, lon: number, t?: number, segBreak?: boolean, est?: boolean}} Point */
+/** @typedef {{lat: number, lon: number, t?: number, movingM?: number, segBreak?: boolean, est?: boolean}} Point */
 /** @typedef {{v: 1, td: (number | '-0')[] | null}} GrowthRoute */
 /** @typedef {{id: string, startedAt: string, utcOffsetMinutes?: number, durationSec: number, distanceM: number, deleted?: boolean, climbM?: number, elevGainM?: number, source?: string, recordingMethod?: 'active' | 'auto' | 'manual' | 'unknown', activity?: 'walk' | 'run' | 'treadmill' | 'other', runCadenceShare?: number, zones?: number[] | Record<string, number> | null, route?: Point[] | null, growthRoute?: GrowthRoute | null}} Run */
 /** @typedef {{id: string, start: number, end: number, day: number, seconds: number, distance: number, climb: number, zones: number[] | null, route: Point[] | null, growthRoute?: GrowthRoute, edges: {seconds: number, distance: number}[] | null, manual: boolean, activity: 'walk' | 'run' | undefined, notRun: 'walk' | 'other' | 'cadence' | undefined}} RunPart */
@@ -139,6 +139,8 @@ function ownData(object, key) {
 }
 
 function frozenPoints(route) {
+  // 배열에 따로 붙은 끊김 목록은 길을 얼려도 달라질 수 있다.
+  if ('segBreaks' in route) return false;
   for (let i = 0; i < route.length; i++) {
     const slot = Object.getOwnPropertyDescriptor(route, i);
     if (!slot || !Object.hasOwn(slot, 'value')) return false;
@@ -147,6 +149,7 @@ function frozenPoints(route) {
     const prototype = Object.getPrototypeOf(point);
     if ((prototype !== Object.prototype && prototype !== null) ||
         !ownData(point, 'lat') || !ownData(point, 'lon') || !ownData(point, 't') ||
+        ('movingM' in point && !ownData(point, 'movingM')) ||
         ('segBreak' in point && !ownData(point, 'segBreak')) || ('est' in point && !ownData(point, 'est'))) return false;
   }
   return true;
@@ -493,11 +496,11 @@ export function sessionsThrough(records, cutoff, since = -Infinity) {
 }
 
 /** @param {Point} a @param {Point} b */
-function distanceBetween(a, b) {
+function halfAngle(a, b) {
   const rad = Math.PI / 180;
   const h = Math.sin((b.lat - a.lat) * rad / 2) ** 2 +
     Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin((b.lon - a.lon) * rad / 2) ** 2;
-  return 12_742_000 * Math.asin(Math.sqrt(clamp(h, 0, 1)));
+  return Math.asin(Math.sqrt(clamp(h, 0, 1)));
 }
 
 /** @param {Point[] | null | undefined} route @param {number} duration */
@@ -526,14 +529,33 @@ function intensity(speed, baseline) {
 
 // 앱의 반지름(6,371,008.8m)으로 정한 문턱만 환산한다. 기존 엔진 거리 자체는 바꾸지 않는다.
 const BREAK_M = 50000 * 6371000 / 6371008.8;
+const APP_DIAMETER = 2 * 6371008.8;
+
+// 앱과 엔진에서 함께 쓴다. 길을 줄여 적으면 정상 왕복도 회전점만 남을 수 있다.
+// 양쪽 모두 엔진이 거리 0으로 세는 초속 10m를 넘을 때만 뺀다. 시각이 빠진 걸음은 기존 거리 조건만 본다.
+export function isRouteSpike(previous, point, next) {
+  const tooFast = (angle, a, b) => !Number.isFinite(a.t) || !Number.isFinite(b.t) || angle * 12_742_000 > 10 * (b.t - a.t);
+  const out = halfAngle(previous, point);
+  const back = halfAngle(point, next);
+  return out * APP_DIAMETER > 300 && back * APP_DIAMETER > 300 &&
+    tooFast(out, previous, point) && tooFast(back, point, next) &&
+    halfAngle(previous, next) < 0.3 * Math.min(out, back);
+}
 
 // 저장된 점의 표시를 쓴다. 끊김(segBreak, 추정 구간 est 제외)과 50km 넘는 한 걸음은 앱 geo.js처럼 시간만 남긴다.
 function visitRoute(route, visit) {
+  const breaks = route.segBreaks ? new Set(route.segBreaks) : null;
+  const useMovingDistance = route.every(point => Number.isFinite(point.movingM));
   let previous = route[0];
   visit(previous.t, previous.t, 0);
   for (let i = 1; i < route.length; i++) {
     const p = route[i];
-    const step = p.segBreak && !p.est ? 0 : distanceBetween(previous, p);
+    const angle = (p.segBreak || breaks?.has(i)) && !p.est ? 0 : halfAngle(previous, p);
+    // 앱과 같은 반지름으로 튐을 판정한다. 건너뛰면 앞서 남긴 점에서 시간과 거리를 잇는다.
+    const next = route[i + 1];
+    if (!useMovingDistance && angle * APP_DIAMETER > 300 && next && !next.segBreak && !breaks?.has(i + 1) &&
+        isRouteSpike(previous, p, next)) continue;
+    const step = angle * 12_742_000;
     const seconds = p.t - previous.t;
     visit(p.t, seconds, step > 10 * seconds || (step > BREAK_M && !p.est) ? 0 : step);
     previous = p;

@@ -10,6 +10,7 @@ import * as health from './health.js';
 import { recordingMethod } from './health.js';
 import { consolidateInto, deletedRunMatcher, mergedIds, transact } from './run-merge.js';
 import { baselineOf, joinDayStart, markPastRuns, startedBeforeJoin } from './past-runs.js';
+import { hasFirstTotals, isReplayPace } from './run-growth-replay.js';
 import { isWaitingRun } from './run-eligibility.js';
 import { gate as ageGate } from './friends.js';
 
@@ -82,8 +83,8 @@ export function mergeRuns(store, items, { now = new Date(), droppedRouteIds = ne
     if (recordingMethod(item) === 'manual') manual++;
     const id = makeRunId('health', identity.key);
     const old = byId.get(id);
-    // 반영 전 기록에 처음 경로가 붙을 때도 새 기록과 같은 원본 점과 개인 기준으로 계산한다.
-    const backfill = old && !old.applied && !old.route?.length && item.routePoints?.length >= 3 && !routeUpdates.has(id);
+    // 처음 길을 채우는 기록은 반영 여부와 관계없이 원본 점과 개인 기준으로 다시 센다.
+    const backfill = old && !old.route?.length && item.routePoints?.length >= 3 && !routeUpdates.has(id);
     const filterFast = backfill || (!old && !ids.has(id) && !gone.has(id));
     const run = toRun(item, { filterFast, fastLimit: filterFast ? fastSpeedLimit(store, identity.startedAt, fresh) : undefined });
     if (wasDeleted(run)) { skipped++; continue; }
@@ -93,9 +94,14 @@ export function mergeRuns(store, items, { now = new Date(), droppedRouteIds = ne
         updated++;
       }
       // 전에 길 없이 가져온 기록에 이번에 읽은 길을 채운다.
-      if (!old.route?.length && run.route?.length && !routeUpdates.has(run.id)) {
+      if (backfill && run.route?.length) {
         const update = { route: routeForStorage(run) };
-        if (backfill) {
+        // 기본 백업에서 길만 뺀 기록은 이미 계산한 구간과 합계를 유지한다.
+        if (!old.applied || !(isReplayPace(old.pace, old.durationSec) || old.fastRule || hasFirstTotals(old))) {
+          // 반영 전이라면 새 경로를 쓴다. 반영 후에도 뒤늦게 옛 구간으로 돌아가지 않게 한다.
+          if (old.pace !== undefined) update.pace = undefined;
+          // 합계가 같아도 뒤늦게 온 구간별 속도를 성장에 넣으면 결과가 달라진다.
+          if (old.applied) update.growthBeforeRoute = { distanceM: old.distanceM, durationSec: old.durationSec };
           // id, 반영 대기, 합친 출처 등 기존 기록의 상태는 유지한다.
           for (const key of ['distanceM', 'durationSec', 'elapsedSec', 'rawDistanceM', 'fastRule', 'fastSegments', 'fastDistanceM', 'fastSec']) {
             if (key in run) update[key] = run[key];

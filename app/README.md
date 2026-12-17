@@ -352,7 +352,7 @@ character.render(el, ch, { pose, size, petStage, petWear })
 - 설정 → 자료 옮기기 → 백업 파일 만들기에서 `runee-백업-YYYY-MM-DD.json`을 내려받는다. 설정 또는 처음 설정 첫 화면의 백업 불러오기에서 파일을 고르고, 내용을 확인한 뒤 ‘바꾸기’를 누른다.
 - `core/backup.js`의 `makeBackup(store, { includeRoute, now })`는 `{ format: 'runee-backup', storeVersion, createdAt, appVersion, data }`를 만든다. `data`에는 `store.keys()`의 모든 값이 들어간다. 기본은 각 기록의 `route`를 `null`로 둔다. ‘경로도 포함’을 켜면 좌표까지 담긴다. 보관 범위는 앱 store이며 지도 캐시와 이전에 내려받은 인증 파일은 각 기기에 남는다.
 - `readBackup(json)`은 백업 형식과 저장 판을 확인한다. `ctx.restoreBackup(backup)`은 파일에 없는 현재 키를 지우고, 옛 판을 옮기거나 앱 시작 때와 같은 함수로 몸을 다시 계산해 한 번에 저장한다. 선물 원장·배지·대회 기록장·지갑은 백업 값을 적용한다. 추가 store 키는 없다.
-- 경로를 뺀 백업은 거리·시간 등 남은 기록을 기준으로 몸을 다시 계산한다. 구간별 속도가 성장에 쓰였던 기록은 계산 결과가 달라질 수 있다.
+- 기본 백업은 좌표를 빼고 성장에 쓴 구간별 시간과 거리만 기록의 `pace`에 남긴다. 복원해도 지도·인증에는 길이 없다. 이 값이 없는 옛 백업은 남은 총 시간과 거리로 다시 계산하므로 성장 결과가 달라질 수 있다.
 
 ## 20. 사람 시험 전 묶음 가 (2026-11-21)
 

@@ -5,7 +5,7 @@
 //   옛 모양(목록만)도 읽는다.
 //   kind: 'daily'(오늘의 완주 선물) | 'weekly'(주간 완주 선물), key: 'YYYY-MM-DD'(달린 날 또는 그 주 월요일)
 //   같은 kind + key는 한 번만 들어간다. 한 번 잠근 결과는 바꾸지 않는다(다시 굴리기 없음).
-// 가입일은 store 'profile'.joinedAt(ISO 시각). 선물 시작 = startAt(joinedAt, since)의 날짜(한국 시간). 그 앞의 날짜에는 선물이 없다.
+// 가입 전후는 한국 자정으로 가른다. 가입 뒤 달린 기록의 일일 선물은 현지 날짜가 전날이어도 받을 수 있다(gift-grant.js).
 export const KINDS = ['daily', 'weekly', 'collection'];
 const KEY_RE = /^(\d{4}-\d{2}-\d{2}|badges-\d+)$/; // 날짜(달린 날·주) 또는 배지 수집 단계
 const KST = 540;
@@ -61,7 +61,7 @@ export function afterJoin(key, joinedAt) {
   return !!join && typeof key === 'string' && KEY_RE.test(key) && key >= join;
 }
 
-/** 선물을 받을 날짜 가운데 아직 원장에 없고 시작 시각(startAt(joinedAt, since)) 뒤인 것을 날짜 순서로. */
+/** 선물을 받을 날짜를 한국 날짜로만 건넬 때 시작일 전과 이미 받은 날을 뺀다. */
 export function pendingKeys(keys, ledger, joinedAt, kind = 'daily') {
   const list = normalize(ledger);
   return [...new Set(keys || [])].filter(k => afterJoin(k, joinedAt) && !list.some(e => e.kind === kind && e.key === k)).sort();
@@ -74,6 +74,7 @@ export function pendingKeys(keys, ledger, joinedAt, kind = 'daily') {
 export function add(ledger, gift, openedAt = new Date()) {
   const list = normalize(ledger);
   const entry = { kind: gift?.kind, key: gift?.key, items: structuredClone(gift?.items), pity: gift?.pity ? structuredClone(gift.pity) : null,
+    ...(gift?.kind === 'weekly' && Array.isArray(gift.runIds) && { runIds: [...gift.runIds] }),
     version: gift?.version ?? null, openedAt: openedAt instanceof Date ? openedAt.toISOString() : openedAt,
     ...(gift?.odds ? { odds: structuredClone(gift.odds) } : {}) }; // odds: 이 선물을 열 때의 실제 확률(확률 보기에 그대로)
   if (!validEntry(entry)) throw new RangeError('선물 모양이 맞지 않아요: kind·key·items가 필요해요');

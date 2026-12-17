@@ -57,7 +57,7 @@ test('대결 땀방울 판정: 이번 주(한국 시간 월~일) 받은 판 수�
   assert.equal(weekOf('2026-12-13'), '2026-12-07');
   const at = '2026-12-16T11:00:00.000Z';               // 수요일 저녁(한국 시간)
   const ran = memoryStore({ runs: [runAt('2026-12-12T08:00:00+09:00')], battles: [] });
-  assert.deepEqual(battleSweatState(ctxOf(ran), at, 'me'), { week: '2026-12-14', weekPaid: 0, ranRecently: true, perWeek: 3, perBattle: 5, left: 3 });
+  assert.deepEqual(battleSweatState(ctxOf(ran), at, 'me'), { week: '2026-12-14', weekPaid: 0, weekOfficial: 0, ranRecently: true, perWeek: 3, perBattle: 5, left: 3 });
   // 마지막 도장 날이 7일보다 앞이면 땀방울만 멈춘다(공식 대결 자체는 이 판정과 상관없다)
   const rested = memoryStore({ runs: [runAt('2026-12-08T08:00:00+09:00')], battles: [] });
   const state = battleSweatState(ctxOf(rested), at, 'me');
@@ -99,7 +99,7 @@ test('출발할 때의 판정이 결과 저장·지갑 입금·주간 횟수까�
   assert.deepEqual(saved.map(r => r.official), [true, true, true, true], '네 판 모두 공식 판(메달·기록은 그대로)');
   assert.deepEqual(saved.map(r => r.rewards.sweat), [5, 5, 5, 0]);
   assert.equal(s.get('wallet').sweat, 15);
-  assert.deepEqual(s.get('battleWeek'), { week: '2026-12-14', paid: 3 });
+  assert.deepEqual(s.get('battleWeek'), { week: '2026-12-14', paid: 3, played: 4 });
   assert.deepEqual(s.get('trialStats').officialWeeks, { '2026-12-14': 4 }, '1월 시험 숫자: 주당 공식 판 수');
   // 7일 넘게 쉰 뒤의 공식 판: 열려 있고 기록도 남지만 땀방울은 0
   const later = '2026-12-29T10:00:00.000Z';

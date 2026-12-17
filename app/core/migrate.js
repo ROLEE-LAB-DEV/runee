@@ -5,7 +5,7 @@
 //   4: 경제 정리 1차(2026-12-12) — 겹친 선물 장비를 한 번 정리한다(칸·등급·능력치마다 가장 좋은 하나, 나머지 땀방울 5).
 //      정리한 것이 있으면 app.bagTidy = { count, sweat }를 남겨 다음에 홈을 열 때 한 번 알려 준다(app.bagTidySeen).
 // 옮기기는 진짜 계산 모듈(engine/)이 있을 때만 한다. 임시 계산만 있으면 옛 자료를 그대로 두고 다음에 연다.
-import { withGrowthStart, rebuildFromRuns, runHistoryForGrowth, stageWithFloor } from './growth-profile.js';
+import { withGrowthStart, rebuildFromRuns, runHistoryForGrowth, stageWithUpdateFloor } from './growth-profile.js';
 import * as appearance from './appearance.js';
 import * as pet from './pet.js';
 import * as gifts from './gifts.js';
@@ -61,23 +61,23 @@ export function migrateDraft(draft, engine, now) {
     if (!profile.joinedAt) profile = { ...profile, joinedAt: guessJoinedAt(profile, now) };
     draft.set('profile', profile);
   }
-  if (from < 2) {
-    gifts.ensureSince(draft, now); // 선물은 이 앱에서 원장을 처음 만든 날부터
-    markPastRuns(draft); // 가입 전 기록은 기준으로만(2026-11-22)
-  }
+  if (from < 2) gifts.ensureSince(draft, now); // 선물은 이 앱에서 원장을 처음 만든 날부터
+  markPastRuns(draft); // 어느 판에서 옮기든 가입한 한국 날짜의 자정으로 다시 나눈다.
   // 저장된 옛 몸은 버리고, 반영한 기록으로 처음부터 다시 만든다.
-  const body = rebuildFromRuns(engine, runHistoryForGrowth(draft), profile, now);
+  const runs = runHistoryForGrowth(draft);
+  const body = rebuildFromRuns(engine, runs, profile, now);
   draft.set('body', body);
   const ch = draft.get('character');
   if (ch && engine.stageOf) {
     // 저장된 단계·바닥이 옛 5단계 값이면(3판 전) 같은 문턱의 9단계 값으로 옮긴다(4 → 3단계, 10 → 5단계, 20 → 7단계, 30 → 9단계).
-    // 새로 센 단계보다 높으면 바닥으로 지킨다. 9단계 문턱이 옛 문턱보다 낮거나 같아 옮긴 뒤 단계가 내려가는 사람은 없다.
+    // 계산이 따라잡아도 이미 있던 바닥은 구간 없는 옛 백업에 필요하다.
     const scale = from < 3 ? stageFromOld : (n => n);
     const old = Number.isInteger(ch.stage) ? scale(ch.stage) : 1;
-    const floor = Math.max(old, Number.isInteger(ch.stageFloor) ? scale(ch.stageFloor) : 1);
+    const floor = Math.max(old > engine.stageOf(body) ? old : 1, Number.isInteger(ch.stageFloor) ? scale(ch.stageFloor) : 1);
     const { stageFloor: _old, ...rest } = ch;
-    const next = { ...rest, ...(floor > engine.stageOf(body) ? { stageFloor: floor } : {}) };
-    draft.set('character', { ...next, stage: stageWithFloor(engine, body, next) });
+    const next = { ...rest, stage: old, stageEngine: engine.VERSION, ...(floor > 1 && { stageFloor: floor }) };
+    const shown = stageWithUpdateFloor(engine, body, next, { runs, profile, now });
+    draft.set('character', { ...shown.character, stage: shown.stage });
   }
   if (from < 3) migrateStages9(draft);
   const tidy = from < 4 ? tidyGiftGear(draft) : { count: 0 };

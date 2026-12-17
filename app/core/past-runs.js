@@ -5,7 +5,7 @@
 // 기록에는 `past: true`를 붙여 둔다. 판정 기준은 store 'profile'.joinedAt 하나다.
 
 import { growthCategory } from './run-eligibility.js';
-import { kstDay, recordDay } from './kst.js';
+import { kstDay } from './kst.js';
 import { replayGrowthRun, runHistoryForGrowth } from './run-growth-replay.js';
 import { transact } from './run-merge.js';
 import { make as makeWallet } from './wallet.js';
@@ -16,15 +16,13 @@ export function joinDayStart(joinedAt) {
   return day ? new Date(day + 'T00:00:00+09:00').toISOString() : null;
 }
 
-function beforeDay(run, day) {
-  const start = recordDay(run);
-  return start !== null && start < day;
+function beforeJoin(run, boundary) {
+  return Date.parse(run?.startedAt) < boundary;
 }
 
-/** 시작 때 기록에 남은 날짜를 가입한 한국 날짜와 맞춰 본다. */
+/** 해외에서 뛰어도 가입한 한국 날짜의 0시부터 성장에 넣는다. */
 export function startedBeforeJoin(run, joinedAt) {
-  const day = kstDay(joinDayStart(joinedAt));
-  return day !== null && beforeDay(run, day);
+  return beforeJoin(run, Date.parse(joinDayStart(joinedAt)));
 }
 
 /**
@@ -33,14 +31,14 @@ export function startedBeforeJoin(run, joinedAt) {
  * 이미 받은 땀방울·선물은 되돌리지 않는다. 바뀐 기록 수를 돌려준다. store는 store 또는 transaction의 draft.
  */
 export function markPastRuns(store) {
-  const day = kstDay(joinDayStart(store.get('profile')?.joinedAt));
+  const boundary = Date.parse(joinDayStart(store.get('profile')?.joinedAt));
   const runs = store.get('runs', []) || [];
-  if (!day || !Array.isArray(runs) || !runs.length) return 0;
+  if (!Number.isFinite(boundary) || !Array.isArray(runs)) return 0;
   const gone = new Set(), rewarded = [];
   let changed = 0;
-  const next = runs.map(run => {
-    if (!run) return run;
-    const past = beforeDay(run, day);
+  function classify(run) {
+    if (!run || (run.deleted && !run.applied && !run.past)) return run;
+    const past = beforeJoin(run, boundary);
     if (past === (run.past === true) && !(past && (run.applied || run.pending))) return run;
     changed++;
     const { past: _past, applied, pending, ...rest } = run;
@@ -48,7 +46,12 @@ export function markPastRuns(store) {
     gone.add(run.id);
     if (applied) rewarded.push(run.id);
     return { ...rest, past: true };
-  });
+  }
+  const next = runs.map(classify);
+  const liveChanges = changed;
+  // 삭제 요약도 엔진에 들어간다. 미반영 상태로 지운 기록은 past만 떼고 성장에 넣지 않는다.
+  const deleted = store.get('deletedRuns');
+  const nextDeleted = Array.isArray(deleted) ? deleted.map(classify) : [];
   if (!changed) return 0;
   transact(store, draft => {
     if (gone.size) {
@@ -60,7 +63,8 @@ export function markPastRuns(store) {
       }
       if (rewarded.length) makeWallet(draft).rememberRunRewards(rewarded);
     }
-    draft.set('runs', next);
+    if (liveChanges) draft.set('runs', next);
+    if (changed > liveChanges) draft.set('deletedRuns', nextDeleted);
   });
   return changed;
 }
@@ -70,11 +74,9 @@ export function baselineOf(store, engine, now = new Date()) {
   if (!engine?.baselineFrom) return null;
   const boundary = joinDayStart(store.get('profile')?.joinedAt ?? now);
   if (!boundary) return null;
-  const day = kstDay(boundary);
+  const start = Date.parse(boundary);
   const settings = store.get('settings');
-  const runs = runHistoryForGrowth(store).filter(run => beforeDay(run, day) && growthCategory(run, settings) !== 'short').map(replayGrowthRun);
-  // 기록의 날짜가 가입일 전이라면 한국 시각으로 자정을 넘긴 기록도 요약에 넣는다.
-  const before = new Date(runs.reduce((time, run) => Math.max(time, Date.parse(run.startedAt) + 1), Date.parse(boundary))).toISOString();
-  try { return engine.baselineFrom(runs, { before }); }
+  const runs = runHistoryForGrowth(store).filter(run => beforeJoin(run, start) && growthCategory(run, settings) !== 'short').map(replayGrowthRun);
+  try { return engine.baselineFrom(runs, { before: boundary }); }
   catch { return null; }
 }

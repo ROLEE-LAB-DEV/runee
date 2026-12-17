@@ -60,7 +60,7 @@ export function resultScreen(ctx, draft, result, rewards, newTitle, strategyLabe
       el('div', { className: 'rn-row' }, title('전체 순위'), badge(rewards.official ? '리그 러너' : '연습 상대')), table));
   // 대결 땀방울(2026-12-12): 그 주 첫 공식 세 판에 5씩. 땀방울이 안 붙는 판은 "0"을 앞세우지 않고 칭호·기념·기록을 보여 준다.
   // 칸이 하나도 없으면 빈 상자가 되지 않게 기록이 남았다는 말을 둔다(견본: 보통-3-결과.jpg의 빈 상자).
-  const weekCount = rewards.weekPaid ?? 0;
+  const weekCount = rewards.weekOfficial ?? rewards.weekPaid ?? 0;   // 이번 판까지 이번 주에 치른 공식 판 수(2026-12-17 결정 ㉯)
   const perWeek = ctx.engine.BATTLE_SWEAT?.perWeek ?? 3;
   const tiles = rewards.official ? [
     rewards.sweat > 0 ? el('div', { className: 'rg-reward-tile' }, icon('sweat'), el('strong', { className: 'rn-num' }, '+' + rewards.sweat),

@@ -122,21 +122,21 @@ test('가입한 날 한국 0시부터 성장에 들어가고, 자정 전 시작�
   assert.equal(baselineOf(store, engine).count, 2);
 });
 
-test('기록이 남긴 날짜로 판정하고 다른 시간대의 가입일 기록도 반영하고 다시 센다', () => {
+test('다른 시간대의 기록도 한국 자정으로 판정하고 반영한 뒤 다시 센다', () => {
   const early = run('local-today', 0, { startedAt: '2026-11-01T00:05:00+14:00', utcOffsetMinutes: 840 });
   const late = run('local-yesterday', -1, { startedAt: '2026-10-31T23:45:00-05:00', utcOffsetMinutes: -300 });
   assert.ok(Date.parse(early.startedAt) < Date.parse(joinDayStart(JOIN)));
   assert.ok(Date.parse(late.startedAt) > Date.parse(joinDayStart(JOIN)));
   const store = memStore({ app: { onboarded: true }, profile, runs: [early, late] });
-  assert.deepEqual([early, late].map(r => startedBeforeJoin(r, JOIN)), [false, true]);
+  assert.deepEqual([early, late].map(r => startedBeforeJoin(r, JOIN)), [true, false]);
   assert.equal(markPastRuns(store), 1);
   assert.equal(baselineOf(store, engine).count, 1);
-  assert.equal(applyRunToStore(store, engine, late.id), null);
-  assert.ok(applyRunToStore(store, engine, early.id).gains.endurance > 0);
+  assert.equal(applyRunToStore(store, engine, early.id), null);
+  assert.ok(applyRunToStore(store, engine, late.id).gains.endurance > 0);
   const mastery = store.get('body').mastery;
-  rebuildStoredBody(store, engine, new Date(at(-1, 21))); // 아직 한국은 전날이지만 기록의 날짜는 가입일
+  rebuildStoredBody(store, engine, new Date(at(0, 16))); // 현지는 전날이지만 한국은 가입일
   assert.deepEqual(store.get('body').mastery, mastery);
-  assert.equal(store.get('runs').find(r => r.id === late.id).past, true);
+  assert.equal(store.get('runs').find(r => r.id === early.id).past, true);
 });
 
 test('업데이트로 열린 기록은 한 번 반영하고, 이미 반영한 기록과 그날 받은 선물은 그대로다', t => {

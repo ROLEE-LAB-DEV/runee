@@ -7,7 +7,7 @@ import { store } from './store.js';
 import { EMPTY_STATE } from './sample.js';
 import { ROUTES } from './labels.js';
 import { withNoticeText, withReasonText } from '../copy/engine-text.js';
-import { markRepeatSpikes } from '../run/lib/notices.js';
+import { firstRecordNotices, markRepeatSpikes } from '../run/lib/notices.js';
 import { h, placeholder, toast, header, card, button } from './ui.js';
 import * as modules from './modules.js';
 import { ITEMS } from './catalog.js';
@@ -47,9 +47,9 @@ import * as growthProfile from './growth-profile.js';
 import { growthRun } from './run-growth-replay.js';
 import { streakLinks, withoutPastOverlaps } from './run-days.js';
 import { weekCopy as copyWeekStamps, weekStamps } from './record-summary.js';
-import { engineRuns, growthCategory, isAppliedRun, isDeletedRun, isSampleRun, isWaitingRun } from './run-eligibility.js';
+import { engineRuns, isAppliedRun, isSampleRun, isWaitingRun } from './run-eligibility.js';
 import { kstDay } from './kst.js';
-import { engineOptions, growthInputs, cleanBody, isBodyV2, rebuildStoredBody, runHistoryForGrowth, stageWithFloor, builtStageWithFloor, lookNext, bodyInputKey } from './growth-profile.js';
+import { engineOptions, growthInputs, cleanBody, isBodyV2, rebuildStoredBody, runHistoryForGrowth, builtStageWithFloor, lookNext, bodyInputKey } from './growth-profile.js';
 import { markPastRuns, startedBeforeJoin } from './past-runs.js';
 import { migrate as migrateStore, migrateRunner } from './migrate.js';
 import { restoreBackup } from './backup.js';
@@ -294,13 +294,12 @@ function applyRunDraft(store, engine, runId, now = new Date()) {
   const body = isBodyV2(saved) ? saved : null; // 옛 모양의 몸은 비교 기준으로 쓰지 않는다
   const recent = engineRuns(runHistoryForGrowth(store, runs), store.get('settings')).filter(r => r.id !== runId); // 이번 기록은 빼고 넘긴다(이번 몫의 변화를 알려고)
   let result = null;
-  let laterAppliedRun = false;
   if (engine) {
     try {
       // 더 늦게 달린 기록이 이미 반영돼 있으면 이 기록 날짜가 아니라 지금을 기준으로 계산한다.
       // 기록 날짜로 계산하면 그 뒤 기록이 빠져 모습이 한 단계 내려갔다가 다시 열면 돌아왔다(2026-12-17 버그 사냥 1-2)
       const runStart = Date.parse(run.startedAt);
-      const laterApplied = laterAppliedRun = recent.some(r => r.applied && Date.parse(r.startedAt) > runStart);
+      const laterApplied = recent.some(r => r.applied && Date.parse(r.startedAt) > runStart);
       const input = growthInputs(recent, engineOptions(profile, laterApplied ? now : undefined), run);
       result = engine.applyRun(body, growthRun(run), input.runs, input.options);
     }
@@ -348,20 +347,13 @@ function applyRunDraft(store, engine, runId, now = new Date()) {
   const bondBefore = petBondOf(store, engine);
   petLib.addTogether(store, run, sweat, engine);
   const bondUp = bondChange(bondBefore, petBondOf(store, engine));
+  let notices = withNoticeText(firstRecordNotices(result.notices ?? [], hist, recent, run, result.recognized?.load));
   const history = hist.filter(entry => !runIds.includes(entry.runId));
   // 단계 오름: 보이는 단계가 올랐으면. back = 쉬어서 내려갔던 모습이 돌아온 것(엔진 stageBack), first = 첫 2단계(첫 달리기 비교 연출)
-  const stageUp = after > before ? { from: before, to: after, ...(result.stageBack ? { back: true } : {}), ...(before === 1 && after >= 2 && !result.stageBack ? { first: true } : {}) } : null;
+  const back = result.stageBack || before < ch?.stageFloor;
+  const stageUp = after > before ? { from: before, to: after, ...(back ? { back: true } : {}), ...(before === 1 && after >= 2 && !back ? { first: true } : {}) } : null;
   history.push({ at: run.startedAt, runId, gains: result.gains || {}, stageUp, km: (run.distanceM || 0) / 1000 });
   store.set('history', history);
-  // 엔진 문장은 이유 코드로 앱 문장(app/copy/engine-text.js)을 골라 바꿔 둔다(D1 본기지 결정 5)
-  let notices = withNoticeText(result.notices);
-  // 이미 반영한 기록이 있으면 "첫 기록" 알림은 다시 나오지 않는다: 늦게 들어온 옛 기록(1-2), 첫날 잠깐 쉬고 이어 달린 두 번째 기록(3-12).
-  // 엔진은 날짜와 15분 이어 달리기로만 본다
-  if (laterAppliedRun || recent.some(r => isAppliedRun(r))) notices = notices.filter(n => n.code !== 'first-record');
-  if (result.recognized?.load > 0 && recent.some(r => r.past === true) && !recent.some(r => isAppliedRun(r) || (isDeletedRun(r) && growthCategory(r) === 'applied'))
-      && !notices.some(n => n.code === 'first-record')) {
-    notices = [...withNoticeText([{ level: 1, code: 'first-record' }]), ...notices.filter(n => n.code !== 'welcome-back')];
-  }
   const reasons = withReasonText(result.reasons || []);
   // 평소보다 많이 알림은 같은 주 첫 번만 크게(2026-12-12): 그 주 둘째부터는 표시(quietRepeat)를 달아 조용한 한 줄로 보인다
   if (notices.length) {
@@ -390,12 +382,12 @@ function applyRunDraft(store, engine, runId, now = new Date()) {
   try { gifts = grantGifts(store, engine, { now }); giftWeekFull = !gifts.some(g => g.kind === 'daily') && weekFullFor(store, engine, run, now); }
   catch (e) { console.warn('[gifts] 선물을 정하지 못했어요', e); gifts = []; }
   const capped = { ...result.capped, week: weekStopped, dayCap };
-  return { eventsDone, gifts, giftWeekFull, collection, petQueue, bondUp, newItems, notices, curve: result.curve || null, gains: result.gains || {}, reasons, capped, stageUp, look: lookInfo(engine, body, result.body), ladder: result.ladder ?? null, sweat: gained, sweatFull: sweat > gained };
+  return { eventsDone, gifts, giftWeekFull, collection, petQueue, bondUp, newItems, notices, curve: result.curve || null, gains: result.gains || {}, reasons, capped, stageUp, look: lookInfo(engine, body, result.body, ch), ladder: result.ladder ?? null, sweat: gained, sweatFull: sweat > gained };
 }
 
 /** 다음 모습까지(결과 화면·첫 달리기 비교 연출). 계산이 안 되면 null */
-function lookInfo(engine, before, after) {
-  try { return engine ? lookNext(engine, before, after) : null; } catch { return null; }
+function lookInfo(engine, before, after, character) {
+  try { return engine ? lookNext(engine, before, after, character) : null; } catch { return null; }
 }
 
 /** 이 펫의 등급(기본·특별·희귀). 엔진 표에 없으면 기본 */
@@ -460,7 +452,7 @@ export function growthBatteryFor(store, engine, now = new Date()) {
 /** 주 단위 이어 달리기: { current, best, totalWeeks, thisWeekRan } (엔진 우선, 없으면 간이 계산) */
 export function weeklyStreakFor(store, engine, now = new Date()) {
   const live = (store.get('runs', []) || []).filter(run => !isSampleRun(run));
-  const history = withoutPastOverlaps(runHistoryForGrowth(store, live), store.get('settings'), store.get('profile')?.joinedAt);
+  const history = withoutPastOverlaps(runHistoryForGrowth(store, live), store.get('settings'));
   const runs = history.filter(isAppliedRun);
   try {
     if (engine?.weeklyStreak) {
@@ -800,11 +792,17 @@ const writeBodyKey = key => { try { globalThis.localStorage?.setItem(BODY_KEY, k
 export function refreshBody(store, en, real, now = new Date()) {
   if (!en?.rebuildBody || !real) return;
   try {
+    // 옛 바닥이 있으면 이전 앱의 몸 지문만으로 건너뛰지 않는다. 다음부터는 같은 날 같은 모습도 기억한다.
+    const refreshKey = () => {
+      const body = bodyInputKey(store, en, now);
+      const ch = store.get('character');
+      return ch?.stageFloor ? body + '#' + JSON.stringify([ch.stageFloor, ch.stage, ch.stageEngine, ch.lookFloor]) : body;
+    };
     let key = null;
-    try { if (store.get('app')?.onboarded) { markPastRuns(store); key = bodyInputKey(store, en, now); } } catch { key = null; }
+    try { if (store.get('app')?.onboarded) { markPastRuns(store); key = refreshKey(); } } catch { key = null; }
     if (key && readBodyKey() === key) return;
     rebuildStoredBody(store, en, now);
-    if (key) writeBodyKey(bodyInputKey(store, en, now));
+    if (key) writeBodyKey(refreshKey());
   } catch (e) { console.warn('[engine] 몸을 다시 계산하지 못했어요', e); }
 }
 

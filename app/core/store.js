@@ -7,6 +7,7 @@
 //   runee.v2.head                 목차 { v: 2, keys: { 키: 꼬리표 }, routes: { 달: 꼬리표 } }
 //   runee.v2.k.<키>~<꼬리표>        키 하나의 값(JSON). runs는 달린 길을 뺀 기록이고, 길 자리에는 '@r:<달>'을 둔다
 //   runee.v2.r.<달>~<꼬리표>        그 달(시작 시각의 'YYYY-MM')에 시작한 기록들의 달린 길 { 기록 id: 줄여 적은 길 }
+//   runee.v2.r.p.<달>~<꼬리표>      좌표 대신 저장한 구간(pace). 값이 완전히 같은 구간은 첫 기록의 칸을 함께 쓴다.
 // 고칠 때는 바뀐 키와 바뀐 달만 새 꼬리표의 칸으로 쓰고, 마지막에 목차를 한 번 바꾼다(목차 쓰기가 유일한 확정 지점).
 // 중간에 실패하면(저장 공간 부족 등) 목차가 그대로라 앞 자료가 그대로 남고, 새로 쓴 칸은 지운다. 목차가 가리키지 않는 칸은 다음에 열 때 지운다.
 // 읽을 때는 칸마다 한 번 읽은 글을 기억해 두고 JSON.parse만 한다. 달린 길은 달마다 한 번 읽어 얼린(바꿀 수 없는) 배열로 기억하고,
@@ -22,6 +23,7 @@ const V2 = 'runee.v2.';
 const KEY_SLOT = 'runee.v2.k.';
 const ROUTE_SLOT = 'runee.v2.r.';
 const ROUTE_REF = '@r:';
+const PACE_REF = '@p:';
 const listeners = new Map(); // key → Set<fn>
 
 // 저장 한도: 크롬·안드로이드 웹뷰는 주소(origin)마다 localStorage에 약 5MB(글자 약 5백만 개; 글자당 2바이트로 세는 10MiB 한도)까지 둔다.
@@ -117,17 +119,35 @@ function storedRoute(route) {
 const monthOf = run => (typeof run?.startedAt === 'string' && /^\d{4}-\d\d/.test(run.startedAt) ? run.startedAt.slice(0, 7) : '0000-00');
 
 // ───── 값 ↔ 칸 ─────
-// 값 하나를 저장할 꼴(entry): { raw } 또는 runs면 { raw, routes: Map(id → { month, route, json }) }
+// 값 하나를 저장할 꼴(entry): { raw } 또는 runs면 { raw, routes: Map(달 → Map(id → { route, json })) }
 function encode(key, value) {
   if (key !== 'runs' || !Array.isArray(value)) return { raw: JSON.stringify(value) };
   const count = new Map();
   for (const run of value) if (typeof run?.id === 'string') count.set(run.id, (count.get(run.id) ?? 0) + 1);
   const routes = new Map();
+  const paceRefs = new Map();
+  function put(month, id, item) {
+    if (!routes.has(month)) routes.set(month, new Map());
+    routes.get(month).set(id, item);
+  }
   const body = value.map(run => {
-    if (!run || typeof run !== 'object' || !Array.isArray(run.route) || !run.route.length || typeof run.id !== 'string' || !run.id || count.get(run.id) !== 1) return run;
+    if (typeof run?.id !== 'string' || !run.id || count.get(run.id) !== 1) return run;
     const month = monthOf(run);
-    routes.set(run.id, { month, ...storedRoute(run.route) });
-    return { ...run, route: ROUTE_REF + month };
+    const saved = { ...run };
+    if (Array.isArray(run.route) && run.route.length) {
+      put(month, run.id, storedRoute(run.route));
+      saved.route = ROUTE_REF + month;
+    }
+    if (Array.isArray(run.pace) && run.pace.length) {
+      // 구간은 이미 숫자 쌍이다. 반올림 없이 저장하고, 같은 글이면 한 번만 쓴다.
+      const item = storedRoute(run.pace);
+      if (!paceRefs.has(item.json)) {
+        put('p.' + month, run.id, item);
+        paceRefs.set(item.json, PACE_REF + month + ':' + run.id);
+      }
+      saved.pace = paceRefs.get(item.json);
+    }
+    return saved;
   });
   return { raw: JSON.stringify(body), routes };
 }
@@ -137,10 +157,17 @@ function decode(entry, routeOf) {
   let value;
   try { value = JSON.parse(entry.raw); } catch { return undefined; }
   if (Array.isArray(value) && (entry.routes || routeOf)) {
+    const load = entry.routes ? (month, id) => entry.routes.get(month)?.get(id)?.route : routeOf;
     for (const run of value) {
-      if (typeof run?.route !== 'string' || !run.route.startsWith(ROUTE_REF)) continue;
-      const route = entry.routes ? entry.routes.get(run.id)?.route : routeOf(run.route.slice(ROUTE_REF.length), run.id);
-      run.route = route ?? null;   // 길 칸을 잃었으면(저장소가 망가진 경우) 길 없는 기록으로
+      if (typeof run?.route === 'string' && run.route.startsWith(ROUTE_REF)) {
+        run.route = load(run.route.slice(ROUTE_REF.length), run.id) ?? null;
+      }
+      if (typeof run?.pace === 'string' && run.pace.startsWith(PACE_REF)) {
+        const ref = run.pace.slice(PACE_REF.length);
+        const pace = load('p.' + ref.slice(0, 7), ref.slice(8));
+        if (pace) run.pace = pace;
+        else delete run.pace;
+      }
     }
   }
   return value;
@@ -284,13 +311,8 @@ function commit(s, changes) {
     writes.push([keySlot(key, tag), entry.raw]);
     if (key === 'runs') {
       // 달마다 묶어, 지금 저장된 그 달과 같으면 그대로 두고 달라진 달만 새로 쓴다
-      const byMonth = new Map();
-      for (const [id, item] of entry.routes ?? []) {
-        if (!byMonth.has(item.month)) byMonth.set(item.month, new Map());
-        byMonth.get(item.month).set(id, item);
-      }
       const routes = {};
-      for (const [month, items] of byMonth) {
+      for (const [month, items] of entry.routes ?? []) {
         const old = monthRoutes(s, month);
         const same = old && old.size === items.size && [...items].every(([id, item]) => old.get(id)?.json === item.json);
         if (same) { routes[month] = s.head.routes[month]; continue; }
@@ -382,12 +404,8 @@ function migrateLegacy(s) {
       head.keys[key] = tag;
       backend.setItem(keySlot(key, tag), entry.raw); written.push(keySlot(key, tag));
       if (entry.routes?.size) {
-        const byMonth = new Map();
-        for (const [id, item] of entry.routes) {
-          if (!byMonth.has(item.month)) byMonth.set(item.month, []);
-          byMonth.get(item.month).push(`${JSON.stringify(id)}:${item.json}`);
-        }
-        for (const [month, parts] of byMonth) {
+        for (const [month, items] of entry.routes) {
+          const parts = [...items].map(([id, item]) => JSON.stringify(id) + ':' + item.json);
           const monthTag = newTag();
           head.routes[month] = monthTag;
           backend.setItem(routeSlot(month, monthTag), `{${parts.join(',')}}`); written.push(routeSlot(month, monthTag));

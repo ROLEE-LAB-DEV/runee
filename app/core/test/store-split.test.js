@@ -1,5 +1,6 @@
 // 저장 칸 나누기와 옛 형식 옮기기(2026-12-13, briefs/개발-오래쓴사람-속도.md)
 import assert from 'node:assert/strict';
+import { growthReplayOf } from '../run-growth-replay.js';
 import { test } from 'node:test';
 import * as engine from '../../../engine/index.js';
 import { clearGrowthCache } from '../../../engine/lib/growth.js';
@@ -236,7 +237,8 @@ test('백업: 옛 형식 저장에서 만든 백업 파일(경로 포함·제외
   assert.equal(JSON.stringify(Object.fromEntries(store.keys().map(key => [key, store.get(key)]))), JSON.stringify(original));
   withStorage(t);
   restoreBackup(store, engine, readBackup(noRoute), { now });
-  assert.deepEqual(store.get('runs'), original.runs.map(r => ({ ...r, route: null })));
+  assert.deepEqual(store.get('runs'), original.runs.map(r => ({ ...r, route: null,
+    ...(r.route?.length && { pace: growthReplayOf(r).pace }) })));
 });
 
 // ───── 기록 지우기·합치기 뒤 엔진의 쌓은 값 ─────

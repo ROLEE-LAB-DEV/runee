@@ -119,7 +119,7 @@ export function mount(container, ctx) {
   // 쉰 주에는 홈에서 반영할 기록이 있는지부터 확인한다.
   function sweatLine(state) {
     if (!state) return null;
-    if (state.weekPaid >= state.perWeek) return copy.weekSweatDone;   // 다 받은 주에는 "달리면 다시 모여요"보다 이것이 맞다(2026-12-17 버그 사냥 4-6)
+    if (state.weekOfficial >= state.perWeek) return copy.weekSweatDone;   // 이번 주 공식 세 판을 다 치렀으면 달려도 더 붙지 않는다(2026-12-17 결정 ㉯)
     if (!state.ranRecently) return restSweatLine(ctx);
     if (state.left <= 0) return copy.weekSweatDone;
     return state.left === state.perWeek ? null : copy.weekSweatLeft(state.left);
@@ -308,7 +308,7 @@ export function mount(container, ctx) {
           const rewards = engine.battleReward({
             result, meId: draft.me.id, todayCount: draft.retry ? DAILY_LIMIT : slot.count,
             history: rewardHistory(history, draft.me.id, engine.COURSES),
-            weekPaid: sweat.weekPaid, ranRecently: sweat.ranRecently,
+            weekPaid: sweat.weekPaid, weekOfficial: sweat.weekOfficial, ranRecently: sweat.ranRecently,
           });
           const saved = recordBattle({ store, engine, draft, result, rewards, history, at, contestId,
             strategy: selected, todayCount: slot.count });

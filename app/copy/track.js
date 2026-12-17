@@ -19,6 +19,7 @@ export function fastRemovalText(timing) {
 }
 
 export const track = {
+  lateRouteChanged: '기록이 바뀌었어요. 받은 성장은 그대로예요.',
   phoneTitle: '이 폰으로 기록하기',
   phoneHint: '화면이 꺼져도 기록돼요. 기록 중에는 알림에 시간과 거리가 보여요.',
   phoneHintWeb: '화면을 켜 둔 동안만 기록돼요.',

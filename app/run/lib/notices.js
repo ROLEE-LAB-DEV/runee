@@ -4,6 +4,7 @@ import { engineOptions, growthInputs, runHistoryForGrowth } from '../../core/gro
 import { startedBeforeJoin } from '../../core/past-runs.js';
 import { kstDay, kstMonday } from '../../core/kst.js';
 import { growthRun } from '../../core/run-growth-replay.js';
+import { hasGrowthGain } from '../../core/run-eligibility.js';
 
 const BLOCKED_TEXT = /상점|결제|구매|충전|유료|할인|구독|판매|장바구니|측정|부상\s*위험|근력/;
 const CAP_CODES = ['day-cap', 'stat-cap', 'growth-enough'];
@@ -85,19 +86,40 @@ export function selectNotices(items, settings) {
   });
 }
 
+const isFirst = item => item?.code === 'first-record' || item?.key === 'first-record';
+
+// 이번 기록을 넣기 전 내역을 본다. 겹쳐서 엔진에서 빠진 기록과 구간 없는 옛 백업도 여기에 남는다.
+export function firstRecordNotices(items, history, recent, run, load) {
+  // 나중에 달린 기록도 실제로 자랐을 때만 센다. 옛 삭제 내역에는 첫 단계가 열린 표시만 남는다.
+  const earned = Array.isArray(history) && history.some(row => hasGrowthGain(row) || row?.stageUp?.first);
+  const deleted = recent.some(r => r.applied && r.deleted && r.credited === true);
+  const others = items.filter(item => !isFirst(item));
+  if (earned || deleted || load === 0) return others;
+  // 미리 보기에는 인정량이 없다. 실제 반영 때만 가입 전 기록 때문에 빠진 알림을 보충한다.
+  if (items.some(isFirst)) return items;
+  if (load > 0 && recent.some(r => r.past) && !recent.some(r => r.applied && r.deleted)) {
+    return [{ level: 1, code: 'first-record' }, ...others.filter(n => n.code !== 'welcome-back')];
+  }
+  return items;
+}
+
 export function checkRunQuietly(ctx, run, recentRuns, options) {
   try {
     const profile = ctx.store?.get('profile');
     if (run.past || startedBeforeJoin(run, profile?.joinedAt)) return undefined;
     const input = growthInputs(ctx.store ? runHistoryForGrowth(ctx.store, recentRuns) : recentRuns, { ...engineOptions(profile), ...options }, run);
-    return ctx.engine?.checkRun?.(growthRun(run), input.runs, input.options);
+    const preview = ctx.engine?.checkRun?.(growthRun(run), input.runs, input.options);
+    if (!Array.isArray(preview?.notices) || !preview.notices.some(isFirst)) return preview;
+    return { ...preview, notices: firstRecordNotices(preview.notices, ctx.store?.get('history') ?? [], input.runs, run) };
   } catch {
     return undefined;
   }
 }
 
 export function growthFeedback(result, preview, settings, joinedAt) {
-  const items = Array.isArray(result.notices) && result.notices.length ? result.notices : preview?.notices;
+  // 한도 등은 미리 본 값으로 보충해도 첫 기록은 반영 때 확정한 것만 쓴다.
+  const items = !Array.isArray(result.notices) ? preview?.notices
+    : result.notices.length ? result.notices : preview?.notices?.filter(item => !isFirst(item));
   const all = selectNotices(items);
   // 조용한 한 줄로 낮춘 알림은 "작은 알림 숨기기" 설정과 상관없이 남긴다(알림 자체는 없애지 않음)
   let notices = softenRepeatNotices(softenEarlyNotices(levelOneEnabled(settings) ? all : all.filter(({ level }) => level !== 1), joinedAt));

@@ -8,7 +8,7 @@
 // 옛 한 마리 자료(kind·name·role·companionSince·togetherSweat)는 읽을 때 v2로 바꿔 보이고(normalize), 처음 쓸 때 저장한다.
 // 자라는 값은 달리기 땀방울뿐이다. 앱을 여는 것·쓰다듬기·인증·대결은 표정·말풍선만 바꾸고 값을 늘리지 않는다. 쉬어도 줄지 않고 떠나지 않는다.
 import { isRecordedRun } from './run-eligibility.js';
-import { growthRun, runHistoryForGrowth } from './run-growth-replay.js';
+import { growthRun, rewardRuns, runHistoryForGrowth } from './run-growth-replay.js';
 import { kstDay, kstMonday } from './kst.js';
 import { countedDayFor } from './run-days.js';
 import { firstGoalWeek } from './goals.js';
@@ -299,7 +299,7 @@ function addTogetherFor(store, id, run, sweat, engine) {
   const counts = r => countsWith(p, r, id);
   const later = Date.parse(run.startedAt) >= start + 7 * DAY;
   if (later && entry.weekSweat !== undefined && !(sweat > 0)) return;
-  const records = !later || entry.weekSweat === undefined ? store.get('runs', []) : [];
+  const records = !later || entry.weekSweat === undefined ? rewardRuns(store.get('runs', [])) : [];
   const previous = entry.weekSweat ?? companionWeek(engine, counts, records.filter(r => r.id !== run.id), start).legacy;
   const share = records.length ? companionWeek(engine, counts, records, start).share : previous;
   const otherWeeks = Math.max(0, (entry.sweat || 0) - previous) + (later && counts(run) ? sweat : 0);

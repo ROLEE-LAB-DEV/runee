@@ -53,15 +53,19 @@ export function longGoals(store, engine = {}, { pet = null, max = 3 } = {}) {
 }
 
 /** 내 기록(자기 기록 도전용 표시): 가장 긴 달리기, 5km 넘게 달린 날 가장 빠른 페이스(초/km), 달린 날(배지와 같은 셈), 누적 km. 지시하지 않고 보여 주기만 한다. */
-export function myRecords(runs) {
-  const real = appliedRunsForGoals(runs);
-  let longest = 0, best = null;
-  for (const run of real) {
+export function myRecords(runs, displayed = runs) {
+  // 도장과 겹침 판정은 처음 반영한 값으로, 개인 기록은 내 기록 화면과 같은 값으로 센다.
+  const updated = new Map(displayed.filter(r => r.growthBeforeRoute).map(r => [r.id, r]));
+  let longest = 0, best = null, meters = 0;
+  for (const original of appliedRunsForGoals(runs)) {
+    const run = updated.get(original.id) ?? original;
     const m = run.distanceM || 0, s = run.durationSec || 0;
+    meters += m;
     longest = Math.max(longest, m);
     if (m >= 5000 && s > 0) { const pace = s / (m / 1000); if (best == null || pace < best) best = pace; }
   }
-  return { longestKm: Math.round(longest / 100) / 10, best5kPace: best, days: stampDays(runs), km: Math.floor(totalKm(real)) };
+  // 경로 계산의 작은 오차로 3km가 2km가 되지 않게 합계만 1m 단위로 맞춘다.
+  return { longestKm: Math.round(longest / 100) / 10, best5kPace: best, days: stampDays(runs), km: Math.floor(Math.round(meters) / 1000) };
 }
 
 export const paceText = sec => { const r = Math.round(sec); return `${Math.floor(r / 60)}'${String(r % 60).padStart(2, '0')}"`; };

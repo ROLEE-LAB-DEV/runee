@@ -5,6 +5,7 @@ import { consolidate } from '../run-merge.js';
 import { isWaitingRun } from '../run-eligibility.js';
 import { runTotals } from '../record-summary.js';
 import { displayRunTiming } from '../fast-baseline.js';
+import { growthRun } from '../run-growth-replay.js';
 import { runDisplayDistanceM } from '../../run/lib/auto-pause.js';
 import { addRunOnce, buildRun } from '../../run/lib/geo.js';
 import { fastTrackPoints } from '../../run/lib/track.js';
@@ -91,13 +92,13 @@ test('7번 반영 전 워치에 경로가 붙으면 상세와 누적 모두 3km 
   assert.deepEqual(store.get('runs'), [saved]);
 });
 
-test('7번 이미 반영한 워치에는 경로만 채우고 저장 거리와 시간은 그대로 둔다', () => {
+test('7번 이미 반영한 워치에는 경로를 채우고 성장에 쓰는 거리와 시간은 그대로 둔다', () => {
   const paid = { ...toRun(late), applied: true, appliedAt: at(1200) };
   const store = memory([paid]);
   assert.deepEqual(mergeRuns(store, [withPath]).ids, []);
   const [saved] = store.get('runs');
   assert.ok(saved.route?.length);
-  assert.deepEqual({ ...saved, route: null }, paid);
+  assert.deepEqual(growthRun(saved), paid);
 });
 
 test('③ 전부 차량인 GPS와 같은 워치 기록은 성장과 선물에 쓰지 않는다', async () => {

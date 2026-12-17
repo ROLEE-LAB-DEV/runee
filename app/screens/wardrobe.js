@@ -20,6 +20,7 @@ import { outfitCards } from './outfit-cards.js';
 import { noteOutfitChange, noteSetTap } from '../core/trial-stats.js';
 import { ensurePacks } from './pack-download.js';
 import { bagGroups, isFresh } from '../core/bag-group.js';
+import { petCanWear } from '../core/pet-wear.js';
 import { packs as PACK_TEXT } from '../copy/packs.js';
 import { ECONOMY, LADDER_TEXT, SHOE_KM } from '../copy/economy.js';
 import { onShelf, RETIRE_KM, shelve, shoeKm, shoeKmMap, shoeMark, unshelve } from '../core/shoe-km.js';
@@ -800,7 +801,8 @@ export function mount(container, ctx0) {
       h('div', { class: 'pd__grid' }, engine.PETS.filter(pet => pet.tier === tier).map(pet => dexCard(pet, state, meets, items))))));
     return [
       waiting, top, ...dex,
-      card(h('section', { class: 'rn-stack' }, ui.titleWithInfo(heading('펫 꾸미기'), '펫 꾸미기', ['기본은 하네스예요. 반다나를 더할 수 있어요.', '펫 꾸미기는 능력치가 없어요. 상점에서 땀방울로 살 수 있어요.']),
+      // 함께 달리는 펫에게 꾸미기 그림이 없으면(말티즈 등) 카드를 두지 않는다. 상점에서도 가린다(2026-12-17 결정 ㉲)
+      !petCanWear(state.active) ? null : card(h('section', { class: 'rn-stack' }, ui.titleWithInfo(heading('펫 꾸미기'), '펫 꾸미기', ['기본은 하네스예요. 반다나를 더할 수 있어요.', '펫 꾸미기는 능력치가 없어요. 상점에서 땀방울로 살 수 있어요.']),
         h('div', { class: 'rn-chips', style: { flexWrap: 'wrap' }, role: 'group', 'aria-label': '펫 꾸미기' }, [
           h('button', { type: 'button', class: 'rn-chip', 'aria-pressed': String(!wear), onclick: () => ctx.appearance.setPetWear(store, null) }, '하네스만'),
           ...wears.map(entry => {

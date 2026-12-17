@@ -112,7 +112,7 @@ test('4-1·4-6·4-8·4-12 대결 화면 고침이 남아 있다', async () => {
   const { readFileSync } = await import('node:fs');
   const read = p => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
   assert.match(read('game/lib/watch.js'), /replay\.frames\.indexOf\(frame\) < firstSpread \? startOrder : frame\.order/);
-  assert.match(read('game/index.js'), /state\.weekPaid >= state\.perWeek\) return copy\.weekSweatDone/);
+  assert.match(read('game/index.js'), /state\.weekOfficial >= state\.perWeek\) return copy\.weekSweatDone/);
   assert.match(read('game/index.js'), /draft\.tip\?\.key === 'late' && selected === 'closer'/);
   assert.match(read('screens/contests.js'), /\.\.\.\[posterImg\(contest\)\]\.filter\(Boolean\)/);
 });

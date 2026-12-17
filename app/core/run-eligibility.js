@@ -1,6 +1,5 @@
 import { runTiming } from '../run/lib/auto-pause.js';
 import { RUN_CADENCE_MIN_SHARE } from '../../engine/lib/constants.js';
-import { kstDay, recordDay } from './kst.js';
 
 export const SHORT_RUN_M = 300;
 export const SHORT_RUN_SEC = 120;
@@ -28,6 +27,8 @@ export const isRecordedRun = (run, settings) => isVisibleRun(run) && run.past !=
   !(run.source === 'sample' && !run.applied) && run.source !== 'manual' && run.recordingMethod !== 'manual' &&
   run.activity !== 'walk' && run.activity !== 'other' && !isCadenceWalk(run) && !isUnappliedShortRun(run, settings);
 export const isAppliedRun = run => Boolean(run?.applied) && isRecordedRun(run);
+// 반영한 기록이라도 걷기처럼 실제로 자라지 않은 경우가 있다.
+export const hasGrowthGain = row => Object.values(row?.gains ?? {}).reduce((sum, n) => sum + (Number(n) || 0), 0) > 0;
 /** 가입 전 기록인가 */
 export const isPastRun = run => run?.past === true;
 /** 견본 기록(달리기 탭의 "견본으로 해 보기")인가: 보여 주기용이라 성장·지갑·선물·목표에 넣지 않는다 */
@@ -50,17 +51,3 @@ export function growthCategory(run, settings) {
 /** 계산 모듈에 넘길 기록: 성장에 반영한 기록 + 가입 전 기록(기준용. 계산 모듈이 profile.joinedAt으로 성장에서 뺀다) */
 export const engineRuns = (runs, settings) => (Array.isArray(runs) ? runs : [])
   .filter(run => run && (run.applied || (run.past === true && !isTooShortRun(run, settings))));
-
-// 현지 가입일에 달린 기록까지 경계를 앞당긴다. 그 뒤에 시작한 기준용 기록은 엔진에서 빠진다.
-// 겹침 검사에서도 원본 객체가 필요하므로 경로를 다시 만들기 전에 고른다.
-export function selectGrowthRuns(runs, boundary, current) {
-  const day = kstDay(new Date(boundary));
-  const cutoff = (current ? [...runs, current] : runs).reduce((time, run) => {
-    const date = recordDay(run);
-    return date && date >= day ? Math.min(time, Date.parse(run.startedAt)) : time;
-  }, boundary);
-  return { cutoff, runs: runs.filter(run => {
-    const date = recordDay(run);
-    return !date || date >= day || Date.parse(run.startedAt) < cutoff;
-  }) };
-}

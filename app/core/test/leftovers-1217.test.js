@@ -12,6 +12,7 @@ import { grantGifts, goalWeeks } from '../gift-grant.js';
 import { firstGoalWeek, make as makeGoals, weekStats } from '../goals.js';
 import { builtStageWithFloor, engineOptions, growthInputs, rebuildStoredBody } from '../growth-profile.js';
 import { recordDateText } from '../kst.js';
+import { engineRuns, isWaitingRun } from '../run-eligibility.js';
 import { longestRunM, stampDays } from '../milestones.js';
 import { runTotals, weekStamps } from '../record-summary.js';
 import { recordDayFor, withoutPastOverlaps } from '../run-days.js';
@@ -121,17 +122,24 @@ test('D 대기 기록만으로 정산한 주에 반영 전 선물을 새로 주�
   assert.deepEqual(weeklyKeys(s), []);
 });
 
-test('1 A 엔진에서 빠진 UTC+8 기록은 가입 첫날 선물을 막지 않는다', () => {
-  const past = run('해외', '2026-12-14T00:14', { durationSec: 960, distanceM: 2400,
+test('1 A 한국 자정 뒤의 UTC+8 기록은 반영을 기다리고 가입 첫날 선물을 막지 않는다', () => {
+  const abroad = run('해외', '2026-12-14T00:14', { durationSec: 960, distanceM: 2400,
     utcOffsetMinutes: 480, applied: false, past: true });
-  const records = [mon, past, tue];
-  const s = account(records, week + 'T09:00:00+09:00');
-  const input = growthInputs(records, engineOptions(s.get('profile'), now));
+  const s = account([mon, abroad, tue], week + 'T09:00:00+09:00');
+  rebuildStoredBody(s, engine, now);
+  const records = s.get('runs');
+  assert.ok(isWaitingRun(records[1]));
+  const input = growthInputs(engineRuns(records), engineOptions(s.get('profile'), now));
   assert.deepEqual(input.runs, [mon, tue]);
   assert.deepEqual(engine.giftDays(input.runs, input.options), [week, '2026-12-15']);
   const gifts = grantGifts(s, engine, { now });
   assert.deepEqual([weekStats(records, week), totalKm(records), gifts.map(g => g.kind)],
     [{ days: 2, minutes: 20 }, 3, ['daily', 'daily', 'weekly']]);
+  // 반영하면 1분 겹친 두 기록 중 더 긴 해외 기록이 남고, 현지 일요일에 도장이 찍힌다.
+  applyRunToStore(s, engine, abroad.id, { now });
+  const applied = engineRuns(s.get('runs'));
+  assert.equal(applied.length, 3);
+  assert.deepEqual(engine.giftDays(applied, input.options), ['2026-12-13', '2026-12-15']);
 });
 
 test('3 C 첫날 1분 겹친 두 달리기에 첫 기록 알림은 한 번만 나온다', () => {

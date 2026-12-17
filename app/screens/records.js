@@ -196,8 +196,11 @@ export function mount(container, ctx) {
     const hasRoute = Array.isArray(run.route) && run.route.length > 0;
     const settings = store.get('settings');
     const timing = displayRunTiming(run, store);
+    const first = run.growthBeforeRoute;
+    const changed = first && (Math.abs(first.distanceM - run.distanceM) >= 1 || Math.abs(first.durationSec - run.durationSec) >= 1);
     const content = h('div', { class: 'rn-stack' },
       h('p', { class: 'rn-body rn-num' }, runMetrics(run, settings, timing)),
+      changed && h('p', { class: 'rn-cap' }, TRACK.lateRouteChanged),
       timing.stoppedSec > 0 && h('p', { class: 'rn-cap' }, TRACK.stoppedTime(recordDuration(timing.elapsedSec), recordDuration(timing.stoppedSec))),
       timing.fastSec > 0 && h('p', { class: 'rn-cap' }, fastRemovalText(timing)),
       timingNote(timing),

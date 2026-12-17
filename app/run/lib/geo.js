@@ -1,4 +1,5 @@
-﻿import { slimRoute } from './route-slim.js';
+﻿import { isRouteSpike } from '../../../engine/lib/runs.js';
+import { slimRoute } from './route-slim.js';
 import { joinStops, movingSeconds } from './auto-pause.js';
 import { FAST_RULE, scanFastSegments } from './fast-segments.js';
 import { runCadenceShare as cadenceFromPoints } from './gpx.js';
@@ -62,10 +63,8 @@ export function prepareRoute(points, { stops = [], useMovingDistance = false, om
     const est = Boolean(previous && points[i].est);
     let segBreak = Boolean(previous && (points[i].segBreak || breaks.has(i) || est));
     const step = previous && (!segBreak || est) ? haversineM(previous, { lat, lon }) : 0;
-    if (!useMovingDistance && step > 300 && next && !next.segBreak && !breaks.has(i + 1)) {
-      const onward = haversineM({ lat, lon }, next);
-      if (onward > 300 && haversineM(previous, next) < 0.3 * Math.min(step, onward)) continue;
-    }
+    if (!useMovingDistance && step > 300 && next && !next.segBreak && !breaks.has(i + 1) &&
+        isRouteSpike(previous, points[i], next)) continue;
     // Keep an isolated spike out as above, and break any remaining implausibly long leg.
     if (step > 50_000) segBreak = true;
     let stopped = false;

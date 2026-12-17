@@ -2,6 +2,7 @@ import { kstDay, kstMonday, shiftDay } from './kst.js';
 import { isRecordedRun, isSampleRun, isVisibleRun } from './run-eligibility.js';
 import { countedDayFor, isStampTime, recordDayFor } from './run-days.js';
 import { runTiming } from '../run/lib/auto-pause.js';
+import { rewardRun } from './run-growth-replay.js';
 
 export function weekOf(now, runs, settings, history = runs) {
   const monday = kstMonday(kstDay(now));
@@ -14,7 +15,8 @@ export function weekOf(now, runs, settings, history = runs) {
     if (day) {
       day.count++;
       day.meters += run.distanceM ?? 0;
-      day.seconds += run.durationSec ?? 0;
+      // 홈 거리 막대는 새 거리로, 도장은 처음 반영한 시간으로 그린다.
+      day.seconds += rewardRun(run).durationSec ?? 0;
     }
   }
   return days;

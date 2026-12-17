@@ -1,5 +1,7 @@
 import { STORE_VERSION, migrateDraft, migrateRunner, versionOf } from './migrate.js';
+import { growthReplayOf, hasFirstTotals, isReplayPace } from './run-growth-replay.js';
 import { rebuildStoredBody } from './growth-profile.js';
+import { fillWeeklyRunIds } from './gift-grant.js';
 
 export const APP_VERSION = 'v0';
 const FORMAT = 'runee-backup';
@@ -23,32 +25,33 @@ const laterOf = (a, b) => (!isDate(a) ? (isDate(b) ? b : null) : !isDate(b) ? a 
 const invalid = () => new BackupError('이 백업 파일은 읽지 못했어요');
 
 function isRun(run) {
+  if (run.growthBeforeRoute !== undefined && !hasFirstTotals(run)) return false;
   const validDuration = Number.isFinite(run.durationSec) || (run.durationSec === null && !run.applied);
   return typeof run.id === 'string' && !!run.id && isDate(run.startedAt) &&
+    (run.pace === undefined || isReplayPace(run.pace, run.durationSec)) &&
     validDuration && Number.isFinite(run.distanceM) && run.distanceM >= 0 &&
     (run.route == null || (isList(run.route) &&
       run.route.every(point => Number.isFinite(point.lat) && Number.isFinite(point.lon))));
-}
-
-function isReplayPace(pace, durationSec) {
-  return Array.isArray(pace) && pace.length >= 2 && pace.every((pair, i) =>
-    Array.isArray(pair) && pair.length === 2 && pair.every(n => Number.isFinite(n) && n >= 0) &&
-    pair[0] <= durationSec && (!i || pair[0] >= pace[i - 1][0]));
 }
 
 function isDeletedRunEntry(run) {
   if (run.deleted !== true || typeof run.id !== 'string' || !run.id || !isDate(run.deletedAt) || run.route != null) return false;
   if (run.aliases !== undefined && (!Array.isArray(run.aliases) || !run.aliases.every(id => typeof id === 'string' && !!id))) return false;
   if (!run.applied && run.past !== true) return true;
-  return isRun(run) && Number.isFinite(run.durationSec) &&
-    (run.pace === undefined || isReplayPace(run.pace, run.durationSec));
+  return isRun(run) && Number.isFinite(run.durationSec);
 }
 
 export function makeBackup(store, { includeRoute = false, now = new Date() } = {}) {
   const data = Object.fromEntries(store.keys().map(key => [key, store.get(key)]));
   delete data.dev;
   if (!includeRoute && Array.isArray(data.runs)) {
-    data.runs = data.runs.map(run => ({ ...run, route: null }));
+    data.runs = data.runs.map(run => {
+      // 시각 없는 파일은 아직 성장에 쓸 수 없다. 이미 복원한 기록은 구간을 그대로 둔다.
+      if (!run.route?.length || !Number.isFinite(run.durationSec)) return { ...run, route: null };
+      const { pace } = growthReplayOf(run);
+      const { pace: _old, ...rest } = run;
+      return { ...rest, route: null, ...(pace && { pace }) };
+    });
   }
   return { format: FORMAT, storeVersion: versionOf(store), createdAt: now.toISOString(), appVersion: APP_VERSION, data };
 }
@@ -105,5 +108,7 @@ export function restoreBackup(store, engine, backup, { now = new Date(), migrate
     migrateJacketGift?.(draft, now);
     if (needsMigration) migrateDraft(draft, engine, now);
     else rebuildStoredBody(draft, engine, now);
+    // 복원 뒤 워치 기록이 합쳐지기 전에 원래 달리기 번호를 확보한다.
+    fillWeeklyRunIds(draft);
   });
 }

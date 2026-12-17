@@ -152,7 +152,8 @@ export function mount(container, ctx) {
   function longGoalsCard() {
     const pet = activePet(store);
     const { goals, hiddenLeft, badgesDone } = longGoals(store, engine, { pet });
-    const mine = myRecords(runHistoryForGrowth(store));
+    const runs = store.get('runs') ?? [];
+    const mine = myRecords(runHistoryForGrowth(store, runs), runs);
     if (!goals.length && !mine.days) return null;
     // 한 줄: 왼쪽에 목표 이름과 막대(보상이 있으면 그 아래 한 줄), 오른쪽에 "N 남았어요"
     const rows = goals.map(goal => h('li', { class: 'rn-item growth-goal', 'data-long-goal': goal.kind },
@@ -370,6 +371,7 @@ export function mount(container, ctx) {
   }
 
   function renderHistory(focusIndex) {
+    const updated = new Map((store.get('runs') ?? []).filter(r => r.growthBeforeRoute).map(r => [r.id, r.distanceM]));
     const history = [...(store.get('history') ?? [])].sort((a, b) => new Date(b.at) - new Date(a.at));
     const rows = history.slice(0, historyLimit).map(entry => {
       const gains = STAT_KEYS.filter(key => entry.gains?.[key] > 0).map(key =>
@@ -378,7 +380,7 @@ export function mount(container, ctx) {
       return h('li', { class: 'rn-item', tabindex: '-1' },
         h('div', { class: 'rn-growth__run' },
           h('strong', {}, entry.at ? labels.dateKo(entry.at) : '날짜 정보 없음'),
-          h('p', { class: 'rn-cap rn-num' }, labels.km((entry.km ?? 0) * 1000))),
+          h('p', { class: 'rn-cap rn-num' }, labels.km(updated.get(entry.runId) ?? (entry.km ?? 0) * 1000))),
         h('div', { class: 'rn-growth__gains' }, gains));
     });
     const sections = [heading('지금까지의 변화'),
@@ -550,6 +552,11 @@ export function mount(container, ctx) {
     store.subscribe('inventory', renderMedals),
     store.subscribe('runs', renderMedals),
     store.subscribe('runs', renderComparison),
+    store.subscribe('runs', () => {
+      // 길만 채우면 몸과 성장 내역은 바뀌지 않아 두 곳의 거리도 여기서 갱신한다.
+      renderAppearance();
+      renderHistory();
+    }),
     store.subscribe('history', () => renderHistory()),
     store.subscribe('app', renderCurve),
   ];

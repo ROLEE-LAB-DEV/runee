@@ -6,9 +6,11 @@
 //   같은 달리기 = 두 기록이 겹친 시간이 "짧은 쪽 시간"의 50% 이상. 단 둘 다 달린 길이 있으면(앱 GPS·GPX 파일끼리) 따로 기록한 것으로 보고 합치지 않는다. 겹침이 50% 미만이거나 같은 날 따로 달린 두 번은 합치지 않는다.
 //   남길 쪽 = ① 달린 길(route)이 있는 쪽 → ② 기록 방식이 확실한 쪽(직접 시작 > 자동 감지 > 모름 > 손 입력) → ③ 더 긴 쪽 → ④ 이미 성장에 반영한 쪽 → ⑤ id 순서.
 //   진 쪽이 이미 성장에 반영된 기록이면 남긴 쪽이 "반영됨"을 이어받는다(같은 달리기라서 다시 반영하지 않는다).
-//   남긴 기록에는 mergedFrom: [{ id, source, sourceName, recordingMethod }]이 붙고, 기록장이 "같은 달리기로 합쳤어요"라고 보여 준다.
+//   남긴 기록에는 mergedFrom: [{ id, source, sourceName, recordingMethod, day(날짜가 다를 때) }]이 붙고, 기록장이 "같은 달리기로 합쳤어요"라고 보여 준다.
 // 순수 함수라 node에서 시험한다. store를 다루는 것은 consolidateStore 하나.
+import { isReplayPace } from './run-growth-replay.js';
 import { isDeletedRun, isSampleRun } from './run-eligibility.js';
+import { recordDay } from './kst.js';
 
 export const OVERLAP_SHARE = 0.5;
 const METHOD_RANK = { active: 3, auto: 2, unknown: 1, manual: 0 };
@@ -16,7 +18,8 @@ const METHOD_RANK = { active: 3, auto: 2, unknown: 1, manual: 0 };
 const startMs = run => Date.parse(run?.startedAt);
 // 위치 기록의 겹침은 예전과 같은 활동 시간 범위로 비교한다.
 const durationMs = run => (Number(run?.elapsedSec ?? run?.durationSec) || 0) * 1000;
-const hasRoute = run => run?.hadRoute === true || (Array.isArray(run?.route) && run.route.length >= 2);
+const hasRoute = run => run?.hadRoute === true || (Array.isArray(run?.route) && run.route.length >= 2) ||
+  isReplayPace(run?.pace, run?.durationSec);
 const methodRank = run => METHOD_RANK[run?.recordingMethod ?? 'unknown'] ?? 1;
 const hasDistance = run => Number(run?.distanceM) > 0;
 const isManualRun = run => run?.source === 'manual' || run?.recordingMethod === 'manual';
@@ -156,7 +159,10 @@ export function consolidate(runs) {
     const from = [...(keeper.mergedFrom ?? [])];
     for (const i of sorted.slice(1)) {
       const run = list[i];
-      from.push(...(run.mergedFrom ?? []), { id: run.id, source: run.source ?? null, sourceName: run.sourceName ?? null, recordingMethod: run.recordingMethod ?? null });
+      // 옛 원장을 읽기 전에 합쳐져도 자정 건너편에서 선물에 쓴 날을 찾을 수 있게 한다.
+      const day = recordDay(run);
+      from.push(...(run.mergedFrom ?? []), { id: run.id, source: run.source ?? null, sourceName: run.sourceName ?? null,
+        recordingMethod: run.recordingMethod ?? null, ...(day && day !== recordDay(keeper) && { day }) });
       // 손 입력은 성장에 들어가지 않으므로, 뒤늦게 들어온 실제 기록이 손 입력의 "반영됨"을 이어받으면 보상을 잃는다(2026-12-17 버그 사냥)
       const manualOnly = isManualRun(run) && !isManualRun(keeper);
       merged.push({ id: run.id, into: keeper.id, ...(manualOnly ? { manual: true } : {}) });

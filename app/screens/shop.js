@@ -10,6 +10,7 @@ import { noteSetTap, noteSweatBuy, noteWishSeen, setWish, wished, WISH_IDS } fro
 import { WISH } from '../copy/tester.js';
 import { TESTER_EDITION } from '../core/tester-edition.js';
 import { SHOP_FOLD } from '../copy/economy.js';
+import { activePetCanWear } from '../core/pet-wear.js';
 const CAT = SHOP_FOLD.cat;
 const isMapId = id => id === 'frame-night-s' || id.startsWith('frame-map-');
 // 상점 칸(2026-12-13 경제 정리 2차). 순서대로 화면에 놓인다
@@ -368,7 +369,9 @@ export function mount(container, ctx) {
     refreshOutfits();
     const isOwned = product => product.ids.some(id => ownedIds.has(id));
     const isComing = product => product.later && !isOwned(product);
-    const shown = list.filter(product => !isComing(product));
+    // 함께 달리는 펫에게 꾸미기 그림이 없으면(말티즈 등) 펫 꾸미기는 가린다. 이미 산 것은 그대로 보인다(2026-12-17 결정 ㉲)
+    const petWearHidden = !activePetCanWear(store);
+    const shown = list.filter(product => !isComing(product) && !(petWearHidden && product.cat === CAT.pet && !isOwned(product)));
     for (const fold of Object.values(folds)) {
       if (!fold.grid) continue;
       const products = shown.filter(product => foldOf(product) === fold.key);

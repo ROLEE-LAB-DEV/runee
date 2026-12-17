@@ -1,6 +1,7 @@
 // 주간 목표(B2 4-1). 이용자가 직접 고르고, 어떤 목표를 골라도 보상이 같다. 못 채운 주는 아무 표시도 하지 않는다.
 // store 'goals': { target:{type:'days'|'minutes', n}, startedWeek:'YYYY-MM-DD'(월요일), settled:[주 시작일...],
 //                  achievedWeeks: 정산 때 달성으로 확정된 주(늦은 반영으로 날짜가 바뀌어도 유지),
+//                  giftDaysByWeek: 정산 때 그 주로 센 [기록 번호, 날짜] 목록(늦은 지급 기간만 보관),
 //                  achieved: 달성 횟수(누적, 연속 아님), pending:[{no, grade}] 아직 안 쓴 고르기, picks:[{no, grade, itemId, slot, at}],
 //                  swapWeek: 마지막으로 종류를 바꾼 주,
 //                  targetsByWeek: { [월요일]: { type, n } } 지난주까지 확정한 목표,
@@ -8,7 +9,7 @@
 //                  lateNotice:[주 시작일...] 늦게 채웠는데 아직 알리지 않은 주 }
 import { isRecordedRun } from './run-eligibility.js';
 import { kstDay, kstMonday } from './kst.js';
-import { runHistoryForGrowth } from './run-growth-replay.js';
+import { rewardRun, runHistoryForGrowth } from './run-growth-replay.js';
 import { countedDayFor, isStampTime } from './run-days.js';
 import { goalLadder } from './features.js';
 import { GIFT } from '../../engine/lib/gift.js';
@@ -80,8 +81,9 @@ export function weekProgress(runs, weekStart, settings, dayOf) {
     const k = dayOf(r);
     if (!k || kstMonday(k) !== weekStart) continue;
     const day = perDay.get(k) ?? { seconds: 0, minutes: 0 };
-    day.seconds += r.durationSec || 0;
-    day.minutes += (r.durationSec || 0) / 60;
+    const seconds = rewardRun(r).durationSec || 0;
+    day.seconds += seconds;
+    day.minutes += seconds / 60;
     perDay.set(k, day);
   }
   const stamps = new Set();
@@ -95,7 +97,7 @@ export function weekProgress(runs, weekStart, settings, dayOf) {
 }
 /** 가입한 주부터 지난주까지 최대 4주의 주당 평균. 끝난 주가 없으면 null. */
 export function recentAverage(runs, now = new Date(), weeks = 4, joinedAt, settings) {
-  const dayOf = countedDayFor(runs, settings, undefined, joinedAt);
+  const dayOf = countedDayFor(runs, settings);
   const joinedDay = kstDay(joinedAt);
   let firstDay = joinedDay;
   if (!firstDay) {
@@ -146,7 +148,7 @@ export function preserveCompletedWeek(store, deleted, before, after) {
   const settings = store.get('settings');
   // 삭제 직전에 저장한 요약과 원본이 중복되지 않게 한다.
   const history = runHistoryForGrowth(store, before).filter(r => !r.deleted || r.id !== deleted.id);
-  const dayOf = countedDayFor(history, settings, undefined, store.get('profile')?.joinedAt);
+  const dayOf = countedDayFor(history, settings);
   const day = dayOf(deleted);
   if (!goals?.target || !goals.startedWeek || !day) return;
   const week = kstMonday(day);
@@ -248,7 +250,7 @@ export function make(store, wallet, { onLadderGear } = {}) {
       const wk = weekKey(now);
       const settings = store.get('settings');
       const history = runHistoryForGrowth(store, runs);
-      const st = weekStats(history, wk, settings, countedDayFor(history, settings, undefined, store.get('profile')?.joinedAt));
+      const st = weekStats(history, wk, settings);
       const target = g && targetForWeek(g, wk);
       const done = Boolean(achievedWeeksOf(g).includes(wk) || g?.completedBeforeDelete?.includes(wk)) || met(target, st);
       return { goals: g, weekStart: wk, ...st, target: target || null, nextTarget: g?.nextTarget || null, changeNow: !g?.target || g.startedWeek === wk, met: done };
@@ -262,14 +264,27 @@ export function make(store, wallet, { onLadderGear } = {}) {
     settle(runs, now = new Date()) {
       const g = read(); if (!g?.target) return 0;
       const settings = store.get('settings');
-      const dayOf = countedDayFor(runHistoryForGrowth(store, runs), settings, undefined, store.get('profile')?.joinedAt);
+      const dayOf = countedDayFor(runHistoryForGrowth(store, runs), settings);
       let gained = 0; const cutoff = now.getTime();
       // 옛 저장은 미달 목록이 아직 남는 기간 안에서만 달성 여부를 알 수 있다.
       if (g.achievedWeeks === undefined) {
         g.achievedWeeks = g.achieved && Array.isArray(g.missed)
           ? g.settled.filter(w => lateOpen(w, now) && !g.missed.some(m => m.week === w)) : [];
       } else g.achievedWeeks = achievedWeeksOf(g);
+      // 대기 기록이 반영되면 이어 달린 첫날이 달라질 수 있다. 선물은 반영된 뒤에만 준다.
+      const dates = Object.fromEntries(Object.entries(g.giftDaysByWeek ?? {})
+        .filter(([week, rows]) => lateOpen(week, now) && Array.isArray(rows)));
+      if (g.giftDaysByWeek) g.giftDaysByWeek = dates;
       const count = week => {
+        if (lateOpen(week, now)) {
+          dates[week] = [];
+          for (const r of runs) {
+            if (!isRecordedRun(r, settings)) continue;
+            const day = dayOf(r);
+            if (day && kstMonday(day) === week) dates[week].push([r.id, day]);
+          }
+          g.giftDaysByWeek = dates;
+        }
         g.achievedWeeks.push(week);
         g.achieved += 1; gained += 1; wallet?.earnBattle(GOAL_SWEAT);
         const grade = gradeForAchievement(g.achieved); if (grade) g.pending.push({ no: g.achieved, grade });

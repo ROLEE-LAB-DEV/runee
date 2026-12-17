@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { growthReplayOf } from '../run-growth-replay.js';
 import { test } from 'node:test';
 import * as engine from '../../../engine/index.js';
 import { makeBackup, readBackup, restoreBackup } from '../backup.js';
@@ -87,7 +88,8 @@ for (const includeRoute of [true, false]) {
     if (includeRoute) {
       assert.deepEqual(dump(), original);
     } else {
-      const runs = original.runs.map(record => ({ ...record, route: null }));
+      const runs = original.runs.map(record => ({ ...record, route: null,
+        ...(record.durationSec && { pace: growthReplayOf(record).pace }) }));
       const body = rebuildFromRuns(engine, runs, original.profile, now);
       assert.deepEqual(dump(), { ...original, runs, body });
     }

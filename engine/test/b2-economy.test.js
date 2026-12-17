@@ -12,7 +12,7 @@ const rival = { id: 'rival', name: '상대', stats, strategy: 'even' };
 
 // 2026-12-12 경제 정리 1차: 순위 차등·셋째 판 보너스를 없애고 그 주 첫 공식 세 판에 5씩(주 15), 최근 7일 달린 날이 있을 때만
 test('대결 땀방울: 순위와 상관없이 그 주 첫 공식 세 판에 5씩, 넷째 판부터 0, 연습은 0', () => {
-  assert.equal(VERSION, 'runee-engine/3.3');
+  assert.equal(VERSION, 'runee-engine/3.4');
   assert.deepEqual(BATTLE_SWEAT, { perBattle: 5, perWeek: 3 });
   const result = { course, places: Array.from({ length: 8 }, (_, i) => ({ id: String(i), rank: i + 1 })) };
   for (let i = 0; i < 8; i++) {

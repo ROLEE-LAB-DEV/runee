@@ -159,8 +159,11 @@ export const ITEMS = [
   it('gift-acc-starlight', 'skinAccessory', '별빛 액세서리', 0, {}, 'item-acc-visor', '완주 선물(희귀)', { source: 'gift', secret: true, rarity: 'rare', color: '#4a5bd1', lookSlot: 'accessory', iconBase: 'skin-acc-red' }),
   it('gift-acc-sunset', 'skinAccessory', '노을 액세서리', 0, {}, 'item-acc-visor', '완주 선물(희귀)', { source: 'gift', secret: true, rarity: 'rare', color: '#ff9e6b', lookSlot: 'accessory', iconBase: 'skin-acc-red' }),
 ];
-/** 완주 선물로만 얻는 겉모습 조각 */
-export const GIFT_LOOKS = ITEMS.filter(i => i.source === 'gift');
+/** 완주 선물로 새로 나오는 겉모습 조각.
+ * 액세서리 조각(gift-acc-*)은 입어도 캐릭터 그림에 색이 안 나와서(액세서리 색을 그리는 그림이 없다) 그림이 생길 때까지 목록에서 뺀다
+ * (2026-12-17 대표 결정 ㉲). 이미 받은 조각은 보관함에 그대로 남는다. 그림이 생기면 이 거르기만 지운다. */
+export const GIFT_LOOK_SLOTS_DRAWN = Object.freeze(['shoes']);
+export const GIFT_LOOKS = ITEMS.filter(i => i.source === 'gift' && GIFT_LOOK_SLOTS_DRAWN.includes(i.lookSlot));
 /** 완주 선물 장비의 그림·이름 바탕: 같은 칸·같은 등급에서 같은 능력치의 장비 → 같은 칸·등급 → 같은 칸의 입문 장비 */
 export function giftGearTemplate(slot, grade, stat) {
   const gear = ITEMS.filter(i => i.slot === slot && !i.badge && !i.keepsake && i.source !== 'gift');
